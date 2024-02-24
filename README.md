@@ -1,3 +1,5 @@
 # ExpenseTracker
 
-1. Need to put _.db file in 'app/src/static/_.db'
+1. Put '_.db' file in 'app/src/static/_.db'
+
+2. Run 'sh setup-docker.bash'
