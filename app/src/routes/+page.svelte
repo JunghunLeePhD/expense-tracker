@@ -3,11 +3,12 @@
 	import type { $Item$Id, $Item } from '$lib/data.d';
 	import AddItem from '$lib/client/AddItem.svelte';
 	import ShowItem from '$lib/client/ShowItem.svelte';
+	import SearchItem from '$lib/client/SearchItem.svelte';
 
 	export let data: PageData;
 	let { items }: { items: $Item$Id[] } = data;
 
-	$: totalPrice = (items.reduce((acc, { price }) => acc + price, 0).toFixed(2) || 0) as number;
+	$: totalPrice = (items.reduce((acc, { price }) => acc + +price, 0).toFixed(2) || 0) as number;
 
 	async function handleAddItem(event: CustomEvent<{ item: $Item }>): Promise<void> {
 		const { item } = event.detail;
@@ -35,13 +36,21 @@
 		items = await res.json();
 	}
 
-	// $: keyword = '';
-
-	// async function searchItem() {
-	// 	const item = { country: keyword };
-	// 	const res = await fetch(`/api/db?${new URLSearchParams(item)}`);
-	// 	items = await res.json();
-	// }
+	async function handleSearchItem(event: CustomEvent<{ item: $Item }>) {
+		const { item } = event.detail;
+		const { country, date, kind, method, owner, price, memo } = item;
+		const query = new URLSearchParams({
+			country,
+			date,
+			kind,
+			method,
+			owner,
+			price,
+			memo
+		});
+		const res = await fetch(`/api/db?${query}`);
+		items = await res.json();
+	}
 </script>
 
 <main>
@@ -49,8 +58,7 @@
 		<p>{totalPrice}</p>
 	</div>
 	<table>
-		<!-- <input type="string" placeholder="Keyword" size="10" bind:value={keyword} />
-		<button on:click={searchItem}>Search</button> -->
+		<SearchItem on:searchItem={handleSearchItem} />
 		<AddItem on:addItem={handleAddItem} />
 
 		{#each items as item}
