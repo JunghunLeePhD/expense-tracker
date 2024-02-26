@@ -124,7 +124,12 @@
 
 <div class="container">
 	<div class="content">
-		<p>{price.split(' ').reduce((acc, val) => acc + +val, 0)}</p>
+		<p>
+			{price
+				.split(' ')
+				.map((val) => +val || 0)
+				.reduce((acc, val) => acc + +val, 0)}
+		</p>
 	</div>
 </div>
 

@@ -11,7 +11,16 @@ export function addItem(item: $Item): $Item$Id[] {
     VALUES 
         (@country, @date, @kind, @method, @owner, @price, @memo) 
  `;
-	db.prepare(sql).run(item);
+	const { country, date, kind, method, owner, price, memo } = item;
+	db.prepare(sql).run({
+		country,
+		date,
+		kind,
+		method,
+		owner,
+		price: +price || 0,
+		memo
+	});
 	return showItem();
 }
 
