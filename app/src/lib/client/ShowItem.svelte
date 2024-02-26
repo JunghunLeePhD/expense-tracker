@@ -1,7 +1,7 @@
 <script lang="ts">
-	import type { $Item } from '$lib/data.d';
+	import type { $Item$Id } from '$lib/data.d';
 	import { createEventDispatcher } from 'svelte';
-	export let item: $Item;
+	export let item: $Item$Id;
 
 	const dispatch = createEventDispatcher();
 
@@ -11,7 +11,6 @@
 </script>
 
 <tr>
-	<!-- <td>{item.id}</td> -->
 	<td>{item.country}</td>
 	<td>{item.date}</td>
 	<td>{item.kind}</td>

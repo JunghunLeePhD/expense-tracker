@@ -1,5 +1,5 @@
+export type $Item$Id = $Item & { id: number };
 export type $Item = {
-	id: number;
 	country: string;
 	date: string;
 	kind: string;
@@ -8,8 +8,3 @@ export type $Item = {
 	price: number;
 	memo: string;
 };
-
-export enum EnumAction {
-	addItem = 'addItem',
-	removeItem = 'removeItem'
-}

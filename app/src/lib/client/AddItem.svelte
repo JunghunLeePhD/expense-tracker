@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
-	export let id: number;
 
 	const dispatch = createEventDispatcher();
 	let country_options = [
@@ -52,8 +51,8 @@
 	let method_options = ['AEON', 'UC', 'CASH', 'WAON', '자동 결제'];
 	let owner_options = ['차차', '보보'];
 	let country: string = country_options[0],
-		kind: string = kind_options[0],
 		date: string = new Date().toISOString().split('T')[0],
+		kind: string = kind_options[0],
 		method: string = method_options[0],
 		owner: string = owner_options[0],
 		price: number = 0,
@@ -62,7 +61,6 @@
 	function addItem() {
 		dispatch('addItem', {
 			item: {
-				id,
 				country,
 				memo,
 				price,
