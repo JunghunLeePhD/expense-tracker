@@ -5,6 +5,6 @@ export type $Item = {
 	kind: string;
 	method: stgring;
 	owner: string;
-	price: number;
+	price: string;
 	memo: string;
 };

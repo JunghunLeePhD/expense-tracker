@@ -63,7 +63,7 @@
 			item: {
 				country,
 				memo,
-				price,
+				price: `${price}`,
 				owner,
 				method,
 				date,
