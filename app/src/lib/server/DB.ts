@@ -10,8 +10,22 @@ export function getAllItems(limit = 50): $Item[] {
         *
     FROM
         items
+    ORDER BY
+        id DESC
+    LIMIT 50
   `;
+
 	const stmnt = db.prepare(sql);
 	const rows = stmnt.all({ limit });
 	return rows as $Item[];
+}
+
+export function addItem(item: $Item): void {
+	const sql = `
+    INSERT INTO items 
+        (id, country, date, kind, method, owner, price, memo) 
+    VALUES 
+        (@id, @country, @date, @kind, @method, @owner, @price, @memo) 
+ `;
+	db.prepare(sql).run(item);
 }
