@@ -54,8 +54,8 @@
 </script>
 
 <main>
-	<div>
-		<p>{totalPrice}</p>
+	<div class="navbar">
+		<div class="content"><p /></div>
 	</div>
 	<table>
 		<SearchItem on:searchItem={handleSearchItem} />
@@ -65,7 +65,25 @@
 			<ShowItem {item} on:removeItem={handleRemoveItem} />
 		{/each}
 	</table>
+
+	<div class="container">
+		<div class="content">
+			<p>{totalPrice}</p>
+		</div>
+	</div>
 </main>
 
 <style>
+	.navbar {
+		height: 5vh;
+	}
+	.container {
+		position: absolute;
+		top: 1vh;
+		left: 1vw;
+		height: 5vh;
+		width: 20vw;
+		background-color: rosybrown;
+		text-align: center;
+	}
 </style>

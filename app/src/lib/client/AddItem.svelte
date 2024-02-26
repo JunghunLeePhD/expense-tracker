@@ -55,7 +55,7 @@
 		kind: string = kind_options[0],
 		method: string = method_options[0],
 		owner: string = owner_options[0],
-		price: number = 0,
+		price: string = '0',
 		memo: string = '';
 
 	function addItem() {
@@ -114,10 +114,28 @@
 		</select>
 	</td>
 	<td>
-		<input type="number" placeholder="Price" size="10" bind:value={price} />
+		<input type="string" placeholder="Price" size="10" bind:value={price} />
 	</td>
 	<td>
 		<input type="string" placeholder="Memo" size="15" bind:value={memo} />
 	</td>
 	<button on:click={addItem}>O</button>
 </tr>
+
+<div class="container">
+	<div class="content">
+		<p>{price.split(' ').reduce((acc, val) => acc + +val, 0)}</p>
+	</div>
+</div>
+
+<style>
+	.container {
+		position: absolute;
+		top: 1vh;
+		right: 1vw;
+		height: 5vh;
+		width: 20vw;
+		background-color: skyblue;
+		text-align: center;
+	}
+</style>
