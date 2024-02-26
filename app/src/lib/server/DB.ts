@@ -38,12 +38,24 @@ export function showItem(
 	}
 ): $Item$Id[] {
 	const { country, date, kind, method, owner, price, memo } = item;
+	const [country_fst, country_snd] = country
+		? [...country.split(' '), ...country.split(' ')].slice(0, 2)
+		: ['', ''];
 	const [date_min, date_max] = date
 		? [...date.split(' '), '2099-12-31'].slice(0, 2)
 		: ['2000-01-01', '2099-12-31'];
 	const [price_min, price_max] = price
 		? [...price.split(' '), `${Number.MAX_SAFE_INTEGER}`].slice(0, 2).map((val) => +val)
 		: [`-${Number.MAX_SAFE_INTEGER}`, `${Number.MAX_SAFE_INTEGER}`];
+	const [kind_fst, kind_snd] = kind
+		? [...kind.split(' '), ...kind.split(' ')].slice(0, 2)
+		: ['', ''];
+	const [method_fst, method_snd] = method
+		? [...method.split(' '), ...method.split(' ')].slice(0, 2)
+		: ['', ''];
+	const [memo_fst, memo_snd] = memo
+		? [...memo.split(' '), ...memo.split(' ')].slice(0, 2)
+		: ['', ''];
 
 	const sql = `
     SELECT
@@ -51,15 +63,15 @@ export function showItem(
     FROM
         items
     WHERE
-        country LIKE ?
+        (country LIKE ? OR country LIKE ?)
         AND
-        kind LIKE ?
+        (kind LIKE ? OR kind LIKE ?)
         AND
-        method LIKE ?
+        (method LIKE ? OR method LIKE?)
         AND
         owner LIKE ?
         AND
-        memo LIKE ?
+        (memo LIKE ? OR memo LIKE ?)
         AND
         date >= date(?) AND date <= date(?)
         AND
@@ -71,11 +83,15 @@ export function showItem(
 	const rows = db
 		.prepare(sql)
 		.bind(
-			`%${country}%`,
-			`%${kind}%`,
-			`%${method}%`,
+			`%${country_fst}%`,
+			`%${country_snd}%`,
+			`%${kind_fst}%`,
+			`%${kind_snd}%`,
+			`%${method_fst}%`,
+			`%${method_snd}%`,
 			`%${owner}%`,
-			`%${memo}%`,
+			`%${memo_fst}%`,
+			`%${memo_snd}%`,
 			date_min,
 			date_max,
 			price_min,
