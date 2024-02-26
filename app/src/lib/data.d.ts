@@ -8,3 +8,8 @@ export type $Item = {
 	price: number;
 	memo: string;
 };
+
+export enum EnumAction {
+	addItem = 'addItem',
+	removeItem = 'removeItem'
+}

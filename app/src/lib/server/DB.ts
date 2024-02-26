@@ -4,7 +4,7 @@ import type { $Item } from '$lib/data.d';
 
 const db = new Database(DB_PATH, { verbose: console.log });
 
-export function getAllItems(limit = 50): $Item[] {
+export function showItems(): $Item[] {
 	const sql = `
     SELECT
         *
@@ -14,9 +14,8 @@ export function getAllItems(limit = 50): $Item[] {
         id DESC
     LIMIT 50
   `;
-
 	const stmnt = db.prepare(sql);
-	const rows = stmnt.all({ limit });
+	const rows = stmnt.all();
 	return rows as $Item[];
 }
 
@@ -28,4 +27,14 @@ export function addItem(item: $Item): void {
         (@id, @country, @date, @kind, @method, @owner, @price, @memo) 
  `;
 	db.prepare(sql).run(item);
+}
+
+export function removeItem(item: $Item): void {
+	const sql = `
+    DELETE FROM 
+        items
+    WHERE
+        id = @id
+ `;
+	db.prepare(sql).run({ id: item.id });
 }

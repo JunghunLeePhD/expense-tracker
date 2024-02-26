@@ -1,29 +1,40 @@
 <script lang="ts">
 	import type { PageData } from './$types';
 	import type { $Item } from '$lib/data.d';
+	import { EnumAction } from '$lib/data.d';
 	import AddItem from '$lib/client/AddItem.svelte';
+	import ShowItem from '$lib/client/ShowItem.svelte';
 
 	export let data: PageData;
 	let { items }: { items: $Item[] } = data;
 
 	$: totalPrice = (items.reduce((acc, { price }) => acc + price, 0).toFixed(2) || 0) as number;
-	$: id = items.reduce((acc, { id }) => Math.max(acc, id), 0) + 1;
+	$: addId = items.reduce((acc, { id }) => Math.max(acc, id), 0) + 1;
 
 	async function handleAddItem(event: CustomEvent<{ item: $Item }>): Promise<void> {
 		const { item } = event.detail;
 		items = [item, ...items];
 
-		await fetch('/api/db/addItem', {
+		await fetch('/api/db', {
 			method: 'POST',
-			body: JSON.stringify({ item }),
+			body: JSON.stringify({ action: EnumAction.addItem, item }),
 			headers: {
 				'content-type': 'application/json'
 			}
 		});
 	}
 
-	function hideItem(item_id: number): void {
-		items = items.filter((item) => item.id != item_id);
+	async function handleRemoveItem(event: CustomEvent<{ item: $Item }>): Promise<void> {
+		const { item } = event.detail;
+		items = items.filter(({ id }) => id != item.id);
+
+		await fetch('/api/db', {
+			method: 'POST',
+			body: JSON.stringify({ action: EnumAction.removeItem, item }),
+			headers: {
+				'content-type': 'application/json'
+			}
+		});
 	}
 </script>
 
@@ -32,20 +43,10 @@
 		<p>{totalPrice}</p>
 	</div>
 	<table>
-		<AddItem bind:id on:addItem={handleAddItem} />
+		<AddItem bind:id={addId} on:addItem={handleAddItem} />
 
 		{#each items as item}
-			<tr>
-				<td>{item.id}</td>
-				<td>{item.country}</td>
-				<td>{item.date}</td>
-				<td>{item.kind}</td>
-				<td>{item.method}</td>
-				<td>{item.owner}</td>
-				<td>{item.price}</td>
-				<td>{item.memo}</td>
-				<button on:click={() => hideItem(item.id)}>X</button>
-			</tr>
+			<ShowItem {item} on:removeItem={handleRemoveItem} />
 		{/each}
 	</table>
 </main>
