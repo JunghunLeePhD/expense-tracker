@@ -12,13 +12,17 @@ export function addItem(item: $Item): $Item$Id[] {
         (@country, @date, @kind, @method, @owner, @price, @memo) 
  `;
 	const { country, date, kind, method, owner, price, memo } = item;
+	console.log(price);
 	db.prepare(sql).run({
 		country,
 		date,
 		kind,
 		method,
 		owner,
-		price: +price || 0,
+		price: price
+			.split(' ')
+			.map((val) => +val || 0)
+			.reduce((acc, val) => acc + +val, 0),
 		memo
 	});
 	return showItem();
