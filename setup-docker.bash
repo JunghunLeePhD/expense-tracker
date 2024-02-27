@@ -13,7 +13,6 @@ docker rm $NAME && docker rmi $NAME
 docker build -t $NAME .
 
 ## 4. run container
-docker run -itd --name $NAME -p $PORT:8000 $NAME
-# docker run -itd --name $NAME -p $PORT:8000 -v "$(pwd)/app":$APP_PATH $NAME
+docker run -itd --name $NAME -p $PORT:8000 -v "$(pwd)/app":$APP_PATH $NAME
 
 echo "CONTAINER IS RUNNING AS $NAME ON $PORT"
