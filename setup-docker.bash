@@ -14,5 +14,7 @@ docker build -t $NAME .
 
 ## 4. run container
 docker run -itd --name $NAME -p $PORT:8000 -v "$(pwd)/app":$APP_PATH $NAME
+docker exec -it $NAME npm install 
+docker exec -itd $NAME npm run dev 
 
 echo "CONTAINER IS RUNNING AS $NAME ON $PORT"
