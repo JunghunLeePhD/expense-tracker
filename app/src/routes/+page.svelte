@@ -1,13 +1,12 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import type { $Item$Id, $Item } from '$lib/data.d';
+	import type { $Item$Id, $Item, $Option } from '$lib/data.d';
 	import AddItem from '$lib/client/AddItem.svelte';
 	import ShowItem from '$lib/client/ShowItem.svelte';
 	import SearchItem from '$lib/client/SearchItem.svelte';
 
 	export let data: PageData;
-	let { items }: { items: $Item$Id[] } = data;
-
+	let { items, options }: { items: $Item$Id[]; options: $Option[] } = data;
 	$: totalPrice = (items.reduce((acc, { price }) => acc + +price, 0).toFixed(2) || 0) as number;
 
 	async function handleAddItem(event: CustomEvent<{ item: $Item }>): Promise<void> {
@@ -59,7 +58,7 @@
 	</div>
 	<table>
 		<SearchItem on:searchItem={handleSearchItem} />
-		<AddItem on:addItem={handleAddItem} />
+		<AddItem {options} on:addItem={handleAddItem} />
 
 		{#each items as item}
 			<ShowItem {item} on:removeItem={handleRemoveItem} />

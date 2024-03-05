@@ -1,9 +1,20 @@
 import Database from 'better-sqlite3';
 import { DB_PATH } from '$env/static/private';
-import type { $Item$Id, $Item } from '$lib/data.d';
+import type { $Item$Id, $Item, $Option } from '$lib/data.d';
 
 const db = new Database(DB_PATH, { verbose: console.log });
 
+export function showOption(): $Option[] {
+	const sql = `
+		SELECT
+			option,
+			category
+		FROM
+			options
+	`;
+	const rows = db.prepare(sql).all();
+	return rows as $Option[];
+}
 export function addItem(item: $Item): $Item$Id[] {
 	const sql = `
     INSERT INTO items 

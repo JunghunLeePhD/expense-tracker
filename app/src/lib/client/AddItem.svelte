@@ -1,60 +1,28 @@
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
+	import type { $Option } from '$lib/data.d';
+
+	export let options: $Option[];
 
 	const dispatch = createEventDispatcher();
-	let country_options = [
-		'일본',
-		'유로',
-		'미국',
-		'한국',
-		'인도네시아',
-		'싱가폴',
-		'대만',
-		'폴란드',
-		'스위스'
-	];
-	let kind_options = [
-		'음식및식료품',
-		'빵',
-		'빵 - 케이크',
-		'빵 - 케이크집',
-		'외식',
-		'생활용품',
-		'욕실용품',
-		'의약품',
-		'그외',
-		'노래방',
-		'집 - 주거',
-		'집 - 통신',
-		'집 - 전기',
-		'집 - 가스',
-		'집 - 수도',
-		'보험',
-		'기부',
-		'우편',
-		'의류',
-		'전자기기',
-		'의료기기',
-		'생리대',
-		'클리닝',
-		'교통카드충전',
-		'렌터카',
-		'숙박',
-		'교통',
-		'고속도로',
-		'휘발유',
-		'주차',
-		'입장료',
-		'선물',
-		'운동'
-	];
-	let method_options = ['AEON', 'UC', 'CASH', 'WAON', '자동 결제'];
-	let owner_options = ['차차', '보보'];
+	const country_options = options
+		.filter(({ category }) => category == 'country')
+		.map(({ option }) => option);
+	const kind_options = options
+		.filter(({ category }) => category == 'kind')
+		.map(({ option }) => option);
+	const method_options = options
+		.filter(({ category }) => category == 'method')
+		.map(({ option }) => option);
+	const owner_options = options
+		.filter(({ category }) => category == 'owner')
+		.map(({ option }) => option);
+
 	let country: string = country_options[0],
-		date: string = new Date().toISOString().split('T')[0],
 		kind: string = kind_options[0],
 		method: string = method_options[0],
 		owner: string = owner_options[0],
+		date: string = new Date().toISOString().split('T')[0],
 		price: string = '0',
 		memo: string = '';
 
