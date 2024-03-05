@@ -4,16 +4,13 @@
 	const dispatch = createEventDispatcher();
 	let country_options = [
 		'일본',
-		'독일',
+		'유로',
 		'미국',
 		'한국',
 		'인도네시아',
 		'싱가폴',
 		'대만',
-		'프랑스',
-		'오스트리아',
 		'폴란드',
-		'리투아니아',
 		'스위스'
 	];
 	let kind_options = [
