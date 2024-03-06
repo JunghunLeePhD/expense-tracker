@@ -1,21 +1,21 @@
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
-	import type { $Option } from '$lib/data.d';
+	import type { $Option$Id } from '$lib/data.d';
 
-	export let options: $Option[];
+	export let options: $Option$Id[];
 
 	const dispatch = createEventDispatcher();
 	const country_options = options
-		.filter(({ category }) => category == 'country')
+		.filter(({ category }) => category.toLowerCase() == 'country')
 		.map(({ option }) => option);
 	const kind_options = options
-		.filter(({ category }) => category == 'kind')
+		.filter(({ category }) => category.toLowerCase() == 'kind')
 		.map(({ option }) => option);
 	const method_options = options
-		.filter(({ category }) => category == 'method')
+		.filter(({ category }) => category.toLowerCase() == 'method')
 		.map(({ option }) => option);
 	const owner_options = options
-		.filter(({ category }) => category == 'owner')
+		.filter(({ category }) => category.toLowerCase() == 'owner')
 		.map(({ option }) => option);
 
 	let country: string = country_options[0],
