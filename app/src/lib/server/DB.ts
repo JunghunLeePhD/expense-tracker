@@ -40,8 +40,10 @@ export function showOption(): $Option$Id[] {
 			category ASC,
 			option ASC
 	`;
-	const rows = db.prepare(sql).all();
-	return rows as $Option$Id[];
+	const rows = db.prepare(sql).all() as $Option$Id[];
+	return rows.map(({ id, option, category }) => {
+		return { id, option, category: category[0].toUpperCase() + category.slice(1) };
+	});
 }
 
 export function addItem(item: $Item): $Item$Id[] {
