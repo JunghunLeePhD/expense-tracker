@@ -25,7 +25,7 @@ export function addOption(opt: $Option): $Option$Id[] {
 	const { option, category } = opt;
 	db.prepare(sql).run({
 		option,
-		category
+		category: category.toLowerCase()
 	});
 	return showOption();
 }
