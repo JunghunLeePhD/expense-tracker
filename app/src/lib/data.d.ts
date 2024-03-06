@@ -1,8 +1,10 @@
+export type $Option$Id = $Option & $Id;
+export type $Item$Id = $Item & $Id;
+type $Id = { id: number };
 export type $Option = {
 	option: string;
 	category: string;
 };
-export type $Item$Id = $Item & { id: number };
 export type $Item = {
 	country: string;
 	date: string;

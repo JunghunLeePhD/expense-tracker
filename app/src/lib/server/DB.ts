@@ -1,20 +1,49 @@
 import Database from 'better-sqlite3';
 import { DB_PATH } from '$env/static/private';
-import type { $Item$Id, $Item, $Option } from '$lib/data.d';
+import type { $Item$Id, $Item, $Option, $Option$Id } from '$lib/data.d';
 
 const db = new Database(DB_PATH, { verbose: console.log });
 
-export function showOption(): $Option[] {
+export function removeOption(opt: $Option$Id): $Option$Id[] {
+	const sql = `
+    DELETE FROM 
+        options
+    WHERE
+        id = @id
+ `;
+	db.prepare(sql).run({ id: opt.id });
+	return showOption();
+}
+
+export function addOption(opt: $Option): $Option$Id[] {
+	const sql = `
+    INSERT INTO options 
+        (option, category)
+    VALUES 
+        (@option, @category)
+ `;
+	const { option, category } = opt;
+	db.prepare(sql).run({
+		option,
+		category
+	});
+	return showOption();
+}
+
+export function showOption(): $Option$Id[] {
 	const sql = `
 		SELECT
-			option,
-			category
+			*
 		FROM
 			options
+		ORDER BY
+			category ASC,
+			option ASC
 	`;
 	const rows = db.prepare(sql).all();
-	return rows as $Option[];
+	return rows as $Option$Id[];
 }
+
 export function addItem(item: $Item): $Item$Id[] {
 	const sql = `
     INSERT INTO items 
