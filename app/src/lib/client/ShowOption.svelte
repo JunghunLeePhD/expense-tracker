@@ -2,7 +2,7 @@
 	import type { $Option$Id } from '$lib/data.d';
 	import { createEventDispatcher } from 'svelte';
 	export let option: $Option$Id;
-	let opt: string = option.option;
+	$: opt = option.option;
 
 	const dispatch = createEventDispatcher();
 
