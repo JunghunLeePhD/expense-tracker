@@ -54,7 +54,9 @@
 
 <main>
 	<div class="navbar">
-		<div class="content"><p /></div>
+		<div class="content">
+			<a href="/options">Option</a>
+		</div>
 	</div>
 	<table>
 		<SearchItem on:searchItem={handleSearchItem} />
@@ -75,6 +77,9 @@
 <style>
 	.navbar {
 		height: 5vh;
+		display: flex;
+		justify-content: center;
+		align-items: center;
 	}
 	.container {
 		position: absolute;
