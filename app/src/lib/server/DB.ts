@@ -4,6 +4,20 @@ import type { $Item$Id, $Item, $Option, $Option$Id } from '$lib/data.d';
 
 const db = new Database(DB_PATH, { verbose: console.log });
 
+export function updateOption(opt: $Option$Id): $Option$Id[] {
+	const sql = `
+	UPDATE 
+		options
+	SET
+		option = @option
+	WHERE
+		id = @id
+	`;
+	db.prepare(sql).run({ option: opt.option, id: opt.id });
+
+	return showOption();
+}
+
 export function removeOption(opt: $Option$Id): $Option$Id[] {
 	const sql = `
     DELETE FROM 

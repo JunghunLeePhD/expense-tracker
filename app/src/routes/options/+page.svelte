@@ -33,18 +33,19 @@
 		options = await res.json();
 	}
 
-	// async function handleUpdateOption(event: CustomEvent<{ option: $Option$Id }>): Promise<void> {
-	// 	const { option } = event.detail;
-	// 	console.log(option);
-	// 	// const res = await fetch('/api/db/option', {
-	// 	// 	method: 'POST',
-	// 	// 	body: JSON.stringify({ option }),
-	// 	// 	headers: {
-	// 	// 		'content-type': 'application/json'
-	// 	// 	}
-	// 	// });
-	// 	// options = await res.json();
-	// }
+	async function handleUpdateOption(
+		event: CustomEvent<{ option: $Option$Id; action: string }>
+	): Promise<void> {
+		const { option, action } = event.detail;
+		const res = await fetch('/api/db/option', {
+			method: 'POST',
+			body: JSON.stringify({ option, action }),
+			headers: {
+				'content-type': 'application/json'
+			}
+		});
+		options = await res.json();
+	}
 </script>
 
 <main>
@@ -56,12 +57,11 @@
 	<table>
 		<AddOption {options} on:addOption={handleAddOption} />
 		{#each options as option}
-			<ShowOption {option} on:removeOption={handleRemoveOption} />
-			<!-- <ShowOption
+			<ShowOption
 				{option}
 				on:updateOption={handleUpdateOption}
 				on:removeOption={handleRemoveOption}
-			/> -->
+			/>
 		{/each}
 	</table>
 </main>
