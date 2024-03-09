@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
 	const dispatch = createEventDispatcher();
+	export let limit: boolean;
 
 	let country: string = '',
 		date: string = '',
@@ -8,11 +9,10 @@
 		method: string = '',
 		owner: string = '',
 		price: string = '',
-		memo: string = '',
-		limit: boolean = true;
+		memo: string = '';
 
 	function searchItem() {
-		dispatch('searchItem', { item: { country, kind, date, method, owner, price, memo }, limit });
+		dispatch('searchItem', { item: { country, kind, date, method, owner, price, memo } });
 	}
 </script>
 

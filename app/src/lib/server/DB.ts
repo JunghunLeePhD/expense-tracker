@@ -4,7 +4,7 @@ import type { $Item$Id, $Item, $Option, $Option$Id } from '$lib/data.d';
 
 const db = new Database(DB_PATH, { verbose: console.log });
 
-export function updateItem(item: $Item$Id): $Item$Id[] {
+export function updateItem(item: $Item$Id): string {
 	const sql = `
 	UPDATE 
 		items
@@ -21,7 +21,7 @@ export function updateItem(item: $Item$Id): $Item$Id[] {
 	`;
 	db.prepare(sql).run(item);
 
-	return showItem();
+	return '';
 }
 
 export function updateOption(opt: $Option$Id): $Option$Id[] {
@@ -38,7 +38,7 @@ export function updateOption(opt: $Option$Id): $Option$Id[] {
 	return showOption();
 }
 
-export function removeItem(item: $Item$Id): $Item$Id[] {
+export function removeItem(item: $Item$Id): string {
 	const sql = `
     DELETE FROM 
         items
@@ -46,7 +46,7 @@ export function removeItem(item: $Item$Id): $Item$Id[] {
         id = @id
  `;
 	db.prepare(sql).run({ id: item.id });
-	return showItem();
+	return '';
 }
 
 export function removeOption(opt: $Option$Id): $Option$Id[] {
@@ -60,7 +60,7 @@ export function removeOption(opt: $Option$Id): $Option$Id[] {
 	return showOption();
 }
 
-export function addItem(item: $Item): $Item$Id[] {
+export function addItem(item: $Item): string {
 	const sql = `
     INSERT INTO items 
         (country, date, kind, method, owner, price, memo) 
@@ -81,7 +81,7 @@ export function addItem(item: $Item): $Item$Id[] {
 			.reduce((acc, val) => acc + +val, 0),
 		memo
 	});
-	return showItem();
+	return '';
 }
 
 export function addOption(opt: $Option): $Option$Id[] {

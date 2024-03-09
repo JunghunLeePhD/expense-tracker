@@ -7,52 +7,116 @@
 
 	export let data: PageData;
 	let { items, options }: { items: $Item$Id[]; options: $Option$Id[] } = data;
+	$: limit = true;
 	let totalPrice = 0;
 
 	async function handleAddItem(
 		event: CustomEvent<{ item: $Item; action: $Action }>
 	): Promise<void> {
 		const { item, action } = event.detail;
-		const res = await fetch('/api/db', {
+		await fetch('/api/db', {
 			method: 'POST',
 			body: JSON.stringify({ item, action }),
 			headers: {
 				'content-type': 'application/json'
 			}
 		});
-		items = await res.json();
+
+		const query = new URLSearchParams({
+			country: '',
+			date: '',
+			kind: '',
+			method: '',
+			owner: '',
+			price: '',
+			memo: '',
+			limit: new Boolean(limit).toString()
+		});
+		items = await fetch(`/api/db?${query}`).then(async (res) => await res.json());
+
+		totalPrice = await fetch('/api/calculator', {
+			method: 'POST',
+			body: JSON.stringify({ items }),
+			headers: {
+				'content-type': 'application/json'
+			}
+		})
+			.then((res) => res.json())
+			.then(({ totalPrice }) => totalPrice);
 	}
 
 	async function handelUpdateItem(
 		event: CustomEvent<{ item: $Item$Id; action: $Action }>
 	): Promise<void> {
 		const { item, action } = event.detail;
-		const res = await fetch('/api/db', {
+		await fetch('/api/db', {
 			method: 'POST',
 			body: JSON.stringify({ item, action }),
 			headers: {
 				'content-type': 'application/json'
 			}
 		});
-		items = await res.json();
+
+		const query = new URLSearchParams({
+			country: '',
+			date: '',
+			kind: '',
+			method: '',
+			owner: '',
+			price: '',
+			memo: '',
+			limit: new Boolean(limit).toString()
+		});
+		items = await fetch(`/api/db?${query}`).then(async (res) => await res.json());
+
+		totalPrice = await fetch('/api/calculator', {
+			method: 'POST',
+			body: JSON.stringify({ items }),
+			headers: {
+				'content-type': 'application/json'
+			}
+		})
+			.then((res) => res.json())
+			.then(({ totalPrice }) => totalPrice);
 	}
 
 	async function handleRemoveItem(
 		event: CustomEvent<{ item: $Item$Id; action: $Action }>
 	): Promise<void> {
 		const { item, action } = event.detail;
-		const res = await fetch('/api/db', {
+		await fetch('/api/db', {
 			method: 'POST',
 			body: JSON.stringify({ item, action }),
 			headers: {
 				'content-type': 'application/json'
 			}
 		});
-		items = await res.json();
+
+		const query = new URLSearchParams({
+			country: '',
+			date: '',
+			kind: '',
+			method: '',
+			owner: '',
+			price: '',
+			memo: '',
+			limit: new Boolean(limit).toString()
+		});
+		items = await fetch(`/api/db?${query}`).then(async (res) => await res.json());
+
+		totalPrice = await fetch('/api/calculator', {
+			method: 'POST',
+			body: JSON.stringify({ items }),
+			headers: {
+				'content-type': 'application/json'
+			}
+		})
+			.then((res) => res.json())
+			.then(({ totalPrice }) => totalPrice);
 	}
 
 	async function handleSearchItem(event: CustomEvent<{ item: $Item; limit: boolean }>) {
-		const { item, limit } = event.detail;
+		const { item } = event.detail;
 		const { country, date, kind, method, owner, price, memo } = item;
 		const query = new URLSearchParams({
 			country,
@@ -86,7 +150,7 @@
 		</div>
 	</div>
 	<table>
-		<SearchItem on:searchItem={handleSearchItem} />
+		<SearchItem bind:limit on:searchItem={handleSearchItem} />
 		<AddItem {options} on:addItem={handleAddItem} />
 
 		{#each items as item}
