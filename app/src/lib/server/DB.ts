@@ -60,6 +60,26 @@ export function showOption(): $Option$Id[] {
 	});
 }
 
+export function updateItem(item: $Item$Id): $Item$Id[] {
+	const sql = `
+	UPDATE 
+		items
+	SET
+	 	country = @country,
+		date = @date,
+		kind = @kind,
+		method = @method,
+		owner = @owner,
+		price = @price,
+		memo = @memo
+	WHERE
+		id = @id
+	`;
+	db.prepare(sql).run(item);
+
+	return showItem();
+}
+
 export function addItem(item: $Item): $Item$Id[] {
 	const sql = `
     INSERT INTO items 

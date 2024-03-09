@@ -22,6 +22,20 @@
 		items = await res.json();
 	}
 
+	async function handelUpdateItem(
+		event: CustomEvent<{ item: $Item$Id; action: string }>
+	): Promise<void> {
+		const { item, action } = event.detail;
+
+		const res = await fetch('/api/db', {
+			method: 'POST',
+			body: JSON.stringify({ item, action }),
+			headers: {
+				'content-type': 'application/json'
+			}
+		});
+		items = await res.json();
+	}
 	async function handleRemoveItem(event: CustomEvent<{ item: $Item$Id }>): Promise<void> {
 		const { item } = event.detail;
 
@@ -63,7 +77,7 @@
 		<AddItem {options} on:addItem={handleAddItem} />
 
 		{#each items as item}
-			<ShowItem {item} on:removeItem={handleRemoveItem} />
+			<ShowItem {item} on:updateItem={handelUpdateItem} on:removeItem={handleRemoveItem} />
 		{/each}
 	</table>
 

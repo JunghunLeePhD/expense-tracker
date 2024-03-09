@@ -1,10 +1,13 @@
 import type { $Item$Id, $Item } from '$lib/data.d';
-import { addItem, removeItem, showItem } from '$lib/server/DB';
+import { addItem, removeItem, showItem, updateItem } from '$lib/server/DB';
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from '@sveltejs/kit';
 
 export const POST: RequestHandler = async ({ request }) => {
-	const { item }: { item: $Item | $Item$Id } = await request.json();
+	const { item, action }: { item: $Item | $Item$Id; action: string } = await request.json();
+	if (action == 'update' && 'id' in item) {
+		return json(updateItem(item));
+	}
 	if ('id' in item) {
 		return json(removeItem(item));
 	}
