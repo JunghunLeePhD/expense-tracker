@@ -49,6 +49,8 @@
 		<input type="string" placeholder="" size="15" bind:value={item.memo} />
 	</td>
 
-	<button on:click={updateItem}>U</button>
-	<button on:click={removeItem}>X</button>
+	<td>
+		<button on:click={updateItem}>U</button>
+		<button on:click={removeItem}>X</button>
+	</td>
 </tr>

@@ -32,7 +32,9 @@
 	<td>
 		<input type="string" placeholder="Option" size="15" bind:value={opt} />
 	</td>
-	<button on:click={addOption}>O</button>
+	<td>
+		<button on:click={addOption}>O</button>
+	</td>
 </tr>
 
 <style>

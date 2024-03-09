@@ -29,5 +29,7 @@
 		<input type="string" size="15" bind:value={opt} />
 	</td> -->
 	<!-- <button on:click={updateOption}>U</button> -->
-	<button on:click={removeOption}>X</button>
+	<td>
+		<button on:click={removeOption}>X</button>
+	</td>
 </tr>

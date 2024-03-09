@@ -88,7 +88,9 @@
 	<td>
 		<input type="string" placeholder="Memo" size="15" bind:value={memo} />
 	</td>
-	<button on:click={addItem}>O</button>
+	<td>
+		<button on:click={addItem}>O</button>
+	</td>
 </tr>
 
 <div class="container">
