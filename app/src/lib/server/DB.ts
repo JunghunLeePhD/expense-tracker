@@ -108,7 +108,8 @@ export function showItem(
 		owner: '',
 		price: '',
 		memo: ''
-	}
+	},
+	limit = 'true'
 ): $Item$Id[] {
 	const { country, date, kind, method, owner, price, memo } = item;
 	const [country_fst, country_snd] = country
@@ -152,6 +153,8 @@ export function showItem(
     ORDER BY
         date DESC,
         id DESC
+	LIMIT
+		?
 `;
 	const rows = db
 		.prepare(sql)
@@ -168,7 +171,8 @@ export function showItem(
 			date_min,
 			date_max,
 			price_min,
-			price_max
+			price_max,
+			limit == 'true' ? 1000 : Number.MAX_SAFE_INTEGER
 		)
 		.all();
 	return rows as $Item$Id[];

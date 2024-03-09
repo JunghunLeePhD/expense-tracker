@@ -18,16 +18,21 @@ export const POST: RequestHandler = async ({ request }) => {
 };
 
 export const GET: RequestHandler = async ({ url }) => {
-	const { country, date, kind, method, owner, price, memo } = Object.fromEntries(url.searchParams);
+	const { country, date, kind, method, owner, price, memo, limit } = Object.fromEntries(
+		url.searchParams
+	);
 	return json(
-		showItem({
-			country,
-			date,
-			kind,
-			method,
-			owner,
-			price,
-			memo
-		})
+		showItem(
+			{
+				country,
+				date,
+				kind,
+				method,
+				owner,
+				price,
+				memo
+			},
+			limit
+		)
 	);
 };

@@ -51,8 +51,8 @@
 		items = await res.json();
 	}
 
-	async function handleSearchItem(event: CustomEvent<{ item: $Item }>) {
-		const { item } = event.detail;
+	async function handleSearchItem(event: CustomEvent<{ item: $Item; limit: boolean }>) {
+		const { item, limit } = event.detail;
 		const { country, date, kind, method, owner, price, memo } = item;
 		const query = new URLSearchParams({
 			country,
@@ -61,7 +61,8 @@
 			method,
 			owner,
 			price,
-			memo
+			memo,
+			limit: new Boolean(limit).toString()
 		});
 		const res = await fetch(`/api/db?${query}`);
 		items = await res.json();

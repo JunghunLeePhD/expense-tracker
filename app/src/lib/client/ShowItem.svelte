@@ -21,32 +21,34 @@
 </script>
 
 <tr>
-	<td>{item.country}</td>
-	<!-- <td>
-		<input type="string" size="7" bind:value={item.country} />
-	</td> -->
+	<td>
+		<!-- <input type="string" size="7" bind:value={item.country} /> -->
+		{item.country}
+	</td>
 	<td>
 		<input type="date" size="15" bind:value={item.date} />
+		<!-- {item.date} -->
 	</td>
-	<td>{item.kind}</td>
-	<!-- <td>
-		<input type="string" size="10" bind:value={item.kind} />
-	</td> -->
-
-	<td>{item.method}</td>
-	<!-- <td>
-		<input type="string" size="7" bind:value={item.method} />
-	</td> -->
-	<td>{item.owner}</td>
-	<!-- <td>
-		<input type="string" size="4" bind:value={item.owner} />
-	</td> -->
+	<td>
+		<!-- <input type="string" size="10" bind:value={item.kind} /> -->
+		{item.kind}
+	</td>
+	<td>
+		<!-- <input type="string" size="7" bind:value={item.method} /> -->
+		{item.method}
+	</td>
+	<td>
+		<!-- <input type="string" size="4" bind:value={item.owner} /> -->
+		{item.owner}
+	</td>
 	<td>
 		<input type="string" size="10" bind:value={item.price} />
+		<!-- {item.price} -->
 	</td>
 
 	<td>
 		<input type="string" placeholder="" size="15" bind:value={item.memo} />
+		<!-- {item.memo} -->
 	</td>
 
 	<td>

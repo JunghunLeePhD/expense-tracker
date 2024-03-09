@@ -8,10 +8,11 @@
 		method: string = '',
 		owner: string = '',
 		price: string = '',
-		memo: string = '';
+		memo: string = '',
+		limit: boolean = true;
 
 	function searchItem() {
-		dispatch('searchItem', { item: { country, kind, date, method, owner, price, memo } });
+		dispatch('searchItem', { item: { country, kind, date, method, owner, price, memo }, limit });
 	}
 </script>
 
@@ -39,6 +40,6 @@
 	</th>
 	<th>
 		<button on:click={searchItem}>&#128269</button>
-		<!-- <button on:click={searchItem}>&#x21bb</button> -->
+		<input type="checkbox" bind:checked={limit} />
 	</th>
 </tr>
