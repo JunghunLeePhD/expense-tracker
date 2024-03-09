@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import type { $Item$Id, $Item, $Option$Id } from '$lib/data.d';
+	import type { $Item$Id, $Item, $Option$Id, $Action } from '$lib/data.d';
 	import AddItem from '$lib/client/AddItem.svelte';
 	import ShowItem from '$lib/client/ShowItem.svelte';
 	import SearchItem from '$lib/client/SearchItem.svelte';
@@ -9,24 +9,10 @@
 	let { items, options }: { items: $Item$Id[]; options: $Option$Id[] } = data;
 	$: totalPrice = (items.reduce((acc, { price }) => acc + +price, 0).toFixed(2) || 0) as number;
 
-	async function handleAddItem(event: CustomEvent<{ item: $Item }>): Promise<void> {
-		const { item } = event.detail;
-
-		const res = await fetch('/api/db', {
-			method: 'POST',
-			body: JSON.stringify({ item }),
-			headers: {
-				'content-type': 'application/json'
-			}
-		});
-		items = await res.json();
-	}
-
-	async function handelUpdateItem(
-		event: CustomEvent<{ item: $Item$Id; action: string }>
+	async function handleAddItem(
+		event: CustomEvent<{ item: $Item; action: $Action }>
 	): Promise<void> {
 		const { item, action } = event.detail;
-
 		const res = await fetch('/api/db', {
 			method: 'POST',
 			body: JSON.stringify({ item, action }),
@@ -36,12 +22,28 @@
 		});
 		items = await res.json();
 	}
-	async function handleRemoveItem(event: CustomEvent<{ item: $Item$Id }>): Promise<void> {
-		const { item } = event.detail;
 
+	async function handelUpdateItem(
+		event: CustomEvent<{ item: $Item$Id; action: $Action }>
+	): Promise<void> {
+		const { item, action } = event.detail;
 		const res = await fetch('/api/db', {
 			method: 'POST',
-			body: JSON.stringify({ item }),
+			body: JSON.stringify({ item, action }),
+			headers: {
+				'content-type': 'application/json'
+			}
+		});
+		items = await res.json();
+	}
+
+	async function handleRemoveItem(
+		event: CustomEvent<{ item: $Item$Id; action: $Action }>
+	): Promise<void> {
+		const { item, action } = event.detail;
+		const res = await fetch('/api/db', {
+			method: 'POST',
+			body: JSON.stringify({ item, action }),
 			headers: {
 				'content-type': 'application/json'
 			}

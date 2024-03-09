@@ -1,9 +1,12 @@
 <script lang="ts">
-	import type { $Item$Id } from '$lib/data.d';
+	import type { $Item$Id, $Action } from '$lib/data.d';
 	import { createEventDispatcher } from 'svelte';
 	export let item: $Item$Id;
 
-	const dispatch = createEventDispatcher();
+	const dispatch = createEventDispatcher<{
+		updateItem: { item: $Item$Id; action: $Action };
+		removeItem: { item: $Item$Id; action: $Action };
+	}>();
 
 	function updateItem(): void {
 		dispatch('updateItem', {
@@ -13,7 +16,7 @@
 		alert('Update complete!');
 	}
 	function removeItem(): void {
-		dispatch('removeItem', { item });
+		dispatch('removeItem', { item, action: 'remove' });
 	}
 </script>
 

@@ -1,10 +1,9 @@
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
-	import type { $Option$Id } from '$lib/data.d';
+	import type { $Action, $Option$Id, $Item } from '$lib/data.d';
 
 	export let options: $Option$Id[];
 
-	const dispatch = createEventDispatcher();
 	const country_options = options
 		.filter(({ category }) => category.toLowerCase() == 'country')
 		.map(({ option }) => option);
@@ -26,6 +25,7 @@
 		price: string = '0',
 		memo: string = '';
 
+	const dispatch = createEventDispatcher<{ addItem: { item: $Item; action: $Action } }>();
 	function addItem() {
 		dispatch('addItem', {
 			item: {
@@ -36,7 +36,8 @@
 				method,
 				date,
 				kind
-			}
+			},
+			action: 'add'
 		});
 	}
 </script>

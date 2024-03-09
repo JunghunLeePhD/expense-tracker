@@ -1,3 +1,4 @@
+export type $Action = 'add' | 'remove' | 'update';
 export type $Option$Id = $Option & $Id;
 export type $Item$Id = $Item & $Id;
 type $Id = { id: number };

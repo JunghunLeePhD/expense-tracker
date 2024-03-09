@@ -4,62 +4,6 @@ import type { $Item$Id, $Item, $Option, $Option$Id } from '$lib/data.d';
 
 const db = new Database(DB_PATH, { verbose: console.log });
 
-export function updateOption(opt: $Option$Id): $Option$Id[] {
-	const sql = `
-	UPDATE 
-		options
-	SET
-		option = @option
-	WHERE
-		id = @id
-	`;
-	db.prepare(sql).run({ option: opt.option, id: opt.id });
-
-	return showOption();
-}
-
-export function removeOption(opt: $Option$Id): $Option$Id[] {
-	const sql = `
-    DELETE FROM 
-        options
-    WHERE
-        id = @id
- `;
-	db.prepare(sql).run({ id: opt.id });
-	return showOption();
-}
-
-export function addOption(opt: $Option): $Option$Id[] {
-	const sql = `
-    INSERT INTO options 
-        (option, category)
-    VALUES 
-        (@option, @category)
- `;
-	const { option, category } = opt;
-	db.prepare(sql).run({
-		option,
-		category: category.toLowerCase()
-	});
-	return showOption();
-}
-
-export function showOption(): $Option$Id[] {
-	const sql = `
-		SELECT
-			*
-		FROM
-			options
-		ORDER BY
-			category ASC,
-			option ASC
-	`;
-	const rows = db.prepare(sql).all() as $Option$Id[];
-	return rows.map(({ id, option, category }) => {
-		return { id, option, category: category[0].toUpperCase() + category.slice(1) };
-	});
-}
-
 export function updateItem(item: $Item$Id): $Item$Id[] {
 	const sql = `
 	UPDATE 
@@ -78,6 +22,42 @@ export function updateItem(item: $Item$Id): $Item$Id[] {
 	db.prepare(sql).run(item);
 
 	return showItem();
+}
+
+export function updateOption(opt: $Option$Id): $Option$Id[] {
+	const sql = `
+	UPDATE 
+		options
+	SET
+		option = @option
+	WHERE
+		id = @id
+	`;
+	db.prepare(sql).run({ option: opt.option, id: opt.id });
+
+	return showOption();
+}
+
+export function removeItem(item: $Item$Id): $Item$Id[] {
+	const sql = `
+    DELETE FROM 
+        items
+    WHERE
+        id = @id
+ `;
+	db.prepare(sql).run({ id: item.id });
+	return showItem();
+}
+
+export function removeOption(opt: $Option$Id): $Option$Id[] {
+	const sql = `
+    DELETE FROM 
+        options
+    WHERE
+        id = @id
+ `;
+	db.prepare(sql).run({ id: opt.id });
+	return showOption();
 }
 
 export function addItem(item: $Item): $Item$Id[] {
@@ -104,15 +84,19 @@ export function addItem(item: $Item): $Item$Id[] {
 	return showItem();
 }
 
-export function removeItem(item: $Item$Id): $Item$Id[] {
+export function addOption(opt: $Option): $Option$Id[] {
 	const sql = `
-    DELETE FROM 
-        items
-    WHERE
-        id = @id
+    INSERT INTO options 
+        (option, category)
+    VALUES 
+        (@option, @category)
  `;
-	db.prepare(sql).run({ id: item.id });
-	return showItem();
+	const { option, category } = opt;
+	db.prepare(sql).run({
+		option,
+		category: category.toLowerCase()
+	});
+	return showOption();
 }
 
 export function showItem(
@@ -188,4 +172,20 @@ export function showItem(
 		)
 		.all();
 	return rows as $Item$Id[];
+}
+
+export function showOption(): $Option$Id[] {
+	const sql = `
+		SELECT
+			*
+		FROM
+			options
+		ORDER BY
+			category ASC,
+			option ASC
+	`;
+	const rows = db.prepare(sql).all() as $Option$Id[];
+	return rows.map(({ id, option, category }) => {
+		return { id, option, category: category[0].toUpperCase() + category.slice(1) };
+	});
 }

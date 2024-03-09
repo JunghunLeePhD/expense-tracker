@@ -6,13 +6,16 @@ import type { RequestHandler } from '@sveltejs/kit';
 export const POST: RequestHandler = async ({ request }) => {
 	const { option, action }: { option: $Option | $Option$Id; action: string } = await request.json();
 
-	if ('id' in option && action == 'update') {
+	if (action == 'update' && 'id' in option) {
 		return json(updateOption(option));
 	}
-	if ('id' in option) {
+	if (action == 'remove' && 'id' in option) {
 		return json(removeOption(option));
 	}
-	return json(addOption(option));
+	if (action == 'add') {
+		return json(addOption(option));
+	}
+	return json('');
 };
 
 // export const GET: RequestHandler = async ({ url }) => {

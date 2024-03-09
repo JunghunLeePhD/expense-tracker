@@ -1,40 +1,14 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import type { $Option$Id, $Option } from '$lib/data.d';
+	import type { $Option$Id, $Option, $Action } from '$lib/data.d';
 	import AddOption from '$lib/client/AddOption.svelte';
 	import ShowOption from '$lib/client/ShowOption.svelte';
 
 	export let data: PageData;
 	let { options }: { options: $Option$Id[] } = data;
 
-	async function handleAddOption(event: CustomEvent<{ option: $Option }>): Promise<void> {
-		const { option } = event.detail;
-
-		const res = await fetch('/api/db/option', {
-			method: 'POST',
-			body: JSON.stringify({ option }),
-			headers: {
-				'content-type': 'application/json'
-			}
-		});
-		options = await res.json();
-	}
-
-	async function handleRemoveOption(event: CustomEvent<{ option: $Option$Id }>): Promise<void> {
-		const { option } = event.detail;
-
-		const res = await fetch('/api/db/option', {
-			method: 'POST',
-			body: JSON.stringify({ option }),
-			headers: {
-				'content-type': 'application/json'
-			}
-		});
-		options = await res.json();
-	}
-
-	async function handleUpdateOption(
-		event: CustomEvent<{ option: $Option$Id; action: string }>
+	async function handleAddOption(
+		event: CustomEvent<{ option: $Option; action: $Action }>
 	): Promise<void> {
 		const { option, action } = event.detail;
 		const res = await fetch('/api/db/option', {
@@ -46,6 +20,34 @@
 		});
 		options = await res.json();
 	}
+
+	async function handleRemoveOption(
+		event: CustomEvent<{ option: $Option$Id; action: $Action }>
+	): Promise<void> {
+		const { option, action } = event.detail;
+		const res = await fetch('/api/db/option', {
+			method: 'POST',
+			body: JSON.stringify({ option, action }),
+			headers: {
+				'content-type': 'application/json'
+			}
+		});
+		options = await res.json();
+	}
+
+	// async function handleUpdateOption(
+	// 	event: CustomEvent<{ option: $Option$Id; action: $Action }>
+	// ): Promise<void> {
+	// 	const { option, action } = event.detail;
+	// 	const res = await fetch('/api/db/option', {
+	// 		method: 'POST',
+	// 		body: JSON.stringify({ option, action }),
+	// 		headers: {
+	// 			'content-type': 'application/json'
+	// 		}
+	// 	});
+	// 	options = await res.json();
+	// }
 </script>
 
 <main>
@@ -57,11 +59,12 @@
 	<table>
 		<AddOption {options} on:addOption={handleAddOption} />
 		{#each options as option}
-			<ShowOption
+			<ShowOption {option} on:removeOption={handleRemoveOption} />
+			<!-- <ShowOption
 				{option}
 				on:updateOption={handleUpdateOption}
 				on:removeOption={handleRemoveOption}
-			/>
+			/> -->
 		{/each}
 	</table>
 </main>
