@@ -11,28 +11,30 @@
 		event: CustomEvent<{ option: $Option; action: $Action }>
 	): Promise<void> {
 		const { option, action } = event.detail;
-		const res = await fetch('/api/db/option', {
+		await fetch('/api/db/option', {
 			method: 'POST',
 			body: JSON.stringify({ option, action }),
 			headers: {
 				'content-type': 'application/json'
 			}
 		});
-		options = await res.json();
+
+		options = await fetch(`/api/db/option`).then(async (res) => await res.json());
 	}
 
 	async function handleRemoveOption(
 		event: CustomEvent<{ option: $Option$Id; action: $Action }>
 	): Promise<void> {
 		const { option, action } = event.detail;
-		const res = await fetch('/api/db/option', {
+		await fetch('/api/db/option', {
 			method: 'POST',
 			body: JSON.stringify({ option, action }),
 			headers: {
 				'content-type': 'application/json'
 			}
 		});
-		options = await res.json();
+
+		options = await fetch(`/api/db/option`).then(async (res) => await res.json());
 	}
 
 	// async function handleUpdateOption(

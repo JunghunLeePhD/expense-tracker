@@ -4,7 +4,7 @@ import type { $Item$Id, $Item, $Option, $Option$Id } from '$lib/data.d';
 
 const db = new Database(DB_PATH, { verbose: console.log });
 
-export function updateItem(item: $Item$Id): string {
+export function updateItem(item: $Item$Id): void {
 	const sql = `
 	UPDATE 
 		items
@@ -20,11 +20,10 @@ export function updateItem(item: $Item$Id): string {
 		id = @id
 	`;
 	db.prepare(sql).run(item);
-
-	return '';
+	return;
 }
 
-export function updateOption(opt: $Option$Id): $Option$Id[] {
+export function updateOption(opt: $Option$Id): void {
 	const sql = `
 	UPDATE 
 		options
@@ -35,10 +34,10 @@ export function updateOption(opt: $Option$Id): $Option$Id[] {
 	`;
 	db.prepare(sql).run({ option: opt.option, id: opt.id });
 
-	return showOption();
+	return;
 }
 
-export function removeItem(item: $Item$Id): string {
+export function removeItem(item: $Item$Id): void {
 	const sql = `
     DELETE FROM 
         items
@@ -46,10 +45,10 @@ export function removeItem(item: $Item$Id): string {
         id = @id
  `;
 	db.prepare(sql).run({ id: item.id });
-	return '';
+	return;
 }
 
-export function removeOption(opt: $Option$Id): $Option$Id[] {
+export function removeOption(opt: $Option$Id): void {
 	const sql = `
     DELETE FROM 
         options
@@ -57,10 +56,10 @@ export function removeOption(opt: $Option$Id): $Option$Id[] {
         id = @id
  `;
 	db.prepare(sql).run({ id: opt.id });
-	return showOption();
+	return;
 }
 
-export function addItem(item: $Item): string {
+export function addItem(item: $Item): void {
 	const sql = `
     INSERT INTO items 
         (country, date, kind, method, owner, price, memo) 
@@ -81,10 +80,10 @@ export function addItem(item: $Item): string {
 			.reduce((acc, val) => acc + +val, 0),
 		memo
 	});
-	return '';
+	return;
 }
 
-export function addOption(opt: $Option): $Option$Id[] {
+export function addOption(opt: $Option): void {
 	const sql = `
     INSERT INTO options 
         (option, category)
@@ -96,7 +95,7 @@ export function addOption(opt: $Option): $Option$Id[] {
 		option,
 		category: category.toLowerCase()
 	});
-	return showOption();
+	return;
 }
 
 export function showItem(
