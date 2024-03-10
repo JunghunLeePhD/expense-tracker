@@ -8,7 +8,7 @@
 	export let data: PageData;
 	let { items, options }: { items: $Item$Id[]; options: $Option$Id[] } = data;
 	$: limit = true;
-	let totalPrice = 0;
+	$: totalPrice = (items.reduce((acc, { price }) => acc + +price, 0).toFixed(2) || 0) as number;
 
 	async function handleAddItem(
 		event: CustomEvent<{ item: $Item; action: $Action }>
@@ -33,51 +33,6 @@
 			limit: new Boolean(limit).toString()
 		});
 		items = await fetch(`/api/db?${query}`).then(async (res) => await res.json());
-
-		totalPrice = await fetch('/api/calculator', {
-			method: 'POST',
-			body: JSON.stringify({ items }),
-			headers: {
-				'content-type': 'application/json'
-			}
-		})
-			.then((res) => res.json())
-			.then(({ totalPrice }) => totalPrice);
-	}
-
-	async function handelUpdateItem(
-		event: CustomEvent<{ item: $Item$Id; action: $Action }>
-	): Promise<void> {
-		const { item, action } = event.detail;
-		await fetch('/api/db', {
-			method: 'POST',
-			body: JSON.stringify({ item, action }),
-			headers: {
-				'content-type': 'application/json'
-			}
-		});
-
-		const query = new URLSearchParams({
-			country: '',
-			date: '',
-			kind: '',
-			method: '',
-			owner: '',
-			price: '',
-			memo: '',
-			limit: new Boolean(limit).toString()
-		});
-		items = await fetch(`/api/db?${query}`).then(async (res) => await res.json());
-
-		totalPrice = await fetch('/api/calculator', {
-			method: 'POST',
-			body: JSON.stringify({ items }),
-			headers: {
-				'content-type': 'application/json'
-			}
-		})
-			.then((res) => res.json())
-			.then(({ totalPrice }) => totalPrice);
 	}
 
 	async function handleRemoveItem(
@@ -103,16 +58,6 @@
 			limit: new Boolean(limit).toString()
 		});
 		items = await fetch(`/api/db?${query}`).then(async (res) => await res.json());
-
-		totalPrice = await fetch('/api/calculator', {
-			method: 'POST',
-			body: JSON.stringify({ items }),
-			headers: {
-				'content-type': 'application/json'
-			}
-		})
-			.then((res) => res.json())
-			.then(({ totalPrice }) => totalPrice);
 	}
 
 	async function handleSearchItem(event: CustomEvent<{ item: $Item; limit: boolean }>) {
@@ -130,16 +75,6 @@
 		});
 		const res = await fetch(`/api/db?${query}`);
 		items = await res.json();
-
-		totalPrice = await fetch('/api/calculator', {
-			method: 'POST',
-			body: JSON.stringify({ items }),
-			headers: {
-				'content-type': 'application/json'
-			}
-		})
-			.then((res) => res.json())
-			.then(({ totalPrice }) => totalPrice);
 	}
 </script>
 
@@ -152,9 +87,8 @@
 	<table>
 		<SearchItem bind:limit on:searchItem={handleSearchItem} />
 		<AddItem {options} on:addItem={handleAddItem} />
-
 		{#each items as item}
-			<ShowItem {item} on:updateItem={handelUpdateItem} on:removeItem={handleRemoveItem} />
+			<ShowItem {item} on:removeItem={handleRemoveItem} />
 		{/each}
 	</table>
 
