@@ -13,7 +13,10 @@
 	}
 
 	function removeItem(): void {
-		dispatch('removeItem', { item, action: 'remove' });
+		const is_confirmed = confirm('정말?');
+		if (is_confirmed) {
+			dispatch('removeItem', { item, action: 'remove' });
+		}
 	}
 </script>
 
@@ -40,7 +43,7 @@
 		{item.memo}
 	</td>
 	<td>
-		<button on:click={updateItem}>U</button>
 		<button on:click={removeItem}>X</button>
+		<button on:click={updateItem}>U</button>
 	</td>
 </tr>
