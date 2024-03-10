@@ -99,7 +99,8 @@ export function addOption(opt: $Option): void {
 }
 
 export function showItem(
-	item: $Item = {
+	item: $Item$Id = {
+		id: 0,
 		country: '',
 		date: '',
 		kind: '',
@@ -110,7 +111,8 @@ export function showItem(
 	},
 	limit = 'true'
 ): $Item$Id[] {
-	const { country, date, kind, method, owner, price, memo } = item;
+	const { id, country, date, kind, method, owner, price, memo } = item;
+	const [id_min, id_max] = id ? [id, id] : [1, Number.MAX_SAFE_INTEGER];
 	const [country_fst, country_snd] = country
 		? [...country.split(' '), ...country.split(' ')].slice(0, 2)
 		: ['', ''];
@@ -136,6 +138,8 @@ export function showItem(
     FROM
         items
     WHERE
+		(ID >= ? AND ID <= ?)
+		AND
         (country LIKE ? OR country LIKE ?)
         AND
         (kind LIKE ? OR kind LIKE ?)
@@ -158,6 +162,8 @@ export function showItem(
 	const rows = db
 		.prepare(sql)
 		.bind(
+			id_min,
+			id_max,
 			`%${country_fst}%`,
 			`%${country_snd}%`,
 			`%${kind_fst}%`,

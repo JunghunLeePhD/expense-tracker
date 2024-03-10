@@ -1,20 +1,18 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import type { $Item$Id, $Action } from '$lib/data.d';
 	import { createEventDispatcher } from 'svelte';
 	export let item: $Item$Id;
 
 	const dispatch = createEventDispatcher<{
-		updateItem: { item: $Item$Id; action: $Action };
+		// updateItem: { item: $Item$Id; action: $Action };
 		removeItem: { item: $Item$Id; action: $Action };
 	}>();
 
 	function updateItem(): void {
-		dispatch('updateItem', {
-			item,
-			action: 'update'
-		});
-		alert('Update complete!');
+		goto(`/${item.id}`);
 	}
+
 	function removeItem(): void {
 		dispatch('removeItem', { item, action: 'remove' });
 	}
@@ -26,8 +24,8 @@
 		{item.country}
 	</td>
 	<td>
-		<input type="date" size="15" bind:value={item.date} />
-		<!-- {item.date} -->
+		<!-- <input type="date" size="15" bind:value={item.date} /> -->
+		{item.date}
 	</td>
 	<td>
 		<!-- <input type="string" size="10" bind:value={item.kind} /> -->
@@ -42,13 +40,13 @@
 		{item.owner}
 	</td>
 	<td>
-		<input type="string" size="10" bind:value={item.price} />
-		<!-- {item.price} -->
+		<!-- <input type="string" size="10" bind:value={item.price} /> -->
+		{item.price}
 	</td>
 
 	<td>
-		<input type="string" placeholder="" size="15" bind:value={item.memo} />
-		<!-- {item.memo} -->
+		<!-- <input type="string" placeholder="" size="15" bind:value={item.memo} /> -->
+		{item.memo}
 	</td>
 
 	<td>
