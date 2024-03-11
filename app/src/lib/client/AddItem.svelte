@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { itemsInfo, priceInfo, optionInfo } from '$lib/client/store';
+	import { itemsInfo, searchInfo, priceInfo, optionInfo } from '$lib/client/store';
 	import type { $Action, $Item } from '$lib/data.d';
 
 	const { countries, kinds, methods, owners } = $optionInfo;
@@ -12,7 +12,13 @@
 		price: string = '0',
 		memo: string = '';
 
-	async function addItem(item: $Item): Promise<void> {
+	$: $priceInfo.current = (price
+		.split(' ')
+		.map((val) => +val || 0)
+		.reduce((acc, val) => acc + +val, 0)
+		.toFixed(2) || 0) as number;
+
+	async function addItem(): Promise<void> {
 		const data: { item: $Item; action: $Action } = {
 			item: {
 				country,
@@ -34,28 +40,9 @@
 			}
 		});
 
-		const query = new URLSearchParams({
-			country: '',
-			date: '',
-			kind: '',
-			method: '',
-			owner: '',
-			price: '',
-			memo: '',
-			limit: new Boolean(true).toString()
-			// limit: new Boolean(limit).toString()
-		});
-
-		await fetch(`/api/db?${query}`)
+		await fetch(`/api/db?${new URLSearchParams($searchInfo)}`)
 			.then(async (res) => await res.json())
 			.then((res) => itemsInfo.update((_) => res));
-	}
-
-	function onChangePrice() {
-		$priceInfo.current = price
-			.split(' ')
-			.map((val) => +val || 0)
-			.reduce((acc, val) => acc + +val, 0);
 	}
 </script>
 
@@ -99,13 +86,13 @@
 	</select>
 </th>
 <th>
-	<input type="string" placeholder="Price" size="10" bind:value={price} on:input={onChangePrice} />
+	<input type="string" placeholder="Price" size="10" bind:value={price} />
 </th>
 <th>
 	<input type="string" placeholder="Memo" size="15" bind:value={memo} />
 </th>
 <th>
-	<button on:click={addItem}>O</button>
+	<button on:click={() => addItem()}>O</button>
 </th>
 
 <style>

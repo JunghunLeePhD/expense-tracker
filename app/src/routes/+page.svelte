@@ -2,7 +2,7 @@
 	import { itemsInfo, priceInfo, optionInfo } from '$lib/client/store';
 	import { goto } from '$app/navigation';
 	import type { PageData } from './$types';
-	import type { $Item$Id, $Item, $Option$Id, $Action } from '$lib/data.d';
+	import type { $Item$Id, $Item, $Option$Id } from '$lib/data.d';
 	import AddItem from '$lib/client/AddItem.svelte';
 	import ShowItem from '$lib/client/ShowItem.svelte';
 	import SearchItem from '$lib/client/SearchItem.svelte';
@@ -11,35 +11,15 @@
 	let { items, selection }: { items: $Item$Id[]; selection: any } = data;
 	itemsInfo.set(items);
 	optionInfo.set(selection);
-
-	let priceInfoValue: { total: number; current: number };
-	priceInfo.subscribe((value) => (priceInfoValue = value));
+	priceInfo.set({ total: 0, current: 0 });
 
 	let dialog = false;
-	$: limit = true;
-
-	async function handleSearchItem(event: CustomEvent<{ item: $Item; limit: boolean }>) {
-		const { item } = event.detail;
-		const { country, date, kind, method, owner, price, memo } = item;
-		const query = new URLSearchParams({
-			country,
-			date,
-			kind,
-			method,
-			owner,
-			price,
-			memo,
-			limit: new Boolean(limit).toString()
-		});
-		const res = await fetch(`/api/db?${query}`);
-		items = await res.json();
-	}
 </script>
 
 <main>
 	<table>
 		<tr class="th search" class:hide={dialog}>
-			<SearchItem bind:limit on:searchItem={handleSearchItem} />
+			<SearchItem />
 		</tr>
 		<tr class="th add" class:hide={!dialog}>
 			<AddItem />
@@ -49,10 +29,10 @@
 
 	<div class="container">
 		<div class="search" class:hide={dialog}>
-			{priceInfoValue.total}
+			{$priceInfo.total}
 		</div>
 		<div class="add" class:hide={!dialog}>
-			{priceInfoValue.current}
+			{$priceInfo.current}
 		</div>
 	</div>
 	<div class="dialogbtn">

@@ -1,45 +1,52 @@
 <script lang="ts">
-	import { createEventDispatcher } from 'svelte';
-	const dispatch = createEventDispatcher();
-	export let limit: boolean;
+	import { itemsInfo, searchInfo } from '$lib/client/store';
 
-	let country: string = '',
-		date: string = '',
-		kind: string = '',
-		method: string = '',
-		owner: string = '',
-		price: string = '',
-		memo: string = '';
+	let searchValue = {
+		country: '',
+		date: '',
+		kind: '',
+		method: '',
+		owner: '',
+		price: '',
+		memo: '',
+		...{ limit: true }
+	};
 
-	function searchItem() {
-		dispatch('searchItem', { item: { country, kind, date, method, owner, price, memo } });
+	$: $searchInfo = {
+		...searchValue,
+		...{ limit: new Boolean(searchValue.limit).toString() }
+	};
+	async function searchItem() {
+		await fetch(`/api/db?${new URLSearchParams($searchInfo)}`)
+			.then(async (res) => await res.json())
+			.then((res) => itemsInfo.update((_) => res));
 	}
 </script>
 
 <th>
-	<input type="string" placeholder="Country" size="10" bind:value={country} />
+	<input type="string" placeholder="Country" size="10" bind:value={searchValue.country} />
 </th>
 <th>
-	<input type="string" placeholder="Date" size="20" bind:value={date} />
+	<input type="string" placeholder="Date" size="20" bind:value={searchValue.date} />
 </th>
 <th>
-	<input type="string" placeholder="Kind" size="11" bind:value={kind} />
+	<input type="string" placeholder="Kind" size="11" bind:value={searchValue.kind} />
 </th>
 <th>
-	<input type="string" placeholder="Method" size="9" bind:value={method} />
+	<input type="string" placeholder="Method" size="9" bind:value={searchValue.method} />
 </th>
 <th>
-	<input type="string" placeholder="Owner" size="6" bind:value={owner} />
+	<input type="string" placeholder="Owner" size="6" bind:value={searchValue.owner} />
 </th>
 <th>
-	<input type="string" placeholder="Price" size="10" bind:value={price} />
+	<input type="string" placeholder="Price" size="10" bind:value={searchValue.price} />
 </th>
 <th>
-	<input type="string" placeholder="Memo" size="15" bind:value={memo} />
+	<input type="string" placeholder="Memo" size="15" bind:value={searchValue.memo} />
 </th>
 <th>
 	<button on:click={searchItem}>&#128269</button>
-	<input type="checkbox" bind:checked={limit} />
+	<input type="checkbox" bind:checked={searchValue.limit} />
 </th>
 
 <style>

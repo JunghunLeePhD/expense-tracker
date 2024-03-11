@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { priceInfo, itemsInfo } from '$lib/client/store';
+	import { itemsInfo, searchInfo, priceInfo } from '$lib/client/store';
 	import { goto } from '$app/navigation';
 	import type { $Item$Id, $Action } from '$lib/data.d';
 
@@ -25,19 +25,7 @@
 				}
 			});
 
-			const query = new URLSearchParams({
-				country: '',
-				date: '',
-				kind: '',
-				method: '',
-				owner: '',
-				price: '',
-				memo: '',
-				limit: new Boolean(true).toString()
-				// limit: new Boolean(limit).toString()
-			});
-
-			await fetch(`/api/db?${query}`)
+			await fetch(`/api/db?${new URLSearchParams($searchInfo)}`)
 				.then(async (res) => await res.json())
 				.then((res) => itemsInfo.update((_) => res));
 		}
