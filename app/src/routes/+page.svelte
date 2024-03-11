@@ -53,7 +53,6 @@
 				'content-type': 'application/json'
 			}
 		});
-
 		const query = new URLSearchParams({
 			country: '',
 			date: '',
@@ -82,9 +81,6 @@
 		});
 		const res = await fetch(`/api/db?${query}`);
 		items = await res.json();
-
-		$priceInfo.total = (items.reduce((acc, { price }) => acc + +price, 0).toFixed(2) ||
-			0) as number;
 	}
 </script>
 
@@ -97,9 +93,7 @@
 			<AddItem on:addItem={handleAddItem} />
 		</tr>
 
-		{#each items as item}
-			<ShowItem {item} on:removeItem={handleRemoveItem} />
-		{/each}
+		<ShowItem {items} on:removeItem={handleRemoveItem} />
 	</table>
 
 	<div class="container">
