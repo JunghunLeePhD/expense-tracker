@@ -1,26 +1,14 @@
 <script lang="ts">
+	import { priceInfo, optionInfo } from '$lib/client/store';
 	import { createEventDispatcher } from 'svelte';
-	import type { $Action, $Option$Id, $Item } from '$lib/data.d';
+	import type { $Action, $Item } from '$lib/data.d';
 
-	export let options: $Option$Id[];
+	const { countries, kinds, methods, owners } = $optionInfo;
 
-	const country_options = options
-		.filter(({ category }) => category.toLowerCase() == 'country')
-		.map(({ option }) => option);
-	const kind_options = options
-		.filter(({ category }) => category.toLowerCase() == 'kind')
-		.map(({ option }) => option);
-	const method_options = options
-		.filter(({ category }) => category.toLowerCase() == 'method')
-		.map(({ option }) => option);
-	const owner_options = options
-		.filter(({ category }) => category.toLowerCase() == 'owner')
-		.map(({ option }) => option);
-
-	let country: string = country_options[0],
-		kind: string = kind_options[0],
-		method: string = method_options[0],
-		owner: string = owner_options[0],
+	let country: string = countries[0],
+		kind: string = kinds[0],
+		method: string = methods[0],
+		owner: string = owners[0],
 		date: string = new Date().toISOString().split('T')[0],
 		price: string = '0',
 		memo: string = '';
@@ -40,78 +28,67 @@
 			action: 'add'
 		});
 	}
+
+	function onChangePrice() {
+		$priceInfo.current = price
+			.split(' ')
+			.map((val) => +val || 0)
+			.reduce((acc, val) => acc + +val, 0);
+	}
 </script>
 
-<tr>
-	<td>
-		<select bind:value={country}>
-			{#each country_options as option}
-				<option value={option}>
-					{option}
-				</option>
-			{/each}
-		</select>
-	</td>
-	<td>
-		<input type="date" placeholder="Date" size="15" bind:value={date} />
-	</td>
-	<td>
-		<select bind:value={kind}>
-			{#each kind_options as option}
-				<option value={option}>
-					{option}
-				</option>
-			{/each}
-		</select>
-	</td>
-	<td>
-		<select bind:value={method}>
-			{#each method_options as option}
-				<option value={option}>
-					{option}
-				</option>
-			{/each}
-		</select>
-	</td>
-	<td>
-		<select bind:value={owner}>
-			{#each owner_options as option}
-				<option value={option}>
-					{option}
-				</option>
-			{/each}
-		</select>
-	</td>
-	<td>
-		<input type="string" placeholder="Price" size="10" bind:value={price} />
-	</td>
-	<td>
-		<input type="string" placeholder="Memo" size="15" bind:value={memo} />
-	</td>
-	<td>
-		<button on:click={addItem}>O</button>
-	</td>
-</tr>
-
-<div class="container">
-	<div class="content">
-		<p>
-			{price
-				.split(' ')
-				.map((val) => +val || 0)
-				.reduce((acc, val) => acc + +val, 0)}
-		</p>
-	</div>
-</div>
+<th>
+	<select bind:value={country}>
+		{#each countries as option}
+			<option value={option}>
+				{option}
+			</option>
+		{/each}
+	</select>
+</th>
+<th>
+	<input type="date" placeholder="Date" size="20" bind:value={date} />
+</th>
+<th>
+	<select bind:value={kind}>
+		{#each kinds as option}
+			<option value={option}>
+				{option}
+			</option>
+		{/each}
+	</select>
+</th>
+<th>
+	<select bind:value={method}>
+		{#each methods as option}
+			<option value={option}>
+				{option}
+			</option>
+		{/each}
+	</select>
+</th>
+<th>
+	<select bind:value={owner}>
+		{#each owners as option}
+			<option value={option}>
+				{option}
+			</option>
+		{/each}
+	</select>
+</th>
+<th>
+	<input type="string" placeholder="Price" size="10" bind:value={price} on:input={onChangePrice} />
+</th>
+<th>
+	<input type="string" placeholder="Memo" size="15" bind:value={memo} />
+</th>
+<th>
+	<button on:click={addItem}>O</button>
+</th>
 
 <style>
-	.container {
-		position: absolute;
-		top: 1vh;
-		right: 1vw;
-		height: 5vh;
-		width: 20vw;
-		background-color: skyblue;
-		text-align: center;
+	th {
+		padding: 20px 0 20px 0;
+		opacity: 1;
 	}
 </style>

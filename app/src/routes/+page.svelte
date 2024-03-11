@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { priceInfo, optionInfo } from '$lib/client/store';
+	import { goto } from '$app/navigation';
 	import type { PageData } from './$types';
 	import type { $Item$Id, $Item, $Option$Id, $Action } from '$lib/data.d';
 	import AddItem from '$lib/client/AddItem.svelte';
@@ -6,9 +8,14 @@
 	import SearchItem from '$lib/client/SearchItem.svelte';
 
 	export let data: PageData;
-	let { items, options }: { items: $Item$Id[]; options: $Option$Id[] } = data;
+	let { items, selection }: { items: $Item$Id[]; selection: any } = data;
+	optionInfo.set(selection);
+
+	let priceInfoValue: { total: number; current: number };
+	priceInfo.subscribe((value) => (priceInfoValue = value));
+
+	let dialog = false;
 	$: limit = true;
-	$: totalPrice = (items.reduce((acc, { price }) => acc + +price, 0).toFixed(2) || 0) as number;
 
 	async function handleAddItem(
 		event: CustomEvent<{ item: $Item; action: $Action }>
@@ -75,44 +82,68 @@
 		});
 		const res = await fetch(`/api/db?${query}`);
 		items = await res.json();
+
+		$priceInfo.total = (items.reduce((acc, { price }) => acc + +price, 0).toFixed(2) ||
+			0) as number;
 	}
 </script>
 
 <main>
-	<div class="navbar">
-		<div class="content">
-			<a href="/options">Option</a>
-		</div>
-	</div>
 	<table>
-		<SearchItem bind:limit on:searchItem={handleSearchItem} />
-		<AddItem {options} on:addItem={handleAddItem} />
+		<tr class="th search" class:hide={dialog}>
+			<SearchItem bind:limit on:searchItem={handleSearchItem} />
+		</tr>
+		<tr class="th add" class:hide={!dialog}>
+			<AddItem on:addItem={handleAddItem} />
+		</tr>
+
 		{#each items as item}
 			<ShowItem {item} on:removeItem={handleRemoveItem} />
 		{/each}
 	</table>
 
 	<div class="container">
-		<div class="content">
-			<p>{totalPrice}</p>
+		<div class="search" class:hide={dialog}>
+			{priceInfoValue.total}
+		</div>
+		<div class="add" class:hide={!dialog}>
+			{priceInfoValue.current}
+		</div>
+	</div>
+	<div class="dialogbtn">
+		<!-- <div>
+			<button on:click={() => goto('/options')}>OPT</button>
+		</div> -->
+		<div>
+			<button on:click={() => (dialog = !dialog)}>O</button>
 		</div>
 	</div>
 </main>
 
 <style>
-	.navbar {
-		height: 5vh;
-		display: flex;
-		justify-content: center;
-		align-items: center;
-	}
 	.container {
-		position: absolute;
-		top: 1vh;
+		position: fixed;
+		bottom: 1vh;
+		left: 10vw;
+	}
+	.th {
+		position: -webkit-sticky; /* Safari */
+		position: sticky;
+		top: 0;
+	}
+	.search {
+		background-color: rgba(255, 0, 0, 0.4);
+	}
+	.add {
+		background-color: rgba(0, 0, 255, 0.4);
+	}
+
+	.hide {
+		display: none;
+	}
+	.dialogbtn {
+		position: fixed;
+		bottom: 1vh;
 		left: 1vw;
-		height: 5vh;
-		width: 20vw;
-		background-color: rosybrown;
-		text-align: center;
 	}
 </style>
