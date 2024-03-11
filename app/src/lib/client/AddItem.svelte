@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { priceInfo, optionInfo } from '$lib/client/store';
-	import { createEventDispatcher } from 'svelte';
+	import { itemsInfo, priceInfo, optionInfo } from '$lib/client/store';
 	import type { $Action, $Item } from '$lib/data.d';
 
 	const { countries, kinds, methods, owners } = $optionInfo;
@@ -13,9 +12,8 @@
 		price: string = '0',
 		memo: string = '';
 
-	const dispatch = createEventDispatcher<{ addItem: { item: $Item; action: $Action } }>();
-	function addItem() {
-		dispatch('addItem', {
+	async function addItem(item: $Item): Promise<void> {
+		const data: { item: $Item; action: $Action } = {
 			item: {
 				country,
 				memo,
@@ -26,7 +24,31 @@
 				kind
 			},
 			action: 'add'
+		};
+
+		await fetch('/api/db', {
+			method: 'POST',
+			body: JSON.stringify(data),
+			headers: {
+				'content-type': 'application/json'
+			}
 		});
+
+		const query = new URLSearchParams({
+			country: '',
+			date: '',
+			kind: '',
+			method: '',
+			owner: '',
+			price: '',
+			memo: '',
+			limit: new Boolean(true).toString()
+			// limit: new Boolean(limit).toString()
+		});
+
+		await fetch(`/api/db?${query}`)
+			.then(async (res) => await res.json())
+			.then((res) => itemsInfo.update((_) => res));
 	}
 
 	function onChangePrice() {

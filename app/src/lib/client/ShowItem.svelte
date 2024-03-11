@@ -1,25 +1,45 @@
 <script lang="ts">
+	import { priceInfo, itemsInfo } from '$lib/client/store';
 	import { goto } from '$app/navigation';
 	import type { $Item$Id, $Action } from '$lib/data.d';
-	import { createEventDispatcher } from 'svelte';
-	import { priceInfo } from '$lib/client/store';
 
-	export let items: $Item$Id[];
+	let items: $Item$Id[] = $itemsInfo;
+	itemsInfo.subscribe((val) => (items = val));
+
 	$: $priceInfo.total = (items.reduce((acc, { price }) => acc + +price, 0).toFixed(2) ||
 		0) as number;
-
-	const dispatch = createEventDispatcher<{
-		removeItem: { item: $Item$Id; action: $Action };
-	}>();
 
 	function updateItem(item: $Item$Id): void {
 		goto(`/${item}`);
 	}
 
-	function removeItem(item: $Item$Id): void {
+	async function removeItem(item: $Item$Id): Promise<void> {
 		const is_confirmed = confirm('정말?');
 		if (is_confirmed) {
-			dispatch('removeItem', { item, action: 'remove' });
+			const data: { item: $Item$Id; action: $Action } = { item, action: 'remove' };
+			await fetch('/api/db', {
+				method: 'POST',
+				body: JSON.stringify(data),
+				headers: {
+					'content-type': 'application/json'
+				}
+			});
+
+			const query = new URLSearchParams({
+				country: '',
+				date: '',
+				kind: '',
+				method: '',
+				owner: '',
+				price: '',
+				memo: '',
+				limit: new Boolean(true).toString()
+				// limit: new Boolean(limit).toString()
+			});
+
+			await fetch(`/api/db?${query}`)
+				.then(async (res) => await res.json())
+				.then((res) => itemsInfo.update((_) => res));
 		}
 	}
 </script>

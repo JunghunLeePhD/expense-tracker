@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { priceInfo, optionInfo } from '$lib/client/store';
+	import { itemsInfo, priceInfo, optionInfo } from '$lib/client/store';
 	import { goto } from '$app/navigation';
 	import type { PageData } from './$types';
 	import type { $Item$Id, $Item, $Option$Id, $Action } from '$lib/data.d';
@@ -9,6 +9,7 @@
 
 	export let data: PageData;
 	let { items, selection }: { items: $Item$Id[]; selection: any } = data;
+	itemsInfo.set(items);
 	optionInfo.set(selection);
 
 	let priceInfoValue: { total: number; current: number };
@@ -16,55 +17,6 @@
 
 	let dialog = false;
 	$: limit = true;
-
-	async function handleAddItem(
-		event: CustomEvent<{ item: $Item; action: $Action }>
-	): Promise<void> {
-		const { item, action } = event.detail;
-		await fetch('/api/db', {
-			method: 'POST',
-			body: JSON.stringify({ item, action }),
-			headers: {
-				'content-type': 'application/json'
-			}
-		});
-
-		const query = new URLSearchParams({
-			country: '',
-			date: '',
-			kind: '',
-			method: '',
-			owner: '',
-			price: '',
-			memo: '',
-			limit: new Boolean(limit).toString()
-		});
-		items = await fetch(`/api/db?${query}`).then(async (res) => await res.json());
-	}
-
-	async function handleRemoveItem(
-		event: CustomEvent<{ item: $Item$Id; action: $Action }>
-	): Promise<void> {
-		const { item, action } = event.detail;
-		await fetch('/api/db', {
-			method: 'POST',
-			body: JSON.stringify({ item, action }),
-			headers: {
-				'content-type': 'application/json'
-			}
-		});
-		const query = new URLSearchParams({
-			country: '',
-			date: '',
-			kind: '',
-			method: '',
-			owner: '',
-			price: '',
-			memo: '',
-			limit: new Boolean(limit).toString()
-		});
-		items = await fetch(`/api/db?${query}`).then(async (res) => await res.json());
-	}
 
 	async function handleSearchItem(event: CustomEvent<{ item: $Item; limit: boolean }>) {
 		const { item } = event.detail;
@@ -90,10 +42,9 @@
 			<SearchItem bind:limit on:searchItem={handleSearchItem} />
 		</tr>
 		<tr class="th add" class:hide={!dialog}>
-			<AddItem on:addItem={handleAddItem} />
+			<AddItem />
 		</tr>
-
-		<ShowItem {items} on:removeItem={handleRemoveItem} />
+		<ShowItem />
 	</table>
 
 	<div class="container">
