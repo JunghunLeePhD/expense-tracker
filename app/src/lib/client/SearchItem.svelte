@@ -1,52 +1,39 @@
 <script lang="ts">
 	import { itemsInfo, searchInfo } from '$lib/client/store';
 
-	let searchValue = {
-		country: '',
-		date: '',
-		kind: '',
-		method: '',
-		owner: '',
-		price: '',
-		memo: '',
-		...{ limit: true }
-	};
-
-	$: $searchInfo = {
-		...searchValue,
-		...{ limit: new Boolean(searchValue.limit).toString() }
-	};
+	let limit: boolean = true;
+	$: $searchInfo.limit = new Boolean(limit).toString();
 	async function searchItem() {
-		await fetch(`/api/db?${new URLSearchParams($searchInfo)}`)
-			.then(async (res) => await res.json())
-			.then((res) => itemsInfo.update((_) => res));
+		$itemsInfo = await fetch(`/api/db?${new URLSearchParams($searchInfo)}`).then(
+			async (res) => await res.json()
+		);
 	}
 </script>
 
 <th>
-	<input type="string" placeholder="Country" size="10" bind:value={searchValue.country} />
+	<input type="string" placeholder="Country" size="10" bind:value={$searchInfo.country} />
 </th>
 <th>
-	<input type="string" placeholder="Date" size="20" bind:value={searchValue.date} />
+	<input type="string" placeholder="Date" size="20" bind:value={$searchInfo.date} />
 </th>
 <th>
-	<input type="string" placeholder="Kind" size="11" bind:value={searchValue.kind} />
+	<input type="string" placeholder="Kind" size="11" bind:value={$searchInfo.kind} />
 </th>
 <th>
-	<input type="string" placeholder="Method" size="9" bind:value={searchValue.method} />
+	<input type="string" placeholder="Method" size="9" bind:value={$searchInfo.method} />
 </th>
 <th>
-	<input type="string" placeholder="Owner" size="6" bind:value={searchValue.owner} />
+	<input type="string" placeholder="Owner" size="6" bind:value={$searchInfo.owner} />
 </th>
 <th>
-	<input type="string" placeholder="Price" size="10" bind:value={searchValue.price} />
+	<input type="string" placeholder="Price" size="10" bind:value={$searchInfo.price} />
 </th>
 <th>
-	<input type="string" placeholder="Memo" size="15" bind:value={searchValue.memo} />
+	<input type="string" placeholder="Memo" size="15" bind:value={$searchInfo.memo} />
 </th>
 <th>
 	<button on:click={searchItem}>&#128269</button>
-	<input type="checkbox" bind:checked={searchValue.limit} />
+	<input type="checkbox" bind:checked={limit} />
 </th>
 
 <style>

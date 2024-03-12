@@ -11,7 +11,6 @@
 	let { items, selection }: { items: $Item$Id[]; selection: any } = data;
 	itemsInfo.set(items);
 	optionInfo.set(selection);
-	priceInfo.set({ total: 0, current: 0 });
 
 	let dialog = false;
 </script>

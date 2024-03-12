@@ -25,9 +25,9 @@
 				}
 			});
 
-			await fetch(`/api/db?${new URLSearchParams($searchInfo)}`)
-				.then(async (res) => await res.json())
-				.then((res) => itemsInfo.update((_) => res));
+			$itemsInfo = await fetch(`/api/db?${new URLSearchParams($searchInfo)}`).then(
+				async (res) => await res.json()
+			);
 		}
 	}
 </script>
