@@ -92,12 +92,76 @@
 	<input type="string" placeholder="Memo" size="15" bind:value={memo} />
 </th>
 <th>
-	<button on:click={() => addItem()}>O</button>
-</th>
+	<div class="buttons">
+		<div class="add">
+			<button on:click={() => addItem()}>
+				<svg
+					class="w-4 h-4"
+					aria-hidden="true"
+					xmlns="http://www.w3.org/2000/svg"
+					fill="none"
+					viewBox="0 0 64 64"
+				>
+					<path
+						stroke="currentColor"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						stroke-width="5"
+						d="M31 48V3M16 20L31 3l15 16"
+					/>
+					<path
+						stroke="currentColor"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						stroke-width="5"
+						d="M8 46v16h46V46"
+					/>
+				</svg>
+			</button>
+		</div>
+	</div></th
+>
 
 <style>
+	.buttons {
+		height: 100%;
+		width: 100%;
+		display: flex;
+		flex-direction: row;
+		justify-content: center;
+		align-items: center;
+	}
+
+	.buttons .add {
+		height: 100%;
+		width: 100%;
+		display: flex;
+		justify-content: center;
+		align-items: center;
+	}
+	.buttons .add button {
+		background-color: transparent;
+		width: 100%;
+		border: 0.05rem dashed white;
+		color: black;
+		padding: 0.5rem 1rem;
+		text-align: center;
+		text-decoration: none;
+		display: inline-block;
+		font-size: 1.5rem;
+
+		cursor: pointer;
+	}
+	svg {
+		height: 5vh;
+	}
+	th input {
+		/* background-color: blue; */
+	}
 	th {
-		padding: 20px 0 20px 0;
-		opacity: 1;
+		height: 1vh;
+		padding: 0;
+
+		/* background-color: red; */
 	}
 </style>

@@ -13,53 +13,122 @@
 	optionInfo.set(selection);
 
 	let dialog = false;
+	function toggleDialog() {
+		dialog = !dialog;
+	}
 </script>
 
-<main>
-	<table>
-		<tr class="th search" class:hide={dialog}>
-			<SearchItem />
-		</tr>
-		<tr class="th add" class:hide={!dialog}>
-			<AddItem />
-		</tr>
-		<ShowItem />
-	</table>
-
+<body>
 	<div class="container">
-		<div class="search" class:hide={dialog}>
-			{$priceInfo.total}
+		<div class="header sticky">
+			<div class="mode" on:click={() => toggleDialog()}>&nbsp;</div>
 		</div>
-		<div class="add" class:hide={!dialog}>
-			{$priceInfo.current}
+		<div class="main">
+			<div class="table">
+				<table>
+					<tr class="search sticky" class:hide={dialog}>
+						<SearchItem />
+					</tr>
+					<tr class="add sticky" class:hide={!dialog}>
+						<AddItem />
+					</tr>
+					<ShowItem />
+				</table>
+			</div>
+			<div class="info">
+				<div class="search" class:hide={dialog}>
+					{$priceInfo.total}
+				</div>
+				<div class="add" class:hide={!dialog}>
+					{$priceInfo.current}
+				</div>
+			</div>
 		</div>
 	</div>
-	<div class="dialogbtn">
-		<!-- <div>
-			<button on:click={() => goto('/options')}>OPT</button>
-		</div> -->
-		<div>
-			<button on:click={() => (dialog = !dialog)}>O</button>
-		</div>
-	</div>
-</main>
+</body>
 
 <style>
-	.container {
-		position: fixed;
-		bottom: 1vh;
-		left: 10vw;
+	th {
+		width: 5vw;
 	}
-	.th {
+	.main .info div {
+		width: 100%;
+		font-family: Arial, Helvetica, sans-serif;
+		text-align: center;
+		font-weight: 900;
+		font-size: 4vh;
+		color: black;
+
+		-webkit-text-stroke-width: 0.05rem;
+		-webkit-text-stroke-color: white;
+	}
+	.main .info {
+		height: 5vh;
+		width: 100%;
+		display: flex;
+		flex-direction: row;
+		justify-content: center;
+		align-items: bottom;
+
+		position: -webkit-sticky; /* Safari */
+		position: sticky;
+		bottom: 0;
+	}
+
+	.search {
+		background-color: rgba(231, 24, 69, 0.6);
+	}
+	.add {
+		background-color: rgba(24, 76, 231, 0.6);
+	}
+
+	.main .table table {
+		width: 100%;
+		font-family: Arial, Helvetica, sans-serif;
+		border-collapse: collapse;
+	}
+
+	.main .table {
+		width: 97vw;
+	}
+
+	.main {
+		width: 100%;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.header .mode {
+		background-color: #04aa6d;
+		width: 100%;
+		height: 100%;
+
+		cursor: pointer;
+	}
+
+	.header {
+		min-height: 100vh;
+		width: 3vw;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		align-items: center;
+	}
+
+	.container {
+		width: 100vw;
+		display: flex;
+		flex-direction: row;
+	}
+
+	.sticky {
 		position: -webkit-sticky; /* Safari */
 		position: sticky;
 		top: 0;
 	}
-	.search {
-		background-color: rgba(255, 0, 0, 0.4);
-	}
-	.add {
-		background-color: rgba(0, 0, 255, 0.4);
+
+	body {
+		margin: 0;
 	}
 
 	.hide {
