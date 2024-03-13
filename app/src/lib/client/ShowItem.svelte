@@ -10,7 +10,7 @@
 		0) as number;
 
 	function updateItem(item: $Item$Id): void {
-		goto(`/${item}`);
+		goto(`/${item.id}`);
 	}
 
 	async function removeItem(item: $Item$Id): Promise<void> {
