@@ -8,8 +8,17 @@
 			async (res) => await res.json()
 		);
 	}
+
+	function onKeyDown(event: KeyboardEvent): void {
+		switch (event.key) {
+			case 'Control':
+				limit = !limit;
+				break;
+		}
+	}
 </script>
 
+<svelte:window on:keydown={onKeyDown} />
 <th>
 	<input type="string" placeholder="Country" size="10" bind:value={$searchInfo.country} />
 </th>

@@ -16,12 +16,29 @@
 	function toggleDialog() {
 		dialog = !dialog;
 	}
+
+	function onKeyDown(event: KeyboardEvent): void {
+		switch (event.key) {
+			case 'Escape':
+				toggleDialog();
+				break;
+			case 'Control':
+		}
+	}
 </script>
 
+<svelte:window on:keydown={onKeyDown} />
 <body>
 	<div class="container">
 		<div class="header sticky">
-			<div class="mode" on:click={() => toggleDialog()}>&nbsp;</div>
+			<div class="mode" on:click={() => toggleDialog()}>
+				<!-- <div>
+					<p class:hide={dialog}>Search</p>
+				</div>
+				<div>
+					<p class:hide={!dialog}>Add</p>
+				</div> -->
+			</div>
 		</div>
 		<div class="main">
 			<div class="table">

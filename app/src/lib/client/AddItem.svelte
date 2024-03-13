@@ -44,8 +44,17 @@
 			async (res) => await res.json()
 		);
 	}
+
+	// async function onKeyDown(event: KeyboardEvent): Promise<void> {
+	// 	switch (event.key) {
+	// 		case 'Enter':
+	// 			await addItem();
+	// 			break;
+	// 	}
+	// }
 </script>
 
+<!-- <svelte:window on:keydown={onKeyDown} /> -->
 <th>
 	<select bind:value={country}>
 		{#each countries as option}
