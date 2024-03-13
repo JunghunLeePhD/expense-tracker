@@ -6,6 +6,7 @@
 	import AddItem from '$lib/client/AddItem.svelte';
 	import ShowItem from '$lib/client/ShowItem.svelte';
 	import SearchItem from '$lib/client/SearchItem.svelte';
+	import { afterUpdate } from 'svelte';
 
 	export let data: PageData;
 	let { items, selection }: { items: $Item$Id[]; selection: any } = data;
@@ -22,23 +23,41 @@
 			case 'Escape':
 				toggleDialog();
 				break;
-			case 'Control':
 		}
 	}
+
+	let alertBox: any;
+	let timer: any;
+	$: stopper = (dialog || !dialog) as boolean;
+
+	afterUpdate(() => {
+		if (timer) {
+			clearTimeout(timer);
+		}
+		if (stopper) {
+			alertBox.style.opacity = '1';
+
+			timer = setTimeout(() => {
+				alertBox.style.opacity = '0';
+				stopper = false;
+			}, 500);
+		}
+	});
 </script>
 
 <svelte:window on:keydown={onKeyDown} />
 <body>
+	<div class={dialog ? 'alert add' : 'alert search'} bind:this={alertBox}>
+		<div class:hide={dialog}>
+			<p>검색</p>
+		</div>
+		<div class:hide={!dialog}>
+			<p>추가</p>
+		</div>
+	</div>
 	<div class="container">
 		<div class="header sticky">
-			<div class="mode" on:click={() => toggleDialog()}>
-				<!-- <div>
-					<p class:hide={dialog}>Search</p>
-				</div>
-				<div>
-					<p class:hide={!dialog}>Add</p>
-				</div> -->
-			</div>
+			<div class="mode" on:click={() => toggleDialog()} />
 		</div>
 		<div class="main">
 			<div class="table">
@@ -66,8 +85,37 @@
 
 <style>
 	th {
-		width: 5vw;
+		/* width: 5vw; */
 	}
+	.alert {
+		/* background-color: blue; */
+		font-family: Arial, Helvetica, sans-serif;
+		text-align: center;
+		font-weight: 900;
+		font-size: 9em;
+		color: black;
+
+		display: flex;
+		justify-content: center;
+		align-items: center;
+
+		-webkit-text-stroke-width: 0.05rem;
+		-webkit-text-stroke-color: white;
+	}
+	.alert {
+		/* background-color: red; */
+		position: fixed;
+
+		display: flex;
+		justify-content: center;
+		align-items: center;
+
+		height: 50vh;
+		width: 50vw;
+		top: 25vh;
+		left: 25vw;
+	}
+
 	.main .info div {
 		width: 100%;
 		font-family: Arial, Helvetica, sans-serif;
