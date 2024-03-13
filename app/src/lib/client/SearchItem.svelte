@@ -11,7 +11,7 @@
 
 	function onKeyDown(event: KeyboardEvent): void {
 		switch (event.key) {
-			case 'Control':
+			case 'Alt':
 				limit = !limit;
 				break;
 		}
