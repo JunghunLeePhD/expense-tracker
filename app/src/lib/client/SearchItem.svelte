@@ -101,7 +101,7 @@
 		color: black;
 	}
 	.checkbox-wrapper-49 input[type='checkbox']:checked + label {
-		background: rgb(113, 85, 237);
+		background: rgba(24, 76, 231, 0.4);
 	}
 	.checkbox-wrapper-49 input[type='checkbox']:checked + label:before {
 		left: calc(var(--size) / 2);

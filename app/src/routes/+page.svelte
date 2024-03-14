@@ -57,7 +57,7 @@
 	</div>
 	<div class="container">
 		<div class="header sticky">
-			<div class="mode" on:click={() => toggleDialog()} />
+			<div class={dialog ? 'mode search' : 'mode add'} on:click={() => toggleDialog()} />
 		</div>
 		<div class="main">
 			<div class="table">
@@ -88,7 +88,6 @@
 		/* width: 5vw; */
 	}
 	.alert {
-		/* background-color: blue; */
 		font-family: Arial, Helvetica, sans-serif;
 		text-align: center;
 		font-weight: 900;
@@ -103,7 +102,6 @@
 		-webkit-text-stroke-color: white;
 	}
 	.alert {
-		/* background-color: red; */
 		position: fixed;
 
 		display: flex;
@@ -164,7 +162,6 @@
 	}
 
 	.header .mode {
-		background-color: #04aa6d;
 		width: 100%;
 		height: 100%;
 
