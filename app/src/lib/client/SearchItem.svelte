@@ -79,7 +79,7 @@
 	}
 
 	.checkbox-wrapper-49 {
-		--size: 90px;
+		--size: 4em;
 	}
 
 	.checkbox-wrapper-49 .block {
@@ -146,7 +146,6 @@
 		text-align: center;
 		text-decoration: none;
 		display: inline-block;
-		font-size: 1.5rem;
 
 		cursor: pointer;
 	}

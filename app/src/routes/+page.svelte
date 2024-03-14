@@ -149,6 +149,8 @@
 		width: 100%;
 		font-family: Arial, Helvetica, sans-serif;
 		border-collapse: collapse;
+
+		table-layout: fixed;
 	}
 
 	.main .table {
