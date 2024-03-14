@@ -20,7 +20,7 @@
 
 	function onKeyDown(event: KeyboardEvent): void {
 		switch (event.key) {
-			case 'Escape':
+			case 'Control':
 				toggleDialog();
 				break;
 		}

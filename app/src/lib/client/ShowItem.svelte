@@ -14,7 +14,10 @@
 	}
 
 	async function removeItem(item: $Item$Id): Promise<void> {
-		const is_confirmed = confirm('정말?');
+		const is_confirmed = confirm(
+			`정말?: \n${item.country}, ${item.date}, ${item.kind}, ${item.method}, ${item.owner}, ${item.price}, ${item.memo}`
+		);
+
 		if (is_confirmed) {
 			const data: { item: $Item$Id; action: $Action } = { item, action: 'remove' };
 			await fetch('/api/db', {
@@ -30,8 +33,15 @@
 			);
 		}
 	}
+
+	async function onKeyDown(event: KeyboardEvent): Promise<void> {
+		if (event.metaKey && event.key == 'Backspace') {
+			await removeItem(items[0]);
+		}
+	}
 </script>
 
+<svelte:window on:keydown={onKeyDown} />
 {#each items as item}
 	<tr>
 		<td>

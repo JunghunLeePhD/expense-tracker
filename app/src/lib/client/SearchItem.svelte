@@ -9,10 +9,26 @@
 		);
 	}
 
-	function onKeyDown(event: KeyboardEvent): void {
+	async function onKeyDown(event: KeyboardEvent): Promise<void> {
 		switch (event.key) {
 			case 'Alt':
 				limit = !limit;
+				break;
+			case 'Enter':
+				await searchItem();
+				break;
+			case 'Escape':
+				$searchInfo = {
+					country: '',
+					date: '',
+					kind: '',
+					method: '',
+					owner: '',
+					price: '',
+					memo: '',
+					limit: $searchInfo.limit
+				};
+				await searchItem();
 				break;
 		}
 	}
