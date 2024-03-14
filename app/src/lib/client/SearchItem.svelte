@@ -73,6 +73,22 @@
 </th>
 
 <style>
+	input[type='string'] {
+		appearance: none;
+		border: none;
+		outline: none;
+		border-bottom: 0.2em solid rgba(233, 30, 99, 1);
+		background: rgba(255, 255, 255, 0.7);
+		border-radius: 0.2em 0.2em 0 0;
+		padding: 0.4em;
+		color: rgba(233, 30, 99, 1);
+	}
+
+	svg,
+	th {
+		height: 4vh;
+	}
+
 	.checkbox-wrapper-49 input[type='checkbox'] {
 		display: none;
 		visibility: hidden;
@@ -101,7 +117,7 @@
 		color: black;
 	}
 	.checkbox-wrapper-49 input[type='checkbox']:checked + label {
-		background: rgba(24, 76, 231, 0.4);
+		background: rgba(233, 30, 99, 1);
 	}
 	.checkbox-wrapper-49 input[type='checkbox']:checked + label:before {
 		left: calc(var(--size) / 2);
@@ -158,18 +174,5 @@
 		align-items: center;
 
 		cursor: pointer;
-	}
-
-	svg {
-		height: 5vh;
-	}
-	th input {
-		/* background-color: blue; */
-	}
-	th {
-		height: 7vh;
-		padding: 0;
-
-		/* background-color: red; */
 	}
 </style>

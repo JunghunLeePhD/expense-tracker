@@ -132,6 +132,42 @@
 >
 
 <style>
+	select {
+		background: rgba(255, 255, 255, 0.7);
+		border: 0.2em solid rgba(30, 115, 233, 1);
+		border-radius: 2em;
+		padding: 0.5em 0.6em;
+		color: rgba(30, 115, 233, 1);
+	}
+	input[type='date'] {
+		border: 0.2em solid rgba(30, 115, 233, 1);
+		padding: 0.5em 0.6em;
+		border-radius: 2em;
+		color: rgba(30, 115, 233, 1);
+		background: rgba(255, 255, 255, 0.7);
+		&::-webkit-inner-spin-button {
+			display: none;
+		}
+		&::-webkit-calendar-picker-indicator {
+			background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='rgba(30, 115, 233, 1)' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2' ry='2'/%3E%3Cline x1='16' y1='2' x2='16' y2='6'/%3E%3Cline x1='8' y1='2' x2='8' y2='6'/%3E%3Cline x1='3' y1='10' x2='21' y2='10'/%3E%3C/svg%3E");
+		}
+	}
+
+	input[type='string'] {
+		appearance: none;
+		border: none;
+		outline: none;
+		border-bottom: 0.2em solid rgba(30, 115, 233, 1);
+		background: rgba(255, 255, 255, 0.7);
+		border-radius: 0.2em 0.2em 0 0;
+		padding: 0.4em;
+		color: rgba(30, 115, 233, 1);
+	}
+	th,
+	svg {
+		height: 4vh;
+	}
+
 	.buttons {
 		height: 100%;
 		width: 100%;
@@ -157,20 +193,8 @@
 		text-align: center;
 		text-decoration: none;
 		display: inline-block;
-		font-size: 1.5rem;
+		font-size: 1rem;
 
 		cursor: pointer;
-	}
-	svg {
-		height: 5vh;
-	}
-	th input {
-		/* background-color: blue; */
-	}
-	th {
-		height: 1vh;
-		padding: 0;
-
-		/* background-color: red; */
 	}
 </style>

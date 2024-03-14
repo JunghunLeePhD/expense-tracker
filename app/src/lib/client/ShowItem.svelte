@@ -158,14 +158,16 @@
 		font-size: 1.5rem;
 	}
 	.buttons .remove {
-		background-color: rgba(231, 24, 69, 0.4);
+		background-color: rgba(233, 30, 99, 0.8);
+		/* background-color: rgba(231, 24, 69, 0.4); */
 		/* background-color: #04aa6d; */
 		/* background-color: #04aa6d; */
 
 		cursor: pointer;
 	}
 	.buttons .update {
-		background-color: rgba(24, 76, 231, 0.4);
+		background-color: rgba(24, 76, 231, 0.8);
+		/* background-color: rgba(24, 76, 231, 0.4); */
 		/* background-color: rgb(102, 172, 27); */
 		/* background-color: rgb(102, 172, 27); */
 
