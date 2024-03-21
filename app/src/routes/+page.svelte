@@ -36,9 +36,10 @@
 		}
 		if (stopper) {
 			alertBox.style.opacity = '1';
-
+			alertBox.style.zIndex = '1';
 			timer = setTimeout(() => {
 				alertBox.style.opacity = '0';
+				alertBox.style.zIndex = '-1';
 				stopper = false;
 			}, 500);
 		}
