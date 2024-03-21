@@ -19,10 +19,8 @@
 	}
 
 	function onKeyDown(event: KeyboardEvent): void {
-		switch (event.key) {
-			case 'Control':
-				toggleDialog();
-				break;
+		if (event.shiftKey && event.key == 'Enter') {
+			toggleDialog();
 		}
 	}
 
