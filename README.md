@@ -172,10 +172,70 @@ ExpenseTracker provides a full suite of desktop productivity shortcuts designed 
 
 ---
 
+## Git Tagging & Forgejo Release Management (태그 및 릴리즈 관리)
+
+This repository follows [Semantic Versioning (SemVer)](https://semver.org/) and is optimized for turnkey tag and release tracking on **Forgejo** (self-hosted Git forge).
+
+### Version Milestones in this Repository
+- **`v1.0.0`**: Legacy SvelteKit + SQLite monolithic version.
+- **`v2.0.0`**: Major architecture rewrite with PocketBase (Go + SQLite) and native Vanilla Web Components (0 npm runtime dependencies).
+- **`v2.1.0`**: Minor feature release introducing reactive store (`store.js`), modular CSS, option harvesting migration, monthly budget gauge, and desktop keyboard suite.
+- **`v2.1.1`**: Hotfix release introducing mobile display collapsible top input drawer (`.btn-mobile-toggle`) and card list maximization.
+
+---
+
+### Recommended Tagging & Release Workflow for Forgejo
+
+#### 1. Create an Annotated Tag
+Always use **annotated tags** (`-a`) so author, timestamp, and release summary are captured:
+```bash
+git tag -a v2.1.2 -m "Release v2.1.2: Brief summary of hotfix or feature"
+```
+
+#### 2. Push with Automatic Tag Tracking
+To avoid typing `--tags` on every push, `push.followTags` is enabled in this repository:
+```bash
+# Push your branch along with its reachable annotated tags to Forgejo
+git push origin main
+```
+*(Or push manually: `git push origin main --tags`)*
+
+#### 3. Publish Release in Forgejo Web UI
+1. Navigate to your repository in Forgejo: `https://<forgejo-host>/junghun/expense_tracker`.
+2. Click the **Releases (릴리즈)** tab (or **Tags**).
+3. Next to your newly pushed tag, click **"릴리즈 작성 (New Release from Tag)"**.
+4. Click **"릴리즈 노트 자동 생성 (Generate Release Notes)"** — Forgejo will automatically parse commit messages since the previous tag into a clean Markdown changelog!
+5. Click **"릴리즈 배포 (Publish Release)"**.
+
+#### 4. Automated CI/CD (Forgejo Actions)
+A pre-configured Forgejo Actions workflow is included at [`.forgejo/workflows/release.yml`](.forgejo/workflows/release.yml):
+- On any push or pull request to `main`: runs the PocketBase integration test suite (`npm test`).
+- On any `v*` tag push: verifies tests and builds the production Docker container.
+
+#### 5. Useful Git Tag Commands
+```bash
+# List all tags with release annotations
+git tag -l -n
+
+# Inspect a specific tag
+git show v2.1.1
+
+# Delete a tag locally
+git tag -d v2.1.1
+
+# Delete a tag remotely from Forgejo
+git push origin --delete v2.1.1
+```
+
+---
+
 ## Architecture & Directory Structure
 
 ```
 .
+├── .forgejo/                # Forgejo Actions CI/CD workflows
+│   └── workflows/
+│       └── release.yml      # Automated integration testing & Docker verification
 ├── .devcontainer/           # VS Code / Cursor Dev Container configuration
 │   ├── devcontainer.json    # Container definitions & extension recommendations
 │   ├── Dockerfile           # Multi-arch development container
