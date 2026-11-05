@@ -1,1 +1,8 @@
-**/node_modules
+pb_data
+bin
+test_pb
+node_modules
+.git
+.env
+.DS_Store
+*.log
