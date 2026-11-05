@@ -1,0 +1,59 @@
+/* ==========================================================================
+   Base Tokens, Reset & Dark Mode Variables
+   ========================================================================== */
+
+:root {
+  --color-search: #e71845;
+  --color-search-bg: rgba(231, 24, 69, 0.6);
+  --color-search-border: rgba(233, 30, 99, 1);
+  --color-search-btn: rgba(233, 30, 99, 0.85);
+
+  --color-add: #184ce7;
+  --color-add-bg: rgba(24, 76, 231, 0.6);
+  --color-add-border: rgba(30, 115, 233, 1);
+  --color-add-btn: rgba(24, 76, 231, 0.85);
+
+  --color-bg: #f8fafc;
+  --color-card-bg: #ffffff;
+  --color-text-main: #0f172a;
+  --color-text-muted: #64748b;
+  --color-border: #e2e8f0;
+
+  --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background-color: var(--color-bg);
+  color: var(--color-text-main);
+  font-family: var(--font-family);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* ==========================================================================
+   Dark Mode Overrides
+   ========================================================================== */
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #0f172a;
+    --color-card-bg: #1e293b;
+    --color-text-main: #f8fafc;
+    --color-text-muted: #94a3b8;
+    --color-border: #334155;
+  }
+
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-text-main);
+  }
+}

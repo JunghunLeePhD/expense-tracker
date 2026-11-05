@@ -1,11 +1,17 @@
+import { store } from '../store.js';
+
 /**
  * <expense-list>
- * Renders items as a table on desktop and responsive cards on mobile
+ * Renders items as a sortable table on desktop and responsive cards on mobile.
+ * Subscribes autonomously to the reactive store.
  */
 export class ExpenseList extends HTMLElement {
   constructor() {
     super();
     this.items = [];
+    this.sortField = null; // 'date' | 'price' | null
+    this.sortOrder = 'desc'; // 'asc' | 'desc'
+    this._unsub = null;
   }
 
   connectedCallback() {
@@ -14,6 +20,24 @@ export class ExpenseList extends HTMLElement {
         <!-- Desktop Table View -->
         <div class="desktop-table-container">
           <table class="expense-table" id="desktop-table">
+            <thead class="expense-thead">
+              <tr>
+                <th class="col-country">국가</th>
+                <th class="col-date sortable" data-sort="date" title="날짜 정렬">
+                  <span>날짜</span>
+                  <span class="sort-icon" id="sort-date-icon">↕</span>
+                </th>
+                <th class="col-kind">분류</th>
+                <th class="col-method">결제수단</th>
+                <th class="col-owner">소유자</th>
+                <th class="col-price sortable" data-sort="price" title="금액 정렬">
+                  <span>금액</span>
+                  <span class="sort-icon" id="sort-price-icon">↕</span>
+                </th>
+                <th class="col-memo">메모</th>
+                <th class="col-actions">관리</th>
+              </tr>
+            </thead>
             <tbody id="desktop-tbody">
               <!-- Rendered dynamically -->
             </tbody>
@@ -31,22 +55,49 @@ export class ExpenseList extends HTMLElement {
       </div>
     `;
 
+    // Click handler for Delete, Edit, Sorting, and Badge Filtering
     this.addEventListener('click', (e) => {
+      // Interactive Badge Filtering
+      const badge = e.target.closest('.clickable-badge');
+      if (badge) {
+        const type = badge.dataset.filterType;
+        const value = badge.dataset.filterVal;
+        if (type && value) {
+          this.dispatchEvent(new CustomEvent('filter-by-badge', {
+            bubbles: true,
+            composed: true,
+            detail: { type, value }
+          }));
+          return;
+        }
+      }
+
+      // Sortable Column Header
+      const sortTh = e.target.closest('th.sortable');
+      if (sortTh) {
+        const field = sortTh.dataset.sort;
+        this.toggleSort(field);
+        return;
+      }
+
+      // Delete action (fixed: using string ID)
       const delBtn = e.target.closest('[data-action="delete"]');
       if (delBtn) {
-        const id = Number(delBtn.dataset.id);
-        const item = this.items.find(i => i.id === id);
+        const id = delBtn.dataset.id;
+        const item = this.items.find(i => String(i.id) === String(id));
         if (item) {
           this.confirmAndDelete(item);
         }
         return;
       }
 
+      // Edit action
       const editBtn = e.target.closest('[data-action="edit"]');
       if (editBtn) {
-        const id = Number(editBtn.dataset.id);
-        const item = this.items.find(i => i.id === id);
+        const id = editBtn.dataset.id;
+        const item = this.items.find(i => String(i.id) === String(id));
         if (item) {
+          store.openEditModal(item);
           this.dispatchEvent(new CustomEvent('edit-item-request', {
             bubbles: true,
             composed: true,
@@ -55,6 +106,18 @@ export class ExpenseList extends HTMLElement {
         }
       }
     });
+
+    // Reactive subscription to store
+    this._unsub = store.subscribe('items', (items) => {
+      this.setItems(items);
+    });
+  }
+
+  disconnectedCallback() {
+    if (this._unsub) {
+      this._unsub();
+      this._unsub = null;
+    }
   }
 
   setItems(items) {
@@ -62,9 +125,41 @@ export class ExpenseList extends HTMLElement {
     this.render();
   }
 
+  toggleSort(field) {
+    if (this.sortField === field) {
+      this.sortOrder = this.sortOrder === 'asc' ? 'desc' : 'asc';
+    } else {
+      this.sortField = field;
+      this.sortOrder = 'desc';
+    }
+    this.render();
+  }
+
+  getSortedItems() {
+    if (!this.sortField) return this.items;
+
+    return [...this.items].sort((a, b) => {
+      let valA = a[this.sortField];
+      let valB = b[this.sortField];
+
+      if (this.sortField === 'price') {
+        valA = Number(valA) || 0;
+        valB = Number(valB) || 0;
+      } else {
+        valA = String(valA || '');
+        valB = String(valB || '');
+      }
+
+      if (valA < valB) return this.sortOrder === 'asc' ? -1 : 1;
+      if (valA > valB) return this.sortOrder === 'asc' ? 1 : -1;
+      return 0;
+    });
+  }
+
   confirmAndDelete(item) {
+    const formattedPrice = `${Number(item.price).toLocaleString()}원`;
     const isConfirmed = confirm(
-      `정말 삭제하시겠습니까?:\n${item.country}, ${item.date}, ${item.kind}, ${item.method}, ${item.owner}, ${item.price}, ${item.memo}`
+      `정말 삭제하시겠습니까?:\n${item.country}, ${item.date}, ${item.kind}, ${item.method}, ${item.owner}, ${formattedPrice}, ${item.memo}`
     );
     if (isConfirmed) {
       this.dispatchEvent(new CustomEvent('delete-item', {
@@ -88,6 +183,16 @@ export class ExpenseList extends HTMLElement {
 
     if (!desktopTbody || !mobileContainer) return;
 
+    // Update sort icons
+    const dateIcon = this.querySelector('#sort-date-icon');
+    const priceIcon = this.querySelector('#sort-price-icon');
+    if (dateIcon) {
+      dateIcon.textContent = this.sortField === 'date' ? (this.sortOrder === 'asc' ? '▲' : '▼') : '↕';
+    }
+    if (priceIcon) {
+      priceIcon.textContent = this.sortField === 'price' ? (this.sortOrder === 'asc' ? '▲' : '▼') : '↕';
+    }
+
     if (this.items.length === 0) {
       desktopTbody.innerHTML = '';
       mobileContainer.innerHTML = '';
@@ -97,15 +202,33 @@ export class ExpenseList extends HTMLElement {
 
     emptyState.style.display = 'none';
 
+    const displayItems = this.getSortedItems();
+
     // 1. Render Desktop Rows
-    desktopTbody.innerHTML = this.items.map(item => `
+    desktopTbody.innerHTML = displayItems.map(item => `
       <tr class="item-row" data-id="${item.id}">
-        <td class="col-country">${this.escape(item.country)}</td>
+        <td class="col-country">
+          <span class="badge badge-country clickable-badge" data-filter-type="country" data-filter-val="${this.escape(item.country)}" title="'${this.escape(item.country)}' 필터링">
+            ${this.escape(item.country)}
+          </span>
+        </td>
         <td class="col-date">${this.escape(item.date)}</td>
-        <td class="col-kind">${this.escape(item.kind)}</td>
-        <td class="col-method">${this.escape(item.method)}</td>
-        <td class="col-owner"><span class="badge badge-owner">${this.escape(item.owner)}</span></td>
-        <td class="col-price">${Number(item.price).toLocaleString()}</td>
+        <td class="col-kind">
+          <span class="badge badge-kind clickable-badge" data-filter-type="kind" data-filter-val="${this.escape(item.kind)}" title="'${this.escape(item.kind)}' 필터링">
+            ${this.escape(item.kind)}
+          </span>
+        </td>
+        <td class="col-method">
+          <span class="badge badge-method clickable-badge" data-filter-type="method" data-filter-val="${this.escape(item.method)}" title="'${this.escape(item.method)}' 필터링">
+            ${this.escape(item.method)}
+          </span>
+        </td>
+        <td class="col-owner">
+          <span class="badge badge-owner clickable-badge" data-filter-type="owner" data-filter-val="${this.escape(item.owner)}" title="'${this.escape(item.owner)}' 필터링">
+            ${this.escape(item.owner)}
+          </span>
+        </td>
+        <td class="col-price">${Number(item.price).toLocaleString()}원</td>
         <td class="col-memo" title="${this.escape(item.memo)}">${this.escape(item.memo)}</td>
         <td class="col-actions">
           <div class="row-actions">
@@ -125,16 +248,16 @@ export class ExpenseList extends HTMLElement {
     `).join('');
 
     // 2. Render Mobile Cards
-    mobileContainer.innerHTML = this.items.map(item => `
+    mobileContainer.innerHTML = displayItems.map(item => `
       <div class="expense-card" data-id="${item.id}">
         <div class="card-header">
           <div class="card-badges">
-            <span class="badge badge-owner">${this.escape(item.owner)}</span>
-            <span class="badge badge-kind">${this.escape(item.kind)}</span>
-            <span class="badge badge-method">${this.escape(item.method)}</span>
-            <span class="badge badge-country">${this.escape(item.country)}</span>
+            <span class="badge badge-owner clickable-badge" data-filter-type="owner" data-filter-val="${this.escape(item.owner)}" title="'${this.escape(item.owner)}' 필터링">${this.escape(item.owner)}</span>
+            <span class="badge badge-kind clickable-badge" data-filter-type="kind" data-filter-val="${this.escape(item.kind)}" title="'${this.escape(item.kind)}' 필터링">${this.escape(item.kind)}</span>
+            <span class="badge badge-method clickable-badge" data-filter-type="method" data-filter-val="${this.escape(item.method)}" title="'${this.escape(item.method)}' 필터링">${this.escape(item.method)}</span>
+            <span class="badge badge-country clickable-badge" data-filter-type="country" data-filter-val="${this.escape(item.country)}" title="'${this.escape(item.country)}' 필터링">${this.escape(item.country)}</span>
           </div>
-          <div class="card-price">${Number(item.price).toLocaleString()}</div>
+          <div class="card-price">${Number(item.price).toLocaleString()}원</div>
         </div>
         <div class="card-body">
           <div class="card-date">${this.escape(item.date)}</div>

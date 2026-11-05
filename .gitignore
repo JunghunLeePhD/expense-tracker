@@ -5,7 +5,8 @@ pb_data/
 *.db-shm
 
 # Local Binaries & Scratch
-bin/
+bin/*
+!bin/migrate-legacy.js
 test_pb/
 
 # Node & dependencies

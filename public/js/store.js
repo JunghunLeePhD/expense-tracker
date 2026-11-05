@@ -1,0 +1,158 @@
+/**
+ * Lightweight, zero-dependency reactive store for ExpenseTracker
+ * Enables autonomous, composable Web Components with unidirectional data flow
+ */
+class ExpenseStore {
+  constructor() {
+    const savedBudget = typeof localStorage !== 'undefined' ? Number(localStorage.getItem('expense_monthly_budget')) || 0 : 0;
+    this.state = {
+      items: [],
+      options: [],
+      groupedOptions: { countries: [], kinds: [], methods: [], owners: [] },
+      filters: {},
+      mode: 'search', // 'search' | 'add'
+      monthlyBudget: savedBudget,
+      currentPriceInput: 0,
+      isOnline: typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
+      isStatsOpen: false,
+      editItem: null,
+      isOptionsOpen: false
+    };
+    this.listeners = new Map();
+  }
+
+  getState() {
+    return this.state;
+  }
+
+  subscribe(key, callback) {
+    if (!this.listeners.has(key)) {
+      this.listeners.set(key, new Set());
+    }
+    this.listeners.get(key).add(callback);
+
+    // Immediately trigger with current state value
+    try {
+      callback(this.state[key], this.state);
+    } catch (err) {
+      console.error(`[ExpenseStore] Error in subscriber for '${key}':`, err);
+    }
+
+    // Return cleanup function
+    return () => {
+      this.listeners.get(key)?.delete(callback);
+    };
+  }
+
+  setState(partialState) {
+    const changes = {};
+    let hasChanges = false;
+
+    for (const [key, value] of Object.entries(partialState)) {
+      if (this.state[key] !== value) {
+        this.state[key] = value;
+        changes[key] = value;
+        hasChanges = true;
+      }
+    }
+
+    if (!hasChanges) return;
+
+    // Notify key-specific subscribers
+    for (const [key, val] of Object.entries(changes)) {
+      if (this.listeners.has(key)) {
+        for (const cb of this.listeners.get(key)) {
+          try {
+            cb(val, this.state);
+          } catch (err) {
+            console.error(`[ExpenseStore] Error notifying subscriber for '${key}':`, err);
+          }
+        }
+      }
+    }
+
+    // Notify wildcard subscribers
+    if (this.listeners.has('*')) {
+      for (const cb of this.listeners.get('*')) {
+        try {
+          cb(this.state, changes);
+        } catch (err) {
+          console.error('[ExpenseStore] Error notifying wildcard subscriber:', err);
+        }
+      }
+    }
+  }
+
+  setItems(items) {
+    this.setState({ items: Array.isArray(items) ? items : [] });
+  }
+
+  setOptions(options) {
+    const list = Array.isArray(options) ? options : [];
+    const grouped = {
+      countries: list.filter(o => o.category?.toLowerCase() === 'country').map(o => o.option),
+      kinds: list.filter(o => o.category?.toLowerCase() === 'kind').map(o => o.option),
+      methods: list.filter(o => o.category?.toLowerCase() === 'method').map(o => o.option),
+      owners: list.filter(o => o.category?.toLowerCase() === 'owner').map(o => o.option)
+    };
+    this.setState({ options: list, groupedOptions: grouped });
+  }
+
+  setMode(mode) {
+    this.setState({ mode: mode === 'add' ? 'add' : 'search' });
+  }
+
+  toggleMode() {
+    this.setMode(this.state.mode === 'search' ? 'add' : 'search');
+  }
+
+  setBudget(amount) {
+    const num = Number(amount) || 0;
+    if (typeof localStorage !== 'undefined') {
+      if (num > 0) {
+        localStorage.setItem('expense_monthly_budget', String(num));
+      } else {
+        localStorage.removeItem('expense_monthly_budget');
+      }
+    }
+    this.setState({ monthlyBudget: num });
+  }
+
+  setFilters(filters) {
+    this.setState({ filters: filters || {} });
+  }
+
+  setCurrentPriceInput(price) {
+    this.setState({ currentPriceInput: Number(price) || 0 });
+  }
+
+  setIsOnline(isOnline) {
+    this.setState({ isOnline: Boolean(isOnline) });
+  }
+
+  toggleStats() {
+    this.setState({ isStatsOpen: !this.state.isStatsOpen });
+  }
+
+  setStatsOpen(isOpen) {
+    this.setState({ isStatsOpen: Boolean(isOpen) });
+  }
+
+  openEditModal(item) {
+    this.setState({ editItem: item });
+  }
+
+  closeEditModal() {
+    this.setState({ editItem: null });
+  }
+
+  openOptionsModal() {
+    this.setState({ isOptionsOpen: true });
+  }
+
+  closeOptionsModal() {
+    this.setState({ isOptionsOpen: false });
+  }
+}
+
+export const store = new ExpenseStore();

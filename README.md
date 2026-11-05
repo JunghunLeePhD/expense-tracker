@@ -9,11 +9,19 @@ Designed for family access across **MacBook**, **iPad**, and **iPhone**.
 ## Why this Architecture?
 
 - **Go Backend Speed & Low Footprint**: Powered by PocketBase—a compiled Go binary embedding SQLite. The container image is just **~40MB** and runs using only **~15MB of RAM** on your NAS (compared to 150MB+ for traditional runtimes).
-- **Zero-Dependency Vanilla Web Components**: Standard browser Custom Elements (`<expense-app>`, `<expense-add>`, `<expense-search>`, `<expense-list>`, `<expense-modal>`, `<expense-options>`). Zero build pipelines, zero npm dependencies in production.
+- **Zero-Dependency Vanilla Web Components**: Standard browser Custom Elements (`<expense-app>`, `<expense-add>`, `<expense-search>`, `<expense-list>`, `<expense-stats>`, `<expense-modal>`, `<expense-options>`). Zero build pipelines, zero npm dependencies in production.
+- **Reactive Unidirectional Store**: Lightweight pub/sub state manager (`store.js`) coordinating data across all autonomous components without framework overhead.
 - **Realtime Multi-Device Sync**: Built-in Server-Sent Events (SSE). When Dad adds a receipt on his MacBook, Mom's iPhone immediately displays the new item without refreshing!
-- **Adaptive Hybrid Interface**:
-  - **MacBook / PC**: Desktop table layout with quick action buttons, live summary bar, and keyboard shortcuts (`Shift+Enter`, `Cmd+Enter`, `Ctrl+Enter`, `Alt+Enter`, `Escape`, `Meta+Backspace`).
+- **Month & Period Navigator**: One-click cycling (`◀ 2026년 11월 ▶`) and quick presets (`이번 달`, `지난 달`, `전체`) with auto-scoped date filtering.
+- **Monthly Budget & Spending Target Gauge**: Set custom monthly budgets in `<expense-stats>` with live visual progress bars, percentage alerts, and daily recommended spending calculations.
+- **Visual Spending Breakdown**: Collapsible `<expense-stats>` analytics panel detailing spending by Category (`Kind`) and Family Member (`Owner`) with interactive proportion bars.
+- **1-Click Backup & JSON Snapshot Restore**: Full database backup and restore (`expenses_backup_*.json`) with one click from settings for total peace of mind.
+- **1-Click Excel/CSV Export**: Direct client-side UTF-8 BOM CSV generation formatted for instant opening in Microsoft Excel and Apple Numbers.
+- **PWA Offline Service Worker**: Built-in service worker (`sw.js`) caching assets for instant loading even on spotty Wi-Fi or offline environments.
+- **Adaptive Hybrid Interface & Dark Mode**:
+  - **MacBook / PC**: Desktop table layout with sortable column headers (`<thead>`), live summary bar, and keyboard shortcuts (`Shift+Enter`, `Cmd+Enter`, `Ctrl+Enter`, `Alt+Enter`, `Escape`, `Meta+Backspace`).
   - **iPad / iPhone**: Touch cards with category badges, numeric keypad inputs, and safe-area support.
+  - **Dark Mode**: Automatic system-wide dark palette support via `prefers-color-scheme: dark`.
 - **Smart Arithmetic Price Entry**: Enter space-separated calculations (e.g. `12000 4500 3000`) and the app automatically sums them (`19500`) with live feedback.
 - **Dual Experience**:
   - **Family members**: Connect to `http://<NAS-IP>:8193/` to view and track expenses with open access (no logins required).
@@ -71,6 +79,55 @@ PocketBase will boot in milliseconds, auto-apply migrations (`items` and `option
 
 ---
 
+## Upgrading & Migrating from Previous Versions
+
+If you were using the previous SvelteKit + SQLite version of ExpenseTracker with `data/db.sqlite`, this version provides **3 seamless migration paths** with an **automatic category option harvesting guarantee**:
+
+### 🎯 Automatic Option Harvesting Guarantee
+> **Never lose your custom categories!**  
+> In the previous version, you may have used custom expense categories (`Kind`), family members (`Owner`), payment methods (`Method`), or countries (`Country`) directly in expenses that were not registered in the legacy options table.  
+> Our migration engine performs **deep option harvesting**: it analyzes both the legacy `options` table **and** every historical expense row in `items` (or uploaded CSV), automatically registering any previously used categories into PocketBase without duplicates.
+
+---
+
+### Method 0: Zero-Click Automatic Startup Migration (Easiest)
+If you place your previous `db.sqlite` file in the project's `./data/` folder:
+1. Ensure the file is at `./data/db.sqlite` (or mount `- ./data:/pb/data:ro` in Docker Compose).
+2. Start the app and open `http://<NAS-IP>:8193` in your browser.
+3. On first startup, the application detects `./data/db.sqlite`, automatically migrates all records and custom options in the background, and refreshes the view. Zero clicks required!
+
+---
+
+### Method 1: In-App UI Migration (Settings Modal)
+You can trigger migration or upload files at any time directly in the web app:
+1. Open the Web App (`http://<NAS-IP>:8193`).
+2. Click **⚙️ (Options)** in the desktop sidebar or mobile header.
+3. Select the **📦 데이터 마이그레이션 (Data Migration)** tab.
+4. Choose your preferred source:
+   - **Click "가져오기 실행"**: Directly reads and imports `./data/db.sqlite` with real-time status and row count alerts.
+   - **Upload Legacy CSV**: Drag & drop or select any previously exported CSV file (`items.csv`). The app automatically parses columns, dates, prices, and harvests categories.
+
+---
+
+### Method 2: Command Line Migration (CLI)
+For NAS administrators who prefer running migrations via terminal:
+```bash
+# Migrate from default ./data/db.sqlite
+npm run migrate
+
+# Or specify a custom database path
+npm run migrate /path/to/previous/db.sqlite
+```
+
+---
+
+### Backup & Restore (JSON Snapshot)
+In the **⚙️ Options ➔ 📦 데이터 마이그레이션** tab, you can also:
+- **전체 JSON 백업 다운로드**: Save a complete timestamped snapshot (`expenses_backup_YYYY-MM-DD.json`) of all expenses and options.
+- **백업 파일 복원**: Restore any previous JSON snapshot with duplicate detection.
+
+---
+
 ## Accessing from Family Devices
 
 Connect your MacBook, iPad, or iPhone to your home Wi-Fi (or Tailscale / WireGuard VPN):
@@ -97,14 +154,21 @@ On first launch, you can create your admin superuser account to manage collectio
 
 ## Desktop Keyboard Shortcuts (MacBook / PC)
 
-| Shortcut | Action |
-| :--- | :--- |
-| `Shift + Enter` | Toggle between **Search** mode and **Add** mode |
-| `Cmd / Meta + Enter` | Submit and add expense item (in Add mode) |
-| `Ctrl + Enter` | Execute search (in Search mode) |
-| `Alt / Option + Enter` | Toggle 1,000 items display limit |
-| `Escape` | Clear search filters and reload all items |
-| `Meta + Backspace` | Delete the latest expense record |
+ExpenseTracker provides a full suite of desktop productivity shortcuts designed for both **Mac** and **Windows / Linux** computers:
+
+| Mac Shortcut | Windows / Linux | Action | Description |
+| :--- | :--- | :--- | :--- |
+| `Shift + Enter` | `Shift + Enter` | **모드 전환 (Mode Toggle)** | Toggle between **Add** mode and **Search** mode |
+| `Cmd + Enter` | `Ctrl + Enter` | **저장 / 검색 (Submit / Search)** | Submit expense item (in Add mode) or execute search query |
+| `Alt / Option + Enter` | `Alt + Enter` | **조회 제한 (Toggle Limit)** | Toggle 1,000 items display limit on/off |
+| `Alt + ◀` (ArrowLeft) | `Alt + ◀` (ArrowLeft) | **이전 달 (Previous Month)** | Cycle to previous month (`◀`) |
+| `Alt + ▶` (ArrowRight) | `Alt + ▶` (ArrowRight) | **다음 달 (Next Month)** | Cycle to next month (`▶`) |
+| `Alt + T` | `Alt + T` | **이번 달 (Current Month)** | Jump directly to today's current month preset |
+| `Cmd + ,` or `Alt + O` | `Ctrl + ,` or `Alt + O` | **설정 모달 (Settings & Migration)** | Open / close category options & migration modal (⚙️) |
+| `Alt + S` | `Alt + S` | **예산/통계 패널 (Stats & Budget)** | Expand or collapse `<expense-stats>` spending breakdown |
+| `Alt + E` | `Alt + E` | **엑셀 CSV 내보내기 (Export CSV)** | 1-Click instant UTF-8 BOM CSV download |
+| `Escape` | `Escape` | **닫기 / 초기화 (Dismiss / Reset)** | Close open modal (Settings or Edit) / Reset search filters |
+| `Cmd + Backspace` | `Ctrl + Backspace` | **최근 내역 삭제 (Delete Latest)** | Delete the latest expense record (safely ignored in text inputs) |
 
 ---
 
@@ -121,24 +185,36 @@ On first launch, you can create your admin superuser account to manage collectio
 ├── .env.example             # Environment template (PORT=8193)
 ├── pb_migrations/           # Auto-migrations creating items & options collections
 │   └── 1793903443_init_schema.js
-├── pb_hooks/                # PocketBase JS hooks
-│   └── items.pb.js          # Server-side arithmetic price parsing
+├── pb_hooks/                # PocketBase Goja JS hooks
+│   ├── items.pb.js          # Server-side arithmetic price parsing
+│   └── migrate.pb.js        # SQLite migration & option harvesting engine
 ├── pb_data/                 # Persistent SQLite database directory (.gitignore)
 ├── public/                  # Frontend static files (Vanilla Web Components)
 │   ├── index.html           # SPA entry point with PWA meta tags
 │   ├── manifest.json        # Web app manifest
-│   ├── css/
-│   │   └── app.css          # Responsive design (MacBook table + iPhone card list)
+│   ├── sw.js                # Offline PWA service worker (Cache API)
+│   ├── css/                 # Modular, decoupled styling architecture
+│   │   ├── app.css          # Entry point importing modular stylesheets
+│   │   ├── base.css         # Reset, CSS variables, typography & dark theme
+│   │   ├── layout.css       # App shell, responsive sidebars & headers
+│   │   ├── forms.css        # Single-DOM Add/Search forms & price math badges
+│   │   ├── table.css        # Desktop table & mobile card layouts
+│   │   ├── stats.css        # Monthly budget gauge, category & owner breakdown
+│   │   └── modals.css       # Edit modal, options manager, migration & backup UI
 │   └── js/
 │       ├── api.js           # PocketBase REST & SSE Realtime client
+│       ├── store.js         # Reactive unidirectional state store (pub/sub)
 │       └── components/
-│           ├── expense-app.js     # <expense-app> master controller & SSE listener
-│           ├── expense-add.js     # <expense-add> item creator with live price math
-│           ├── expense-search.js  # <expense-search> multi-field filter control
+│           ├── expense-app.js     # <expense-app> layout shell & hotkey router
+│           ├── expense-add.js     # <expense-add> single-DOM responsive creator
+│           ├── expense-search.js  # <expense-search> filter & month navigator
 │           ├── expense-list.js    # <expense-list> table (MacBook) & cards (iPhone)
+│           ├── expense-stats.js   # <expense-stats> budget gauge & spending analytics
 │           ├── expense-modal.js   # <expense-modal> item edit dialog
-│           ├── expense-options.js # <expense-options> category manager
+│           ├── expense-options.js # <expense-options> category manager, migration & backup
 │           └── mode-toast.js      # <mode-toast> mode indicator alert
+├── scripts/
+│   └── migrate-legacy.js    # Node.js CLI migration utility (npm run migrate)
 └── test/
     └── pocketbase.test.js   # End-to-end integration test suite
 ```

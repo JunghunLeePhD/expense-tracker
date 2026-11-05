@@ -6,7 +6,8 @@
   "scripts": {
     "start": "./bin/pocketbase serve --http=0.0.0.0:8193 --dir=pb_data --publicDir=public --migrationsDir=pb_migrations --hooksDir=pb_hooks",
     "dev": "./bin/pocketbase serve --dev --http=0.0.0.0:8193 --dir=pb_data --publicDir=public --migrationsDir=pb_migrations --hooksDir=pb_hooks",
-    "test": "node test/pocketbase.test.js"
+    "test": "node test/pocketbase.test.js",
+    "migrate": "node bin/migrate-legacy.js"
   },
   "keywords": [
     "expense-tracker",

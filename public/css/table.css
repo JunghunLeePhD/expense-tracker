@@ -1,0 +1,285 @@
+/* ==========================================================================
+   Expense List: Table View (Desktop) & Card View (Mobile)
+   ========================================================================== */
+
+.list-section {
+  flex: 1;
+  min-height: 50vh;
+}
+
+.desktop-table-container {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.expense-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.expense-thead {
+  background: #f1f5f9;
+  border-bottom: 2px solid var(--color-border);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.expense-thead th {
+  padding: 0.65rem 0.5rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  text-align: center;
+  user-select: none;
+}
+
+.expense-thead th.col-price {
+  text-align: right;
+  padding-right: 1.2rem;
+}
+
+.expense-thead th.col-memo {
+  text-align: left;
+  padding-left: 0.8rem;
+}
+
+.expense-thead th.sortable {
+  cursor: pointer;
+  transition: color 0.15s, background-color 0.15s;
+}
+
+.expense-thead th.sortable:hover {
+  color: var(--color-text-main);
+  background-color: #e2e8f0;
+}
+
+.sort-icon {
+  display: inline-block;
+  margin-left: 0.25rem;
+  font-size: 0.8rem;
+  opacity: 0.65;
+}
+
+.expense-table tr.item-row {
+  border-bottom: 1px solid var(--color-border);
+  transition: background-color 0.15s;
+}
+
+.expense-table tr.item-row:nth-child(even) {
+  background-color: #f8fafc;
+}
+
+.expense-table tr.item-row:hover {
+  background-color: #e2e8f0;
+}
+
+.expense-table td {
+  padding: 0.65rem 0.5rem;
+  font-size: 1.05rem;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.expense-table td.col-price {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  text-align: right;
+  padding-right: 1.2rem;
+}
+
+.expense-table td.col-memo {
+  text-align: left;
+  padding-left: 0.8rem;
+}
+
+/* Badges */
+.badge {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border-radius: 9999px;
+  text-transform: capitalize;
+}
+
+.badge-owner {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+.badge-kind {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.badge-method {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.badge-country {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.clickable-badge {
+  cursor: pointer;
+  transition: transform 0.15s, opacity 0.15s, box-shadow 0.15s;
+}
+
+.clickable-badge:hover {
+  transform: translateY(-1px);
+  opacity: 0.85;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.12);
+}
+
+/* Row Action Buttons */
+.row-actions {
+  display: flex;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.btn-action {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  transition: transform 0.15s;
+}
+
+.btn-action:hover {
+  transform: scale(1.1);
+}
+
+.btn-action.btn-delete {
+  background-color: var(--color-search-btn);
+}
+
+.btn-action.btn-edit {
+  background-color: var(--color-add-btn);
+}
+
+.btn-action .icon {
+  width: 17px;
+  height: 17px;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 3rem 1rem;
+  color: var(--color-text-muted);
+  font-size: 1.1rem;
+}
+
+/* ==========================================================================
+   Mobile Card View (< 768px)
+   ========================================================================== */
+
+.mobile-card-container {
+  display: none;
+  padding: 0.85rem;
+  gap: 0.75rem;
+  flex-direction: column;
+}
+
+@media (max-width: 768px) {
+  .desktop-table-container {
+    display: none !important;
+  }
+
+  .mobile-card-container {
+    display: flex;
+  }
+
+  .expense-card {
+    background: #ffffff;
+    border-radius: 12px;
+    border: 1px solid var(--color-border);
+    padding: 0.85rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  }
+
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .card-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .card-price {
+    font-size: 1.25rem;
+    font-weight: 800;
+    font-family: var(--font-mono);
+    color: var(--color-text-main);
+  }
+
+  .card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .card-date {
+    font-size: 0.82rem;
+    color: var(--color-text-muted);
+  }
+
+  .card-memo {
+    font-size: 0.95rem;
+    color: var(--color-text-main);
+  }
+
+  .card-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    border-top: 1px solid var(--color-border);
+    padding-top: 0.6rem;
+  }
+}
+
+/* ==========================================================================
+   Dark Mode Overrides
+   ========================================================================== */
+
+@media (prefers-color-scheme: dark) {
+  .expense-thead {
+    background: #1e293b;
+    border-bottom-color: var(--color-border);
+  }
+
+  .expense-table tr.item-row:nth-child(even) {
+    background-color: #1e293b;
+  }
+
+  .expense-table tr.item-row:hover {
+    background-color: #334155;
+  }
+
+  .expense-table td {
+    color: var(--color-text-main);
+  }
+
+  .expense-card {
+    background: #1e293b;
+    border-color: var(--color-border);
+  }
+}

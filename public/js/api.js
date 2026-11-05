@@ -12,6 +12,69 @@ export function parsePrice(price) {
     .reduce((acc, val) => acc + val, 0);
 }
 
+/**
+ * Export items to CSV with UTF-8 BOM for Excel compatibility
+ */
+export function exportToCsv(items, filename = 'expenses.csv') {
+  if (!items || items.length === 0) {
+    alert('내보낼 지출 내역이 없습니다.');
+    return;
+  }
+
+  const headers = ['날짜', '국가', '분류', '결제수단', '소유자', '금액', '메모'];
+  const rows = items.map(item => [
+    item.date || '',
+    `"${String(item.country || '').replace(/"/g, '""')}"`,
+    `"${String(item.kind || '').replace(/"/g, '""')}"`,
+    `"${String(item.method || '').replace(/"/g, '""')}"`,
+    `"${String(item.owner || '').replace(/"/g, '""')}"`,
+    Number(item.price) || 0,
+    `"${String(item.memo || '').replace(/"/g, '""')}"`
+  ]);
+
+  const csvRows = [headers.join(','), ...rows.map(r => r.join(','))];
+  const csvContent = '\uFEFF' + csvRows.join('\r\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.setAttribute('href', url);
+  link.setAttribute('download', filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * Export full JSON snapshot backup of items & options
+ */
+export async function exportBackupJson(filename) {
+  const [items, options] = await Promise.all([
+    api.getItems({}, false),
+    api.getOptions()
+  ]);
+  const backup = {
+    app: 'ExpenseTracker',
+    version: '1.0.0',
+    exportedAt: new Date().toISOString(),
+    totalItems: items.length,
+    totalOptions: options.length,
+    items,
+    options
+  };
+  const jsonStr = JSON.stringify(backup, null, 2);
+  const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.setAttribute('href', url);
+  link.setAttribute('download', filename || `expenses_backup_${new Date().toISOString().split('T')[0]}.json`);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+  return backup;
+}
+
 export const api = {
   // Items
   async getItems(filters = {}, limit = 'true') {
@@ -173,11 +236,54 @@ export const api = {
   },
 
   async deleteOption(id) {
-    const res = await fetch(`/api/collections/options/records/${id}`, {
+    if (!id || id === 'NaN' || id === 'undefined') {
+      throw new Error(`유효하지 않은 옵션 ID입니다 (${id}). 브라우저를 새로고침(Cmd+Shift+R)해 주세요.`);
+    }
+    const res = await fetch(`/api/collections/options/records/${encodeURIComponent(id)}`, {
       method: 'DELETE'
     });
-    if (!res.ok) throw new Error(`Failed to delete option: ${res.statusText}`);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || res.statusText);
+    }
     return { success: true, id };
+  },
+
+  // Legacy Data Migration
+  async migrateFromLegacyDb(path = './data/db.sqlite') {
+    const res = await fetch('/api/migrate-legacy', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || data.message || `마이그레이션 실패: ${res.statusText}`);
+    }
+    return data;
+  },
+
+  async importLegacyData({ items = [], options = [] }) {
+    const res = await fetch('/api/migrate-legacy', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items, options })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || data.message || `데이터 가져오기 실패: ${res.statusText}`);
+    }
+    return data;
+  },
+
+  async restoreBackup(backupData) {
+    if (!backupData || (!Array.isArray(backupData.items) && !Array.isArray(backupData.options))) {
+      throw new Error('올바른 백업 파일 형식이 아닙니다 (items 또는 options 배열 누락).');
+    }
+    return this.importLegacyData({
+      items: backupData.items || [],
+      options: backupData.options || []
+    });
   },
 
   // Realtime Server-Sent Events (SSE) synchronization

@@ -8,7 +8,7 @@ FROM alpine:3.20
 ARG PB_VERSION=0.40.6
 ARG TARGETARCH
 
-RUN apk add --no-cache ca-certificates curl unzip
+RUN apk add --no-cache ca-certificates curl unzip python3 sqlite
 
 WORKDIR /pb
 

@@ -2,16 +2,22 @@
 
 /**
  * PocketBase JS Hook for Items Collection
+ * Handles arithmetic price inputs and validations
  */
+function parsePrice(val) {
+  if (typeof val === 'number') return val;
+  if (!val) return 0;
+  return String(val)
+    .trim()
+    .split(/\s+/)
+    .map((v) => Number.parseFloat(v) || 0)
+    .reduce((acc, v) => acc + v, 0);
+}
+
 onRecordCreate((e) => {
   const priceVal = e.record.get("price");
   if (typeof priceVal === "string") {
-    const sum = priceVal
-      .trim()
-      .split(/\s+/)
-      .map((val) => Number.parseFloat(val) || 0)
-      .reduce((acc, val) => acc + val, 0);
-    e.record.set("price", sum);
+    e.record.set("price", parsePrice(priceVal));
   }
   return e.next();
 }, "items");
@@ -19,12 +25,7 @@ onRecordCreate((e) => {
 onRecordUpdate((e) => {
   const priceVal = e.record.get("price");
   if (typeof priceVal === "string") {
-    const sum = priceVal
-      .trim()
-      .split(/\s+/)
-      .map((val) => Number.parseFloat(val) || 0)
-      .reduce((acc, val) => acc + val, 0);
-    e.record.set("price", sum);
+    e.record.set("price", parsePrice(priceVal));
   }
   return e.next();
 }, "items");

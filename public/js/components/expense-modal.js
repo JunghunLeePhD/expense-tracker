@@ -1,12 +1,16 @@
+import { store } from '../store.js';
+
 /**
  * <expense-modal>
- * Modal dialog for inspecting and updating an expense item
+ * Modal dialog for inspecting and updating an expense item.
+ * Subscribes autonomously to the reactive store for options and edit target.
  */
 export class ExpenseModal extends HTMLElement {
   constructor() {
     super();
     this.item = null;
     this.options = { countries: [], kinds: [], methods: [], owners: [] };
+    this._unsubs = [];
   }
 
   connectedCallback() {
@@ -56,6 +60,22 @@ export class ExpenseModal extends HTMLElement {
       </div>
     `;
 
+    this._unsubs.push(
+      store.subscribe('groupedOptions', (opts) => {
+        if (opts) this.options = opts;
+      })
+    );
+
+    this._unsubs.push(
+      store.subscribe('editItem', (item) => {
+        if (item) {
+          this.open(item);
+        } else {
+          this.close(false);
+        }
+      })
+    );
+
     this.addEventListener('click', (e) => {
       if (e.target.dataset.action === 'close') {
         this.close();
@@ -79,6 +99,8 @@ export class ExpenseModal extends HTMLElement {
 
   disconnectedCallback() {
     window.removeEventListener('keydown', this._onKeyDown);
+    this._unsubs.forEach(unsub => unsub());
+    this._unsubs = [];
   }
 
   setOptions(groupedOptions) {
@@ -94,7 +116,7 @@ export class ExpenseModal extends HTMLElement {
     const populateSelect = (selectId, list, currentVal) => {
       const select = this.querySelector(`#${selectId}`);
       if (!select) return;
-      select.innerHTML = list
+      select.innerHTML = (list || [])
         .map(opt => `<option value="${opt}" ${opt === currentVal ? 'selected' : ''}>${opt}</option>`)
         .join('');
     };
@@ -112,8 +134,11 @@ export class ExpenseModal extends HTMLElement {
     this.querySelector('#modal-price').focus();
   }
 
-  close() {
+  close(syncStore = true) {
     this.classList.remove('open');
+    if (syncStore && store.getState().editItem) {
+      store.closeEditModal();
+    }
   }
 
   handleSave() {

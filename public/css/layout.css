@@ -1,0 +1,286 @@
+/* ==========================================================================
+   Application Layout, Shell, Sidebar & Sticky Bars
+   ========================================================================== */
+
+.app-layout {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.workspace-container {
+  display: flex;
+  flex: 1;
+  width: 100vw;
+  min-height: 100vh;
+}
+
+.main-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  width: calc(100vw - 3.5vw);
+  background: var(--color-card-bg);
+}
+
+/* ==========================================================================
+   Desktop Sidebar Strip
+   ========================================================================== */
+
+.desktop-sidebar {
+  width: 3.5vw;
+  min-width: 44px;
+  background-color: var(--color-search-bg);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1.5rem 0;
+  transition: background-color 0.3s ease;
+  user-select: none;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  z-index: 100;
+}
+
+.desktop-sidebar.mode-search {
+  background-color: var(--color-search-bg);
+}
+
+.desktop-sidebar.mode-add {
+  background-color: var(--color-add-bg);
+}
+
+.sidebar-top-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.sidebar-btn {
+  background: transparent;
+  border: none;
+  font-size: 1.3rem;
+  cursor: pointer;
+  padding: 0.4rem;
+  border-radius: 8px;
+  transition: transform 0.15s, background-color 0.2s;
+}
+
+.sidebar-btn:hover {
+  transform: scale(1.15);
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.sidebar-btn.active {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.sidebar-track {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.35em;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.sidebar-settings-btn {
+  background: transparent;
+  border: none;
+  font-size: 1.4rem;
+  cursor: pointer;
+  padding: 0.5rem;
+  border-radius: 50%;
+  transition: transform 0.2s;
+}
+
+.sidebar-settings-btn:hover {
+  transform: rotate(45deg);
+}
+
+/* ==========================================================================
+   Mobile Header (< 768px)
+   ========================================================================== */
+
+.mobile-header {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .desktop-sidebar {
+    display: none;
+  }
+
+  .main-content {
+    width: 100vw;
+  }
+
+  .mobile-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.65rem 1rem;
+    padding-top: max(0.65rem, env(safe-area-inset-top));
+    background: var(--color-card-bg);
+    border-bottom: 1px solid var(--color-border);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .mobile-header-brand .brand-title {
+    font-weight: 800;
+    font-size: 1.1rem;
+    color: var(--color-text-main);
+  }
+
+  .mobile-mode-switcher {
+    display: flex;
+    background: #f1f5f9;
+    padding: 3px;
+    border-radius: 9999px;
+  }
+
+  .btn-mode-tab {
+    padding: 0.4rem 0.9rem;
+    border: none;
+    border-radius: 9999px;
+    background: transparent;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-mode-tab.active[data-mode="search"] {
+    background: var(--color-search-btn);
+    color: #ffffff;
+  }
+
+  .btn-mode-tab.active[data-mode="add"] {
+    background: var(--color-add-btn);
+    color: #ffffff;
+  }
+
+  .btn-header-action {
+    background: transparent;
+    border: none;
+    font-size: 1.3rem;
+    padding: 0.3rem;
+    cursor: pointer;
+  }
+}
+
+/* ==========================================================================
+   Sticky Bottom Summary Bar
+   ========================================================================== */
+
+.bottom-bar {
+  position: sticky;
+  bottom: 0;
+  width: 100%;
+  padding: 0.75rem 1.5rem;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  box-shadow: 0 -3px 12px rgba(0, 0, 0, 0.08);
+  transition: background-color 0.3s;
+  z-index: 95;
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.bottom-bar.mode-search {
+  background-color: var(--color-search-bg);
+}
+
+.bottom-bar.mode-add {
+  background-color: var(--color-add-bg);
+}
+
+.summary-display {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  color: #ffffff;
+  font-family: var(--font-family);
+  font-weight: 900;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+.summary-label {
+  font-size: 1.2rem;
+  letter-spacing: 0.05em;
+}
+
+.summary-amount {
+  font-size: 2.1rem;
+  font-family: var(--font-mono);
+}
+
+/* ==========================================================================
+   Mode Flash Toast ("검색" / "추가")
+   ========================================================================== */
+
+.mode-toast {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.9);
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0;
+  transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  font-size: min(18vw, 7rem);
+  font-weight: 900;
+  color: #000000;
+  -webkit-text-stroke: 0.1rem #ffffff;
+  text-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  user-select: none;
+}
+
+.mode-toast.active {
+  opacity: 1;
+  z-index: 9999;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.mode-toast.mode-search .mode-toast-text {
+  color: var(--color-search);
+}
+
+.mode-toast.mode-add .mode-toast-text {
+  color: var(--color-add);
+}
+
+/* ==========================================================================
+   Network Offline Indicator
+   ========================================================================== */
+
+.network-offline-banner {
+  background: #f59e0b;
+  color: #ffffff;
+  text-align: center;
+  padding: 0.4rem 1rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  z-index: 999;
+}
+
+/* Dark Mode Overrides */
+@media (prefers-color-scheme: dark) {
+  .mobile-header {
+    background: #1e293b;
+    border-bottom-color: var(--color-border);
+  }
+
+  .mobile-mode-switcher {
+    background: #0f172a;
+  }
+}
