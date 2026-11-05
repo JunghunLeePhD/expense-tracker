@@ -323,11 +323,55 @@
   pointer-events: none;
 }
 
+.btn-mobile-hide-drawer {
+  display: none !important;
+}
+
 /* ==========================================================================
    Mobile Responsive Transformation (< 768px)
    ========================================================================== */
 
 @media (max-width: 768px) {
+  .controls-section {
+    position: relative;
+    top: auto;
+    max-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    box-shadow: none;
+    border-bottom: none;
+    transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease;
+  }
+
+  .controls-section.mobile-expanded {
+    max-height: 1000px;
+    overflow: visible;
+    opacity: 1;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .btn-mobile-hide-drawer {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    height: 44px;
+    padding: 0 1.1rem;
+    border-radius: 8px;
+    border: 1px solid var(--color-border);
+    background: #f1f5f9;
+    color: var(--color-text-muted);
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+
+  .btn-mobile-hide-drawer:active {
+    background: #e2e8f0;
+  }
+
   .expense-form {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -345,17 +389,27 @@
     display: block; /* Visible label on mobile */
   }
 
-  .col-memo,
-  .col-actions {
+  .col-memo {
     grid-column: span 2;
   }
 
   .col-actions {
+    grid-column: span 2;
     margin-top: 0.4rem;
+    display: flex;
+    gap: 0.6rem;
+  }
+
+  .search-actions {
+    width: 100%;
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
   }
 
   .btn-search-trigger,
   .btn-add-trigger {
+    flex: 1;
     width: 100%;
     height: 44px;
     border-radius: 8px;
@@ -401,5 +455,15 @@
   .expense-form input[type="date"] {
     background: #0f172a;
     color: var(--color-text-main);
+  }
+
+  .btn-mobile-hide-drawer {
+    background: #334155;
+    color: #e2e8f0;
+    border-color: #475569;
+  }
+
+  .btn-mobile-hide-drawer:active {
+    background: #475569;
   }
 }

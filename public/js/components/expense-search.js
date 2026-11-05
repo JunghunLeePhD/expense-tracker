@@ -72,6 +72,9 @@ export class ExpenseSearch extends HTMLElement {
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m19 19-4-4m0-7A7 7 0 1 1 1 8a7 7 0 0 1 14 0Z"/>
                 </svg>
               </button>
+              <button type="button" class="btn-mobile-hide-drawer" id="btn-hide-search-drawer" title="검색창 접기">
+                ▲ 접기
+              </button>
               <label class="limit-switch" title="1000개 제한 토글 (Alt+Enter)">
                 <input type="checkbox" id="search-limit" checked />
                 <span class="limit-slider"></span>
@@ -105,6 +108,10 @@ export class ExpenseSearch extends HTMLElement {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       this.triggerSearch();
+    });
+
+    this.querySelector('#btn-hide-search-drawer')?.addEventListener('click', () => {
+      store.setMobileFormOpen(false);
     });
 
     // Limit switch

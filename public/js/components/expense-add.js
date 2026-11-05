@@ -55,6 +55,9 @@ export class ExpenseAdd extends HTMLElement {
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="6" d="M10 46v12h44V46" />
             </svg>
           </button>
+          <button type="button" class="btn-mobile-hide-drawer" id="btn-hide-add-drawer" title="입력창 접기">
+            ▲ 접기
+          </button>
         </div>
       </form>
     `;
@@ -79,6 +82,10 @@ export class ExpenseAdd extends HTMLElement {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       this.submitItem();
+    });
+
+    this.querySelector('#btn-hide-add-drawer')?.addEventListener('click', () => {
+      store.setMobileFormOpen(false);
     });
 
     const priceInput = this.querySelector('#add-price');

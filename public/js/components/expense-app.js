@@ -63,6 +63,15 @@ export class ExpenseApp extends HTMLElement {
 
           <!-- Main Content Area -->
           <main class="main-content">
+            <!-- Mobile Toggle Bar for Input Window (< 768px) -->
+            <div class="mobile-toggle-bar" id="mobile-toggle-bar">
+              <button type="button" class="btn-mobile-toggle" id="btn-toggle-mobile-form">
+                <span class="btn-toggle-icon" id="mobile-toggle-icon">🔍</span>
+                <span class="btn-toggle-label" id="mobile-toggle-label">검색 필터 열기 (Search & Filter)</span>
+                <span class="btn-toggle-chevron" id="mobile-toggle-chevron">▼</span>
+              </button>
+            </div>
+
             <!-- Search & Add Control Strip -->
             <section class="controls-section">
               <div class="mode-container mode-search" id="search-section">
@@ -152,7 +161,19 @@ export class ExpenseApp extends HTMLElement {
         // Trigger Mode Toast
         this.querySelector('#mode-toast')?.show(mode);
 
+        this.updateMobileToggleBar();
         this.updateSummaryBar();
+      })
+    );
+
+    // Mobile form drawer open/closed state
+    this._unsubs.push(
+      store.subscribe('isMobileFormOpen', (isOpen) => {
+        const controls = this.querySelector('.controls-section');
+        if (controls) {
+          controls.classList.toggle('mobile-expanded', Boolean(isOpen));
+        }
+        this.updateMobileToggleBar();
       })
     );
 
@@ -193,10 +214,21 @@ export class ExpenseApp extends HTMLElement {
     this.querySelectorAll('.btn-mode-tab').forEach(btn => {
       btn.addEventListener('click', () => {
         const targetMode = btn.dataset.mode;
-        if (targetMode && targetMode !== store.getState().mode) {
+        const { mode, isMobileFormOpen } = store.getState();
+        if (targetMode === mode) {
+          // If already on this mode, toggle open/collapse
+          store.setMobileFormOpen(!isMobileFormOpen);
+        } else {
+          // Switch mode and expand drawer
           store.setMode(targetMode);
+          store.setMobileFormOpen(true);
         }
       });
+    });
+
+    // Mobile Input Toggle Bar
+    this.querySelector('#btn-toggle-mobile-form')?.addEventListener('click', () => {
+      store.toggleMobileForm();
     });
 
     // Options Modal triggers
@@ -344,6 +376,10 @@ export class ExpenseApp extends HTMLElement {
       if (editItem) {
         return; // Handled by expense-modal.js
       }
+      if (store.getState().isMobileFormOpen) {
+        store.setMobileFormOpen(false);
+        return;
+      }
       this.querySelector('#expense-search')?.resetFilters();
       return;
     }
@@ -353,6 +389,43 @@ export class ExpenseApp extends HTMLElement {
       e.preventDefault();
       this.querySelector('#expense-list')?.deleteLatest();
       return;
+    }
+  }
+
+  updateMobileToggleBar() {
+    const bar = this.querySelector('#btn-toggle-mobile-form');
+    const icon = this.querySelector('#mobile-toggle-icon');
+    const label = this.querySelector('#mobile-toggle-label');
+    const chevron = this.querySelector('#mobile-toggle-chevron');
+    if (!bar || !icon || !label || !chevron) return;
+
+    const { mode, isMobileFormOpen } = store.getState();
+    const isAdd = mode === 'add';
+
+    bar.classList.toggle('mode-add', isAdd);
+    bar.classList.toggle('mode-search', !isAdd);
+    bar.classList.toggle('is-open', Boolean(isMobileFormOpen));
+
+    this.querySelectorAll('.btn-mode-tab').forEach(btn => {
+      const matches = btn.dataset.mode === mode;
+      btn.classList.toggle('active', matches);
+      btn.classList.toggle('drawer-open', matches && Boolean(isMobileFormOpen));
+    });
+
+    if (isMobileFormOpen) {
+      icon.textContent = '▲';
+      label.textContent = isAdd ? '지출 입력창 접기 (Hide)' : '검색 필터 접기 (Hide)';
+      chevron.textContent = '▲';
+    } else {
+      if (isAdd) {
+        icon.textContent = '➕';
+        label.textContent = '새 지출 입력창 열기 (Add Expense)';
+        chevron.textContent = '▼';
+      } else {
+        icon.textContent = '🔍';
+        label.textContent = '검색 필터 열기 (Search & Filter)';
+        chevron.textContent = '▼';
+      }
     }
   }
 
@@ -437,6 +510,9 @@ export class ExpenseApp extends HTMLElement {
   async handleAddItem(itemData) {
     try {
       await api.addItem(itemData);
+      if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+        store.setMobileFormOpen(false);
+      }
       await this.reloadItems();
     } catch (err) {
       alert(`항목 추가 실패: ${err.message}`);

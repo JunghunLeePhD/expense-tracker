@@ -16,7 +16,8 @@ class ExpenseStore {
       isOnline: typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
       isStatsOpen: false,
       editItem: null,
-      isOptionsOpen: false
+      isOptionsOpen: false,
+      isMobileFormOpen: false
     };
     this.listeners = new Map();
   }
@@ -152,6 +153,14 @@ class ExpenseStore {
 
   closeOptionsModal() {
     this.setState({ isOptionsOpen: false });
+  }
+
+  setMobileFormOpen(isOpen) {
+    this.setState({ isMobileFormOpen: Boolean(isOpen) });
+  }
+
+  toggleMobileForm() {
+    this.setState({ isMobileFormOpen: !this.state.isMobileFormOpen });
   }
 }
 

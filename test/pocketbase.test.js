@@ -337,6 +337,14 @@ conn.close()
     assert.equal(store.getState().isOptionsOpen, false, 'Escape closes settings modal');
     console.log('✓ Desktop Keyboard Shortcuts & Modal state handlers verified');
 
+    // 15. Mobile Collapsible Form Drawer State Verification
+    assert.equal(store.getState().isMobileFormOpen, false, 'Mobile input drawer is collapsed by default to maximize card list visibility');
+    store.toggleMobileForm();
+    assert.equal(store.getState().isMobileFormOpen, true, 'Mobile input drawer opens on toggle');
+    store.setMobileFormOpen(false);
+    assert.equal(store.getState().isMobileFormOpen, false, 'Mobile input drawer collapses cleanly');
+    console.log('✓ Mobile Collapsible Form Drawer state logic verified');
+
     console.log('\n--- All PocketBase Integration Tests Passed! ---\n');
   } finally {
     pbProcess.kill('SIGTERM');
