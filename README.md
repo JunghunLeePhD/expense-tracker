@@ -233,7 +233,11 @@ git push origin --delete v2.1.1
 
 ```
 .
-├── .forgejo/                # Forgejo Actions CI/CD workflows
+├── .forgejo/                # Forgejo Actions & Issue Templates
+│   ├── ISSUE_TEMPLATE/      # Structured issue forms (Bug, Feature, Migration)
+│   │   ├── bug_report.md
+│   │   ├── feature_request.md
+│   │   └── data_migration.md
 │   └── workflows/
 │       └── release.yml      # Automated integration testing & Docker verification
 ├── .devcontainer/           # VS Code / Cursor Dev Container configuration
