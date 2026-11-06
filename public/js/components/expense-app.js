@@ -432,13 +432,6 @@ export class ExpenseApp extends HTMLElement {
       return;
     }
 
-    // 5-1. Calendar Popover: Alt + C -> Toggle Calendar / Year-Month Picker
-    if (e.altKey && (e.key === 'c' || e.key === 'C' || e.key === 'ㅊ')) {
-      e.preventDefault();
-      this.querySelector('#expense-search')?.toggleCalendar();
-      return;
-    }
-
     // 6. Settings / Options Modal: Ctrl+, or Cmd+, or Alt+O
     if (((e.ctrlKey || e.metaKey) && (e.key === ',' || e.key === '<')) || (e.altKey && (e.key === 'o' || e.key === 'O' || e.key === 'ㅐ'))) {
       e.preventDefault();

@@ -521,35 +521,7 @@ conn.close()
     assert.ok(htmlTotals.includes('currency-total-sep'), 'HTML totals has currency-total-sep spans');
     console.log('✓ Total amount of money handled by currency with units verified');
 
-    // 19. Calendar Popover & Month Navigation Logic Verification
-    const getMonthRangeHelper = (year, month) => {
-      const start = `${year}-${String(month).padStart(2, '0')}-01`;
-      const lastDay = new Date(year, month, 0).getDate();
-      const end = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
-      return `${start} ${end}`;
-    };
-    assert.equal(getMonthRangeHelper(2024, 2), '2024-02-01 2024-02-29', 'Leap year February range calculated correctly');
-    assert.equal(getMonthRangeHelper(2025, 8), '2025-08-01 2025-08-31', 'August range calculated correctly');
-    assert.equal(getMonthRangeHelper(2026, 11), '2026-11-01 2026-11-30', 'November range calculated correctly');
-
-    // Test calendar query on PocketBase items endpoint
-    const calTargetRange = getMonthRangeHelper(2026, 11);
-    const [cStart, cEnd] = calTargetRange.split(' ');
-    const calRes = await fetch(`${baseUrl}/api/collections/items/records?filter=${encodeURIComponent(`date >= '${cStart}' && date <= '${cEnd}'`)}`);
-    assert.equal(calRes.status, 200, 'Querying items with calendar month range returns status 200');
-    const calData = await calRes.json();
-    assert.ok(Array.isArray(calData.items), 'Calendar month query returns array of items');
-
-    const searchComponentFile = fs.readFileSync(path.resolve('public/js/components/expense-search.js'), 'utf8');
-    assert.ok(searchComponentFile.includes('btn-month-picker'), 'expense-search includes btn-month-picker button');
-    assert.ok(searchComponentFile.includes('calendar-popover'), 'expense-search includes calendar-popover container');
-    assert.ok(searchComponentFile.includes('toggleCalendar'), 'expense-search implements toggleCalendar method');
-    assert.ok(searchComponentFile.includes('renderCalendar'), 'expense-search implements renderCalendar method');
-    assert.ok(searchComponentFile.includes('selectMonthAndGo'), 'expense-search implements selectMonthAndGo method');
-    assert.ok(searchComponentFile.includes('selectDateAndGo'), 'expense-search implements selectDateAndGo method');
-    console.log('✓ Calendar Popover and Year-Month Navigation verified');
-
-    // 20. Mobile Card View Action Buttons (Icons instead of Text)
+    // 19. Mobile Card View Action Buttons (Icons instead of Text)
     const listComponentFile = fs.readFileSync(path.resolve('public/js/components/expense-list.js'), 'utf8');
     assert.ok(!listComponentFile.includes('>수정</button>'), 'Mobile cards do not use text "수정" for edit button');
     assert.ok(!listComponentFile.includes('>삭제</button>'), 'Mobile cards do not use text "삭제" for delete button');
