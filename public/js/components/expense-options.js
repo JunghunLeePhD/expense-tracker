@@ -1,4 +1,4 @@
-import { api, parsePrice } from '../api.js';
+import { api, parsePrice, exportToCsv, exportDb } from '../api.js';
 import { store } from '../store.js';
 
 /**
@@ -22,7 +22,7 @@ export class ExpenseOptions extends HTMLElement {
         <div class="modal-header">
           <div class="modal-tabs">
             <button type="button" class="btn-modal-tab active" data-tab="categories">⚙️ 카테고리 관리</button>
-            <button type="button" class="btn-modal-tab" data-tab="migration">📦 마이그레이션</button>
+            <button type="button" class="btn-modal-tab" data-tab="migration">📦 마이그레이션 & 백업</button>
           </div>
           <button type="button" class="btn-close" data-action="close" aria-label="Close">&times;</button>
         </div>
@@ -111,6 +111,24 @@ export class ExpenseOptions extends HTMLElement {
                   <div id="sqlite-migration-status" class="migration-status"></div>
                 </div>
               </details>
+
+              <!-- Data Export & Backup Section -->
+              <div class="migration-card export-card" style="margin-top: 1.25rem;">
+                <h4 style="margin: 0 0 0.5rem 0; font-size: 0.95rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem;">
+                  <span>💾</span> 데이터 내보내기 & 백업 (Export & Backup)
+                </h4>
+                <p class="migration-card-subtitle" style="margin-bottom: 0.85rem; font-size: 0.85rem; color: var(--color-text-secondary, #666);">
+                  현재 등록된 모든 지출 내역과 카테고리를 단일 SQLite 데이터베이스(<code>.db</code>) 또는 Excel 호환 CSV 파일로 내보냅니다.
+                </p>
+                <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                  <button type="button" class="btn btn-secondary" id="btn-export-db-modal" style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; cursor: pointer;">
+                    <span>🗄️</span> <strong>SQLite DB 다운로드 (.db)</strong>
+                  </button>
+                  <button type="button" class="btn btn-secondary" id="btn-export-csv-modal" style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; cursor: pointer;">
+                    <span>📥</span> <strong>CSV 내보내기 (.csv)</strong>
+                  </button>
+                </div>
+              </div>
 
 
             </div>
@@ -211,6 +229,14 @@ export class ExpenseOptions extends HTMLElement {
     // Run Server SQLite Migration
     this.querySelector('#btn-run-sqlite-migration')?.addEventListener('click', () => this.handleSqliteMigration());
 
+    // Export DB and CSV from modal
+    this.querySelector('#btn-export-db-modal')?.addEventListener('click', () => {
+      exportDb();
+    });
+    this.querySelector('#btn-export-csv-modal')?.addEventListener('click', () => {
+      const nowStr = new Date().toISOString().split('T')[0];
+      exportToCsv(store.getState().items, `expenses_${nowStr}.csv`);
+    });
   }
 
   setupDropzone() {

@@ -47,7 +47,23 @@ export function exportToCsv(items, filename = 'expenses.csv') {
 
 
 
+/**
+ * Export SQLite database (.db) file directly from server
+ */
+export function exportDb() {
+  const link = document.createElement('a');
+  link.setAttribute('href', '/api/export-db');
+  link.setAttribute('download', '');
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
 export const api = {
+  // Database Export
+  downloadDb() {
+    exportDb();
+  },
   // Items
   async getItems(filters = {}, limit = 'true') {
     const filterClauses = [];

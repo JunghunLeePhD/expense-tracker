@@ -15,7 +15,7 @@ Designed for family access across **MacBook**, **iPad**, and **iPhone**.
 - **Month & Period Navigator**: One-click cycling (`◀ 2026년 11월 ▶`) and quick presets (`이번 달`, `지난 달`, `전체`) with auto-scoped date filtering.
 - **Monthly Budget & Spending Target Gauge**: Set custom monthly budgets in `<expense-stats>` with live visual progress bars, percentage alerts, and daily recommended spending calculations.
 - **Visual Spending Breakdown**: Collapsible `<expense-stats>` analytics panel detailing spending by Category (`Kind`) and Family Member (`Owner`) with interactive proportion bars.
-- **1-Click Backup & JSON Snapshot Restore**: Full database backup and restore (`expenses_backup_*.json`) with one click from settings for total peace of mind.
+- **Synology NAS Hyper Backup & Snapshot Ready**: PocketBase는 모든 데이터와 컬렉션을 단일 폴더(`pb_data/`)에 SQLite 파일로 보관하므로, Synology Hyper Backup이나 Btrfs 스냅샷으로 완벽하게 자동 백업됩니다. 별도의 번거로운 인앱 백업 작업 없이 NAS 레벨에서 전체 복구가 보장됩니다.
 - **1-Click Excel/CSV Export**: Direct client-side UTF-8 BOM CSV generation formatted for instant opening in Microsoft Excel and Apple Numbers.
 - **PWA Offline Service Worker**: Built-in service worker (`sw.js`) caching assets for instant loading even on spotty Wi-Fi or offline environments.
 - **Adaptive Hybrid Interface & Dark Mode**:
@@ -98,18 +98,25 @@ If you place your previous `db.sqlite` file in the project's `./data/` folder:
 
 ---
 
-### Method 1: In-App UI Migration (Settings Modal)
-You can trigger migration or upload files at any time directly in the web app:
-1. Open the Web App (`http://<NAS-IP>:8193`).
-2. Click **⚙️ (Options)** in the desktop sidebar or mobile header.
-3. Select the **📦 데이터 마이그레이션 (Data Migration)** tab.
-4. Choose your preferred source:
-   - **Click "가져오기 실행"**: Directly reads and imports `./data/db.sqlite` with real-time status and row count alerts.
-   - **Upload Legacy CSV**: Drag & drop or select any previously exported CSV file (`items.csv`). The app automatically parses columns, dates, prices, and harvests categories.
+### Method 1: Web UI Drag & Drop Migration (웹 UI 드래그 & 드롭 마이그레이션 - 가장 편리함!)
+웹 화면에서 직접 SQLite 데이터베이스 파일(`db.sqlite`, `.db`)을 마우스로 끌어다 놓아 즉시 마이그레이션할 수 있습니다:
+1. **전체 화면 드래그 & 드롭**: 브라우저 어디든 `db.sqlite` 또는 `.db` 파일을 끌어다 놓으면 전체 화면 드롭 오버레이가 활성화되며, 마우스를 놓는 즉시 마이그레이션 모달이 열리고 데이터 가져오기가 실행됩니다.
+2. **설정 모달 드롭존**:
+   - 상단 또는 사이드바의 **⚙️ (설정)** 버튼을 클릭합니다.
+   - **📦 마이그레이션** 탭을 선택합니다.
+   - 중앙의 **🗄️ SQLite DB 파일 드롭존**에 파일을 끌어다 놓거나 **파일 선택**을 클릭합니다.
+   - 파일 정보(파일명, 용량, 형식)를 확인하고 **🚀 마이그레이션 실행** 버튼을 클릭합니다.
+   - 실시간 진행 바와 함께 지출 내역 가져오기 건수, 신규 카테고리 자동 수집 건수, 중복 건너뜀 건수가 표시되며 메인 화면이 즉시 갱신됩니다.
+   - *(CSV 파일도 드롭존에 그대로 끌어다 놓아 가져올 수 있습니다).*
 
 ---
 
-### Method 2: Command Line Migration (CLI)
+### Method 2: In-App Server-Path Migration (NAS 로컬 경로 직접 실행)
+NAS 콘솔을 열지 않고 웹 UI의 **⚙️ 설정 ➔ 📦 마이그레이션 ➔ '서버 로컬 파일 경로로 직접 가져오기'** 접이식 메뉴에서 서버 내부 경로(예: `./data/db.sqlite`)를 지정하고 **가져오기 실행** 버튼을 누를 수도 있습니다.
+
+---
+
+### Method 3: Command Line Migration (CLI)
 For NAS administrators who prefer running migrations via terminal:
 ```bash
 # Migrate from default ./data/db.sqlite
@@ -121,10 +128,21 @@ npm run migrate /path/to/previous/db.sqlite
 
 ---
 
-### Backup & Restore (JSON Snapshot)
-In the **⚙️ Options ➔ 📦 데이터 마이그레이션** tab, you can also:
-- **전체 JSON 백업 다운로드**: Save a complete timestamped snapshot (`expenses_backup_YYYY-MM-DD.json`) of all expenses and options.
-- **백업 파일 복원**: Restore any previous JSON snapshot with duplicate detection.
+### Synology Hyper Backup & NAS 스냅샷 백업 가이드
+PocketBase는 모든 지출 내역, 설정, 카테고리를 프로젝트 루트의 **`pb_data/`** 폴더에 단일 파일 SQLite 데이터베이스(`data.db`)로 보관합니다.
+- **Synology Hyper Backup**: Synology DSM의 Hyper Backup 작업 대상에 ExpenseTracker 폴더(또는 볼륨 마운트된 `pb_data/`)를 포함시키면 매일/매주 증분 스냅샷이 안전하게 클라우드나 외부 저장소로 백업됩니다.
+- **Btrfs Snapshot Replication**: Btrfs 볼륨을 사용하는 경우 스냅샷을 통해 1초 만에 과거 시점으로 롤백할 수 있습니다.
+- 불필요한 인앱 JSON 파일 내보내기/가져오기 작업 없이 NAS의 강력한 볼륨 백업을 활용하세요.
+
+---
+
+### 🗄️ SQLite DB 및 CSV 1-Click 파일 내보내기 (Export & Backup)
+언제든지 웹 UI에서 전체 데이터베이스 파일과 엑셀 CSV 파일을 1클릭으로 다운로드하여 로컬에 보관하거나 검토할 수 있습니다:
+- **SQLite DB 다운로드 (`.db`)**: 
+  - 사이드바 또는 모바일 헤더의 **🗄️ 버튼**, 단축키 **`Alt + D`**, 또는 **⚙️ 설정 ➔ 📦 마이그레이션 & 백업** 탭에서 클릭 한 번으로 모든 지출 내역(`items`)과 카테고리(`options`)가 담긴 단일 파일 SQLite 데이터베이스(`expenses_YYYY-MM-DD.db`)를 다운로드합니다.
+  - 별도의 WAL 잠금 없는 완전한(Clean Checkpointed) SQLite 파일이므로 [DB Browser for SQLite](https://sqlitebrowser.org/) 등으로 바로 열어보거나 다른 인스턴스에 드래그 & 드롭하여 즉시 복원/마이그레이션할 수 있습니다.
+- **Excel CSV 내보내기 (`.csv`)**:
+  - 사이드바 또는 모바일 헤더의 **📥 버튼**, 단축키 **`Alt + E`**, 또는 설정 창에서 UTF-8 BOM 한글 호환 CSV 파일로 내보냅니다. Excel, Google Sheets, Numbers 등에서 한글 깨짐 없이 바로 열립니다.
 
 ---
 
@@ -167,6 +185,7 @@ ExpenseTracker provides a full suite of desktop productivity shortcuts designed 
 | `Cmd + ,` or `Alt + O` | `Ctrl + ,` or `Alt + O` | **설정 모달 (Settings & Migration)** | Open / close category options & migration modal (⚙️) |
 | `Alt + S` | `Alt + S` | **예산/통계 패널 (Stats & Budget)** | Expand or collapse `<expense-stats>` spending breakdown |
 | `Alt + E` | `Alt + E` | **엑셀 CSV 내보내기 (Export CSV)** | 1-Click instant UTF-8 BOM CSV download |
+| `Alt + D` | `Alt + D` | **SQLite DB 내보내기 (Export DB)** | 1-Click instant standalone SQLite database (.db) download |
 | `Escape` | `Escape` | **닫기 / 초기화 (Dismiss / Reset)** | Close open modal (Settings or Edit) / Reset search filters |
 | `Cmd + Backspace` | `Ctrl + Backspace` | **최근 내역 삭제 (Delete Latest)** | Delete the latest expense record (safely ignored in text inputs) |
 
@@ -264,7 +283,7 @@ git push origin --delete v2.1.1
 │   │   ├── forms.css        # Single-DOM Add/Search forms & price math badges
 │   │   ├── table.css        # Desktop table & mobile card layouts
 │   │   ├── stats.css        # Monthly budget gauge, category & owner breakdown
-│   │   └── modals.css       # Edit modal, options manager, migration & backup UI
+│   │   └── modals.css       # Edit modal, options manager & Drag & Drop migration UI
 │   └── js/
 │       ├── api.js           # PocketBase REST & SSE Realtime client
 │       ├── store.js         # Reactive unidirectional state store (pub/sub)
@@ -275,7 +294,7 @@ git push origin --delete v2.1.1
 │           ├── expense-list.js    # <expense-list> table (MacBook) & cards (iPhone)
 │           ├── expense-stats.js   # <expense-stats> budget gauge & spending analytics
 │           ├── expense-modal.js   # <expense-modal> item edit dialog
-│           ├── expense-options.js # <expense-options> category manager, migration & backup
+│           ├── expense-options.js # <expense-options> category manager & Drag & Drop migration
 │           └── mode-toast.js      # <mode-toast> mode indicator alert
 ├── scripts/
 │   └── migrate-legacy.js    # Node.js CLI migration utility (npm run migrate)

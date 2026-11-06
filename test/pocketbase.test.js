@@ -427,6 +427,16 @@ conn.close()
     assert.equal(store.getState().isMobileFormOpen, false, 'Mobile input drawer collapses cleanly');
     console.log('✓ Mobile Collapsible Form Drawer state logic verified');
 
+    // 16. SQLite Database Export API Verification (/api/export-db)
+    const exportRes = await fetch(`${baseUrl}/api/export-db`);
+    assert.equal(exportRes.status, 200, 'Export DB endpoint returned 200');
+    assert.ok(exportRes.headers.get('content-disposition')?.includes('attachment; filename='), 'Content-Disposition attachment header set');
+    assert.ok(exportRes.headers.get('content-type')?.includes('sqlite'), 'Content-Type set to sqlite');
+    const dbBuffer = Buffer.from(await exportRes.arrayBuffer());
+    assert.ok(dbBuffer.length > 0, 'Exported database file is not empty');
+    assert.ok(dbBuffer.slice(0, 16).toString().startsWith('SQLite format 3'), 'Exported file has valid SQLite header magic bytes');
+    console.log(`✓ SQLite Database Export API verified (${dbBuffer.length} bytes, valid SQLite format 3 header)`);
+
     console.log('\n--- All PocketBase Integration Tests Passed! ---\n');
   } finally {
     pbProcess.kill('SIGTERM');

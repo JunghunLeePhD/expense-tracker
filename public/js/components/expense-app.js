@@ -1,4 +1,4 @@
-import { api, exportToCsv } from '../api.js';
+import { api, exportToCsv, exportDb } from '../api.js';
 import { store } from '../store.js';
 import './mode-toast.js';
 import './expense-modal.js';
@@ -52,6 +52,7 @@ export class ExpenseApp extends HTMLElement {
           <div class="mobile-header-tools">
             <button type="button" class="btn-header-action" id="btn-toggle-stats-mobile" title="지출 통계">📊</button>
             <button type="button" class="btn-header-action" id="btn-export-csv-mobile" title="CSV 내보내기">📥</button>
+            <button type="button" class="btn-header-action" id="btn-export-db-mobile" title="SQLite DB 다운로드">🗄️</button>
             <button type="button" class="btn-header-action" id="btn-open-options-mobile" title="옵션 설정">⚙️</button>
           </div>
         </header>
@@ -62,7 +63,8 @@ export class ExpenseApp extends HTMLElement {
           <aside class="desktop-sidebar mode-search" id="mode-sidebar" title="클릭하여 모드 전환 (Shift+Enter)">
             <div class="sidebar-top-actions">
               <button type="button" class="sidebar-btn" id="btn-toggle-stats-desktop" title="지출 분석 통계">📊</button>
-              <button type="button" class="sidebar-btn" id="btn-export-csv-desktop" title="CSV 내보내기">📥</button>
+              <button type="button" class="sidebar-btn" id="btn-export-csv-desktop" title="CSV 내보내기 (Alt+E)">📥</button>
+              <button type="button" class="sidebar-btn" id="btn-export-db-desktop" title="SQLite DB 다운로드 (Alt+D)">🗄️</button>
             </div>
             <div class="sidebar-track">
               <span class="sidebar-label">검색 / 추가 전환</span>
@@ -219,7 +221,8 @@ export class ExpenseApp extends HTMLElement {
     sidebar.addEventListener('click', (e) => {
       if (e.target.closest('#btn-open-options-desktop') || 
           e.target.closest('#btn-toggle-stats-desktop') || 
-          e.target.closest('#btn-export-csv-desktop')) {
+          e.target.closest('#btn-export-csv-desktop') ||
+          e.target.closest('#btn-export-db-desktop')) {
         return;
       }
       store.toggleMode();
@@ -270,6 +273,14 @@ export class ExpenseApp extends HTMLElement {
     };
     this.querySelector('#btn-export-csv-desktop')?.addEventListener('click', triggerCsvExport);
     this.querySelector('#btn-export-csv-mobile')?.addEventListener('click', triggerCsvExport);
+
+    // DB Export triggers
+    const triggerDbExport = (e) => {
+      if (e) e.stopPropagation();
+      this.exportDb();
+    };
+    this.querySelector('#btn-export-db-desktop')?.addEventListener('click', triggerDbExport);
+    this.querySelector('#btn-export-db-mobile')?.addEventListener('click', triggerDbExport);
 
     // Custom Component Events
     this.addEventListener('search-items', (e) => this.handleSearch(e.detail));
@@ -365,6 +376,10 @@ export class ExpenseApp extends HTMLElement {
     exportToCsv(store.getState().items, `expenses_${nowStr}.csv`);
   }
 
+  exportDb() {
+    exportDb();
+  }
+
   handleGlobalKeyDown(e) {
     const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName);
     const { mode, editItem, isOptionsOpen } = store.getState();
@@ -438,7 +453,14 @@ export class ExpenseApp extends HTMLElement {
       return;
     }
 
-    // 9. Escape -> Close Modals, Collapse Mobile Drawer, or Reset search filters
+    // 9. 1-Click SQLite DB Export: Alt + D
+    if (e.altKey && (e.key === 'd' || e.key === 'D' || e.key === 'ㅇ')) {
+      e.preventDefault();
+      this.exportDb();
+      return;
+    }
+
+    // 10. Escape -> Close Modals, Collapse Mobile Drawer, or Reset search filters
     if (e.key === 'Escape') {
       if (isOptionsOpen) {
         store.closeOptionsModal();
