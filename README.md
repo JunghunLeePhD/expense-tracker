@@ -73,9 +73,24 @@ Default port: `8193` (mapped from container port `8090`).
 
 ### 3. Launch Container
 ```bash
-docker compose up -d
+docker compose up -d --build
 ```
 PocketBase will boot in milliseconds, auto-apply migrations (`items` and `options` collections), and seed default categories.
+
+#### 💡 Synology NAS Deployment Troubleshooting (release-assets.githubusercontent.com DNS error)
+If `docker build` fails on your NAS with `Could not resolve host: release-assets.githubusercontent.com`:
+- The updated `Dockerfile` automatically injects public DNS resolvers (`8.8.8.8`, `1.1.1.1`, `168.126.63.1`) and multi-CDN mirrors (`ghproxy.net`, `mirror.ghproxy.com`, etc.).
+- Run:
+  ```bash
+  docker compose build --no-cache
+  docker compose up -d
+  ```
+- **Host Network Build**: If Synology's internal Docker bridge network blocks external DNS completely, build with host network:
+  ```bash
+  docker build --network=host -t expense-tracker .
+  docker compose up -d
+  ```
+- **Offline / Air-Gapped Fallback**: You can also download `pocketbase_0.40.6_linux_amd64.zip` (or `pocketbase`) on your PC, place it into the project's `bin/` directory, and run `docker compose up -d --build`. The build will automatically use the local file without downloading anything from GitHub.
 
 ---
 

@@ -7,6 +7,10 @@ services:
     restart: unless-stopped
     ports:
       - "${PORT:-8193}:8090"
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+      - 168.126.63.1
     volumes:
       - ./pb_data:/pb/pb_data
       - ./data:/pb/data:ro

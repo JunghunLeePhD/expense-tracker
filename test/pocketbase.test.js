@@ -529,6 +529,20 @@ conn.close()
     assert.ok(listComponentFile.includes('class="btn-action btn-delete"'), 'expense-list uses btn-action btn-delete icon buttons');
     console.log('✓ Action buttons verified as icons in both full-screen table and mobile cards');
 
+    // 20. Dockerfile & Docker Compose NAS Deployment Resilience Verification
+    const dockerfileContent = fs.readFileSync(path.resolve('Dockerfile'), 'utf8');
+    assert.ok(dockerfileContent.includes('ghproxy.net'), 'Dockerfile includes ghproxy mirror fallback');
+    assert.ok(dockerfileContent.includes('nameserver 8.8.8.8'), 'Dockerfile includes DNS resolver fallback');
+    assert.ok(dockerfileContent.includes('/tmp/local_bin/pocketbase'), 'Dockerfile supports local pre-downloaded pocketbase binary');
+
+    const dockerComposeContent = fs.readFileSync(path.resolve('docker-compose.yml'), 'utf8');
+    assert.ok(dockerComposeContent.includes('8.8.8.8'), 'docker-compose.yml specifies public DNS 8.8.8.8');
+    assert.ok(dockerComposeContent.includes('1.1.1.1'), 'docker-compose.yml specifies public DNS 1.1.1.1');
+
+    const dockerignoreContent = fs.readFileSync(path.resolve('.dockerignore'), 'utf8');
+    assert.ok(!dockerignoreContent.split('\n').includes('bin'), '.dockerignore does not block bin/ directory for offline builds');
+    console.log('✓ Docker NAS deployment resilience and DNS/mirror fallbacks verified');
+
     console.log('\n--- All PocketBase Integration Tests Passed! ---\n');
   } finally {
     pbProcess.kill('SIGTERM');
