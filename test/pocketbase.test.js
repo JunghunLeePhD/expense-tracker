@@ -531,9 +531,12 @@ conn.close()
 
     // 20. Dockerfile & Docker Compose NAS Deployment Resilience Verification
     const dockerfileContent = fs.readFileSync(path.resolve('Dockerfile'), 'utf8');
+    assert.ok(dockerfileContent.includes('pocketbase_${ARCH}.zip'), 'Dockerfile checks bundled binary zip');
     assert.ok(dockerfileContent.includes('ghproxy.net'), 'Dockerfile includes ghproxy mirror fallback');
     assert.ok(dockerfileContent.includes('nameserver 8.8.8.8'), 'Dockerfile includes DNS resolver fallback');
-    assert.ok(dockerfileContent.includes('/tmp/local_bin/pocketbase'), 'Dockerfile supports local pre-downloaded pocketbase binary');
+
+    assert.ok(fs.existsSync(path.resolve('bin/pocketbase_linux_amd64.zip')), 'Bundled pocketbase_linux_amd64.zip exists in bin/');
+    assert.ok(fs.existsSync(path.resolve('bin/pocketbase_linux_arm64.zip')), 'Bundled pocketbase_linux_arm64.zip exists in bin/');
 
     const dockerComposeContent = fs.readFileSync(path.resolve('docker-compose.yml'), 'utf8');
     assert.ok(dockerComposeContent.includes('8.8.8.8'), 'docker-compose.yml specifies public DNS 8.8.8.8');
@@ -541,7 +544,7 @@ conn.close()
 
     const dockerignoreContent = fs.readFileSync(path.resolve('.dockerignore'), 'utf8');
     assert.ok(!dockerignoreContent.split('\n').includes('bin'), '.dockerignore does not block bin/ directory for offline builds');
-    console.log('✓ Docker NAS deployment resilience and DNS/mirror fallbacks verified');
+    console.log('✓ Docker NAS deployment resilience and pre-bundled multi-arch binaries verified');
 
     console.log('\n--- All PocketBase Integration Tests Passed! ---\n');
   } finally {

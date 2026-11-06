@@ -7,6 +7,8 @@ pb_data/
 # Local Binaries & Scratch
 bin/*
 !bin/migrate-legacy.js
+!bin/pocketbase_linux_amd64.zip
+!bin/pocketbase_linux_arm64.zip
 test_pb/
 
 # Node & dependencies

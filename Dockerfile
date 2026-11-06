@@ -29,7 +29,15 @@ RUN (echo "nameserver 8.8.8.8" >> /etc/resolv.conf 2>/dev/null || true) && \
         ARCH="linux_arm64"; \
     fi && \
     INSTALLED=0 && \
-    if [ -f "/tmp/local_bin/pocketbase_${ARCH}" ]; then \
+    if [ -f "/tmp/local_bin/pocketbase_${ARCH}.zip" ]; then \
+        echo "==> Using bundled binary zip: /tmp/local_bin/pocketbase_${ARCH}.zip" && \
+        unzip -q "/tmp/local_bin/pocketbase_${ARCH}.zip" -d /pb/ && \
+        INSTALLED=1; \
+    elif [ -f "/tmp/local_bin/pocketbase_${PB_VERSION}_${ARCH}.zip" ]; then \
+        echo "==> Using bundled binary zip: /tmp/local_bin/pocketbase_${PB_VERSION}_${ARCH}.zip" && \
+        unzip -q "/tmp/local_bin/pocketbase_${PB_VERSION}_${ARCH}.zip" -d /pb/ && \
+        INSTALLED=1; \
+    elif [ -f "/tmp/local_bin/pocketbase_${ARCH}" ]; then \
         echo "==> Using local binary: /tmp/local_bin/pocketbase_${ARCH}" && \
         cp "/tmp/local_bin/pocketbase_${ARCH}" /pb/pocketbase && \
         INSTALLED=1; \
@@ -37,13 +45,9 @@ RUN (echo "nameserver 8.8.8.8" >> /etc/resolv.conf 2>/dev/null || true) && \
         echo "==> Using local binary: /tmp/local_bin/pocketbase" && \
         cp "/tmp/local_bin/pocketbase" /pb/pocketbase && \
         INSTALLED=1; \
-    elif [ -f "/tmp/local_bin/pocketbase_${PB_VERSION}_${ARCH}.zip" ]; then \
-        echo "==> Using local zip: /tmp/local_bin/pocketbase_${PB_VERSION}_${ARCH}.zip" && \
-        unzip "/tmp/local_bin/pocketbase_${PB_VERSION}_${ARCH}.zip" -d /pb/ && \
-        INSTALLED=1; \
     elif [ -f "/tmp/local_bin/pocketbase.zip" ]; then \
         echo "==> Using local zip: /tmp/local_bin/pocketbase.zip" && \
-        unzip "/tmp/local_bin/pocketbase.zip" -d /pb/ && \
+        unzip -q "/tmp/local_bin/pocketbase.zip" -d /pb/ && \
         INSTALLED=1; \
     fi && \
     if [ "$INSTALLED" -ne 1 ]; then \
