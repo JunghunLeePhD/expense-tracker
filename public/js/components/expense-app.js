@@ -402,14 +402,7 @@ export class ExpenseApp extends HTMLElement {
       return;
     }
 
-    // 2. Alt/Option + Enter -> Toggle Limit (1,000 items)
-    if (e.altKey && e.key === 'Enter') {
-      e.preventDefault();
-      this.querySelector('#expense-search')?.toggleLimit();
-      return;
-    }
-
-    // 3. Ctrl/Cmd + Enter -> Submit Item (in Add mode) OR Search (in Search mode)
+    // 2. Ctrl/Cmd + Enter -> Submit Item (in Add mode) OR Search (in Search mode)
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault();
       if (mode === 'add') {
@@ -591,7 +584,7 @@ export class ExpenseApp extends HTMLElement {
     try {
       // Auto-migrate on initial startup if database is empty and legacy db.sqlite exists
       try {
-        const initialItems = await api.getItems({}, true);
+        const initialItems = await api.getItems({});
         if (initialItems.length === 0) {
           const mig = await api.migrateFromLegacyDb();
           if (mig && (mig.itemsMigrated > 0 || mig.optionsMigrated > 0)) {
@@ -632,8 +625,7 @@ export class ExpenseApp extends HTMLElement {
   async reloadItems(filters) {
     try {
       const activeFilters = filters || store.getState().filters;
-      const limit = activeFilters.limit || 'true';
-      const items = await api.getItems(activeFilters, limit);
+      const items = await api.getItems(activeFilters);
       store.setItems(items);
     } catch (err) {
       console.error('Failed to reload items:', err);

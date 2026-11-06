@@ -19,7 +19,7 @@ Designed for family access across **MacBook**, **iPad**, and **iPhone**.
 - **1-Click Excel/CSV Export**: Direct client-side UTF-8 BOM CSV generation formatted for instant opening in Microsoft Excel and Apple Numbers.
 - **PWA Offline Service Worker**: Built-in service worker (`sw.js`) caching assets for instant loading even on spotty Wi-Fi or offline environments.
 - **Adaptive Hybrid Interface & Dark Mode**:
-  - **MacBook / PC**: Desktop table layout with sortable column headers (`<thead>`), live summary bar, and keyboard shortcuts (`Shift+Enter`, `Cmd+Enter`, `Ctrl+Enter`, `Alt+Enter`, `Escape`, `Meta+Backspace`).
+  - **MacBook / PC**: Desktop table layout with sortable column headers (`<thead>`), live summary bar, and keyboard shortcuts (`Shift+Enter`, `Cmd+Enter`, `Ctrl+Enter`, `Escape`, `Meta+Backspace`).
   - **iPad / iPhone**: Touch cards with category badges, numeric keypad inputs, and safe-area support. Features a **collapsible top input drawer** that maximizes screen height for the item list, expanding on demand via header tabs (`➕ 추가`, `🔍 검색`) or toggle button, and auto-collapsing upon receipt submission.
   - **Dark Mode**: Automatic system-wide dark palette support via `prefers-color-scheme: dark`.
 - **Smart Arithmetic Price Entry**: Enter space-separated calculations (e.g. `12000 4500 3000`) and the app automatically sums them (`19500`) with live feedback.
@@ -178,7 +178,6 @@ ExpenseTracker provides a full suite of desktop productivity shortcuts designed 
 | :--- | :--- | :--- | :--- |
 | `Shift + Enter` | `Shift + Enter` | **모드 전환 (Mode Toggle)** | Toggle between **Add** mode and **Search** mode |
 | `Cmd + Enter` | `Ctrl + Enter` | **저장 / 검색 (Submit / Search)** | Submit expense item (in Add mode) or execute search query |
-| `Alt / Option + Enter` | `Alt + Enter` | **조회 제한 (Toggle Limit)** | Toggle 1,000 items display limit on/off |
 | `Alt + ◀` (ArrowLeft) | `Alt + ◀` (ArrowLeft) | **이전 달 (Previous Month)** | Cycle to previous month (`◀`) |
 | `Alt + ▶` (ArrowRight) | `Alt + ▶` (ArrowRight) | **다음 달 (Next Month)** | Cycle to next month (`▶`) |
 | `Alt + T` | `Alt + T` | **이번 달 (Current Month)** | Jump directly to today's current month preset |

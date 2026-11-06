@@ -8,7 +8,6 @@ import { store } from '../store.js';
 export class ExpenseSearch extends HTMLElement {
   constructor() {
     super();
-    this.limit = true;
     const now = new Date();
     this.currentYear = now.getFullYear();
     this.currentMonth = now.getMonth() + 1; // 1-12
@@ -75,10 +74,6 @@ export class ExpenseSearch extends HTMLElement {
               <button type="button" class="btn-mobile-hide-drawer" id="btn-hide-search-drawer" title="검색창 접기">
                 ▲ 접기
               </button>
-              <label class="limit-switch" title="1000개 제한 토글 (Alt+Enter)">
-                <input type="checkbox" id="search-limit" checked />
-                <span class="limit-slider"></span>
-              </label>
             </div>
           </div>
         </form>
@@ -112,13 +107,6 @@ export class ExpenseSearch extends HTMLElement {
 
     this.querySelector('#btn-hide-search-drawer')?.addEventListener('click', () => {
       store.setMobileFormOpen(false);
-    });
-
-    // Limit switch
-    const limitCheckbox = this.querySelector('#search-limit');
-    limitCheckbox.addEventListener('change', () => {
-      this.limit = limitCheckbox.checked;
-      this.triggerSearch();
     });
 
     // Enter key triggers search on any text input
@@ -235,8 +223,7 @@ export class ExpenseSearch extends HTMLElement {
       method: this.querySelector('#search-method')?.value.trim() || '',
       owner: this.querySelector('#search-owner')?.value.trim() || '',
       price: this.querySelector('#search-price')?.value.trim() || '',
-      memo: this.querySelector('#search-memo')?.value.trim() || '',
-      limit: String(this.limit)
+      memo: this.querySelector('#search-memo')?.value.trim() || ''
     };
   }
 
@@ -325,13 +312,6 @@ export class ExpenseSearch extends HTMLElement {
     inputs.forEach(input => input.value = '');
     this.renderActiveChips();
     this.applyPeriod('this-month', true);
-  }
-
-  toggleLimit() {
-    this.limit = !this.limit;
-    const limitCheckbox = this.querySelector('#search-limit');
-    if (limitCheckbox) limitCheckbox.checked = this.limit;
-    this.triggerSearch();
   }
 }
 

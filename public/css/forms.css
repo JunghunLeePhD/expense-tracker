@@ -273,48 +273,6 @@
   height: 20px;
 }
 
-/* Limit Switch */
-.limit-switch {
-  position: relative;
-  display: inline-block;
-  width: 36px;
-  height: 20px;
-  cursor: pointer;
-}
-
-.limit-switch input {
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-
-.limit-slider {
-  position: absolute;
-  top: 0; left: 0; right: 0; bottom: 0;
-  background-color: #cbd5e1;
-  border-radius: 20px;
-  transition: .3s;
-}
-
-.limit-slider::before {
-  position: absolute;
-  content: "";
-  height: 14px;
-  width: 14px;
-  left: 3px;
-  bottom: 3px;
-  background-color: white;
-  border-radius: 50%;
-  transition: .3s;
-}
-
-.limit-switch input:checked + .limit-slider {
-  background-color: var(--color-search);
-}
-
-.limit-switch input:checked + .limit-slider::before {
-  transform: translateX(16px);
-}
 
 /* Loading & Debounce States */
 .btn-add-trigger.loading {

@@ -294,7 +294,7 @@ export const api = {
     exportDb();
   },
   // Items
-  async getItems(filters = {}, limit = 'true') {
+  async getItems(filters = {}) {
     const filterClauses = [];
 
     // Currency / Country (supports two space-separated words)
@@ -356,10 +356,9 @@ export const api = {
       }
     }
 
-    const perPage = (limit === 'true' || limit === true || limit === '1') ? 1000 : 50000;
     const params = new URLSearchParams({
       sort: '-date,-id',
-      perPage: String(perPage)
+      perPage: '50000'
     });
 
     if (filterClauses.length > 0) {

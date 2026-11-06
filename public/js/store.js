@@ -13,8 +13,7 @@ class ExpenseStore {
       options: [],
       groupedOptions: { countries: [], currencies: [], kinds: [], methods: [], owners: [] },
       filters: {
-        date: getCurrentMonthRange(),
-        limit: 'true'
+        date: getCurrentMonthRange()
       },
       mode: 'search', // 'search' | 'add'
       monthlyBudget: savedBudget,
