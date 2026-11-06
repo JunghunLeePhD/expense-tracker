@@ -1,16 +1,17 @@
-import { api, parsePrice, exportBackupJson } from '../api.js';
+import { api, parsePrice } from '../api.js';
 import { store } from '../store.js';
 
 /**
  * <expense-options>
- * Manage category options (Country, Kind, Method, Owner) & Legacy Migration & Backup/Restore.
+ * Manage category options (Country, Kind, Method, Owner) & Legacy Data Migration.
  * Subscribes autonomously to the reactive store.
  */
 export class ExpenseOptions extends HTMLElement {
   constructor() {
     super();
     this.options = [];
-    this.activeTab = 'categories'; // 'categories' | 'migration' | 'backup'
+    this.activeTab = 'categories'; // 'categories' | 'migration'
+    this.selectedFile = null;
     this._unsubs = [];
   }
 
@@ -22,7 +23,6 @@ export class ExpenseOptions extends HTMLElement {
           <div class="modal-tabs">
             <button type="button" class="btn-modal-tab active" data-tab="categories">⚙️ 카테고리 관리</button>
             <button type="button" class="btn-modal-tab" data-tab="migration">📦 마이그레이션</button>
-            <button type="button" class="btn-modal-tab" data-tab="backup">💾 백업 & 복원</button>
           </div>
           <button type="button" class="btn-close" data-action="close" aria-label="Close">&times;</button>
         </div>
@@ -50,68 +50,69 @@ export class ExpenseOptions extends HTMLElement {
           <div class="tab-pane" id="pane-migration" style="display: none;">
             <div class="migration-container">
               <p class="migration-desc">
-                이전 버전(SvelteKit + SQLite)의 지출 내역 및 카테고리 데이터를 새로운 PocketBase 데이터베이스로 안전하게 가져옵니다.
+                이전 버전의 SQLite 데이터베이스(<code>db.sqlite</code>)를 마우스로 끌어다 놓아 새로운 PocketBase로 지출 내역 및 카테고리를 한 번에 마이그레이션합니다.
               </p>
 
-              <!-- Option 1: Server SQLite File -->
-              <div class="migration-card">
-                <h4 class="migration-card-title">1. 서버 SQLite 데이터베이스 가져오기</h4>
-                <p class="migration-card-subtitle">
-                  NAS 또는 서버의 <code>./data/db.sqlite</code> 파일에서 직접 지출 내역과 옵션을 가져옵니다.
-                </p>
-                <div class="migration-input-row">
-                  <input type="text" id="legacy-db-path" value="./data/db.sqlite" placeholder="서버 SQLite 파일 경로" />
-                  <button type="button" class="btn btn-primary" id="btn-run-sqlite-migration">가져오기 실행</button>
+              <!-- Drag & Drop SQLite DB Migration Card -->
+              <div class="migration-card migration-dropzone-card">
+                <div class="migration-dropzone" id="db-dropzone">
+                  <input type="file" id="db-file-input" accept=".sqlite,.db,.db3,.sqlite3,.csv" class="dropzone-hidden-input" />
+                  
+                  <!-- Prompt state -->
+                  <div class="dropzone-content" id="dropzone-prompt">
+                    <div class="dropzone-icon">🗄️</div>
+                    <h4 class="dropzone-title">SQLite DB 파일을 여기에 끌어다 놓으세요</h4>
+                    <p class="dropzone-subtitle"><code>.db</code>, <code>.sqlite</code> 파일을 드롭하거나 <span class="dropzone-browse-link">파일 선택</span>을 클릭하세요</p>
+                    <div class="dropzone-badge-list">
+                      <span class="badge-tag">SQLite (.sqlite / .db)</span>
+                      <span class="badge-tag">CSV 내보내기 파일 (.csv)</span>
+                    </div>
+                  </div>
+
+                  <!-- File Selected Preview State -->
+                  <div class="dropzone-file-preview" id="dropzone-file-preview" style="display: none;">
+                    <div class="preview-file-icon" id="preview-file-icon">🗃️</div>
+                    <div class="preview-file-info">
+                      <div class="preview-file-name" id="preview-file-name">database.sqlite</div>
+                      <div class="preview-file-meta">
+                        <span class="preview-file-size" id="preview-file-size">1.2 MB</span>
+                        <span class="preview-file-type" id="preview-file-type">SQLite 데이터베이스</span>
+                      </div>
+                    </div>
+                    <button type="button" class="btn-remove-preview" id="btn-remove-preview" title="파일 변경">&times;</button>
+                  </div>
                 </div>
-                <div id="sqlite-migration-status" class="migration-status"></div>
+
+                <!-- Dropzone Action Button -->
+                <div class="dropzone-actions" id="dropzone-actions" style="display: none;">
+                  <button type="button" class="btn btn-primary btn-run-migration" id="btn-run-dropzone-migration">
+                    🚀 마이그레이션 실행 (Migrate Now)
+                  </button>
+                </div>
+
+                <!-- Progress and Status feedback -->
+                <div id="dropzone-progress-bar" class="migration-progress" style="display: none;">
+                  <div class="progress-bar-fill"></div>
+                </div>
+                <div id="dropzone-migration-status" class="migration-status"></div>
               </div>
 
-              <!-- Option 2: CSV File Upload -->
-              <div class="migration-card">
-                <h4 class="migration-card-title">2. CSV 파일 업로드하여 가져오기</h4>
-                <p class="migration-card-subtitle">
-                  이전 버전에서 내보낸 CSV 파일 또는 스프레드시트 파일을 업로드하여 가져옵니다.
-                </p>
-                <div class="migration-input-row">
-                  <input type="file" id="legacy-csv-input" accept=".csv" />
-                  <button type="button" class="btn btn-secondary" id="btn-run-csv-migration">CSV 가져오기</button>
+              <!-- Secondary Option: Server-Path Migration (collapsible) -->
+              <details class="migration-advanced-details">
+                <summary class="migration-advanced-summary">⚙️ 서버 로컬 파일 경로로 직접 가져오기 (NAS 관리자용)</summary>
+                <div class="migration-card migration-card-secondary">
+                  <p class="migration-card-subtitle">
+                    NAS 또는 서버 디스크의 <code>./data/db.sqlite</code> 경로에서 직접 지출 내역을 가져옵니다.
+                  </p>
+                  <div class="migration-input-row">
+                    <input type="text" id="legacy-db-path" value="./data/db.sqlite" placeholder="서버 SQLite 파일 경로" />
+                    <button type="button" class="btn btn-secondary" id="btn-run-sqlite-migration">가져오기 실행</button>
+                  </div>
+                  <div id="sqlite-migration-status" class="migration-status"></div>
                 </div>
-                <div id="csv-migration-status" class="migration-status"></div>
-              </div>
-            </div>
-          </div>
+              </details>
 
-          <!-- Tab 3: Backup & Restore -->
-          <div class="tab-pane" id="pane-backup" style="display: none;">
-            <div class="migration-container">
-              <p class="migration-desc">
-                현재 데이터베이스에 저장된 모든 지출 내역 및 옵션을 JSON 파일로 안전하게 백업하거나, 백업 파일에서 복원합니다.
-              </p>
 
-              <!-- Backup Card -->
-              <div class="migration-card">
-                <h4 class="migration-card-title">1. 전체 데이터 JSON 백업 다운로드</h4>
-                <p class="migration-card-subtitle">
-                  등록된 모든 지출 데이터(최대 50,000건)와 설정된 옵션을 타임스탬프 JSON 파일로 즉시 저장합니다.
-                </p>
-                <div class="migration-input-row">
-                  <button type="button" class="btn btn-primary" id="btn-download-backup">📥 JSON 백업 파일 다운로드</button>
-                </div>
-                <div id="backup-download-status" class="migration-status"></div>
-              </div>
-
-              <!-- Restore Card -->
-              <div class="migration-card">
-                <h4 class="migration-card-title">2. JSON 백업 파일로 복원</h4>
-                <p class="migration-card-subtitle">
-                  이전에 다운로드한 JSON 백업 파일(<code>expenses_backup_*.json</code>)을 선택하여 데이터베이스에 복원합니다. 기존 중복 항목은 안전하게 건너뜁니다.
-                </p>
-                <div class="migration-input-row">
-                  <input type="file" id="backup-file-input" accept=".json" />
-                  <button type="button" class="btn btn-secondary" id="btn-restore-backup">📤 백업 파일 복원</button>
-                </div>
-                <div id="backup-restore-status" class="migration-status"></div>
-              </div>
             </div>
           </div>
         </div>
@@ -204,17 +205,219 @@ export class ExpenseOptions extends HTMLElement {
       valInput.value = '';
     });
 
+    // Setup Drag & Drop Zone for SQLite DB
+    this.setupDropzone();
+
     // Run Server SQLite Migration
     this.querySelector('#btn-run-sqlite-migration')?.addEventListener('click', () => this.handleSqliteMigration());
 
-    // Run CSV Migration
-    this.querySelector('#btn-run-csv-migration')?.addEventListener('click', () => this.handleCsvMigration());
+  }
 
-    // Run Backup Download
-    this.querySelector('#btn-download-backup')?.addEventListener('click', () => this.handleExportBackup());
+  setupDropzone() {
+    const dropzone = this.querySelector('#db-dropzone');
+    const fileInput = this.querySelector('#db-file-input');
+    const removeBtn = this.querySelector('#btn-remove-preview');
+    const runBtn = this.querySelector('#btn-run-dropzone-migration');
+    if (!dropzone || !fileInput) return;
 
-    // Run Backup Restore
-    this.querySelector('#btn-restore-backup')?.addEventListener('click', () => this.handleRestoreBackup());
+    // Click anywhere on dropzone to open file picker (unless clicking action/remove buttons)
+    dropzone.addEventListener('click', (e) => {
+      if (e.target.closest('#btn-remove-preview') || e.target.closest('#btn-run-dropzone-migration')) {
+        return;
+      }
+      fileInput.click();
+    });
+
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files && fileInput.files.length > 0) {
+        this.handleSelectedFile(fileInput.files[0], false);
+      }
+    });
+
+    // Drag & Drop event handling
+    ['dragenter', 'dragover'].forEach(evtName => {
+      dropzone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.add('drag-active');
+      });
+    });
+
+    ['dragleave', 'dragend'].forEach(evtName => {
+      dropzone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.remove('drag-active');
+      });
+    });
+
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dropzone.classList.remove('drag-active');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        const file = e.dataTransfer.files[0];
+        this.handleSelectedFile(file, true);
+      }
+    });
+
+    // Remove preview button
+    removeBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.clearSelectedFile();
+    });
+
+    // Run migration button
+    runBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.runDroppedFileMigration();
+    });
+  }
+
+  handleSelectedFile(file, autoRun = false) {
+    if (!file) return;
+    this.selectedFile = file;
+
+    const prompt = this.querySelector('#dropzone-prompt');
+    const preview = this.querySelector('#dropzone-file-preview');
+    const actions = this.querySelector('#dropzone-actions');
+    const statusDiv = this.querySelector('#dropzone-migration-status');
+    const nameEl = this.querySelector('#preview-file-name');
+    const sizeEl = this.querySelector('#preview-file-size');
+    const typeEl = this.querySelector('#preview-file-type');
+    const iconEl = this.querySelector('#preview-file-icon');
+
+    if (prompt) prompt.style.display = 'none';
+    if (preview) preview.style.display = 'flex';
+    if (actions) actions.style.display = 'block';
+    if (statusDiv) {
+      statusDiv.className = 'migration-status';
+      statusDiv.textContent = '';
+    }
+
+    if (nameEl) nameEl.textContent = file.name;
+    if (sizeEl) sizeEl.textContent = this.formatSize(file.size);
+
+    const lowerName = file.name.toLowerCase();
+    if (lowerName.endsWith('.csv')) {
+      if (iconEl) iconEl.textContent = '📄';
+      if (typeEl) typeEl.textContent = 'CSV 파일';
+    } else if (lowerName.endsWith('.sqlite') || lowerName.endsWith('.db') || lowerName.endsWith('.db3') || lowerName.endsWith('.sqlite3')) {
+      if (iconEl) iconEl.textContent = '🗄️';
+      if (typeEl) typeEl.textContent = 'SQLite 데이터베이스';
+    } else {
+      if (iconEl) iconEl.textContent = '🗃️';
+      if (typeEl) typeEl.textContent = '데이터베이스 파일';
+    }
+
+    if (autoRun) {
+      this.runDroppedFileMigration();
+    }
+  }
+
+  clearSelectedFile() {
+    this.selectedFile = null;
+    const fileInput = this.querySelector('#db-file-input');
+    if (fileInput) fileInput.value = '';
+
+    const prompt = this.querySelector('#dropzone-prompt');
+    const preview = this.querySelector('#dropzone-file-preview');
+    const actions = this.querySelector('#dropzone-actions');
+    const statusDiv = this.querySelector('#dropzone-migration-status');
+    const progress = this.querySelector('#dropzone-progress-bar');
+
+    if (prompt) prompt.style.display = 'block';
+    if (preview) preview.style.display = 'none';
+    if (actions) actions.style.display = 'none';
+    if (progress) progress.style.display = 'none';
+    if (statusDiv) {
+      statusDiv.className = 'migration-status';
+      statusDiv.textContent = '';
+    }
+  }
+
+  formatSize(bytes) {
+    if (!bytes || bytes === 0) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
+  }
+
+  setDroppedFile(file, autoRun = true) {
+    this.switchTab('migration');
+    this.handleSelectedFile(file, autoRun);
+  }
+
+  async runDroppedFileMigration() {
+    if (!this.selectedFile) return;
+
+    const file = this.selectedFile;
+    const statusDiv = this.querySelector('#dropzone-migration-status');
+    const progressBar = this.querySelector('#dropzone-progress-bar');
+    const runBtn = this.querySelector('#btn-run-dropzone-migration');
+    const removeBtn = this.querySelector('#btn-remove-preview');
+
+    if (runBtn) runBtn.disabled = true;
+    if (removeBtn) removeBtn.disabled = true;
+    if (progressBar) progressBar.style.display = 'block';
+
+    statusDiv.className = 'migration-status info';
+    statusDiv.textContent = '데이터베이스 업로드 및 마이그레이션 실행 중...';
+
+    try {
+      const lowerName = file.name.toLowerCase();
+      let result;
+
+      if (lowerName.endsWith('.csv')) {
+        const text = await file.text();
+        const items = this.parseCsv(text);
+        if (items.length === 0) {
+          throw new Error('CSV 파일에서 유효한 지출 항목을 찾을 수 없습니다.');
+        }
+        const optionsMap = new Map();
+        for (const it of items) {
+          if (it.country && it.country.trim()) optionsMap.set(`Country:${it.country.trim()}`, { category: 'Country', option: it.country.trim() });
+          if (it.kind && it.kind.trim()) optionsMap.set(`Kind:${it.kind.trim()}`, { category: 'Kind', option: it.kind.trim() });
+          if (it.method && it.method.trim()) optionsMap.set(`Method:${it.method.trim()}`, { category: 'Method', option: it.method.trim() });
+          if (it.owner && it.owner.trim()) optionsMap.set(`Owner:${it.owner.trim()}`, { category: 'Owner', option: it.owner.trim() });
+        }
+        const options = Array.from(optionsMap.values());
+        result = await api.importLegacyData({ items, options });
+      } else {
+        // SQLite DB migration (Default)
+        result = await api.migrateDbFile(file);
+      }
+
+      statusDiv.className = 'migration-status success';
+      const itemsCount = result.itemsMigrated !== undefined ? result.itemsMigrated : 0;
+      const optionsCount = result.optionsMigrated !== undefined ? result.optionsMigrated : 0;
+      const skippedCount = result.skippedDuplicates !== undefined ? result.skippedDuplicates : 0;
+
+      statusDiv.innerHTML = `
+        <div style="margin-top: 0.35rem;">
+          <div style="font-weight: 700; color: #15803d;">✓ 마이그레이션 성공! (<code>${this.escape(file.name)}</code>)</div>
+          <div style="font-size: 0.82rem; font-weight: normal; margin-top: 0.25rem; color: var(--color-text-muted);">
+            • 가져온 지출 내역: <strong style="color: #15803d;">${itemsCount}</strong>건 &nbsp;|&nbsp;
+            • 새 카테고리 수집: <strong style="color: #15803d;">${optionsCount}</strong>건 &nbsp;|&nbsp;
+            • 중복 건너뜀: <strong>${skippedCount}</strong>건
+          </div>
+          <button type="button" class="btn btn-primary" data-action="close" style="margin-top: 0.65rem; width: 100%;">
+            👉 마이그레이션된 전체 내역 확인하기 (창 닫기)
+          </button>
+        </div>
+      `;
+
+      // Dispatch event to refresh app items & options
+      this.dispatchEvent(new CustomEvent('migration-completed', { bubbles: true, composed: true }));
+    } catch (err) {
+      statusDiv.className = 'migration-status error';
+      statusDiv.textContent = `❌ 마이그레이션 실패: ${err.message}`;
+    } finally {
+      if (progressBar) progressBar.style.display = 'none';
+      if (runBtn) runBtn.disabled = false;
+      if (removeBtn) removeBtn.disabled = false;
+    }
   }
 
   switchTab(tabName) {
@@ -225,66 +428,8 @@ export class ExpenseOptions extends HTMLElement {
 
     const paneCats = this.querySelector('#pane-categories');
     const paneMig = this.querySelector('#pane-migration');
-    const paneBackup = this.querySelector('#pane-backup');
     if (paneCats) paneCats.style.display = tabName === 'categories' ? 'block' : 'none';
     if (paneMig) paneMig.style.display = tabName === 'migration' ? 'block' : 'none';
-    if (paneBackup) paneBackup.style.display = tabName === 'backup' ? 'block' : 'none';
-  }
-
-  async handleExportBackup() {
-    const statusDiv = this.querySelector('#backup-download-status');
-    const btn = this.querySelector('#btn-download-backup');
-    btn.disabled = true;
-    statusDiv.className = 'migration-status info';
-    statusDiv.textContent = '데이터를 수집하여 백업 파일을 생성하는 중...';
-
-    try {
-      const data = await exportBackupJson();
-      statusDiv.className = 'migration-status success';
-      statusDiv.textContent = `✓ 백업 다운로드 완료! 총 ${data.totalItems}건의 지출 내역과 ${data.totalOptions}건의 옵션이 저장되었습니다.`;
-    } catch (err) {
-      statusDiv.className = 'migration-status error';
-      statusDiv.textContent = `❌ 백업 다운로드 실패: ${err.message}`;
-    } finally {
-      btn.disabled = false;
-    }
-  }
-
-  async handleRestoreBackup() {
-    const fileInput = this.querySelector('#backup-file-input');
-    const statusDiv = this.querySelector('#backup-restore-status');
-    const btn = this.querySelector('#btn-restore-backup');
-
-    if (!fileInput.files || fileInput.files.length === 0) {
-      alert('복원할 JSON 백업 파일을 선택해 주세요.');
-      return;
-    }
-
-    const file = fileInput.files[0];
-    btn.disabled = true;
-    statusDiv.className = 'migration-status info';
-    statusDiv.textContent = '백업 파일 분석 및 복원 진행 중...';
-
-    try {
-      const text = await file.text();
-      const backupData = JSON.parse(text);
-
-      if (!backupData || (!Array.isArray(backupData.items) && !Array.isArray(backupData.options))) {
-        throw new Error('유효한 ExpenseTracker 백업 JSON 파일이 아닙니다.');
-      }
-
-      const result = await api.restoreBackup(backupData);
-      statusDiv.className = 'migration-status success';
-      statusDiv.textContent = `✓ 복원 완료! 지출 내역 ${result.itemsMigrated || 0}건, 옵션 ${result.optionsMigrated || 0}건을 성공적으로 반영했습니다.`;
-
-      this.dispatchEvent(new CustomEvent('migration-completed', { bubbles: true, composed: true }));
-      fileInput.value = '';
-    } catch (err) {
-      statusDiv.className = 'migration-status error';
-      statusDiv.textContent = `❌ 복원 오류: ${err.message}`;
-    } finally {
-      btn.disabled = false;
-    }
   }
 
   async handleSqliteMigration() {
@@ -305,7 +450,14 @@ export class ExpenseOptions extends HTMLElement {
     try {
       const result = await api.migrateFromLegacyDb(dbPath);
       statusDiv.className = 'migration-status success';
-      statusDiv.textContent = `✓ 마이그레이션 성공! 지출 내역 ${result.itemsMigrated || 0}건, 옵션 ${result.optionsMigrated || 0}건을 성공적으로 가져왔습니다.`;
+      statusDiv.innerHTML = `
+        <div style="margin-top: 0.25rem;">
+          <div>✓ 마이그레이션 성공! 지출 내역 ${result.itemsMigrated || 0}건, 옵션 ${result.optionsMigrated || 0}건을 성공적으로 가져왔습니다.</div>
+          <button type="button" class="btn btn-secondary btn-sm" data-action="close" style="margin-top: 0.5rem; width: 100%;">
+            👉 마이그레이션된 전체 내역 확인하기 (창 닫기)
+          </button>
+        </div>
+      `;
       // Dispatch event to refresh app data
       this.dispatchEvent(new CustomEvent('migration-completed', { bubbles: true, composed: true }));
     } catch (err) {

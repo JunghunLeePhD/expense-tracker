@@ -45,35 +45,7 @@ export function exportToCsv(items, filename = 'expenses.csv') {
   URL.revokeObjectURL(url);
 }
 
-/**
- * Export full JSON snapshot backup of items & options
- */
-export async function exportBackupJson(filename) {
-  const [items, options] = await Promise.all([
-    api.getItems({}, false),
-    api.getOptions()
-  ]);
-  const backup = {
-    app: 'ExpenseTracker',
-    version: '1.0.0',
-    exportedAt: new Date().toISOString(),
-    totalItems: items.length,
-    totalOptions: options.length,
-    items,
-    options
-  };
-  const jsonStr = JSON.stringify(backup, null, 2);
-  const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.setAttribute('href', url);
-  link.setAttribute('download', filename || `expenses_backup_${new Date().toISOString().split('T')[0]}.json`);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-  return backup;
-}
+
 
 export const api = {
   // Items
@@ -137,7 +109,7 @@ export const api = {
 
     const perPage = (limit === 'true' || limit === true || limit === '1') ? 1000 : 50000;
     const params = new URLSearchParams({
-      sort: '-date,-created',
+      sort: '-date,-id',
       perPage: String(perPage)
     });
 
@@ -250,6 +222,20 @@ export const api = {
   },
 
   // Legacy Data Migration
+  async migrateDbFile(file) {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await fetch('/api/migrate-legacy', {
+      method: 'POST',
+      body: formData
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || data.message || `마이그레이션 실패: ${res.statusText}`);
+    }
+    return data;
+  },
+
   async migrateFromLegacyDb(path = './data/db.sqlite') {
     const res = await fetch('/api/migrate-legacy', {
       method: 'POST',
@@ -276,15 +262,7 @@ export const api = {
     return data;
   },
 
-  async restoreBackup(backupData) {
-    if (!backupData || (!Array.isArray(backupData.items) && !Array.isArray(backupData.options))) {
-      throw new Error('올바른 백업 파일 형식이 아닙니다 (items 또는 options 배열 누락).');
-    }
-    return this.importLegacyData({
-      items: backupData.items || [],
-      options: backupData.options || []
-    });
-  },
+
 
   // Realtime Server-Sent Events (SSE) synchronization
   subscribeRealtime(onMessage) {

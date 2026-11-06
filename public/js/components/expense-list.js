@@ -197,6 +197,22 @@ export class ExpenseList extends HTMLElement {
       desktopTbody.innerHTML = '';
       mobileContainer.innerHTML = '';
       emptyState.style.display = 'block';
+
+      const filters = store.getState().filters || {};
+      const hasFilter = Object.entries(filters).some(([k, v]) => k !== 'limit' && Boolean(v && String(v).trim()));
+      if (hasFilter) {
+        emptyState.innerHTML = `
+          <p>선택된 기간 또는 조건에 일치하는 지출 내역이 없습니다.</p>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-show-all-empty" style="margin-top: 0.6rem;">
+            🔍 전체 기간 내역 보기 (Show All)
+          </button>
+        `;
+        emptyState.querySelector('#btn-show-all-empty')?.addEventListener('click', () => {
+          this.dispatchEvent(new CustomEvent('reset-filters', { bubbles: true, composed: true }));
+        });
+      } else {
+        emptyState.innerHTML = '<p>등록된 지출 내역이 없습니다.</p>';
+      }
       return;
     }
 

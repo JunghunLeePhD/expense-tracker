@@ -22,6 +22,15 @@ export class ExpenseApp extends HTMLElement {
   async connectedCallback() {
     this.innerHTML = `
       <div class="app-layout">
+        <!-- Fullscreen Window Drag & Drop Overlay for SQLite DB migration -->
+        <div class="global-drop-overlay" id="global-drop-overlay" style="display: none;">
+          <div class="global-drop-card">
+            <div class="global-drop-icon">🗄️</div>
+            <h3 class="global-drop-title">SQLite 데이터베이스 파일을 여기에 놓으세요</h3>
+            <p class="global-drop-subtitle">놓는 즉시 마이그레이션 화면이 열리고 가져오기가 시작됩니다 (.sqlite, .db, .csv)</p>
+          </div>
+        </div>
+
         <!-- Centered Animated Alert Toast -->
         <mode-toast id="mode-toast"></mode-toast>
 
@@ -94,7 +103,7 @@ export class ExpenseApp extends HTMLElement {
             <footer class="bottom-bar mode-search" id="bottom-bar">
               <div class="summary-display">
                 <span class="summary-label" id="summary-label">지출 합계 (Total):</span>
-                <span class="summary-amount" id="summary-amount">0원</span>
+                <span class="summary-amount" id="summary-amount">0</span>
               </div>
             </footer>
           </main>
@@ -124,6 +133,12 @@ export class ExpenseApp extends HTMLElement {
     }
     if (this._onKeyDown) {
       window.removeEventListener('keydown', this._onKeyDown);
+    }
+    if (this._onDragEnter) {
+      window.removeEventListener('dragenter', this._onDragEnter);
+      window.removeEventListener('dragover', this._onDragOver);
+      window.removeEventListener('dragleave', this._onDragLeave);
+      window.removeEventListener('drop', this._onDrop);
     }
     this._unsubs.forEach(unsub => unsub());
     this._unsubs = [];
@@ -253,8 +268,8 @@ export class ExpenseApp extends HTMLElement {
       if (e) e.stopPropagation();
       this.exportCsv();
     };
-    this.querySelector('#btn-export-csv-desktop').addEventListener('click', triggerCsvExport);
-    this.querySelector('#btn-export-csv-mobile').addEventListener('click', triggerCsvExport);
+    this.querySelector('#btn-export-csv-desktop')?.addEventListener('click', triggerCsvExport);
+    this.querySelector('#btn-export-csv-mobile')?.addEventListener('click', triggerCsvExport);
 
     // Custom Component Events
     this.addEventListener('search-items', (e) => this.handleSearch(e.detail));
@@ -265,7 +280,17 @@ export class ExpenseApp extends HTMLElement {
     this.addEventListener('delete-option', (e) => this.handleDeleteOption(e.detail.id));
     this.addEventListener('migration-completed', async () => {
       await this.reloadOptions();
-      await this.reloadItems();
+      const searchEl = this.querySelector('#expense-search');
+      if (searchEl) {
+        // Automatically switch filter to 'all' so all newly migrated records are immediately displayed
+        searchEl.applyPeriod('all');
+      } else {
+        await this.reloadItems({});
+      }
+    });
+
+    this.addEventListener('reset-filters', () => {
+      this.querySelector('#expense-search')?.applyPeriod('all');
     });
 
     // Badge filter event (interactive chips from list and stats)
@@ -283,6 +308,52 @@ export class ExpenseApp extends HTMLElement {
     // Network Online / Offline Detection
     window.addEventListener('online', () => store.setIsOnline(true));
     window.addEventListener('offline', () => store.setIsOnline(false));
+
+    // Global Window Drag & Drop for DB file migration
+    let dragCounter = 0;
+    const dropOverlay = this.querySelector('#global-drop-overlay');
+
+    this._onDragEnter = (e) => {
+      if (e.dataTransfer && e.dataTransfer.types && Array.from(e.dataTransfer.types).includes('Files')) {
+        dragCounter++;
+        if (dropOverlay) dropOverlay.style.display = 'flex';
+      }
+    };
+
+    this._onDragOver = (e) => {
+      e.preventDefault();
+      if (e.dataTransfer) {
+        e.dataTransfer.dropEffect = 'copy';
+      }
+    };
+
+    this._onDragLeave = (e) => {
+      dragCounter--;
+      if (dragCounter <= 0) {
+        dragCounter = 0;
+        if (dropOverlay) dropOverlay.style.display = 'none';
+      }
+    };
+
+    this._onDrop = (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      if (dropOverlay) dropOverlay.style.display = 'none';
+
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        const file = e.dataTransfer.files[0];
+        const optionsEl = this.querySelector('#expense-options');
+        if (optionsEl) {
+          store.openOptionsModal();
+          optionsEl.setDroppedFile(file, true);
+        }
+      }
+    };
+
+    window.addEventListener('dragenter', this._onDragEnter);
+    window.addEventListener('dragover', this._onDragOver);
+    window.addEventListener('dragleave', this._onDragLeave);
+    window.addEventListener('drop', this._onDrop);
 
     // Global Keyboard Shortcuts (MacBook / Desktop)
     this._onKeyDown = (e) => this.handleGlobalKeyDown(e);

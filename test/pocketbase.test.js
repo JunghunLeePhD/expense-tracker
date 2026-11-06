@@ -287,28 +287,110 @@ conn.close()
 
     if (fs.existsSync(testLegacyDbPath)) fs.rmSync(testLegacyDbPath);
 
-    // 12. Full Database JSON Backup & Restore Test
-    const backupPayload = {
-      app: 'ExpenseTracker',
-      version: '1.0.0',
+    // 11.5 Drag & Drop SQLite Database File Upload Migration Test
+    const dropTestDbPath = '/tmp/test_drag_drop_suite.sqlite';
+    if (fs.existsSync(dropTestDbPath)) fs.rmSync(dropTestDbPath);
+
+    execSync(`python3 -c "
+import sqlite3
+conn = sqlite3.connect('${dropTestDbPath}')
+conn.execute('''
+CREATE TABLE items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    country TEXT,
+    date TEXT,
+    kind TEXT,
+    method TEXT,
+    owner TEXT,
+    price REAL,
+    memo TEXT
+);
+''')
+conn.execute('''
+CREATE TABLE options (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT,
+    option TEXT
+);
+''')
+conn.execute(\\"INSERT INTO items (country, date, kind, method, owner, price, memo) VALUES ('Korea', '2026-11-06', 'Camping', 'Card', 'Cousin', 135000, 'Tent & Gear')\\")
+conn.execute(\\"INSERT INTO options (category, option) VALUES ('kind', 'Outdoor')\\")
+conn.commit()
+conn.close()
+"`);
+
+    const dropFormData = new FormData();
+    const dbBlob = new Blob([fs.readFileSync(dropTestDbPath)], { type: 'application/x-sqlite3' });
+    dropFormData.append('file', dbBlob, 'legacy_drag_drop.sqlite');
+
+    const dropMigRes = await fetch(`${baseUrl}/api/migrate-legacy`, {
+      method: 'POST',
+      body: dropFormData
+    });
+
+    assert.equal(dropMigRes.status, 200, 'Drag & Drop DB upload returned status 200');
+    const dropMigData = await dropMigRes.json();
+    assert.equal(dropMigData.success, true, 'Drag & Drop migration succeeded');
+    assert.ok(dropMigData.itemsMigrated >= 1, 'Imported item from dropped SQLite DB file');
+    assert.ok(dropMigData.optionsMigrated >= 1, 'Imported option from dropped SQLite DB file');
+    console.log(`✓ Drag & Drop SQLite DB file upload migration verified (${dropMigData.itemsMigrated} items, ${dropMigData.optionsMigrated} options)`);
+
+    // Verify option harvesting from dropped SQLite file ('Camping' and 'Cousin' harvested)
+    const checkDropHarvestRes = await fetch(`${baseUrl}/api/collections/options/records?filter=option='Camping' || option='Cousin'`);
+    assert.equal(checkDropHarvestRes.status, 200, 'Harvested options from dropped DB returned 200');
+    const dropHarvestData = await checkDropHarvestRes.json();
+    assert.ok(dropHarvestData.items.some(o => o.option === 'Camping'), 'Harvested Camping option');
+    assert.ok(dropHarvestData.items.some(o => o.option === 'Cousin'), 'Harvested Cousin option');
+    console.log('✓ Option harvesting from Drag & Drop DB verified');
+
+    if (fs.existsSync(dropTestDbPath)) fs.rmSync(dropTestDbPath);
+
+    // Test corrupted / invalid file upload handling
+    const invalidFormData = new FormData();
+    invalidFormData.append('file', new Blob(['not a sqlite db file content']), 'fake.sqlite');
+    const invalidMigRes = await fetch(`${baseUrl}/api/migrate-legacy`, {
+      method: 'POST',
+      body: invalidFormData
+    });
+    assert.equal(invalidMigRes.status, 400, 'Invalid DB file upload rejected with status 400');
+    const invalidData = await invalidMigRes.json();
+    assert.equal(invalidData.success, false, 'Invalid DB file reported failure');
+    assert.ok(invalidData.error, 'Invalid DB file returned descriptive error message');
+    console.log('✓ Invalid DB file error handling verified');
+
+    // Verify Web UI Drag & Drop Component elements in static files
+    const optionsCompRes = await fetch(`${baseUrl}/js/components/expense-options.js`);
+    const optionsCompText = await optionsCompRes.text();
+    assert.ok(optionsCompText.includes('db-dropzone'), 'expense-options.js has db-dropzone');
+    assert.ok(optionsCompText.includes('setupDropzone'), 'expense-options.js implements setupDropzone');
+    assert.ok(optionsCompText.includes('runDroppedFileMigration'), 'expense-options.js implements runDroppedFileMigration');
+
+    const appCompRes = await fetch(`${baseUrl}/js/components/expense-app.js`);
+    const appCompText = await appCompRes.text();
+    assert.ok(appCompText.includes('global-drop-overlay'), 'expense-app.js has global-drop-overlay');
+    assert.ok(appCompText.includes('setDroppedFile'), 'expense-app.js connects drop to options modal');
+    console.log('✓ Drag & Drop Web Component UI elements and window overlay verified');
+
+    // 12. Direct Items & Options Payload Migration Test
+    const directPayload = {
       items: [
-        { country: 'Korea', date: '2026-11-05', kind: 'Food', method: 'Card', owner: 'Family', price: 92000, memo: 'Weekend Grocery Backup' }
+        { country: 'Korea', date: '2026-11-05', kind: 'Food', method: 'Card', owner: 'Family', price: 92000, memo: 'Weekend Grocery Payload' }
       ],
       options: [
         { category: 'Kind', option: 'HealthFitness' }
       ]
     };
-    const restoreRes = await fetch(`${baseUrl}/api/migrate-legacy`, {
+    const payloadRes = await fetch(`${baseUrl}/api/migrate-legacy`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(backupPayload)
+      body: JSON.stringify(directPayload)
     });
-    assert.equal(restoreRes.status, 200, 'Backup restore returned 200');
-    const restoreData = await restoreRes.json();
-    assert.equal(restoreData.success, true, 'Backup restore reported success');
-    assert.equal(restoreData.itemsMigrated, 1, '1 item restored from backup payload');
-    assert.equal(restoreData.optionsMigrated, 1, '1 custom option restored from backup payload');
-    console.log('✓ Full Database JSON Backup & Restore API verified');
+    assert.equal(payloadRes.status, 200, 'Payload migration returned 200');
+    const payloadData = await payloadRes.json();
+    assert.equal(payloadData.success, true, 'Payload migration reported success');
+    assert.equal(payloadData.itemsMigrated, 1, '1 item migrated from direct payload');
+    assert.equal(payloadData.optionsMigrated, 1, '1 custom option migrated from direct payload');
+    console.log('✓ Direct Items & Options Payload Migration API verified');
 
     // 13. Monthly Budget & Allowance Calculations Verification
     const testBudget = 2500000;

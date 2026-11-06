@@ -8,12 +8,113 @@
 
 routerAdd("POST", "/api/migrate-legacy", (e) => {
   try {
-    const data = e.requestInfo().body || {};
-    let itemsToImport = data.items || [];
-    let optionsToImport = data.options || [];
+    let data = {};
+    try {
+      data = e.requestInfo().body || {};
+    } catch (_) {}
 
-    // 1. If path is provided or searching candidates
-    if (data.path || (!itemsToImport.length && !optionsToImport.length)) {
+    let itemsToImport = Array.isArray(data.items) ? data.items : [];
+    let optionsToImport = Array.isArray(data.options) ? data.options : [];
+    let uploadedFilename = "";
+
+    // 0. Check for uploaded database file via multipart/form-data (Drag & Drop or File Input)
+    let uploadedFiles = [];
+    try {
+      uploadedFiles = e.findUploadedFiles("file");
+      if (!uploadedFiles || uploadedFiles.length === 0) {
+        uploadedFiles = e.findUploadedFiles("db");
+      }
+    } catch (_) {}
+
+    const hasUploadedFile = uploadedFiles && uploadedFiles.length > 0;
+
+    if (hasUploadedFile) {
+      const file = uploadedFiles[0];
+      uploadedFilename = file.originalName || file.name || "db.sqlite";
+      const tempDir = $os.tempDir();
+      const safeSuffix = $security.randomString(8);
+      const tempFilename = "upload_" + safeSuffix + "_" + (file.name || "db.sqlite");
+      const tempPath = $filepath.join(tempDir, tempFilename);
+
+      const fsys = $filesystem.local(tempDir);
+      try {
+        fsys.uploadFile(file, tempFilename);
+      } finally {
+        try { fsys.close(); } catch (_) {}
+      }
+
+      try {
+        const pyScript = `
+import sqlite3, json, sys, os
+path = sys.argv[1]
+if not os.path.exists(path):
+    print(json.dumps({'error': '업로드된 임시 데이터베이스 파일을 찾을 수 없습니다.'}))
+    sys.exit(0)
+
+try:
+    conn = sqlite3.connect(path)
+    conn.row_factory = sqlite3.Row
+    cur = conn.cursor()
+    tables = [r[0] for r in cur.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
+    has_items = 'items' in tables
+    has_opts = 'options' in tables
+
+    if not has_items and not has_opts:
+        print(json.dumps({'error': '유효한 SQLite 데이터베이스이지만 items 또는 options 테이블이 없습니다. (발견된 테이블: ' + (', '.join(tables) if tables else '없음') + ')'}))
+        sys.exit(0)
+
+    items = []
+    if has_items:
+        cols = [c[1] for c in cur.execute("PRAGMA table_info(items)").fetchall()]
+        sel_cols = [c for c in ['country', 'date', 'kind', 'method', 'owner', 'price', 'memo'] if c in cols]
+        if sel_cols:
+            rows = cur.execute(f"SELECT {', '.join(sel_cols)} FROM items").fetchall()
+            items = [dict(r) for r in rows]
+
+    options = []
+    if has_opts:
+        cols = [c[1] for c in cur.execute("PRAGMA table_info(options)").fetchall()]
+        if 'category' in cols and 'option' in cols:
+            rows = cur.execute("SELECT category, option FROM options").fetchall()
+            options = [dict(r) for r in rows]
+
+    # Automatically harvest all distinct options used in items
+    for it in items:
+        for cat, key in [('Country', 'country'), ('Kind', 'kind'), ('Method', 'method'), ('Owner', 'owner')]:
+            val = it.get(key)
+            if val and str(val).strip():
+                options.append({'category': cat, 'option': str(val).strip()})
+
+    conn.close()
+    print(json.dumps({'items': items, 'options': options}))
+except Exception as ex:
+    print(json.dumps({'error': f'SQLite 파일 분석 실패: {str(ex)}'}))
+`;
+        const cmd = $os.cmd("python3", "-c", pyScript, tempPath);
+        const out = toString(cmd.output());
+        if (!out || !out.trim().startsWith("{")) {
+          return e.json(400, {
+            success: false,
+            error: "SQLite 파일을 분석하는 중 오류가 발생했습니다. 올바른 SQLite 데이터베이스 파일인지 확인해 주세요."
+          });
+        }
+        const extracted = JSON.parse(out);
+        if (extracted.error) {
+          return e.json(400, {
+            success: false,
+            error: extracted.error
+          });
+        }
+        itemsToImport = itemsToImport.concat(extracted.items || []);
+        optionsToImport = optionsToImport.concat(extracted.options || []);
+      } finally {
+        try {
+          $os.remove(tempPath);
+        } catch (_) {}
+      }
+    }
+    // 1. If path is provided or searching candidates (CLI or startup migration)
+    else if (data.path || (!itemsToImport.length && !optionsToImport.length)) {
       const candidates = [
         data.path,
         "./data/db.sqlite",
@@ -34,10 +135,25 @@ if not os.path.exists(path):
     sys.exit(1)
 conn = sqlite3.connect(path)
 conn.row_factory = sqlite3.Row
-has_items = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='items'").fetchone()
-has_opts = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='options'").fetchone()
-items = [dict(r) for r in conn.execute('SELECT country, date, kind, method, owner, price, memo FROM items').fetchall()] if has_items else []
-options = [dict(r) for r in conn.execute('SELECT category, option FROM options').fetchall()] if has_opts else []
+cur = conn.cursor()
+tables = [r[0] for r in cur.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
+has_items = 'items' in tables
+has_opts = 'options' in tables
+
+items = []
+if has_items:
+    cols = [c[1] for c in cur.execute("PRAGMA table_info(items)").fetchall()]
+    sel_cols = [c for c in ['country', 'date', 'kind', 'method', 'owner', 'price', 'memo'] if c in cols]
+    if sel_cols:
+        rows = cur.execute(f"SELECT {', '.join(sel_cols)} FROM items").fetchall()
+        items = [dict(r) for r in rows]
+
+options = []
+if has_opts:
+    cols = [c[1] for c in cur.execute("PRAGMA table_info(options)").fetchall()]
+    if 'category' in cols and 'option' in cols:
+        rows = cur.execute("SELECT category, option FROM options").fetchall()
+        options = [dict(r) for r in rows]
 
 # Automatically harvest all distinct options used in items
 for it in items:

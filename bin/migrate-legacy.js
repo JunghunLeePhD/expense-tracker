@@ -41,11 +41,23 @@ if (!fs.existsSync(resolvedPath)) {
 async function runMigration() {
   try {
     console.log('Initiating migration request to PocketBase...');
-    const res = await fetch(`${pbUrl}/api/migrate-legacy`, {
+    let res = await fetch(`${pbUrl}/api/migrate-legacy`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ path: resolvedPath })
     });
+
+    // If server could not find file at server path, but local file exists, upload database file directly
+    if (!res.ok && fs.existsSync(resolvedPath)) {
+      console.log('Server-side path not found, uploading database file directly via multipart upload...');
+      const fileBytes = fs.readFileSync(resolvedPath);
+      const formData = new FormData();
+      formData.append('file', new Blob([fileBytes]), path.basename(resolvedPath));
+      res = await fetch(`${pbUrl}/api/migrate-legacy`, {
+        method: 'POST',
+        body: formData
+      });
+    }
 
     const result = await res.json().catch(() => ({}));
 
