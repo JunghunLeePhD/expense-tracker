@@ -88,10 +88,12 @@ async function run() {
     assert.equal(storeUpdateCount, 2, 'Unsubscribed listener does not receive updates');
 
     store.setOptions([
+      { category: 'Currency', option: 'KRW' },
       { category: 'Country', option: 'Korea' },
       { category: 'Kind', option: 'Food' }
     ]);
-    assert.deepEqual(store.getState().groupedOptions.countries, ['Korea']);
+    assert.deepEqual(store.getState().groupedOptions.currencies, ['KRW', 'Korea']);
+    assert.deepEqual(store.getState().groupedOptions.countries, ['KRW', 'Korea']);
     assert.deepEqual(store.getState().groupedOptions.kinds, ['Food']);
     console.log('✓ Reactive Store (store.js) subscriptions and unidirectional flow verified');
 
@@ -135,7 +137,8 @@ async function run() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        country: 'Korea',
+        currency: 'USD',
+        country: 'USD',
         date: '2026-11-05',
         kind: 'Food',
         method: 'Card',
@@ -147,8 +150,10 @@ async function run() {
     assert.equal(createRes.status, 200, 'Item created via PocketBase REST API');
     const createdItem = await createRes.json();
     assert.ok(typeof createdItem.id === 'string' && createdItem.id.length >= 10, 'Item has PocketBase string ID');
+    assert.equal(createdItem.currency, 'USD');
+    assert.equal(createdItem.country, 'USD');
     assert.equal(createdItem.price, 35000);
-    console.log('✓ Item creation succeeded');
+    console.log('✓ Item creation succeeded with currency field');
 
     // 8. Query with Filter (including Month Date Range)
     const filterRes = await fetch(`${baseUrl}/api/collections/items/records?filter=${encodeURIComponent("owner ~ 'Dad' && date >= '2026-11-01' && date <= '2026-11-30'")}`);
@@ -183,12 +188,12 @@ async function run() {
 
     // 11. Verify CSV Export Data Formatting
     const sampleItems = [
-      { date: '2026-11-05', country: 'Korea', kind: 'Food', method: 'Card', owner: 'Dad', price: 35000, memo: 'Dinner "Special"' }
+      { date: '2026-11-05', currency: 'KRW', country: 'Korea', kind: 'Food', method: 'Card', owner: 'Dad', price: 35000, memo: 'Dinner "Special"' }
     ];
-    const headers = ['날짜', '국가', '분류', '결제수단', '소유자', '금액', '메모'];
+    const headers = ['날짜', '통화', '분류', '결제수단', '소유자', '금액', '메모'];
     const rows = sampleItems.map(item => [
       item.date,
-      `"${item.country}"`,
+      `"${item.currency || item.country}"`,
       `"${item.kind}"`,
       `"${item.method}"`,
       `"${item.owner}"`,
@@ -198,6 +203,7 @@ async function run() {
     const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n');
     assert.ok(csvContent.startsWith('\uFEFF'), 'CSV starts with UTF-8 BOM');
     assert.ok(csvContent.includes('"Dinner ""Special"""'), 'Quotes in memo are escaped as double quotes');
+    assert.ok(csvContent.includes('"KRW"'), 'CSV includes currency value');
     console.log('✓ CSV export formatting verified');
 
     // 12. Verify User Scenario: Add new option 'HIHI' and delete it
@@ -264,6 +270,15 @@ conn.close()
     assert.ok(migData.itemsMigrated >= 1, 'At least 1 item migrated');
     assert.ok(migData.optionsMigrated >= 1, 'At least 1 option migrated');
     console.log(`✓ Legacy migration imported ${migData.itemsMigrated} items, ${migData.optionsMigrated} options`);
+
+    // Verify legacy country -> currency mapping in migrated items
+    const legacyItemRes = await fetch(`${baseUrl}/api/collections/items/records?filter=${encodeURIComponent("memo='Legacy Audio'")}`);
+    assert.equal(legacyItemRes.status, 200, 'Legacy item query returned 200');
+    const legacyItemData = await legacyItemRes.json();
+    assert.equal(legacyItemData.items.length, 1);
+    assert.equal(legacyItemData.items[0].currency, 'Korea', 'Migrated item has currency populated from legacy country');
+    assert.equal(legacyItemData.items[0].country, 'Korea', 'Migrated item preserves country for dual-compatibility');
+    console.log('✓ Legacy country -> currency mapping in migrated items verified');
 
     // Verify Option Harvesting: 'Podcast' and 'Sister' were in items only, not in options table, but must be migrated
     const checkHarvestOptRes = await fetch(`${baseUrl}/api/collections/options/records?filter=option='Podcast' || option='Sister'`);
@@ -447,11 +462,16 @@ conn.close()
     // 17. Multi-Currency Formatting Verification (No default WON)
     assert.equal(formatCurrency(140, '일본'), '¥140', 'Japan currency uses ¥ symbol');
     assert.equal(formatCurrency(140, 'Japan'), '¥140', 'Japan currency uses ¥ symbol');
+    assert.equal(formatCurrency(140, 'JPY'), '¥140', 'JPY currency code uses ¥ symbol');
     assert.equal(formatCurrency(15000, 'Korea'), '₩15,000', 'Korea currency uses ₩ symbol');
     assert.equal(formatCurrency(15000, '한국'), '₩15,000', 'Korea currency uses ₩ symbol');
+    assert.equal(formatCurrency(15000, 'KRW'), '₩15,000', 'KRW currency code uses ₩ symbol');
     assert.equal(formatCurrency(25.5, 'USA'), '$25.5', 'USA currency uses $ symbol');
+    assert.equal(formatCurrency(25.5, 'USD'), '$25.5', 'USD currency code uses $ symbol');
     assert.equal(formatCurrency(45.99, 'Europe'), '€45.99', 'Europe currency uses € symbol');
+    assert.equal(formatCurrency(45.99, 'EUR'), '€45.99', 'EUR currency code uses € symbol');
     assert.equal(formatCurrency(120, 'UK'), '£120', 'UK currency uses £ symbol');
+    assert.equal(formatCurrency(120, 'GBP'), '£120', 'GBP currency code uses £ symbol');
     assert.equal(formatCurrency(1000, ''), '1,000', 'Empty country displays pure formatted number without WON');
     assert.equal(formatCurrency(1000, 'Unknown'), '1,000', 'Unknown country displays pure formatted number without WON');
     console.log('✓ Multi-Currency Formatting verified (proper currency symbols, no default WON)');

@@ -24,8 +24,8 @@ export class ExpenseModal extends HTMLElement {
         <form class="modal-body" id="edit-item-form">
           <div class="form-grid">
             <div class="form-group">
-              <label for="modal-country">국가 (Country)</label>
-              <select id="modal-country" name="country" required></select>
+              <label for="modal-currency">통화 (Currency)</label>
+              <select id="modal-currency" name="currency" required></select>
             </div>
             <div class="form-group">
               <label for="modal-date">날짜 (Date)</label>
@@ -121,7 +121,10 @@ export class ExpenseModal extends HTMLElement {
         .join('');
     };
 
-    populateSelect('modal-country', this.options.countries, item.country);
+    const currVal = item.currency || item.country || '';
+    const currList = this.options.currencies || this.options.countries || [];
+    populateSelect('modal-currency', currList, currVal);
+    populateSelect('modal-country', currList, currVal);
     populateSelect('modal-kind', this.options.kinds, item.kind);
     populateSelect('modal-method', this.options.methods, item.method);
     populateSelect('modal-owner', this.options.owners, item.owner);
@@ -144,7 +147,8 @@ export class ExpenseModal extends HTMLElement {
   handleSave() {
     if (!this.item) return;
 
-    const country = this.querySelector('#modal-country').value;
+    const currency = this.querySelector('#modal-currency')?.value || this.querySelector('#modal-country')?.value || '';
+    const country = currency;
     const date = this.querySelector('#modal-date').value;
     const kind = this.querySelector('#modal-kind').value;
     const method = this.querySelector('#modal-method').value;
@@ -157,6 +161,7 @@ export class ExpenseModal extends HTMLElement {
       composed: true,
       detail: {
         id: this.item.id,
+        currency,
         country,
         date,
         kind,

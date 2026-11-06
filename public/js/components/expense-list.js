@@ -23,7 +23,7 @@ export class ExpenseList extends HTMLElement {
           <table class="expense-table" id="desktop-table">
             <thead class="expense-thead">
               <tr>
-                <th class="col-country">국가</th>
+                <th class="col-currency col-country">통화</th>
                 <th class="col-date sortable" data-sort="date" title="날짜 정렬">
                   <span>날짜</span>
                   <span class="sort-icon" id="sort-date-icon">↕</span>
@@ -158,9 +158,10 @@ export class ExpenseList extends HTMLElement {
   }
 
   confirmAndDelete(item) {
-    const formattedPrice = formatCurrency(item.price, item.country);
+    const curr = item.currency || item.country || '';
+    const formattedPrice = formatCurrency(item.price, curr);
     const isConfirmed = confirm(
-      `정말 삭제하시겠습니까?:\n${item.country}, ${item.date}, ${item.kind}, ${item.method}, ${item.owner}, ${formattedPrice}, ${item.memo}`
+      `정말 삭제하시겠습니까?:\n${curr}, ${item.date}, ${item.kind}, ${item.method}, ${item.owner}, ${formattedPrice}, ${item.memo}`
     );
     if (isConfirmed) {
       this.dispatchEvent(new CustomEvent('delete-item', {
@@ -222,11 +223,13 @@ export class ExpenseList extends HTMLElement {
     const displayItems = this.getSortedItems();
 
     // 1. Render Desktop Rows
-    desktopTbody.innerHTML = displayItems.map(item => `
+    desktopTbody.innerHTML = displayItems.map(item => {
+      const curr = item.currency || item.country || '';
+      return `
       <tr class="item-row" data-id="${item.id}">
-        <td class="col-country">
-          <span class="badge badge-country clickable-badge" data-filter-type="country" data-filter-val="${this.escape(item.country)}" title="'${this.escape(item.country)}' 필터링">
-            ${this.escape(item.country)}
+        <td class="col-currency col-country">
+          <span class="badge badge-country clickable-badge" data-filter-type="currency" data-filter-val="${this.escape(curr)}" title="'${this.escape(curr)}' 필터링">
+            ${this.escape(curr)}
           </span>
         </td>
         <td class="col-date">${this.escape(item.date)}</td>
@@ -245,7 +248,7 @@ export class ExpenseList extends HTMLElement {
             ${this.escape(item.owner)}
           </span>
         </td>
-        <td class="col-price">${formatCurrency(item.price, item.country)}</td>
+        <td class="col-price">${formatCurrency(item.price, curr)}</td>
         <td class="col-memo" title="${this.escape(item.memo)}">${this.escape(item.memo)}</td>
         <td class="col-actions">
           <div class="row-actions">
@@ -262,19 +265,22 @@ export class ExpenseList extends HTMLElement {
           </div>
         </td>
       </tr>
-    `).join('');
+    `;
+    }).join('');
 
     // 2. Render Mobile Cards
-    mobileContainer.innerHTML = displayItems.map(item => `
+    mobileContainer.innerHTML = displayItems.map(item => {
+      const curr = item.currency || item.country || '';
+      return `
       <div class="expense-card" data-id="${item.id}">
         <div class="card-header">
           <div class="card-badges">
             <span class="badge badge-owner clickable-badge" data-filter-type="owner" data-filter-val="${this.escape(item.owner)}" title="'${this.escape(item.owner)}' 필터링">${this.escape(item.owner)}</span>
             <span class="badge badge-kind clickable-badge" data-filter-type="kind" data-filter-val="${this.escape(item.kind)}" title="'${this.escape(item.kind)}' 필터링">${this.escape(item.kind)}</span>
             <span class="badge badge-method clickable-badge" data-filter-type="method" data-filter-val="${this.escape(item.method)}" title="'${this.escape(item.method)}' 필터링">${this.escape(item.method)}</span>
-            <span class="badge badge-country clickable-badge" data-filter-type="country" data-filter-val="${this.escape(item.country)}" title="'${this.escape(item.country)}' 필터링">${this.escape(item.country)}</span>
+            <span class="badge badge-country clickable-badge" data-filter-type="currency" data-filter-val="${this.escape(curr)}" title="'${this.escape(curr)}' 필터링">${this.escape(curr)}</span>
           </div>
-          <div class="card-price">${formatCurrency(item.price, item.country)}</div>
+          <div class="card-price">${formatCurrency(item.price, curr)}</div>
         </div>
         <div class="card-body">
           <div class="card-date">${this.escape(item.date)}</div>
@@ -285,7 +291,8 @@ export class ExpenseList extends HTMLElement {
           <button type="button" class="btn btn-sm btn-delete" data-action="delete" data-id="${item.id}">삭제</button>
         </div>
       </div>
-    `).join('');
+    `;
+    }).join('');
   }
 
   escape(str) {

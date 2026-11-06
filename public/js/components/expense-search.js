@@ -37,9 +37,9 @@ export class ExpenseSearch extends HTMLElement {
 
         <!-- Single Responsive Search Form -->
         <form class="expense-form search-form" id="search-form">
-          <div class="field-cell col-country">
-            <label class="field-label" for="search-country">국가</label>
-            <input type="text" id="search-country" placeholder="Country" />
+          <div class="field-cell col-currency col-country">
+            <label class="field-label" for="search-currency">통화</label>
+            <input type="text" id="search-currency" placeholder="Currency" />
           </div>
           <div class="field-cell col-date">
             <label class="field-label" for="search-date">날짜</label>
@@ -226,8 +226,10 @@ export class ExpenseSearch extends HTMLElement {
   }
 
   getFilters() {
+    const currVal = this.querySelector('#search-currency')?.value.trim() || this.querySelector('#search-country')?.value.trim() || '';
     return {
-      country: this.querySelector('#search-country')?.value.trim() || '',
+      currency: currVal,
+      country: currVal,
       date: this.querySelector('#search-date')?.value.trim() || '',
       kind: this.querySelector('#search-kind')?.value.trim() || '',
       method: this.querySelector('#search-method')?.value.trim() || '',
@@ -250,14 +252,16 @@ export class ExpenseSearch extends HTMLElement {
   }
 
   setFilter(type, value) {
-    const input = this.querySelector(`#search-${type}`);
+    const targetType = (type === 'country') ? 'currency' : type;
+    const input = this.querySelector(`#search-${targetType}`) || this.querySelector(`#search-${type}`);
     if (input) input.value = value;
     this.renderActiveChips();
     this.triggerSearch();
   }
 
   clearFilter(type) {
-    const input = this.querySelector(`#search-${type}`);
+    const targetType = (type === 'country') ? 'currency' : type;
+    const input = this.querySelector(`#search-${targetType}`) || this.querySelector(`#search-${type}`);
     if (input) input.value = '';
     this.renderActiveChips();
     this.triggerSearch();
@@ -268,7 +272,7 @@ export class ExpenseSearch extends HTMLElement {
     if (!chipsBar) return;
 
     const labels = {
-      country: '국가',
+      currency: '통화',
       kind: '분류',
       method: '결제',
       owner: '소유자',

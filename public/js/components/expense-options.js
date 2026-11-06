@@ -32,7 +32,7 @@ export class ExpenseOptions extends HTMLElement {
           <div class="tab-pane active" id="pane-categories">
             <form id="add-option-form" class="add-option-form">
               <select id="new-opt-category" required>
-                <option value="country">Country (국가)</option>
+                <option value="currency">Currency (통화)</option>
                 <option value="kind">Kind (분류)</option>
                 <option value="method">Method (결제수단)</option>
                 <option value="owner">Owner (소유자)</option>
@@ -209,7 +209,8 @@ export class ExpenseOptions extends HTMLElement {
       e.preventDefault();
       const catSelect = this.querySelector('#new-opt-category');
       const valInput = this.querySelector('#new-opt-value');
-      const category = catSelect.value;
+      let category = catSelect.value;
+      if (category.toLowerCase() === 'country') category = 'Currency';
       const option = valInput.value.trim();
 
       if (!option) return;
@@ -403,7 +404,8 @@ export class ExpenseOptions extends HTMLElement {
         }
         const optionsMap = new Map();
         for (const it of items) {
-          if (it.country && it.country.trim()) optionsMap.set(`Country:${it.country.trim()}`, { category: 'Country', option: it.country.trim() });
+          const curr = it.currency || it.country;
+          if (curr && curr.trim()) optionsMap.set(`Currency:${curr.trim()}`, { category: 'Currency', option: curr.trim() });
           if (it.kind && it.kind.trim()) optionsMap.set(`Kind:${it.kind.trim()}`, { category: 'Kind', option: it.kind.trim() });
           if (it.method && it.method.trim()) optionsMap.set(`Method:${it.method.trim()}`, { category: 'Method', option: it.method.trim() });
           if (it.owner && it.owner.trim()) optionsMap.set(`Owner:${it.owner.trim()}`, { category: 'Owner', option: it.owner.trim() });
@@ -522,7 +524,8 @@ export class ExpenseOptions extends HTMLElement {
       // Harvest distinct options from CSV items to register any custom categories/owners
       const optionsMap = new Map();
       for (const it of items) {
-        if (it.country && it.country.trim()) optionsMap.set(`Country:${it.country.trim()}`, { category: 'Country', option: it.country.trim() });
+        const curr = it.currency || it.country;
+        if (curr && curr.trim()) optionsMap.set(`Currency:${curr.trim()}`, { category: 'Currency', option: curr.trim() });
         if (it.kind && it.kind.trim()) optionsMap.set(`Kind:${it.kind.trim()}`, { category: 'Kind', option: it.kind.trim() });
         if (it.method && it.method.trim()) optionsMap.set(`Method:${it.method.trim()}`, { category: 'Method', option: it.method.trim() });
         if (it.owner && it.owner.trim()) optionsMap.set(`Owner:${it.owner.trim()}`, { category: 'Owner', option: it.owner.trim() });
@@ -578,7 +581,7 @@ export class ExpenseOptions extends HTMLElement {
     const findIndex = (keys) => header.findIndex(h => keys.some(k => h.includes(k)));
 
     const dateIdx = findIndex(['날짜', 'date']);
-    const countryIdx = findIndex(['국가', 'country']);
+    const currIdx = findIndex(['통화', 'currency', '국가', 'country']);
     const kindIdx = findIndex(['분류', 'kind', 'category']);
     const methodIdx = findIndex(['결제수단', 'method', 'payment']);
     const ownerIdx = findIndex(['소유자', 'owner', 'user']);
@@ -592,10 +595,12 @@ export class ExpenseOptions extends HTMLElement {
 
       const rawPrice = priceIdx >= 0 ? row[priceIdx] : '0';
       const price = parsePrice(rawPrice);
+      const curr = currIdx >= 0 ? row[currIdx] : '';
 
       items.push({
         date: dateIdx >= 0 ? row[dateIdx] : new Date().toISOString().split('T')[0],
-        country: countryIdx >= 0 ? row[countryIdx] : '',
+        currency: curr,
+        country: curr,
         kind: kindIdx >= 0 ? row[kindIdx] : '',
         method: methodIdx >= 0 ? row[methodIdx] : '',
         owner: ownerIdx >= 0 ? row[ownerIdx] : '',
@@ -616,12 +621,18 @@ export class ExpenseOptions extends HTMLElement {
     const container = this.querySelector('#options-container');
     if (!container) return;
 
-    const categories = ['Country', 'Kind', 'Method', 'Owner'];
+    const categories = [
+      { key: 'Currency', label: 'Currency (통화)', match: (c) => c === 'currency' || c === 'country' },
+      { key: 'Kind', label: 'Kind (분류)', match: (c) => c === 'kind' },
+      { key: 'Method', label: 'Method (결제수단)', match: (c) => c === 'method' },
+      { key: 'Owner', label: 'Owner (소유자)', match: (c) => c === 'owner' }
+    ];
+
     container.innerHTML = categories.map(cat => {
-      const itemsInCat = this.options.filter(o => o.category && o.category.toLowerCase() === cat.toLowerCase());
+      const itemsInCat = this.options.filter(o => o.category && cat.match(o.category.toLowerCase()));
       return `
         <div class="option-category-block">
-          <h4 class="category-title">${cat} (${itemsInCat.length})</h4>
+          <h4 class="category-title">${cat.label} (${itemsInCat.length})</h4>
           <div class="option-chips">
             ${itemsInCat.map(o => `
               <span class="option-chip">

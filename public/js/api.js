@@ -13,70 +13,70 @@ export function parsePrice(price) {
 }
 
 /**
- * Return appropriate currency symbol for a given country name or code.
- * Returns empty string if country is empty or unrecognized (never forcing '원').
+ * Return appropriate currency symbol for a given currency name, code, or legacy country name.
+ * Returns empty string if currency is empty or unrecognized (never forcing '원').
  */
-export function getCurrencySymbol(country = '') {
-  if (!country) return '';
-  const c = String(country).trim().toLowerCase();
+export function getCurrencySymbol(currencyOrCountry = '') {
+  if (!currencyOrCountry) return '';
+  const c = String(currencyOrCountry).trim().toLowerCase();
   
-  // South Korea
-  if (c === 'korea' || c === '한국' || c === '대한민국' || c === 'kr' || c === 'kor' || c === 'won' || c === 'krw') {
+  // South Korea / KRW / Won
+  if (c === 'korea' || c === '한국' || c === '대한민국' || c === 'kr' || c === 'kor' || c === 'won' || c === 'krw' || c === '원') {
     return '₩';
   }
-  // United States
-  if (c === 'usa' || c === 'us' || c === '미국' || c === 'usd') {
+  // United States / USD
+  if (c === 'usa' || c === 'us' || c === '미국' || c === 'usd' || c === '달러' || c === '$') {
     return '$';
   }
-  // Japan
-  if (c === 'japan' || c === 'jp' || c === 'jpn' || c === '일본' || c === 'jpy' || c === 'yen' || c === '엔') {
+  // Japan / JPY / Yen
+  if (c === 'japan' || c === 'jp' || c === 'jpn' || c === '일본' || c === 'jpy' || c === 'yen' || c === '엔' || c === '¥') {
     return '¥';
   }
-  // Europe
-  if (c === 'europe' || c === 'eu' || c === 'eur' || c === '유럽' || c === '독일' || c === '프랑스' || c === '스페인' || c === '이탈리아') {
+  // Europe / EUR / Euro
+  if (c === 'europe' || c === 'eu' || c === 'eur' || c === '유럽' || c === '유로' || c === '독일' || c === '프랑스' || c === '스페인' || c === '이탈리아' || c === '€') {
     return '€';
   }
-  // United Kingdom
-  if (c === 'uk' || c === 'gb' || c === 'gbp' || c === '영국') {
+  // United Kingdom / GBP / Pound
+  if (c === 'uk' || c === 'gb' || c === 'gbp' || c === '영국' || c === '파운드' || c === '£') {
     return '£';
   }
-  // China
-  if (c === 'china' || c === 'cn' || c === 'cny' || c === '중국') {
+  // China / CNY / Yuan
+  if (c === 'china' || c === 'cn' || c === 'cny' || c === '중국' || c === '위안') {
     return 'CN¥';
   }
-  // Taiwan
+  // Taiwan / TWD
   if (c === 'taiwan' || c === 'tw' || c === 'twd' || c === '대만') {
     return 'NT$';
   }
-  // Vietnam
-  if (c === 'vietnam' || c === 'vn' || c === 'vnd' || c === '베트남') {
+  // Vietnam / VND
+  if (c === 'vietnam' || c === 'vn' || c === 'vnd' || c === '베트남' || c === '동') {
     return '₫';
   }
-  // Thailand
-  if (c === 'thailand' || c === 'th' || c === 'thb' || c === '태국') {
+  // Thailand / THB / Baht
+  if (c === 'thailand' || c === 'th' || c === 'thb' || c === '태국' || c === '바트') {
     return '฿';
   }
-  // Singapore
+  // Singapore / SGD
   if (c === 'singapore' || c === 'sg' || c === 'sgd' || c === '싱가포르') {
     return 'S$';
   }
-  // Australia
+  // Australia / AUD
   if (c === 'australia' || c === 'au' || c === 'aud' || c === '호주') {
     return 'A$';
   }
-  // Canada
+  // Canada / CAD
   if (c === 'canada' || c === 'ca' || c === 'cad' || c === '캐나다') {
     return 'C$';
   }
-  // Switzerland
+  // Switzerland / CHF
   if (c === 'switzerland' || c === 'ch' || c === 'chf' || c === '스위스') {
     return 'CHF ';
   }
-  // Hong Kong
+  // Hong Kong / HKD
   if (c === 'hong kong' || c === 'hk' || c === 'hkd' || c === '홍콩') {
     return 'HK$';
   }
-  // Philippines
+  // Philippines / PHP
   if (c === 'philippines' || c === 'ph' || c === 'php' || c === '필리핀') {
     return '₱';
   }
@@ -86,13 +86,13 @@ export function getCurrencySymbol(country = '') {
 
 /**
  * Format currency amount with proper currency unit.
- * Never defaults to 'WON' ('원'). If no country is specified or recognized,
+ * Never defaults to 'WON' ('원'). If no currency is specified or recognized,
  * returns only the cleanly formatted number with commas.
  */
-export function formatCurrency(amount, country = '') {
+export function formatCurrency(amount, currencyOrCountry = '') {
   const num = Number(amount) || 0;
   const formattedNum = num.toLocaleString(undefined, { maximumFractionDigits: 2 });
-  const symbol = getCurrencySymbol(country);
+  const symbol = getCurrencySymbol(currencyOrCountry);
   return symbol ? `${symbol}${formattedNum}` : formattedNum;
 }
 
@@ -105,10 +105,10 @@ export function exportToCsv(items, filename = 'expenses.csv') {
     return;
   }
 
-  const headers = ['날짜', '국가', '분류', '결제수단', '소유자', '금액', '메모'];
+  const headers = ['날짜', '통화', '분류', '결제수단', '소유자', '금액', '메모'];
   const rows = items.map(item => [
     item.date || '',
-    `"${String(item.country || '').replace(/"/g, '""')}"`,
+    `"${String(item.currency || item.country || '').replace(/"/g, '""')}"`,
     `"${String(item.kind || '').replace(/"/g, '""')}"`,
     `"${String(item.method || '').replace(/"/g, '""')}"`,
     `"${String(item.owner || '').replace(/"/g, '""')}"`,
@@ -152,10 +152,14 @@ export const api = {
   async getItems(filters = {}, limit = 'true') {
     const filterClauses = [];
 
-    // Country (supports two space-separated words)
-    if (filters.country && filters.country.trim()) {
-      const parts = filters.country.trim().split(/\s+/);
-      const orClauses = parts.map(p => `country ~ '${p.replace(/'/g, "\\'")}'`);
+    // Currency / Country (supports two space-separated words)
+    const currencyFilter = filters.currency || filters.country;
+    if (currencyFilter && currencyFilter.trim()) {
+      const parts = currencyFilter.trim().split(/\s+/);
+      const orClauses = parts.map(p => {
+        const escaped = p.replace(/'/g, "\\'");
+        return `(currency ~ '${escaped}' || country ~ '${escaped}')`;
+      });
       filterClauses.push(`(${orClauses.join(' || ')})`);
     }
 
@@ -230,8 +234,10 @@ export const api = {
   },
 
   async addItem(item) {
+    const currencyVal = item.currency || item.country || '';
     const payload = {
-      country: item.country || '',
+      currency: currencyVal,
+      country: currencyVal,
       date: item.date || new Date().toISOString().split('T')[0],
       kind: item.kind || '',
       method: item.method || '',
@@ -253,8 +259,10 @@ export const api = {
   },
 
   async updateItem(id, item) {
+    const currencyVal = item.currency || item.country || '';
     const payload = {
-      country: item.country || '',
+      currency: currencyVal,
+      country: currencyVal,
       date: item.date || '',
       kind: item.kind || '',
       method: item.method || '',

@@ -90,8 +90,10 @@ class ExpenseStore {
 
   setOptions(options) {
     const list = Array.isArray(options) ? options : [];
+    const currencies = list.filter(o => o.category?.toLowerCase() === 'currency' || o.category?.toLowerCase() === 'country').map(o => o.option);
     const grouped = {
-      countries: list.filter(o => o.category?.toLowerCase() === 'country').map(o => o.option),
+      currencies,
+      countries: currencies, // alias for backwards compatibility
       kinds: list.filter(o => o.category?.toLowerCase() === 'kind').map(o => o.option),
       methods: list.filter(o => o.category?.toLowerCase() === 'method').map(o => o.option),
       owners: list.filter(o => o.category?.toLowerCase() === 'owner').map(o => o.option)

@@ -530,14 +530,15 @@ export class ExpenseApp extends HTMLElement {
     const { mode, currentPriceInput, items } = store.getState();
     if (mode === 'add') {
       label.textContent = '입력 금액 (Current):';
-      const addCountry = this.querySelector('#expense-add')?.querySelector('#input-country')?.value;
-      amount.textContent = formatCurrency(currentPriceInput, addCountry);
+      const addCurrency = this.querySelector('#expense-add')?.querySelector('#input-currency')?.value ||
+                          this.querySelector('#expense-add')?.querySelector('#input-country')?.value;
+      amount.textContent = formatCurrency(currentPriceInput, addCurrency);
     } else {
       const total = items.reduce((acc, item) => acc + (Number(item.price) || 0), 0);
       label.textContent = '지출 합계 (Total):';
-      const countries = new Set(items.map(it => it.country).filter(Boolean));
-      const commonCountry = countries.size === 1 ? Array.from(countries)[0] : '';
-      amount.textContent = formatCurrency(total, commonCountry);
+      const currencies = new Set(items.map(it => it.currency || it.country).filter(Boolean));
+      const commonCurrency = currencies.size === 1 ? Array.from(currencies)[0] : '';
+      amount.textContent = formatCurrency(total, commonCurrency);
     }
   }
 

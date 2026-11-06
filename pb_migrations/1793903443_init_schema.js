@@ -11,6 +11,7 @@ migrate((app) => {
     updateRule: "",
     deleteRule: "",
     fields: [
+      { name: "currency", type: "text" },
       { name: "country", type: "text" },
       { name: "date", type: "text" },
       { name: "kind", type: "text" },
@@ -40,11 +41,11 @@ migrate((app) => {
 
   // 3. Seed Default Category Options
   const defaultOptions = [
-    // Country
-    { category: "Country", option: "Korea" },
-    { category: "Country", option: "USA" },
-    { category: "Country", option: "Japan" },
-    { category: "Country", option: "Europe" },
+    // Currency
+    { category: "Currency", option: "Korea" },
+    { category: "Currency", option: "USA" },
+    { category: "Currency", option: "Japan" },
+    { category: "Currency", option: "Europe" },
     // Kind (Expense types)
     { category: "Kind", option: "Food" },
     { category: "Kind", option: "Living" },

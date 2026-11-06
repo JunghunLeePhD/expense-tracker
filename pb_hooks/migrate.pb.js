@@ -66,21 +66,30 @@ try:
     items = []
     if has_items:
         cols = [c[1] for c in cur.execute("PRAGMA table_info(items)").fetchall()]
-        sel_cols = [c for c in ['country', 'date', 'kind', 'method', 'owner', 'price', 'memo'] if c in cols]
+        sel_cols = [c for c in ['currency', 'country', 'date', 'kind', 'method', 'owner', 'price', 'memo'] if c in cols]
         if sel_cols:
             rows = cur.execute(f"SELECT {', '.join(sel_cols)} FROM items").fetchall()
-            items = [dict(r) for r in rows]
+            for r in rows:
+                d = dict(r)
+                curr = d.get('currency') or d.get('country') or ''
+                d['currency'] = curr
+                d['country'] = curr
+                items.append(d)
 
     options = []
     if has_opts:
         cols = [c[1] for c in cur.execute("PRAGMA table_info(options)").fetchall()]
         if 'category' in cols and 'option' in cols:
             rows = cur.execute("SELECT category, option FROM options").fetchall()
-            options = [dict(r) for r in rows]
+            for r in rows:
+                cat = str(r['category']).strip()
+                if cat.lower() == 'country':
+                    cat = 'Currency'
+                options.append({'category': cat, 'option': str(r['option']).strip()})
 
     # Automatically harvest all distinct options used in items
     for it in items:
-        for cat, key in [('Country', 'country'), ('Kind', 'kind'), ('Method', 'method'), ('Owner', 'owner')]:
+        for cat, key in [('Currency', 'currency'), ('Kind', 'kind'), ('Method', 'method'), ('Owner', 'owner')]:
             val = it.get(key)
             if val and str(val).strip():
                 options.append({'category': cat, 'option': str(val).strip()})
@@ -143,21 +152,30 @@ has_opts = 'options' in tables
 items = []
 if has_items:
     cols = [c[1] for c in cur.execute("PRAGMA table_info(items)").fetchall()]
-    sel_cols = [c for c in ['country', 'date', 'kind', 'method', 'owner', 'price', 'memo'] if c in cols]
+    sel_cols = [c for c in ['currency', 'country', 'date', 'kind', 'method', 'owner', 'price', 'memo'] if c in cols]
     if sel_cols:
         rows = cur.execute(f"SELECT {', '.join(sel_cols)} FROM items").fetchall()
-        items = [dict(r) for r in rows]
+        for r in rows:
+            d = dict(r)
+            curr = d.get('currency') or d.get('country') or ''
+            d['currency'] = curr
+            d['country'] = curr
+            items.append(d)
 
 options = []
 if has_opts:
     cols = [c[1] for c in cur.execute("PRAGMA table_info(options)").fetchall()]
     if 'category' in cols and 'option' in cols:
         rows = cur.execute("SELECT category, option FROM options").fetchall()
-        options = [dict(r) for r in rows]
+        for r in rows:
+            cat = str(r['category']).strip()
+            if cat.lower() == 'country':
+                cat = 'Currency'
+            options.append({'category': cat, 'option': str(r['option']).strip()})
 
 # Automatically harvest all distinct options used in items
 for it in items:
-    for cat, key in [('Country', 'country'), ('Kind', 'kind'), ('Method', 'method'), ('Owner', 'owner')]:
+    for cat, key in [('Currency', 'currency'), ('Kind', 'kind'), ('Method', 'method'), ('Owner', 'owner')]:
         val = it.get(key)
         if val and str(val).strip():
             options.append({'category': cat, 'option': str(val).strip()})
@@ -190,8 +208,9 @@ print(json.dumps({'items': items, 'options': options}))
 
     // 2. Also harvest any options directly from itemsToImport in memory (for CSV or direct API payloads)
     for (const item of itemsToImport) {
-      if (item.country && String(item.country).trim()) {
-        optionsToImport.push({ category: "Country", option: String(item.country).trim() });
+      const currVal = String(item.currency || item.country || "").trim();
+      if (currVal) {
+        optionsToImport.push({ category: "Currency", option: currVal });
       }
       if (item.kind && String(item.kind).trim()) {
         optionsToImport.push({ category: "Kind", option: String(item.kind).trim() });
@@ -246,8 +265,10 @@ print(json.dumps({'items': items, 'options': options}))
         continue;
       }
 
+      const currVal = String(item.currency || item.country || "").trim();
       const rec = new Record(itemsCollection, {
-        country: item.country ? item.country.charAt(0).toUpperCase() + item.country.slice(1) : "",
+        currency: currVal ? currVal.charAt(0).toUpperCase() + currVal.slice(1) : "",
+        country: currVal ? currVal.charAt(0).toUpperCase() + currVal.slice(1) : "",
         date: dateVal || new Date().toISOString().split("T")[0],
         kind: item.kind ? item.kind.charAt(0).toUpperCase() + item.kind.slice(1) : "",
         method: item.method ? item.method.charAt(0).toUpperCase() + item.method.slice(1) : "",
@@ -262,6 +283,10 @@ print(json.dumps({'items': items, 'options': options}))
 
     // 4. If the migrant brings options, remove the initial seed/default options
     const DEFAULT_SEED_OPTIONS = [
+      { category: "Currency", option: "Korea" },
+      { category: "Currency", option: "USA" },
+      { category: "Currency", option: "Japan" },
+      { category: "Currency", option: "Europe" },
       { category: "Country", option: "Korea" },
       { category: "Country", option: "USA" },
       { category: "Country", option: "Japan" },
@@ -301,7 +326,10 @@ print(json.dumps({'items': items, 'options': options}))
     for (const opt of optionsToImport) {
       if (!opt.category || !opt.option) continue;
 
-      const rawCat = String(opt.category).trim();
+      let rawCat = String(opt.category).trim();
+      if (rawCat.toLowerCase() === 'country') {
+        rawCat = 'Currency';
+      }
       const category = rawCat.charAt(0).toUpperCase() + rawCat.slice(1).toLowerCase();
       const option = String(opt.option).trim();
 

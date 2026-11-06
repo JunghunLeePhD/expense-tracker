@@ -20,9 +20,9 @@ export class ExpenseAdd extends HTMLElement {
 
     this.innerHTML = `
       <form class="expense-form add-form" id="add-form">
-        <div class="field-cell col-country">
-          <label class="field-label" for="add-country">국가</label>
-          <select id="add-country" required></select>
+        <div class="field-cell col-currency col-country">
+          <label class="field-label" for="add-currency">통화</label>
+          <select id="add-currency" required></select>
         </div>
         <div class="field-cell col-date">
           <label class="field-label" for="add-date">날짜</label>
@@ -133,7 +133,9 @@ export class ExpenseAdd extends HTMLElement {
       }
     };
 
-    populate('#add-country', this.options.countries);
+    const currList = this.options.currencies || this.options.countries || [];
+    populate('#add-currency', currList);
+    populate('#add-country', currList);
     populate('#add-kind', this.options.kinds);
     populate('#add-method', this.options.methods);
     populate('#add-owner', this.options.owners);
@@ -146,7 +148,8 @@ export class ExpenseAdd extends HTMLElement {
   async submitItem() {
     if (this.isSubmitting) return;
 
-    const country = this.querySelector('#add-country')?.value || '';
+    const currency = this.querySelector('#add-currency')?.value || this.querySelector('#add-country')?.value || '';
+    const country = currency;
     const date = this.querySelector('#add-date')?.value || '';
     const kind = this.querySelector('#add-kind')?.value || '';
     const method = this.querySelector('#add-method')?.value || '';
@@ -198,6 +201,7 @@ export class ExpenseAdd extends HTMLElement {
         bubbles: true,
         composed: true,
         detail: {
+          currency,
           country,
           date,
           kind,
