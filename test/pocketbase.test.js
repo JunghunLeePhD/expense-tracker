@@ -273,6 +273,13 @@ conn.close()
     assert.ok(harvestOptData.items.some(o => o.option === 'Sister'), 'Option Sister was automatically harvested from items');
     console.log('✓ Automatic Option Harvesting verified (options used in legacy items auto-registered into options)');
 
+    // Verify default options removal when migrant brings options
+    const checkDefaultOptRes = await fetch(`${baseUrl}/api/collections/options/records?filter=option='Utility' || option='Medical' || option='Dad'`);
+    assert.equal(checkDefaultOptRes.status, 200);
+    const defaultOptData = await checkDefaultOptRes.json();
+    assert.equal(defaultOptData.items.length, 0, 'Default seed options were cleanly removed because migrant had options');
+    console.log('✓ Default options removal verified (seed options removed when migrant brings options)');
+
     // Verify idempotent re-run (skips duplicates)
     const migRes2 = await fetch(`${baseUrl}/api/migrate-legacy`, {
       method: 'POST',
@@ -389,7 +396,7 @@ conn.close()
     const payloadData = await payloadRes.json();
     assert.equal(payloadData.success, true, 'Payload migration reported success');
     assert.equal(payloadData.itemsMigrated, 1, '1 item migrated from direct payload');
-    assert.equal(payloadData.optionsMigrated, 1, '1 custom option migrated from direct payload');
+    assert.ok(payloadData.optionsMigrated >= 1, 'Custom options and harvested item options migrated from direct payload');
     console.log('✓ Direct Items & Options Payload Migration API verified');
 
     // 13. Monthly Budget & Allowance Calculations Verification

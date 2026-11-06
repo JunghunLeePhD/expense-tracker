@@ -260,7 +260,43 @@ print(json.dumps({'items': items, 'options': options}))
       itemsMigrated++;
     }
 
-    // 4. Migrate Options with normalization and duplicate check
+    // 4. If the migrant brings options, remove the initial seed/default options
+    const DEFAULT_SEED_OPTIONS = [
+      { category: "Country", option: "Korea" },
+      { category: "Country", option: "USA" },
+      { category: "Country", option: "Japan" },
+      { category: "Country", option: "Europe" },
+      { category: "Kind", option: "Food" },
+      { category: "Kind", option: "Living" },
+      { category: "Kind", option: "Transport" },
+      { category: "Kind", option: "Shopping" },
+      { category: "Kind", option: "Utility" },
+      { category: "Kind", option: "Medical" },
+      { category: "Kind", option: "Etc" },
+      { category: "Method", option: "Card" },
+      { category: "Method", option: "Cash" },
+      { category: "Method", option: "Transfer" },
+      { category: "Owner", option: "Dad" },
+      { category: "Owner", option: "Mom" },
+      { category: "Owner", option: "Family" },
+      { category: "Owner", option: "User" },
+      { category: "Owner", option: "Me" },
+      { category: "Owner", option: "Spouse" },
+      { category: "Owner", option: "Child" }
+    ];
+
+    if (optionsToImport && optionsToImport.length > 0) {
+      for (const defOpt of DEFAULT_SEED_OPTIONS) {
+        $app.db()
+          .newQuery(
+            "DELETE FROM options WHERE LOWER(category) = LOWER({:cat}) AND LOWER(option) = LOWER({:opt})"
+          )
+          .bind({ cat: defOpt.category, opt: defOpt.option })
+          .execute();
+      }
+    }
+
+    // 5. Migrate Options with normalization and duplicate check
     let optionsMigrated = 0;
     for (const opt of optionsToImport) {
       if (!opt.category || !opt.option) continue;
