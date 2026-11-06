@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
-import { parsePrice, formatCurrency } from '../public/js/api.js';
+import { parsePrice, formatCurrency, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const TEST_PORT = 8099;
@@ -475,6 +475,41 @@ conn.close()
     assert.equal(formatCurrency(1000, ''), '1,000', 'Empty country displays pure formatted number without WON');
     assert.equal(formatCurrency(1000, 'Unknown'), '1,000', 'Unknown country displays pure formatted number without WON');
     console.log('✓ Multi-Currency Formatting verified (proper currency symbols, no default WON)');
+
+    // 18. Total Amount Handled by Currency with Units Verification
+    const mixedItems = [
+      { price: 15000, currency: 'Korea' },
+      { price: 25000, currency: 'KRW' },
+      { price: 100, currency: 'USD' },
+      { price: 20, currency: 'USA' },
+      { price: 3000, currency: 'JPY' }
+    ];
+    const totals = computeCurrencyTotals(mixedItems);
+    assert.equal(totals.length, 3, 'Grouped into 3 currencies (KRW, USD, JPY)');
+    assert.equal(totals.find(t => t.symbol === '₩').total, 40000, 'KRW total summed to 40,000');
+    assert.equal(totals.find(t => t.symbol === '₩').formatted, '₩40,000', 'KRW total formatted with ₩ unit');
+    assert.equal(totals.find(t => t.symbol === '$').total, 120, 'USD total summed to 120');
+    assert.equal(totals.find(t => t.symbol === '$').formatted, '$120', 'USD total formatted with $ unit');
+    assert.equal(totals.find(t => t.symbol === '¥').total, 3000, 'JPY total summed to 3,000');
+    assert.equal(totals.find(t => t.symbol === '¥').formatted, '¥3,000', 'JPY total formatted with ¥ unit');
+
+    const totalStr = formatCurrencyTotals(mixedItems);
+    assert.ok(totalStr.includes('₩40,000'), 'Formatted total string includes KRW total with unit');
+    assert.ok(totalStr.includes('$120'), 'Formatted total string includes USD total with unit');
+    assert.ok(totalStr.includes('¥3,000'), 'Formatted total string includes JPY total with unit');
+
+    const singleCurrencyItems = [
+      { price: 50000, currency: 'Korea' },
+      { price: 20000, currency: 'KRW' }
+    ];
+    assert.equal(formatCurrencyTotals(singleCurrencyItems), '₩70,000', 'Single currency totals output exact unit and amount');
+
+    assert.equal(formatCurrencyTotals([]), '0', 'Empty items total returns 0');
+
+    const htmlTotals = formatCurrencyTotalsHtml(mixedItems);
+    assert.ok(htmlTotals.includes('currency-total-item'), 'HTML totals has currency-total-item spans');
+    assert.ok(htmlTotals.includes('currency-total-sep'), 'HTML totals has currency-total-sep spans');
+    console.log('✓ Total amount of money handled by currency with units verified');
 
     console.log('\n--- All PocketBase Integration Tests Passed! ---\n');
   } finally {

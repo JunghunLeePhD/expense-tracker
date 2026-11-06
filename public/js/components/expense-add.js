@@ -99,6 +99,15 @@ export class ExpenseAdd extends HTMLElement {
       }));
     });
 
+    const currSelect = this.querySelector('#add-currency') || this.querySelector('#add-country');
+    currSelect?.addEventListener('change', () => {
+      this.dispatchEvent(new CustomEvent('price-input-changed', {
+        bubbles: true,
+        composed: true,
+        detail: { currentPrice: store.getState().currentPriceInput }
+      }));
+    });
+
     // Keyboard shortcut within form: Cmd/Ctrl + Enter submits
     this.addEventListener('keydown', (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {

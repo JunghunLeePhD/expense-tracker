@@ -77,8 +77,72 @@ export function getCurrencySymbol(currencyOrCountry = '') {
     return 'HK$';
   }
   // Philippines / PHP
-  if (c === 'philippines' || c === 'ph' || c === 'php' || c === '필리핀') {
+  if (c === 'philippines' || c === 'ph' || c === 'php' || c === 'peso' || c === '필리핀' || c === '페소') {
     return '₱';
+  }
+  // India / INR
+  if (c === 'india' || c === 'in' || c === 'inr' || c === 'rupee' || c === '인도' || c === '루피') {
+    return '₹';
+  }
+  // Indonesia / IDR
+  if (c === 'indonesia' || c === 'id' || c === 'idr' || c === 'rupiah' || c === '인도네시아' || c === '루피아') {
+    return 'Rp ';
+  }
+  // Malaysia / MYR
+  if (c === 'malaysia' || c === 'my' || c === 'myr' || c === 'ringgit' || c === '말레이시아' || c === '링깃') {
+    return 'RM ';
+  }
+  // New Zealand / NZD
+  if (c === 'new zealand' || c === 'nz' || c === 'nzd' || c === '뉴질랜드') {
+    return 'NZ$';
+  }
+  // Mexico / MXN
+  if (c === 'mexico' || c === 'mx' || c === 'mxn' || c === '멕시코') {
+    return 'Mex$';
+  }
+  // Brazil / BRL
+  if (c === 'brazil' || c === 'br' || c === 'brl' || c === 'real' || c === '브라질' || c === '헤알') {
+    return 'R$';
+  }
+  // Sweden / SEK
+  if (c === 'sweden' || c === 'se' || c === 'sek' || c === 'krona' || c === '스웨덴' || c === '크로나') {
+    return 'kr ';
+  }
+  // Norway / NOK
+  if (c === 'norway' || c === 'no' || c === 'nok' || c === 'krone' || c === '노르웨이' || c === '크로네') {
+    return 'kr ';
+  }
+  // Denmark / DKK
+  if (c === 'denmark' || c === 'dk' || c === 'dkk' || c === '덴마크') {
+    return 'kr ';
+  }
+  // Poland / PLN
+  if (c === 'poland' || c === 'pl' || c === 'pln' || c === 'zloty' || c === '폴란드') {
+    return 'zł';
+  }
+  // Turkey / TRY
+  if (c === 'turkey' || c === 'tr' || c === 'try' || c === 'lira' || c === '튀르키예' || c === '터키' || c === '리라') {
+    return '₺';
+  }
+  // UAE / AED
+  if (c === 'uae' || c === 'ae' || c === 'aed' || c === 'dirham' || c === '아랍에미리트' || c === '두바이' || c === '디르함') {
+    return 'AED ';
+  }
+  // Saudi Arabia / SAR
+  if (c === 'saudi' || c === 'sa' || c === 'sar' || c === 'riyal' || c === '사우디' || c === '리얄') {
+    return 'SAR ';
+  }
+  // Czech Republic / CZK
+  if (c === 'czech' || c === 'cz' || c === 'czk' || c === 'koruna' || c === '체코') {
+    return 'Kč';
+  }
+  // Hungary / HUF
+  if (c === 'hungary' || c === 'hu' || c === 'huf' || c === 'forint' || c === '헝가리') {
+    return 'Ft';
+  }
+  // Israel / ILS
+  if (c === 'israel' || c === 'il' || c === 'ils' || c === 'shekel' || c === '이스라엘') {
+    return '₪';
   }
 
   return '';
@@ -94,6 +158,74 @@ export function formatCurrency(amount, currencyOrCountry = '') {
   const formattedNum = num.toLocaleString(undefined, { maximumFractionDigits: 2 });
   const symbol = getCurrencySymbol(currencyOrCountry);
   return symbol ? `${symbol}${formattedNum}` : formattedNum;
+}
+
+/**
+ * Calculate total amount of money grouped by currency with its units.
+ * Returns an array of objects: [{ currency, symbol, total, formatted }]
+ */
+export function computeCurrencyTotals(items = []) {
+  if (!items || items.length === 0) return [];
+
+  const map = new Map();
+  for (const item of items) {
+    const rawCurr = (item.currency || item.country || '').trim();
+    const symbol = getCurrencySymbol(rawCurr);
+    const key = symbol ? `sym:${symbol}` : (rawCurr ? `raw:${rawCurr.toLowerCase()}` : '__none__');
+    const price = Number(item.price) || 0;
+
+    if (!map.has(key)) {
+      map.set(key, {
+        currency: rawCurr,
+        symbol: symbol,
+        total: 0
+      });
+    }
+    const entry = map.get(key);
+    entry.total += price;
+    if (!entry.currency && rawCurr) {
+      entry.currency = rawCurr;
+    }
+  }
+
+  const result = [];
+  for (const entry of map.values()) {
+    let formatted = formatCurrency(entry.total, entry.currency);
+    if (!entry.symbol && entry.currency) {
+      formatted = `${entry.total.toLocaleString(undefined, { maximumFractionDigits: 2 })} ${entry.currency}`;
+    }
+    result.push({
+      currency: entry.currency,
+      symbol: entry.symbol,
+      total: entry.total,
+      formatted
+    });
+  }
+
+  // Sort descending by total amount
+  result.sort((a, b) => b.total - a.total);
+  return result;
+}
+
+/**
+ * Format total amount of money into a string grouped by currency with units.
+ * e.g. "₩1,250,000 · $350" or "0"
+ */
+export function formatCurrencyTotals(items = [], separator = ' · ') {
+  const totals = computeCurrencyTotals(items);
+  if (totals.length === 0) return '0';
+  return totals.map(t => t.formatted).join(separator);
+}
+
+/**
+ * Format total amount of money into HTML tags with styling spans.
+ */
+export function formatCurrencyTotalsHtml(items = [], separator = ' · ') {
+  const totals = computeCurrencyTotals(items);
+  if (totals.length === 0) return '<span class="currency-total-item">0</span>';
+  return totals
+    .map(t => `<span class="currency-total-item">${t.formatted}</span>`)
+    .join(`<span class="currency-total-sep">${separator}</span>`);
 }
 
 /**

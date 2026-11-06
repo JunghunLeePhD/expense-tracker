@@ -1,4 +1,4 @@
-import { api, exportToCsv, exportDb, formatCurrency } from '../api.js';
+import { api, exportToCsv, exportDb, formatCurrency, formatCurrencyTotalsHtml } from '../api.js';
 import { store } from '../store.js';
 import './mode-toast.js';
 import './expense-modal.js';
@@ -267,6 +267,7 @@ export class ExpenseApp extends HTMLElement {
     this.addEventListener('delete-item', (e) => this.handleDeleteItem(e.detail.id));
     this.addEventListener('add-option', (e) => this.handleAddOption(e.detail));
     this.addEventListener('delete-option', (e) => this.handleDeleteOption(e.detail.id));
+    this.addEventListener('price-input-changed', () => this.updateSummaryBar());
     this.addEventListener('migration-completed', async () => {
       await this.reloadOptions();
       const searchEl = this.querySelector('#expense-search');
@@ -512,11 +513,8 @@ export class ExpenseApp extends HTMLElement {
                           this.querySelector('#expense-add')?.querySelector('#input-country')?.value;
       amount.textContent = formatCurrency(currentPriceInput, addCurrency);
     } else {
-      const total = items.reduce((acc, item) => acc + (Number(item.price) || 0), 0);
       label.textContent = '지출 합계 (Total):';
-      const currencies = new Set(items.map(it => it.currency || it.country).filter(Boolean));
-      const commonCurrency = currencies.size === 1 ? Array.from(currencies)[0] : '';
-      amount.textContent = formatCurrency(total, commonCurrency);
+      amount.innerHTML = formatCurrencyTotalsHtml(items);
     }
   }
 

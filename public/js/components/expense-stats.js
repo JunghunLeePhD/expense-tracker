@@ -1,5 +1,5 @@
 import { store } from '../store.js';
-import { formatCurrency } from '../api.js';
+import { formatCurrency, formatCurrencyTotals } from '../api.js';
 
 /**
  * <expense-stats>
@@ -111,15 +111,22 @@ export class ExpenseStats extends HTMLElement {
     for (const item of this.items) {
       const name = item[key] || '미지정';
       const price = Number(item.price) || 0;
-      map.set(name, (map.get(name) || 0) + price);
+      if (!map.has(name)) {
+        map.set(name, { amount: 0, items: [] });
+      }
+      const entry = map.get(name);
+      entry.amount += price;
+      entry.items.push(item);
     }
 
     const groups = Array.from(map.entries())
-      .map(([name, amount], index) => {
-        const percent = ((amount / total) * 100);
+      .map(([name, data], index) => {
+        const percent = ((data.amount / total) * 100);
         return {
           name,
-          amount,
+          amount: data.amount,
+          items: data.items,
+          formattedAmount: formatCurrencyTotals(data.items),
           percent: percent.toFixed(1),
           percentNum: percent,
           color: this.getColorForIndex(index)
@@ -176,13 +183,14 @@ export class ExpenseStats extends HTMLElement {
 
     const currencies = new Set(this.items.map(it => it.currency || it.country).filter(Boolean));
     const commonCurrency = currencies.size === 1 ? Array.from(currencies)[0] : '';
+    const budgetCurrency = commonCurrency || (this.items[0]?.currency || this.items[0]?.country || '');
 
     this.innerHTML = `
       <div class="stats-card">
         <div class="stats-header">
           <div class="stats-title-group">
             <h3 class="stats-title">📊 지출 분석 & 월간 예산</h3>
-            <span class="stats-total-badge">총 ${formatCurrency(totalSpending, commonCurrency)} (${this.items.length}건)</span>
+            <span class="stats-total-badge">총 ${formatCurrencyTotals(this.items)} (${this.items.length}건)</span>
           </div>
           <button type="button" class="btn-close-stats" id="btn-close-stats" title="닫기">&times;</button>
         </div>
@@ -195,7 +203,7 @@ export class ExpenseStats extends HTMLElement {
               <span class="budget-title">월간 목표 예산</span>
               ${hasBudget ? `
                 <span class="budget-status-pill" style="background-color: ${budgetColor}18; color: ${budgetColor}; border-color: ${budgetColor}40;">
-                  ${isOverBudget ? `예산 초과 (+${formatCurrency(Math.abs(remainingBudget), commonCurrency)})` : `잔여 ${formatCurrency(remainingBudget, commonCurrency)}`}
+                  ${isOverBudget ? `예산 초과 (+${formatCurrency(Math.abs(remainingBudget), budgetCurrency)})` : `잔여 ${formatCurrency(remainingBudget, budgetCurrency)}`}
                 </span>
               ` : ''}
             </div>
@@ -211,10 +219,10 @@ export class ExpenseStats extends HTMLElement {
               </div>
               <div class="budget-stats-row">
                 <span class="budget-stat-item">
-                  <strong>${formatCurrency(totalSpending, commonCurrency)}</strong> / ${formatCurrency(this.monthlyBudget, commonCurrency)} (${rawBudgetPercent}%)
+                  <strong>${formatCurrency(totalSpending, budgetCurrency)}</strong> / ${formatCurrency(this.monthlyBudget, budgetCurrency)} (${rawBudgetPercent}%)
                 </span>
                 <span class="budget-stat-item budget-daily-tip">
-                  남은 ${daysRemaining}일 · 하루 권장: <strong>${formatCurrency(dailyAllowance, commonCurrency)}</strong>
+                  남은 ${daysRemaining}일 · 하루 권장: <strong>${formatCurrency(dailyAllowance, budgetCurrency)}</strong>
                 </span>
               </div>
             </div>
@@ -230,7 +238,7 @@ export class ExpenseStats extends HTMLElement {
             <!-- Stacked Proportion Bar -->
             <div class="stats-progress-bar">
               ${kindBreakdown.groups.map(g => `
-                <div class="stats-bar-segment" style="width: ${g.percent}%; background-color: ${g.color};" title="${this.escape(g.name)}: ${g.percent}% (${formatCurrency(g.amount, commonCurrency)})"></div>
+                <div class="stats-bar-segment" style="width: ${g.percent}%; background-color: ${g.color};" title="${this.escape(g.name)}: ${g.percent}% (${g.formattedAmount})"></div>
               `).join('')}
             </div>
             <!-- Category Chips (Clickable) -->
@@ -239,7 +247,7 @@ export class ExpenseStats extends HTMLElement {
                 <div class="stats-legend-item clickable-filter" data-type="kind" data-value="${this.escape(g.name)}" title="'${this.escape(g.name)}' 항목 필터링">
                   <span class="legend-dot" style="background-color: ${g.color};"></span>
                   <span class="legend-label">${this.escape(g.name)}</span>
-                  <span class="legend-amount">${formatCurrency(g.amount, commonCurrency)}</span>
+                  <span class="legend-amount">${g.formattedAmount}</span>
                   <span class="legend-percent">(${g.percent}%)</span>
                 </div>
               `).join('')}
@@ -252,7 +260,7 @@ export class ExpenseStats extends HTMLElement {
             <!-- Stacked Proportion Bar -->
             <div class="stats-progress-bar">
               ${ownerBreakdown.groups.map(g => `
-                <div class="stats-bar-segment" style="width: ${g.percent}%; background-color: ${g.color};" title="${this.escape(g.name)}: ${g.percent}% (${formatCurrency(g.amount, commonCurrency)})"></div>
+                <div class="stats-bar-segment" style="width: ${g.percent}%; background-color: ${g.color};" title="${this.escape(g.name)}: ${g.percent}% (${g.formattedAmount})"></div>
               `).join('')}
             </div>
             <!-- Owner Chips (Clickable) -->
@@ -261,7 +269,7 @@ export class ExpenseStats extends HTMLElement {
                 <div class="stats-legend-item clickable-filter" data-type="owner" data-value="${this.escape(g.name)}" title="'${this.escape(g.name)}' 항목 필터링">
                   <span class="legend-dot" style="background-color: ${g.color};"></span>
                   <span class="legend-label">${this.escape(g.name)}</span>
-                  <span class="legend-amount">${formatCurrency(g.amount, commonCurrency)}</span>
+                  <span class="legend-amount">${g.formattedAmount}</span>
                   <span class="legend-percent">(${g.percent}%)</span>
                 </div>
               `).join('')}
