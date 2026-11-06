@@ -186,6 +186,7 @@ ExpenseTracker provides a full suite of desktop productivity shortcuts designed 
 | `Alt + S` | `Alt + S` | **예산/통계 패널 (Stats & Budget)** | Expand or collapse `<expense-stats>` spending breakdown |
 | `Alt + E` | `Alt + E` | **엑셀 CSV 내보내기 (Export CSV)** | 1-Click instant UTF-8 BOM CSV download |
 | `Alt + D` | `Alt + D` | **SQLite DB 내보내기 (Export DB)** | 1-Click instant standalone SQLite database (.db) download |
+| `Alt + H` | `Alt + H` | **지출 합계 창 숨김/표시 (Toggle Total Bar)** | Toggle hide / show for bottom total amount bar |
 | `Escape` | `Escape` | **닫기 / 초기화 (Dismiss / Reset)** | Close open modal (Settings or Edit) / Reset search filters |
 | `Cmd + Backspace` | `Ctrl + Backspace` | **최근 내역 삭제 (Delete Latest)** | Delete the latest expense record (safely ignored in text inputs) |
 

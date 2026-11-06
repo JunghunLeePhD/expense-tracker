@@ -392,6 +392,9 @@ conn.close()
     const appCompText = await appCompRes.text();
     assert.ok(appCompText.includes('global-drop-overlay'), 'expense-app.js has global-drop-overlay');
     assert.ok(appCompText.includes('setDroppedFile'), 'expense-app.js connects drop to options modal');
+    assert.ok(appCompText.includes('btn-hide-summary'), 'expense-app.js has btn-hide-summary');
+    assert.ok(appCompText.includes('btn-reveal-summary'), 'expense-app.js has btn-reveal-summary');
+    assert.ok(appCompText.includes('updateSummaryBarVisibility'), 'expense-app.js implements updateSummaryBarVisibility');
     console.log('✓ Drag & Drop Web Component UI elements and window overlay verified');
 
     // 12. Direct Items & Options Payload Migration Test
@@ -440,6 +443,12 @@ conn.close()
     assert.equal(store.getState().isOptionsOpen, true, 'Ctrl+, / Alt+O opens settings modal');
     store.closeOptionsModal();
     assert.equal(store.getState().isOptionsOpen, false, 'Escape closes settings modal');
+
+    assert.equal(store.getState().isSummaryHidden, false, 'Summary bar visible by default');
+    store.toggleSummaryHidden();
+    assert.equal(store.getState().isSummaryHidden, true, 'Summary bar toggled to hidden');
+    store.setSummaryHidden(false);
+    assert.equal(store.getState().isSummaryHidden, false, 'Summary bar unhidden');
     console.log('✓ Desktop Keyboard Shortcuts & Modal state handlers verified');
 
     // 15. Mobile Collapsible Form Drawer State Verification

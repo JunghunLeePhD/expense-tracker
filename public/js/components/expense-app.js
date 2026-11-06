@@ -103,7 +103,15 @@ export class ExpenseApp extends HTMLElement {
                 <span class="summary-label" id="summary-label">지출 합계 (Total):</span>
                 <span class="summary-amount" id="summary-amount">0</span>
               </div>
+              <button type="button" class="btn-hide-summary" id="btn-hide-summary" title="지출 합계 창 숨기기 (Alt+H)">&times;</button>
             </footer>
+
+            <!-- Compact Floating Reveal Trigger when Hidden -->
+            <div class="summary-reveal-bar" id="summary-reveal-bar" style="display: none;">
+              <button type="button" class="btn-reveal-summary" id="btn-reveal-summary" title="지출 합계 창 표시 (Alt+H)">
+                💰 지출 합계 보기 ▲
+              </button>
+            </div>
           </main>
         </div>
       </div>
@@ -171,11 +179,25 @@ export class ExpenseApp extends HTMLElement {
           bottomBar.classList.toggle('mode-add', isAdd);
         }
 
+        const revealBtn = this.querySelector('#btn-reveal-summary');
+        if (revealBtn) {
+          revealBtn.classList.toggle('mode-search', !isAdd);
+          revealBtn.classList.toggle('mode-add', isAdd);
+          revealBtn.innerHTML = isAdd ? '💰 입력 금액 보기 ▲' : '💰 지출 합계 보기 ▲';
+        }
+
         // Trigger Mode Toast
         this.querySelector('#mode-toast')?.show(mode);
 
         this.updateMobileToggleBar();
         this.updateSummaryBar();
+      })
+    );
+
+    // Summary bar visibility state
+    this._unsubs.push(
+      store.subscribe('isSummaryHidden', (isHidden) => {
+        this.updateSummaryBarVisibility(isHidden);
       })
     );
 
@@ -259,6 +281,16 @@ export class ExpenseApp extends HTMLElement {
     };
     this.querySelector('#btn-toggle-stats-desktop').addEventListener('click', toggleStats);
     this.querySelector('#btn-toggle-stats-mobile').addEventListener('click', toggleStats);
+
+    // Bottom Summary Bar Hide & Reveal Triggers
+    this.querySelector('#btn-hide-summary')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      store.setSummaryHidden(true);
+    });
+    this.querySelector('#btn-reveal-summary')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      store.setSummaryHidden(false);
+    });
 
     // Custom Component Events
     this.addEventListener('search-items', (e) => this.handleSearch(e.detail));
@@ -439,7 +471,14 @@ export class ExpenseApp extends HTMLElement {
       return;
     }
 
-    // 10. Escape -> Close Modals, Collapse Mobile Drawer, or Reset search filters
+    // 10. Toggle Total Amount Bar: Alt + H
+    if (e.altKey && (e.key === 'h' || e.key === 'H' || e.key === 'ㅗ')) {
+      e.preventDefault();
+      store.toggleSummaryHidden();
+      return;
+    }
+
+    // 11. Escape -> Close Modals, Collapse Mobile Drawer, or Reset search filters
     if (e.key === 'Escape') {
       if (isOptionsOpen) {
         store.closeOptionsModal();
@@ -515,6 +554,20 @@ export class ExpenseApp extends HTMLElement {
     } else {
       label.textContent = '지출 합계 (Total):';
       amount.innerHTML = formatCurrencyTotalsHtml(items);
+    }
+  }
+
+  updateSummaryBarVisibility(isHidden) {
+    const bottomBar = this.querySelector('#bottom-bar');
+    const revealBar = this.querySelector('#summary-reveal-bar');
+    if (!bottomBar || !revealBar) return;
+
+    if (isHidden) {
+      bottomBar.style.display = 'none';
+      revealBar.style.display = 'block';
+    } else {
+      bottomBar.style.display = 'flex';
+      revealBar.style.display = 'none';
     }
   }
 

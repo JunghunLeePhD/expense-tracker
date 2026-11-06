@@ -7,6 +7,7 @@ import { getCurrentMonthRange } from './api.js';
 class ExpenseStore {
   constructor() {
     const savedBudget = typeof localStorage !== 'undefined' ? Number(localStorage.getItem('expense_monthly_budget')) || 0 : 0;
+    const savedSummaryHidden = typeof localStorage !== 'undefined' ? localStorage.getItem('expense_summary_hidden') === 'true' : false;
     this.state = {
       items: [],
       options: [],
@@ -22,7 +23,8 @@ class ExpenseStore {
       isStatsOpen: false,
       editItem: null,
       isOptionsOpen: false,
-      isMobileFormOpen: false
+      isMobileFormOpen: false,
+      isSummaryHidden: savedSummaryHidden
     };
     this.listeners = new Map();
   }
@@ -168,6 +170,18 @@ class ExpenseStore {
 
   toggleMobileForm() {
     this.setState({ isMobileFormOpen: !this.state.isMobileFormOpen });
+  }
+
+  toggleSummaryHidden() {
+    this.setSummaryHidden(!this.state.isSummaryHidden);
+  }
+
+  setSummaryHidden(isHidden) {
+    const val = Boolean(isHidden);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('expense_summary_hidden', String(val));
+    }
+    this.setState({ isSummaryHidden: val });
   }
 }
 

@@ -309,6 +309,62 @@
   padding: 0 0.15rem;
 }
 
+.btn-hide-summary {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 1.6rem;
+  line-height: 1;
+  padding: 0.25rem 0.5rem;
+  margin-left: 1.25rem;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-hide-summary:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.25);
+  transform: scale(1.15);
+}
+
+.summary-reveal-bar {
+  position: fixed;
+  bottom: max(0.85rem, env(safe-area-inset-bottom));
+  right: 1.25rem;
+  z-index: 95;
+}
+
+.btn-reveal-summary {
+  background: var(--color-search-bg);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  padding: 0.45rem 1rem;
+  border-radius: 9999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  backdrop-filter: blur(8px);
+}
+
+.btn-reveal-summary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  filter: brightness(1.12);
+}
+
+.btn-reveal-summary.mode-add {
+  background: var(--color-add-bg);
+}
+
 /* ==========================================================================
    Mode Flash Toast ("검색" / "추가")
    ========================================================================== */
