@@ -12,14 +12,14 @@ Designed for family access across **MacBook**, **iPad**, and **iPhone**.
 - **Zero-Dependency Vanilla Web Components**: Standard browser Custom Elements (`<expense-app>`, `<expense-add>`, `<expense-search>`, `<expense-list>`, `<expense-stats>`, `<expense-modal>`, `<expense-options>`). Zero build pipelines, zero npm dependencies in production.
 - **Reactive Unidirectional Store**: Lightweight pub/sub state manager (`store.js`) coordinating data across all autonomous components without framework overhead.
 - **Realtime Multi-Device Sync**: Built-in Server-Sent Events (SSE). When Dad adds a receipt on his MacBook, Mom's iPhone immediately displays the new item without refreshing!
-- **Month & Period Navigator**: One-click cycling (`◀ 2026년 11월 ▶`) and quick presets (`이번 달`, `지난 달`, `전체`) with auto-scoped date filtering.
+- **Month & Period Navigator & Interactive Calendar**: One-click cycling (`◀ 2026년 11월 ▶`), quick presets (`이번 달`, `지난 달`, `전체`), and an interactive **Calendar Popover** (click the month label or press `Alt+C`) with Year/Month dropdowns, 12-month jump grid, and full-month or single-day date selection.
 - **Monthly Budget & Spending Target Gauge**: Set custom monthly budgets in `<expense-stats>` with live visual progress bars, percentage alerts, and daily recommended spending calculations.
 - **Visual Spending Breakdown**: Collapsible `<expense-stats>` analytics panel detailing spending by Category (`Kind`) and Family Member (`Owner`) with interactive proportion bars.
 - **Synology NAS Hyper Backup & Snapshot Ready**: PocketBase는 모든 데이터와 컬렉션을 단일 폴더(`pb_data/`)에 SQLite 파일로 보관하므로, Synology Hyper Backup이나 Btrfs 스냅샷으로 완벽하게 자동 백업됩니다. 별도의 번거로운 인앱 백업 작업 없이 NAS 레벨에서 전체 복구가 보장됩니다.
 - **1-Click Excel/CSV Export**: Direct client-side UTF-8 BOM CSV generation formatted for instant opening in Microsoft Excel and Apple Numbers.
 - **PWA Offline Service Worker**: Built-in service worker (`sw.js`) caching assets for instant loading even on spotty Wi-Fi or offline environments.
 - **Adaptive Hybrid Interface & Dark Mode**:
-  - **MacBook / PC**: Desktop table layout with sortable column headers (`<thead>`), live summary bar, and keyboard shortcuts (`Shift+Enter`, `Cmd+Enter`, `Ctrl+Enter`, `Escape`, `Meta+Backspace`).
+  - **MacBook / PC**: Desktop table layout with sortable column headers (`<thead>`), live summary bar, and keyboard shortcuts (`Shift+Enter`, `Cmd+Enter`, `Ctrl+Enter`, `Alt+C`, `Escape`, `Meta+Backspace`).
   - **iPad / iPhone**: Touch cards with category badges, numeric keypad inputs, and safe-area support. Features a **collapsible top input drawer** that maximizes screen height for the item list, expanding on demand via header tabs (`➕ 추가`, `🔍 검색`) or toggle button, and auto-collapsing upon receipt submission.
   - **Dark Mode**: Automatic system-wide dark palette support via `prefers-color-scheme: dark`.
 - **Smart Arithmetic Price Entry**: Enter space-separated calculations (e.g. `12000 4500 3000`) and the app automatically sums them (`19500`) with live feedback.
@@ -181,6 +181,7 @@ ExpenseTracker provides a full suite of desktop productivity shortcuts designed 
 | `Alt + ◀` (ArrowLeft) | `Alt + ◀` (ArrowLeft) | **이전 달 (Previous Month)** | Cycle to previous month (`◀`) |
 | `Alt + ▶` (ArrowRight) | `Alt + ▶` (ArrowRight) | **다음 달 (Next Month)** | Cycle to next month (`▶`) |
 | `Alt + T` | `Alt + T` | **이번 달 (Current Month)** | Jump directly to today's current month preset |
+| `Alt + C` | `Alt + C` | **달력 / 연월 선택 (Calendar & Month Picker)** | Open / close calendar popup to jump to any year and month |
 | `Cmd + ,` or `Alt + O` | `Ctrl + ,` or `Alt + O` | **설정 모달 (Settings & Migration)** | Open / close category options & migration modal (⚙️) |
 | `Alt + S` | `Alt + S` | **예산/통계 패널 (Stats & Budget)** | Expand or collapse `<expense-stats>` spending breakdown |
 | `Alt + E` | `Alt + E` | **엑셀 CSV 내보내기 (Export CSV)** | 1-Click instant UTF-8 BOM CSV download |

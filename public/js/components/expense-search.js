@@ -2,7 +2,8 @@ import { store } from '../store.js';
 
 /**
  * <expense-search>
- * Single-DOM responsive form for searching expense items with Month & Period navigation.
+ * Single-DOM responsive form for searching expense items with Month & Period navigation,
+ * and an interactive Month & Day Calendar picker popover for jumping to any year and month.
  * Emits 'search-items' and updates store filters.
  */
 export class ExpenseSearch extends HTMLElement {
@@ -11,7 +12,13 @@ export class ExpenseSearch extends HTMLElement {
     const now = new Date();
     this.currentYear = now.getFullYear();
     this.currentMonth = now.getMonth() + 1; // 1-12
-    this.activePeriod = 'this-month'; // 'this-month' | 'last-month' | 'all' | 'custom'
+    this.activePeriod = 'this-month'; // 'this-month' | 'last-month' | 'all' | 'custom' | 'month'
+
+    // Calendar state
+    this.calYear = this.currentYear;
+    this.calMonth = this.currentMonth;
+    this.isCalendarOpen = false;
+    this.calendarView = 'days'; // 'days' | 'months'
   }
 
   connectedCallback() {
@@ -20,9 +27,17 @@ export class ExpenseSearch extends HTMLElement {
         <!-- Month / Period Navigator Bar -->
         <div class="period-navigator-bar">
           <div class="month-controls">
-            <button type="button" class="btn-month-nav" id="btn-prev-month" title="이전 달">◀</button>
-            <span class="month-label" id="month-label">${this.currentYear}년 ${this.currentMonth}월</span>
-            <button type="button" class="btn-month-nav" id="btn-next-month" title="다음 달">▶</button>
+            <button type="button" class="btn-month-nav" id="btn-prev-month" title="이전 달 (Alt+◀)">◀</button>
+            <button type="button" class="month-picker-toggle" id="btn-month-picker" title="달력 / 연월 선택 (클릭하여 달력 열기, Alt+C)">
+              <span class="month-label" id="month-label">${this.currentYear}년 ${this.currentMonth}월</span>
+              <svg class="month-picker-icon" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clip-rule="evenodd"/>
+              </svg>
+            </button>
+            <button type="button" class="btn-month-nav" id="btn-next-month" title="다음 달 (Alt+▶)">▶</button>
+
+            <!-- Calendar Popover -->
+            <div class="calendar-popover" id="calendar-popover" style="display: none;"></div>
           </div>
           <div class="period-pills">
             <button type="button" class="btn-period-pill active" data-period="this-month">이번 달</button>
@@ -85,10 +100,42 @@ export class ExpenseSearch extends HTMLElement {
     this.applyPeriod('this-month', false);
   }
 
+  disconnectedCallback() {
+    if (this._onDocClick) {
+      document.removeEventListener('click', this._onDocClick);
+    }
+    if (this._onKeyDown) {
+      window.removeEventListener('keydown', this._onKeyDown, true);
+    }
+  }
+
   bindEvents() {
     // Month navigation
     this.querySelector('#btn-prev-month').addEventListener('click', () => this.navigateMonth(-1));
     this.querySelector('#btn-next-month').addEventListener('click', () => this.navigateMonth(1));
+
+    // Calendar Popover Toggle
+    this.querySelector('#btn-month-picker')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.toggleCalendar();
+    });
+
+    // Dismiss calendar on click outside
+    this._onDocClick = (e) => {
+      if (this.isCalendarOpen && !this.contains(e.target)) {
+        this.closeCalendar();
+      }
+    };
+    document.addEventListener('click', this._onDocClick);
+
+    // Escape closes calendar first
+    this._onKeyDown = (e) => {
+      if (e.key === 'Escape' && this.isCalendarOpen) {
+        e.stopPropagation();
+        this.closeCalendar();
+      }
+    };
+    window.addEventListener('keydown', this._onKeyDown, true);
 
     // Period pills
     this.querySelectorAll('.btn-period-pill').forEach(btn => {
@@ -135,6 +182,313 @@ export class ExpenseSearch extends HTMLElement {
     });
   }
 
+  // =========================================================================
+  // Calendar Popover Methods
+  // =========================================================================
+
+  toggleCalendar() {
+    if (this.isCalendarOpen) {
+      this.closeCalendar();
+    } else {
+      this.openCalendar();
+    }
+  }
+
+  openCalendar() {
+    this.isCalendarOpen = true;
+    this.calYear = this.currentYear;
+    this.calMonth = this.currentMonth;
+    const popover = this.querySelector('#calendar-popover');
+    const toggleBtn = this.querySelector('#btn-month-picker');
+    if (toggleBtn) toggleBtn.classList.add('active');
+    if (popover) {
+      popover.style.display = 'block';
+      this.renderCalendar();
+    }
+  }
+
+  closeCalendar() {
+    this.isCalendarOpen = false;
+    const popover = this.querySelector('#calendar-popover');
+    const toggleBtn = this.querySelector('#btn-month-picker');
+    if (toggleBtn) toggleBtn.classList.remove('active');
+    if (popover) {
+      popover.style.display = 'none';
+      popover.innerHTML = '';
+    }
+  }
+
+  renderCalendar() {
+    const popover = this.querySelector('#calendar-popover');
+    if (!popover || !this.isCalendarOpen) return;
+
+    const now = new Date();
+    const todayYear = now.getFullYear();
+    const todayMonth = now.getMonth() + 1;
+    const todayDate = now.getDate();
+
+    // Year options: from Math.min(2018, this.calYear - 5) to Math.max(2032, this.calYear + 5)
+    const minYear = Math.min(2018, this.calYear - 5);
+    const maxYear = Math.max(2032, this.calYear + 5);
+    let yearOptions = '';
+    for (let y = minYear; y <= maxYear; y++) {
+      yearOptions += `<option value="${y}" ${y === this.calYear ? 'selected' : ''}>${y}년</option>`;
+    }
+
+    let monthOptions = '';
+    for (let m = 1; m <= 12; m++) {
+      monthOptions += `<option value="${m}" ${m === this.calMonth ? 'selected' : ''}>${m}월</option>`;
+    }
+
+    let bodyHtml = '';
+    if (this.calendarView === 'days') {
+      const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
+      const weekdaysHtml = weekdays.map((w, idx) => {
+        const cls = idx === 0 ? 'cal-weekday sun' : (idx === 6 ? 'cal-weekday sat' : 'cal-weekday');
+        return `<div class="${cls}">${w}</div>`;
+      }).join('');
+
+      const firstDayIndex = new Date(this.calYear, this.calMonth - 1, 1).getDay(); // 0 (Sun) - 6 (Sat)
+      const daysInMonth = new Date(this.calYear, this.calMonth, 0).getDate();
+      const prevMonthLastDay = new Date(this.calYear, this.calMonth - 1, 0).getDate();
+
+      const activeDateFilter = this.querySelector('#search-date')?.value.trim() || '';
+
+      let dayCells = '';
+
+      // Prev month days
+      const prevMonthNum = this.calMonth === 1 ? 12 : this.calMonth - 1;
+      const prevYearNum = this.calMonth === 1 ? this.calYear - 1 : this.calYear;
+      for (let i = firstDayIndex - 1; i >= 0; i--) {
+        const d = prevMonthLastDay - i;
+        const dStr = `${prevYearNum}-${String(prevMonthNum).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const dayOfWeek = (firstDayIndex - 1 - i) % 7;
+        const colCls = dayOfWeek === 0 ? 'is-sun' : (dayOfWeek === 6 ? 'is-sat' : '');
+        dayCells += `<button type="button" class="cal-day-cell cal-day-other ${colCls}" data-year="${prevYearNum}" data-month="${prevMonthNum}" data-day="${d}" data-date="${dStr}">${d}</button>`;
+      }
+
+      // Current month days
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dStr = `${this.calYear}-${String(this.calMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const isToday = (this.calYear === todayYear && this.calMonth === todayMonth && d === todayDate);
+        const isSelected = activeDateFilter.includes(dStr);
+        const dayOfWeek = new Date(this.calYear, this.calMonth - 1, d).getDay();
+        const colCls = dayOfWeek === 0 ? 'is-sun' : (dayOfWeek === 6 ? 'is-sat' : '');
+
+        let cls = 'cal-day-cell cal-day-current';
+        if (colCls) cls += ` ${colCls}`;
+        if (isToday) cls += ' is-today';
+        if (isSelected) cls += ' is-selected';
+
+        dayCells += `<button type="button" class="${cls}" data-year="${this.calYear}" data-month="${this.calMonth}" data-day="${d}" data-date="${dStr}" title="${dStr}">${d}</button>`;
+      }
+
+      // Next month days to fill out the last week
+      const totalCellsSoFar = firstDayIndex + daysInMonth;
+      const remainder = totalCellsSoFar % 7;
+      const nextDaysCount = remainder === 0 ? 0 : 7 - remainder;
+      const nextMonthNum = this.calMonth === 12 ? 1 : this.calMonth + 1;
+      const nextYearNum = this.calMonth === 12 ? this.calYear + 1 : this.calYear;
+
+      for (let d = 1; d <= nextDaysCount; d++) {
+        const dStr = `${nextYearNum}-${String(nextMonthNum).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const dayOfWeek = (totalCellsSoFar + d - 1) % 7;
+        const colCls = dayOfWeek === 0 ? 'is-sun' : (dayOfWeek === 6 ? 'is-sat' : '');
+        dayCells += `<button type="button" class="cal-day-cell cal-day-other ${colCls}" data-year="${nextYearNum}" data-month="${nextMonthNum}" data-day="${d}" data-date="${dStr}">${d}</button>`;
+      }
+
+      bodyHtml = `
+        <div class="cal-weekdays">${weekdaysHtml}</div>
+        <div class="cal-days-grid">${dayCells}</div>
+        <div class="cal-actions">
+          <button type="button" class="btn-cal-select-all" id="btn-cal-select-month">
+            📅 ${this.calYear}년 ${this.calMonth}월 전체 데이터 조회
+          </button>
+        </div>
+      `;
+    } else {
+      // Month grid (1..12)
+      let monthCells = '';
+      for (let m = 1; m <= 12; m++) {
+        const isCurrent = (this.calYear === todayYear && m === todayMonth);
+        const isSelected = (this.calYear === this.currentYear && m === this.currentMonth);
+        let cls = 'cal-month-cell';
+        if (isCurrent) cls += ' is-current-month';
+        if (isSelected) cls += ' is-selected-month';
+
+        monthCells += `<button type="button" class="${cls}" data-month="${m}">${m}월</button>`;
+      }
+
+      bodyHtml = `
+        <div class="cal-months-grid">${monthCells}</div>
+        <div class="cal-actions">
+          <button type="button" class="btn-cal-select-all" id="btn-cal-select-month">
+            📅 ${this.calYear}년 ${this.calMonth}월 전체 데이터 조회
+          </button>
+        </div>
+      `;
+    }
+
+    popover.innerHTML = `
+      <div class="cal-header">
+        <button type="button" class="cal-nav-btn" id="cal-prev" title="이전 달">◀</button>
+        <div class="cal-select-group">
+          <select class="cal-select" id="cal-year-select" title="연도 선택">${yearOptions}</select>
+          <select class="cal-select" id="cal-month-select" title="월 선택">${monthOptions}</select>
+        </div>
+        <button type="button" class="cal-nav-btn" id="cal-next" title="다음 달">▶</button>
+        <button type="button" class="cal-btn-today" id="cal-btn-today" title="이번 달로 이동">오늘</button>
+      </div>
+
+      <div class="cal-view-switch">
+        <button type="button" class="btn-cal-view ${this.calendarView === 'days' ? 'active' : ''}" data-view="days">일별 달력</button>
+        <button type="button" class="btn-cal-view ${this.calendarView === 'months' ? 'active' : ''}" data-view="months">월별 선택</button>
+      </div>
+
+      <div class="cal-body">
+        ${bodyHtml}
+      </div>
+    `;
+
+    this.bindCalendarEvents();
+  }
+
+  bindCalendarEvents() {
+    const popover = this.querySelector('#calendar-popover');
+    if (!popover) return;
+
+    // Prev / Next buttons inside popover
+    popover.querySelector('#cal-prev')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      let m = this.calMonth - 1;
+      let y = this.calYear;
+      if (m < 1) {
+        m = 12;
+        y -= 1;
+      }
+      this.calMonth = m;
+      this.calYear = y;
+      this.renderCalendar();
+    });
+
+    popover.querySelector('#cal-next')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      let m = this.calMonth + 1;
+      let y = this.calYear;
+      if (m > 12) {
+        m = 1;
+        y += 1;
+      }
+      this.calMonth = m;
+      this.calYear = y;
+      this.renderCalendar();
+    });
+
+    // Year select
+    popover.querySelector('#cal-year-select')?.addEventListener('change', (e) => {
+      e.stopPropagation();
+      this.calYear = Number(e.target.value);
+      this.renderCalendar();
+    });
+
+    // Month select
+    popover.querySelector('#cal-month-select')?.addEventListener('change', (e) => {
+      e.stopPropagation();
+      this.calMonth = Number(e.target.value);
+      this.renderCalendar();
+    });
+
+    // Today button
+    popover.querySelector('#cal-btn-today')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.applyPeriod('this-month', true);
+      this.closeCalendar();
+    });
+
+    // View switch (days vs months)
+    popover.querySelectorAll('.btn-cal-view').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const view = btn.dataset.view;
+        if (view) {
+          this.calendarView = view;
+          this.renderCalendar();
+        }
+      });
+    });
+
+    // Select entire month button
+    popover.querySelector('#btn-cal-select-month')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.selectMonthAndGo(this.calYear, this.calMonth);
+    });
+
+    // Click day cell
+    popover.querySelectorAll('.cal-day-cell').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const y = Number(btn.dataset.year);
+        const m = Number(btn.dataset.month);
+        const dateStr = btn.dataset.date;
+        this.selectDateAndGo(y, m, dateStr);
+      });
+    });
+
+    // Click month cell in months view
+    popover.querySelectorAll('.cal-month-cell').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const m = Number(btn.dataset.month);
+        this.selectMonthAndGo(this.calYear, m);
+      });
+    });
+  }
+
+  selectMonthAndGo(year, month) {
+    this.currentYear = year;
+    this.currentMonth = month;
+    this.calYear = year;
+    this.calMonth = month;
+
+    const now = new Date();
+    const isThisMonth = (year === now.getFullYear() && month === now.getMonth() + 1);
+    let isLastMonth = false;
+    let lm = now.getMonth();
+    let ly = now.getFullYear();
+    if (lm === 0) {
+      lm = 12;
+      ly -= 1;
+    }
+    if (year === ly && month === lm) isLastMonth = true;
+
+    this.activePeriod = isThisMonth ? 'this-month' : (isLastMonth ? 'last-month' : 'month');
+    const range = this.getMonthRange(this.currentYear, this.currentMonth);
+    this.setDateInputs(range);
+    this.updateMonthLabel();
+    this.updatePillUI();
+    this.triggerSearch();
+    this.closeCalendar();
+  }
+
+  selectDateAndGo(year, month, dateStr) {
+    this.currentYear = year;
+    this.currentMonth = month;
+    this.calYear = year;
+    this.calMonth = month;
+    this.activePeriod = 'custom';
+
+    // Set search date to single day range: "YYYY-MM-DD YYYY-MM-DD"
+    this.setDateInputs(`${dateStr} ${dateStr}`);
+    this.updateMonthLabel();
+    this.updatePillUI();
+    this.triggerSearch();
+    this.closeCalendar();
+  }
+
+  // =========================================================================
+  // Month Navigator & Filters
+  // =========================================================================
+
   getMonthRange(year, month) {
     const start = `${year}-${String(month).padStart(2, '0')}-01`;
     const lastDay = new Date(year, month, 0).getDate();
@@ -154,12 +508,29 @@ export class ExpenseSearch extends HTMLElement {
     }
     this.currentYear = newYear;
     this.currentMonth = newMonth;
-    this.activePeriod = 'month';
+    this.calYear = newYear;
+    this.calMonth = newMonth;
+
+    const now = new Date();
+    const isThisMonth = (newYear === now.getFullYear() && newMonth === now.getMonth() + 1);
+    let isLastMonth = false;
+    let lm = now.getMonth();
+    let ly = now.getFullYear();
+    if (lm === 0) {
+      lm = 12;
+      ly -= 1;
+    }
+    if (newYear === ly && newMonth === lm) isLastMonth = true;
+
+    this.activePeriod = isThisMonth ? 'this-month' : (isLastMonth ? 'last-month' : 'month');
 
     const range = this.getMonthRange(this.currentYear, this.currentMonth);
     this.setDateInputs(range);
     this.updateMonthLabel();
     this.updatePillUI();
+    if (this.isCalendarOpen) {
+      this.renderCalendar();
+    }
     this.triggerSearch();
   }
 
@@ -187,8 +558,14 @@ export class ExpenseSearch extends HTMLElement {
       this.setDateInputs('');
     }
 
+    this.calYear = this.currentYear;
+    this.calMonth = this.currentMonth;
+
     this.updateMonthLabel();
     this.updatePillUI();
+    if (this.isCalendarOpen) {
+      this.renderCalendar();
+    }
 
     if (trigger) {
       this.triggerSearch();
