@@ -1,4 +1,5 @@
 import { store } from '../store.js';
+import { formatCurrency } from '../api.js';
 
 /**
  * <expense-stats>
@@ -65,7 +66,7 @@ export class ExpenseStats extends HTMLElement {
   promptSetBudget() {
     const current = this.monthlyBudget > 0 ? this.monthlyBudget : 2500000;
     const input = prompt(
-      '이번 달 목표 예산(원)을 입력하세요:\n(0 또는 취소 시 예산 설정을 해제합니다)',
+      '이번 달 목표 예산 금액을 입력하세요:\n(0 또는 취소 시 예산 설정을 해제합니다)',
       String(current)
     );
     if (input === null) return;
@@ -173,12 +174,15 @@ export class ExpenseStats extends HTMLElement {
       budgetColor = '#f59e0b'; // amber
     }
 
+    const countries = new Set(this.items.map(it => it.country).filter(Boolean));
+    const commonCountry = countries.size === 1 ? Array.from(countries)[0] : '';
+
     this.innerHTML = `
       <div class="stats-card">
         <div class="stats-header">
           <div class="stats-title-group">
             <h3 class="stats-title">📊 지출 분석 & 월간 예산</h3>
-            <span class="stats-total-badge">총 ${totalSpending.toLocaleString()}원 (${this.items.length}건)</span>
+            <span class="stats-total-badge">총 ${formatCurrency(totalSpending, commonCountry)} (${this.items.length}건)</span>
           </div>
           <button type="button" class="btn-close-stats" id="btn-close-stats" title="닫기">&times;</button>
         </div>
@@ -191,7 +195,7 @@ export class ExpenseStats extends HTMLElement {
               <span class="budget-title">월간 목표 예산</span>
               ${hasBudget ? `
                 <span class="budget-status-pill" style="background-color: ${budgetColor}18; color: ${budgetColor}; border-color: ${budgetColor}40;">
-                  ${isOverBudget ? `예산 초과 (+${Math.abs(remainingBudget).toLocaleString()}원)` : `잔여 ${remainingBudget.toLocaleString()}원`}
+                  ${isOverBudget ? `예산 초과 (+${formatCurrency(Math.abs(remainingBudget), commonCountry)})` : `잔여 ${formatCurrency(remainingBudget, commonCountry)}`}
                 </span>
               ` : ''}
             </div>
@@ -207,10 +211,10 @@ export class ExpenseStats extends HTMLElement {
               </div>
               <div class="budget-stats-row">
                 <span class="budget-stat-item">
-                  <strong>${totalSpending.toLocaleString()}원</strong> / ${this.monthlyBudget.toLocaleString()}원 (${rawBudgetPercent}%)
+                  <strong>${formatCurrency(totalSpending, commonCountry)}</strong> / ${formatCurrency(this.monthlyBudget, commonCountry)} (${rawBudgetPercent}%)
                 </span>
                 <span class="budget-stat-item budget-daily-tip">
-                  남은 ${daysRemaining}일 · 하루 권장: <strong>${dailyAllowance.toLocaleString()}원</strong>
+                  남은 ${daysRemaining}일 · 하루 권장: <strong>${formatCurrency(dailyAllowance, commonCountry)}</strong>
                 </span>
               </div>
             </div>
@@ -226,7 +230,7 @@ export class ExpenseStats extends HTMLElement {
             <!-- Stacked Proportion Bar -->
             <div class="stats-progress-bar">
               ${kindBreakdown.groups.map(g => `
-                <div class="stats-bar-segment" style="width: ${g.percent}%; background-color: ${g.color};" title="${this.escape(g.name)}: ${g.percent}% (${g.amount.toLocaleString()}원)"></div>
+                <div class="stats-bar-segment" style="width: ${g.percent}%; background-color: ${g.color};" title="${this.escape(g.name)}: ${g.percent}% (${formatCurrency(g.amount, commonCountry)})"></div>
               `).join('')}
             </div>
             <!-- Category Chips (Clickable) -->
@@ -235,7 +239,7 @@ export class ExpenseStats extends HTMLElement {
                 <div class="stats-legend-item clickable-filter" data-type="kind" data-value="${this.escape(g.name)}" title="'${this.escape(g.name)}' 항목 필터링">
                   <span class="legend-dot" style="background-color: ${g.color};"></span>
                   <span class="legend-label">${this.escape(g.name)}</span>
-                  <span class="legend-amount">${g.amount.toLocaleString()}원</span>
+                  <span class="legend-amount">${formatCurrency(g.amount, commonCountry)}</span>
                   <span class="legend-percent">(${g.percent}%)</span>
                 </div>
               `).join('')}
@@ -248,7 +252,7 @@ export class ExpenseStats extends HTMLElement {
             <!-- Stacked Proportion Bar -->
             <div class="stats-progress-bar">
               ${ownerBreakdown.groups.map(g => `
-                <div class="stats-bar-segment" style="width: ${g.percent}%; background-color: ${g.color};" title="${this.escape(g.name)}: ${g.percent}% (${g.amount.toLocaleString()}원)"></div>
+                <div class="stats-bar-segment" style="width: ${g.percent}%; background-color: ${g.color};" title="${this.escape(g.name)}: ${g.percent}% (${formatCurrency(g.amount, commonCountry)})"></div>
               `).join('')}
             </div>
             <!-- Owner Chips (Clickable) -->
@@ -257,7 +261,7 @@ export class ExpenseStats extends HTMLElement {
                 <div class="stats-legend-item clickable-filter" data-type="owner" data-value="${this.escape(g.name)}" title="'${this.escape(g.name)}' 항목 필터링">
                   <span class="legend-dot" style="background-color: ${g.color};"></span>
                   <span class="legend-label">${this.escape(g.name)}</span>
-                  <span class="legend-amount">${g.amount.toLocaleString()}원</span>
+                  <span class="legend-amount">${formatCurrency(g.amount, commonCountry)}</span>
                   <span class="legend-percent">(${g.percent}%)</span>
                 </div>
               `).join('')}

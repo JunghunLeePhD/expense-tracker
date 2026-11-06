@@ -13,6 +13,90 @@ export function parsePrice(price) {
 }
 
 /**
+ * Return appropriate currency symbol for a given country name or code.
+ * Returns empty string if country is empty or unrecognized (never forcing '원').
+ */
+export function getCurrencySymbol(country = '') {
+  if (!country) return '';
+  const c = String(country).trim().toLowerCase();
+  
+  // South Korea
+  if (c === 'korea' || c === '한국' || c === '대한민국' || c === 'kr' || c === 'kor' || c === 'won' || c === 'krw') {
+    return '₩';
+  }
+  // United States
+  if (c === 'usa' || c === 'us' || c === '미국' || c === 'usd') {
+    return '$';
+  }
+  // Japan
+  if (c === 'japan' || c === 'jp' || c === 'jpn' || c === '일본' || c === 'jpy' || c === 'yen' || c === '엔') {
+    return '¥';
+  }
+  // Europe
+  if (c === 'europe' || c === 'eu' || c === 'eur' || c === '유럽' || c === '독일' || c === '프랑스' || c === '스페인' || c === '이탈리아') {
+    return '€';
+  }
+  // United Kingdom
+  if (c === 'uk' || c === 'gb' || c === 'gbp' || c === '영국') {
+    return '£';
+  }
+  // China
+  if (c === 'china' || c === 'cn' || c === 'cny' || c === '중국') {
+    return 'CN¥';
+  }
+  // Taiwan
+  if (c === 'taiwan' || c === 'tw' || c === 'twd' || c === '대만') {
+    return 'NT$';
+  }
+  // Vietnam
+  if (c === 'vietnam' || c === 'vn' || c === 'vnd' || c === '베트남') {
+    return '₫';
+  }
+  // Thailand
+  if (c === 'thailand' || c === 'th' || c === 'thb' || c === '태국') {
+    return '฿';
+  }
+  // Singapore
+  if (c === 'singapore' || c === 'sg' || c === 'sgd' || c === '싱가포르') {
+    return 'S$';
+  }
+  // Australia
+  if (c === 'australia' || c === 'au' || c === 'aud' || c === '호주') {
+    return 'A$';
+  }
+  // Canada
+  if (c === 'canada' || c === 'ca' || c === 'cad' || c === '캐나다') {
+    return 'C$';
+  }
+  // Switzerland
+  if (c === 'switzerland' || c === 'ch' || c === 'chf' || c === '스위스') {
+    return 'CHF ';
+  }
+  // Hong Kong
+  if (c === 'hong kong' || c === 'hk' || c === 'hkd' || c === '홍콩') {
+    return 'HK$';
+  }
+  // Philippines
+  if (c === 'philippines' || c === 'ph' || c === 'php' || c === '필리핀') {
+    return '₱';
+  }
+
+  return '';
+}
+
+/**
+ * Format currency amount with proper currency unit.
+ * Never defaults to 'WON' ('원'). If no country is specified or recognized,
+ * returns only the cleanly formatted number with commas.
+ */
+export function formatCurrency(amount, country = '') {
+  const num = Number(amount) || 0;
+  const formattedNum = num.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  const symbol = getCurrencySymbol(country);
+  return symbol ? `${symbol}${formattedNum}` : formattedNum;
+}
+
+/**
  * Export items to CSV with UTF-8 BOM for Excel compatibility
  */
 export function exportToCsv(items, filename = 'expenses.csv') {

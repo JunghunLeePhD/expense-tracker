@@ -1,4 +1,5 @@
 import { store } from '../store.js';
+import { formatCurrency } from '../api.js';
 
 /**
  * <expense-list>
@@ -157,7 +158,7 @@ export class ExpenseList extends HTMLElement {
   }
 
   confirmAndDelete(item) {
-    const formattedPrice = `${Number(item.price).toLocaleString()}원`;
+    const formattedPrice = formatCurrency(item.price, item.country);
     const isConfirmed = confirm(
       `정말 삭제하시겠습니까?:\n${item.country}, ${item.date}, ${item.kind}, ${item.method}, ${item.owner}, ${formattedPrice}, ${item.memo}`
     );
@@ -244,7 +245,7 @@ export class ExpenseList extends HTMLElement {
             ${this.escape(item.owner)}
           </span>
         </td>
-        <td class="col-price">${Number(item.price).toLocaleString()}원</td>
+        <td class="col-price">${formatCurrency(item.price, item.country)}</td>
         <td class="col-memo" title="${this.escape(item.memo)}">${this.escape(item.memo)}</td>
         <td class="col-actions">
           <div class="row-actions">
@@ -273,7 +274,7 @@ export class ExpenseList extends HTMLElement {
             <span class="badge badge-method clickable-badge" data-filter-type="method" data-filter-val="${this.escape(item.method)}" title="'${this.escape(item.method)}' 필터링">${this.escape(item.method)}</span>
             <span class="badge badge-country clickable-badge" data-filter-type="country" data-filter-val="${this.escape(item.country)}" title="'${this.escape(item.country)}' 필터링">${this.escape(item.country)}</span>
           </div>
-          <div class="card-price">${Number(item.price).toLocaleString()}원</div>
+          <div class="card-price">${formatCurrency(item.price, item.country)}</div>
         </div>
         <div class="card-body">
           <div class="card-date">${this.escape(item.date)}</div>

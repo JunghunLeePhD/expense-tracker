@@ -1,4 +1,4 @@
-import { api, exportToCsv, exportDb } from '../api.js';
+import { api, exportToCsv, exportDb, formatCurrency } from '../api.js';
 import { store } from '../store.js';
 import './mode-toast.js';
 import './expense-modal.js';
@@ -530,11 +530,14 @@ export class ExpenseApp extends HTMLElement {
     const { mode, currentPriceInput, items } = store.getState();
     if (mode === 'add') {
       label.textContent = '입력 금액 (Current):';
-      amount.textContent = `${Number(currentPriceInput).toLocaleString()}원`;
+      const addCountry = this.querySelector('#expense-add')?.querySelector('#input-country')?.value;
+      amount.textContent = formatCurrency(currentPriceInput, addCountry);
     } else {
       const total = items.reduce((acc, item) => acc + (Number(item.price) || 0), 0);
       label.textContent = '지출 합계 (Total):';
-      amount.textContent = `${total.toLocaleString()}원`;
+      const countries = new Set(items.map(it => it.country).filter(Boolean));
+      const commonCountry = countries.size === 1 ? Array.from(countries)[0] : '';
+      amount.textContent = formatCurrency(total, commonCountry);
     }
   }
 

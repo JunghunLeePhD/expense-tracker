@@ -1,4 +1,4 @@
-import { parsePrice } from '../api.js';
+import { parsePrice, formatCurrency } from '../api.js';
 import { store } from '../store.js';
 
 /**
@@ -175,7 +175,7 @@ export class ExpenseAdd extends HTMLElement {
 
       if (duplicateFound) {
         const confirmMsg = `[중복 등록 확인]\n${date}에 동일한 내역이 이미 존재합니다:\n` +
-          `- 금액: ${numericPrice.toLocaleString()}원\n` +
+          `- 금액: ${formatCurrency(numericPrice, country)}\n` +
           `- 분류: ${duplicateFound.kind}\n` +
           `- 메모: ${duplicateFound.memo || '(없음)'}\n\n` +
           `그래도 중복으로 추가하시겠습니까?`;

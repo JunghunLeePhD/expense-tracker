@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
-import { parsePrice } from '../public/js/api.js';
+import { parsePrice, formatCurrency } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const TEST_PORT = 8099;
@@ -443,6 +443,18 @@ conn.close()
     assert.ok(dbBuffer.length > 0, 'Exported database file is not empty');
     assert.ok(dbBuffer.slice(0, 16).toString().startsWith('SQLite format 3'), 'Exported file has valid SQLite header magic bytes');
     console.log(`✓ SQLite Database Export API verified (${dbBuffer.length} bytes, valid SQLite format 3 header)`);
+
+    // 17. Multi-Currency Formatting Verification (No default WON)
+    assert.equal(formatCurrency(140, '일본'), '¥140', 'Japan currency uses ¥ symbol');
+    assert.equal(formatCurrency(140, 'Japan'), '¥140', 'Japan currency uses ¥ symbol');
+    assert.equal(formatCurrency(15000, 'Korea'), '₩15,000', 'Korea currency uses ₩ symbol');
+    assert.equal(formatCurrency(15000, '한국'), '₩15,000', 'Korea currency uses ₩ symbol');
+    assert.equal(formatCurrency(25.5, 'USA'), '$25.5', 'USA currency uses $ symbol');
+    assert.equal(formatCurrency(45.99, 'Europe'), '€45.99', 'Europe currency uses € symbol');
+    assert.equal(formatCurrency(120, 'UK'), '£120', 'UK currency uses £ symbol');
+    assert.equal(formatCurrency(1000, ''), '1,000', 'Empty country displays pure formatted number without WON');
+    assert.equal(formatCurrency(1000, 'Unknown'), '1,000', 'Unknown country displays pure formatted number without WON');
+    console.log('✓ Multi-Currency Formatting verified (proper currency symbols, no default WON)');
 
     console.log('\n--- All PocketBase Integration Tests Passed! ---\n');
   } finally {
