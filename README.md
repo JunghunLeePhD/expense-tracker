@@ -20,7 +20,7 @@ Designed for family access across **MacBook**, **iPad**, and **iPhone**.
 - **PWA Offline Service Worker**: Built-in service worker (`sw.js`) caching assets for instant loading even on spotty Wi-Fi or offline environments.
 - **Adaptive Hybrid Interface & Dark Mode**:
   - **MacBook / PC**: Desktop table layout with sortable column headers (`<thead>`), live summary bar, and keyboard shortcuts (`Shift+Enter`, `Cmd+Enter`, `Ctrl+Enter`, `Alt+C`, `Escape`, `Meta+Backspace`).
-  - **iPad / iPhone**: Touch cards with category badges, numeric keypad inputs, and safe-area support. Features a **collapsible top input drawer** that maximizes screen height for the item list, expanding on demand via header tabs (`➕ 추가`, `🔍 검색`) or toggle button, and auto-collapsing upon receipt submission.
+  - **iPad / iPhone**: Touch cards with category badges, consistent icon-based edit and delete buttons, numeric keypad inputs, and safe-area support. Features a **collapsible top input drawer** that maximizes screen height for the item list, expanding on demand via header tabs (`➕ 추가`, `🔍 검색`) or toggle button, and auto-collapsing upon receipt submission.
   - **Dark Mode**: Automatic system-wide dark palette support via `prefers-color-scheme: dark`.
 - **Smart Arithmetic Price Entry**: Enter space-separated calculations (e.g. `12000 4500 3000`) and the app automatically sums them (`19500`) with live feedback.
 - **Dual Experience**:

@@ -250,9 +250,18 @@
   .card-footer {
     display: flex;
     justify-content: flex-end;
-    gap: 0.5rem;
     border-top: 1px solid var(--color-border);
     padding-top: 0.6rem;
+  }
+
+  .card-footer .row-actions {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .card-footer .btn-action {
+    width: 34px;
+    height: 34px;
   }
 }
 

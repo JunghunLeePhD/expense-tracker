@@ -549,6 +549,14 @@ conn.close()
     assert.ok(searchComponentFile.includes('selectDateAndGo'), 'expense-search implements selectDateAndGo method');
     console.log('✓ Calendar Popover and Year-Month Navigation verified');
 
+    // 20. Mobile Card View Action Buttons (Icons instead of Text)
+    const listComponentFile = fs.readFileSync(path.resolve('public/js/components/expense-list.js'), 'utf8');
+    assert.ok(!listComponentFile.includes('>수정</button>'), 'Mobile cards do not use text "수정" for edit button');
+    assert.ok(!listComponentFile.includes('>삭제</button>'), 'Mobile cards do not use text "삭제" for delete button');
+    assert.ok(listComponentFile.includes('class="btn-action btn-edit"'), 'expense-list uses btn-action btn-edit icon buttons');
+    assert.ok(listComponentFile.includes('class="btn-action btn-delete"'), 'expense-list uses btn-action btn-delete icon buttons');
+    console.log('✓ Action buttons verified as icons in both full-screen table and mobile cards');
+
     console.log('\n--- All PocketBase Integration Tests Passed! ---\n');
   } finally {
     pbProcess.kill('SIGTERM');
