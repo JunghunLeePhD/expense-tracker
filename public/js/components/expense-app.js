@@ -550,7 +550,18 @@ export class ExpenseApp extends HTMLElement {
       }
 
       await this.reloadOptions();
-      await this.reloadItems();
+
+      // Ensure search bar defaults to 'this month' on initial entry
+      const searchEl = this.querySelector('#expense-search');
+      if (searchEl) {
+        searchEl.applyPeriod('this-month', false);
+        const initialFilters = searchEl.getFilters();
+        store.setFilters(initialFilters);
+        searchEl.renderActiveChips();
+        await this.reloadItems(initialFilters);
+      } else {
+        await this.reloadItems();
+      }
     } catch (err) {
       console.error('Failed to load initial data:', err);
     }

@@ -1,3 +1,5 @@
+import { getCurrentMonthRange } from './api.js';
+
 /**
  * Lightweight, zero-dependency reactive store for ExpenseTracker
  * Enables autonomous, composable Web Components with unidirectional data flow
@@ -8,8 +10,11 @@ class ExpenseStore {
     this.state = {
       items: [],
       options: [],
-      groupedOptions: { countries: [], kinds: [], methods: [], owners: [] },
-      filters: {},
+      groupedOptions: { countries: [], currencies: [], kinds: [], methods: [], owners: [] },
+      filters: {
+        date: getCurrentMonthRange(),
+        limit: 'true'
+      },
       mode: 'search', // 'search' | 'add'
       monthlyBudget: savedBudget,
       currentPriceInput: 0,

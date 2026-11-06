@@ -13,6 +13,19 @@ export function parsePrice(price) {
 }
 
 /**
+ * Return date range string for the current month: "YYYY-MM-01 YYYY-MM-lastDay"
+ */
+export function getCurrentMonthRange() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+  const start = `${year}-${String(month).padStart(2, '0')}-01`;
+  const lastDay = new Date(year, month, 0).getDate();
+  const end = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+  return `${start} ${end}`;
+}
+
+/**
  * Return appropriate currency symbol for a given currency name, code, or legacy country name.
  * Returns empty string if currency is empty or unrecognized (never forcing '원').
  */

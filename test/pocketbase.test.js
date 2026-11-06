@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
-import { parsePrice, formatCurrency, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml } from '../public/js/api.js';
+import { parsePrice, formatCurrency, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const TEST_PORT = 8099;
@@ -95,6 +95,7 @@ async function run() {
     assert.deepEqual(store.getState().groupedOptions.currencies, ['KRW', 'Korea']);
     assert.deepEqual(store.getState().groupedOptions.countries, ['KRW', 'Korea']);
     assert.deepEqual(store.getState().groupedOptions.kinds, ['Food']);
+    assert.equal(store.getState().filters.date, getCurrentMonthRange(), 'Initial store filters default to this month');
     console.log('✓ Reactive Store (store.js) subscriptions and unidirectional flow verified');
 
     // 3. Admin UI endpoint
