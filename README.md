@@ -139,10 +139,10 @@ PocketBase는 모든 지출 내역, 설정, 카테고리를 프로젝트 루트�
 ### 🗄️ SQLite DB 및 CSV 1-Click 파일 내보내기 (Export & Backup)
 언제든지 웹 UI에서 전체 데이터베이스 파일과 엑셀 CSV 파일을 1클릭으로 다운로드하여 로컬에 보관하거나 검토할 수 있습니다:
 - **SQLite DB 다운로드 (`.db`)**: 
-  - 사이드바 또는 모바일 헤더의 **🗄️ 버튼**, 단축키 **`Alt + D`**, 또는 **⚙️ 설정 ➔ 📦 마이그레이션 & 백업** 탭에서 클릭 한 번으로 모든 지출 내역(`items`)과 카테고리(`options`)가 담긴 단일 파일 SQLite 데이터베이스(`expenses_YYYY-MM-DD.db`)를 다운로드합니다.
+  - **⚙️ 설정(Settings) ➔ 📦 마이그레이션 & 백업** 탭의 다운로드 버튼 또는 단축키 **`Alt + D`**를 눌러 클릭 한 번으로 모든 지출 내역(`items`)과 카테고리(`options`)가 담긴 단일 파일 SQLite 데이터베이스(`expenses_YYYY-MM-DD.db`)를 다운로드합니다.
   - 별도의 WAL 잠금 없는 완전한(Clean Checkpointed) SQLite 파일이므로 [DB Browser for SQLite](https://sqlitebrowser.org/) 등으로 바로 열어보거나 다른 인스턴스에 드래그 & 드롭하여 즉시 복원/마이그레이션할 수 있습니다.
 - **Excel CSV 내보내기 (`.csv`)**:
-  - 사이드바 또는 모바일 헤더의 **📥 버튼**, 단축키 **`Alt + E`**, 또는 설정 창에서 UTF-8 BOM 한글 호환 CSV 파일로 내보냅니다. Excel, Google Sheets, Numbers 등에서 한글 깨짐 없이 바로 열립니다.
+  - **⚙️ 설정(Settings) ➔ 📦 마이그레이션 & 백업** 탭의 CSV 내보내기 버튼 또는 단축키 **`Alt + E`**를 눌러 UTF-8 BOM 한글 호환 CSV 파일로 내보냅니다. Excel, Google Sheets, Numbers 등에서 한글 깨짐 없이 바로 열립니다.
 
 ---
 
