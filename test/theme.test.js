@@ -87,6 +87,11 @@ assert.ok(expenseOptionsJs.includes('data-preference="system"'), 'expense-option
 assert.ok(expenseOptionsJs.includes('updateThemeUI'), 'expense-options has updateThemeUI method');
 console.log('✓ expense-options Appearance & Theme tab verified');
 
+// 7.4 mode-toast.js
+const modeToastJs = fs.readFileSync(path.join(publicDir, 'js/components/mode-toast.js'), 'utf-8');
+assert.ok(modeToastJs.includes("this.classList.add('mode-theme')"), 'mode-toast uses mode-theme class for message toasts');
+console.log('✓ mode-toast component verified');
+
 // 7.4 CSS Dark Mode Tokens & Selectors
 const cssFiles = ['base.css', 'layout.css', 'forms.css', 'table.css', 'stats.css', 'modals.css'];
 for (const file of cssFiles) {
@@ -118,6 +123,9 @@ assert.ok(layoutCss.includes('background-color: #080d19 !important'), 'layout.cs
 assert.ok(layoutCss.includes('border-left: 3px solid #f43f5e'), 'layout.css adds mode-search accent border');
 assert.ok(layoutCss.includes('border-left: 3px solid #38bdf8'), 'layout.css adds mode-add accent border');
 assert.ok(layoutCss.includes('.app-desktop-header') && layoutCss.includes('background: #0f172a'), 'layout.css sets dark app-desktop-header #0f172a');
+assert.ok(layoutCss.includes('.mode-toast') && layoutCss.includes('white-space: nowrap;'), 'layout.css forces mode-toast to stay in one line (white-space: nowrap)');
+assert.ok(layoutCss.includes('.mode-toast') && layoutCss.includes('font-size: clamp(1.3rem, 4vw, 2.25rem);'), 'layout.css resizes mode-toast font size with responsive clamp');
+assert.ok(layoutCss.includes('[data-theme="dark"] .mode-toast.mode-theme .mode-toast-text'), 'layout.css sets dark mode-theme toast text color');
 
 const formsCss = fs.readFileSync(path.join(publicDir, 'css/forms.css'), 'utf-8');
 assert.ok(formsCss.includes('color: #ffffff !important'), 'forms.css defines pure white input placeholders and text');

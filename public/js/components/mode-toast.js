@@ -46,7 +46,7 @@ export class ModeToast extends HTMLElement {
 
     textEl.textContent = msg;
     this.classList.remove('mode-add', 'mode-search', 'active');
-    this.classList.add('mode-search');
+    this.classList.add('mode-theme');
 
     void this.offsetWidth;
     this.classList.add('active');

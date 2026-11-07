@@ -513,24 +513,26 @@
 }
 
 /* ==========================================================================
-   Mode Flash Toast ("검색" / "추가")
+   Mode Flash Toast ("검색" / "추가" / Theme)
    ========================================================================== */
 
 .mode-toast {
   position: fixed;
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -50%) scale(0.9);
+  transform: translate(-50%, -50%) scale(0.92);
   pointer-events: none;
   z-index: -1;
   opacity: 0;
-  transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  font-size: min(18vw, 7rem);
-  font-weight: 900;
-  color: #000000;
-  -webkit-text-stroke: 0.1rem #ffffff;
-  text-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  font-size: clamp(1.3rem, 4vw, 2.25rem);
+  font-weight: 800;
+  white-space: nowrap;
   user-select: none;
+  text-align: center;
+  max-width: 90vw;
+  color: var(--color-text-main);
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.25);
 }
 
 .mode-toast.active {
@@ -545,6 +547,19 @@
 
 .mode-toast.mode-add .mode-toast-text {
   color: var(--color-add);
+}
+
+.mode-toast.mode-theme .mode-toast-text {
+  color: var(--color-text-main);
+}
+
+[data-theme="dark"] .mode-toast {
+  color: #ffffff;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.7);
+}
+
+[data-theme="dark"] .mode-toast.mode-theme .mode-toast-text {
+  color: #ffffff;
 }
 
 /* ==========================================================================
