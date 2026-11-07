@@ -389,39 +389,59 @@
    Dark Mode Overrides
    ========================================================================== */
 
+[data-theme="dark"] .period-navigator-bar,
+[data-theme="dark"] .active-chips-bar,
 @media (prefers-color-scheme: dark) {
-  .period-navigator-bar,
-  .active-chips-bar {
+  :root:not([data-theme="light"]) .period-navigator-bar,
+  :root:not([data-theme="light"]) .active-chips-bar {
     background: #1e293b;
     border-bottom-color: var(--color-border);
   }
+}
 
-  .btn-month-nav,
-  .btn-period-pill {
+[data-theme="dark"] .btn-month-nav,
+[data-theme="dark"] .btn-period-pill,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn-month-nav,
+  :root:not([data-theme="light"]) .btn-period-pill {
     background: #0f172a;
     color: var(--color-text-main);
     border-color: var(--color-border);
   }
+}
 
-  .expense-form {
+[data-theme="dark"] .expense-form,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .expense-form {
     background: #1e293b;
     border-bottom-color: var(--color-border);
   }
+}
 
-  .expense-form select,
-  .expense-form input[type="text"],
-  .expense-form input[type="date"] {
+[data-theme="dark"] .expense-form select,
+[data-theme="dark"] .expense-form input[type="text"],
+[data-theme="dark"] .expense-form input[type="date"],
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .expense-form select,
+  :root:not([data-theme="light"]) .expense-form input[type="text"],
+  :root:not([data-theme="light"]) .expense-form input[type="date"] {
     background: #0f172a;
     color: var(--color-text-main);
   }
+}
 
-  .btn-mobile-hide-drawer {
+[data-theme="dark"] .btn-mobile-hide-drawer,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn-mobile-hide-drawer {
     background: #334155;
     color: #e2e8f0;
     border-color: #475569;
   }
+}
 
-  .btn-mobile-hide-drawer:active {
+[data-theme="dark"] .btn-mobile-hide-drawer:active,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn-mobile-hide-drawer:active {
     background: #475569;
   }
 }

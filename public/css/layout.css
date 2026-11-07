@@ -89,6 +89,28 @@
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
+.sidebar-bottom-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sidebar-theme-btn {
+  background: transparent;
+  border: none;
+  font-size: 1.3rem;
+  cursor: pointer;
+  padding: 0.4rem;
+  border-radius: 8px;
+  transition: transform 0.2s, background-color 0.2s;
+}
+
+.sidebar-theme-btn:hover {
+  transform: scale(1.15) rotate(15deg);
+  background: rgba(255, 255, 255, 0.2);
+}
+
 .sidebar-settings-btn {
   background: transparent;
   border: none;
@@ -501,28 +523,41 @@
 }
 
 /* Dark Mode Overrides */
+[data-theme="dark"] .mobile-header,
 @media (prefers-color-scheme: dark) {
-  .mobile-header {
+  :root:not([data-theme="light"]) .mobile-header {
     background: #1e293b;
     border-bottom-color: var(--color-border);
   }
+}
 
-  .mobile-mode-switcher {
+[data-theme="dark"] .mobile-mode-switcher,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .mobile-mode-switcher {
     background: #0f172a;
   }
+}
 
-  .mobile-toggle-bar {
+[data-theme="dark"] .mobile-toggle-bar,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .mobile-toggle-bar {
     background: #0f172a;
     border-color: #334155;
   }
+}
 
-  .btn-mobile-toggle {
+[data-theme="dark"] .btn-mobile-toggle,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn-mobile-toggle {
     background: #1e293b;
     border-color: #334155;
     color: #f8fafc;
   }
+}
 
-  .btn-mobile-toggle.is-open {
+[data-theme="dark"] .btn-mobile-toggle.is-open,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn-mobile-toggle.is-open {
     background: #334155;
   }
 }

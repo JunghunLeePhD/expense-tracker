@@ -43,8 +43,21 @@ html, body {
    Dark Mode Overrides
    ========================================================================== */
 
+:root[data-theme="dark"] {
+  --color-bg: #0f172a;
+  --color-card-bg: #1e293b;
+  --color-text-main: #f8fafc;
+  --color-text-muted: #94a3b8;
+  --color-border: #334155;
+}
+
+:root[data-theme="dark"] body {
+  background-color: var(--color-bg);
+  color: var(--color-text-main);
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --color-bg: #0f172a;
     --color-card-bg: #1e293b;
     --color-text-main: #f8fafc;
@@ -52,7 +65,7 @@ html, body {
     --color-border: #334155;
   }
 
-  body {
+  :root:not([data-theme="light"]) body {
     background-color: var(--color-bg);
     color: var(--color-text-main);
   }

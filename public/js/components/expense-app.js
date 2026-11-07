@@ -56,6 +56,7 @@ export class ExpenseApp extends HTMLElement {
             <button type="button" class="btn-mode-tab" data-mode="add">➕ 추가</button>
           </div>
           <div class="mobile-header-tools">
+            <button type="button" class="btn-header-action" id="btn-toggle-theme-mobile" title="다크/라이트 모드 전환 (Alt+L)">🌙</button>
             <button type="button" class="btn-header-action" id="btn-toggle-stats-mobile" title="지출 통계">📊</button>
             <button type="button" class="btn-header-action" id="btn-open-options-mobile" title="옵션 설정">⚙️</button>
           </div>
@@ -75,7 +76,12 @@ export class ExpenseApp extends HTMLElement {
             <div class="sidebar-track">
               <span class="sidebar-label">검색 / 추가 전환</span>
             </div>
-            <button type="button" class="sidebar-settings-btn" id="btn-open-options-desktop" title="옵션 설정">⚙️</button>
+            <div class="sidebar-bottom-actions">
+              <button type="button" class="sidebar-btn sidebar-theme-btn" id="btn-toggle-theme-desktop" title="다크/라이트 모드 전환 (Alt+L)">
+                <span id="theme-icon-desktop">🌙</span>
+              </button>
+              <button type="button" class="sidebar-settings-btn" id="btn-open-options-desktop" title="옵션 설정">⚙️</button>
+            </div>
           </aside>
 
           <!-- Main Content Area -->
@@ -280,6 +286,26 @@ export class ExpenseApp extends HTMLElement {
         this.updateRealtimeIndicator(status);
       })
     );
+
+    // Theme active updates
+    this._unsubs.push(
+      store.subscribe('activeTheme', (theme) => {
+        const isDark = theme === 'dark';
+        const icon = isDark ? '☀️' : '🌙';
+        const title = isDark ? '라이트 모드로 전환 (현재: 다크 모드) [Alt+L]' : '다크 모드로 전환 (현재: 라이트 모드) [Alt+L]';
+
+        const desktopIcon = this.querySelector('#theme-icon-desktop');
+        const desktopBtn = this.querySelector('#btn-toggle-theme-desktop');
+        if (desktopIcon) desktopIcon.textContent = icon;
+        if (desktopBtn) desktopBtn.title = title;
+
+        const mobileBtn = this.querySelector('#btn-toggle-theme-mobile');
+        if (mobileBtn) {
+          mobileBtn.textContent = icon;
+          mobileBtn.title = title;
+        }
+      })
+    );
   }
 
   bindEvents() {
@@ -288,11 +314,20 @@ export class ExpenseApp extends HTMLElement {
     sidebar.addEventListener('click', (e) => {
       if (e.target.closest('#btn-open-options-desktop') || 
           e.target.closest('#btn-toggle-stats-desktop') ||
+          e.target.closest('#btn-toggle-theme-desktop') ||
           e.target.closest('#realtime-indicator-desktop')) {
         return;
       }
       store.toggleMode();
     });
+
+    // Theme Toggle triggers
+    const toggleTheme = (e) => {
+      if (e) e.stopPropagation();
+      this.handleThemeToggle();
+    };
+    this.querySelector('#btn-toggle-theme-desktop')?.addEventListener('click', toggleTheme);
+    this.querySelector('#btn-toggle-theme-mobile')?.addEventListener('click', toggleTheme);
 
     // Mode toggling via Mobile Header Tabs
     this.querySelectorAll('.btn-mode-tab').forEach(btn => {
@@ -462,6 +497,12 @@ export class ExpenseApp extends HTMLElement {
     exportDb();
   }
 
+  handleThemeToggle() {
+    const newTheme = store.toggleTheme();
+    const msg = newTheme === 'dark' ? '🌙 다크 모드로 변경되었습니다' : '☀️ 라이트 모드로 변경되었습니다';
+    this.querySelector('#mode-toast')?.showMessage(msg);
+  }
+
   handleGlobalKeyDown(e) {
     const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName);
     const { mode, editItem, isOptionsOpen } = store.getState();
@@ -532,6 +573,13 @@ export class ExpenseApp extends HTMLElement {
     if (e.altKey && (e.key === 'd' || e.key === 'D' || e.key === 'ㅇ')) {
       e.preventDefault();
       this.exportDb();
+      return;
+    }
+
+    // 9.5 Toggle Theme (Dark / Light): Alt + L
+    if (e.altKey && (e.key === 'l' || e.key === 'L' || e.key === 'ㅣ')) {
+      e.preventDefault();
+      this.handleThemeToggle();
       return;
     }
 

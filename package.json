@@ -1,12 +1,12 @@
 {
   "name": "expense-tracker",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Ultra-fast family expense tracker with Vanilla Web Components and PocketBase (Go + SQLite)",
   "type": "module",
   "scripts": {
     "start": "./bin/pocketbase serve --http=0.0.0.0:8193 --dir=pb_data --publicDir=public --migrationsDir=pb_migrations --hooksDir=pb_hooks",
     "dev": "./bin/pocketbase serve --dev --http=0.0.0.0:8193 --dir=pb_data --publicDir=public --migrationsDir=pb_migrations --hooksDir=pb_hooks",
-    "test": "node test/pocketbase.test.js",
+    "test": "node test/theme.test.js && node test/pocketbase.test.js",
     "migrate": "node bin/migrate-legacy.js"
   },
   "keywords": [

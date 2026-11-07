@@ -12,19 +12,34 @@
   <meta name="theme-color" content="#1e73e9" />
   <link rel="manifest" href="/manifest.json" />
 
+  <!-- Immediate Theme Initialization (Prevents FOUC) -->
+  <script>
+    (function() {
+      try {
+        var saved = localStorage.getItem('expense_theme') || 'system';
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var active = saved === 'dark' || (saved === 'system' && prefersDark) ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', active);
+        document.documentElement.setAttribute('data-theme-preference', saved);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', active === 'dark' ? '#0f172a' : '#1e73e9');
+      } catch (e) {}
+    })();
+  </script>
+
   <!-- Icons -->
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💰</text></svg>" />
   <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2248%22 fill=%22%231e73e9%22/><text x=%2250%22 y=%2265%22 font-size=%2246%22 font-family=%22sans-serif%22 text-anchor=%22middle%22 fill=%22white%22>$</text></svg>" />
 
   <!-- Styles -->
-  <link rel="stylesheet" href="/css/app.css?v=2.3.0" />
+  <link rel="stylesheet" href="/css/app.css?v=2.4.0" />
 </head>
 <body>
   <!-- Native Web Component App Root -->
   <expense-app></expense-app>
 
   <!-- ES Module entry -->
-  <script type="module" src="/js/components/expense-app.js?v=2.3.0"></script>
+  <script type="module" src="/js/components/expense-app.js?v=2.4.0"></script>
 
   <!-- Service Worker registration for PWA offline shell -->
   <script>

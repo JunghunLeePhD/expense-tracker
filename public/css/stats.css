@@ -259,33 +259,50 @@
    Dark Mode Overrides
    ========================================================================== */
 
+[data-theme="dark"] .stats-card,
 @media (prefers-color-scheme: dark) {
-  .stats-card {
+  :root:not([data-theme="light"]) .stats-card {
     background: #1e293b;
     border-color: var(--color-border);
   }
+}
 
-  .stats-progress-bar,
-  .budget-progress-track {
+[data-theme="dark"] .stats-progress-bar,
+[data-theme="dark"] .budget-progress-track,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .stats-progress-bar,
+  :root:not([data-theme="light"]) .budget-progress-track {
     background: #334155;
   }
+}
 
-  .budget-card-section {
+[data-theme="dark"] .budget-card-section,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .budget-card-section {
     background: #0f172a;
     border-color: var(--color-border);
   }
+}
 
-  .budget-card-section.budget-empty {
+[data-theme="dark"] .budget-card-section.budget-empty,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .budget-card-section.budget-empty {
     background: #0f172a;
   }
+}
 
-  .btn-budget-action {
+[data-theme="dark"] .btn-budget-action,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn-budget-action {
     background: #1e293b;
     color: var(--color-text-main);
     border-color: var(--color-border);
   }
+}
 
-  .clickable-filter:hover {
+[data-theme="dark"] .clickable-filter:hover,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .clickable-filter:hover {
     background-color: #334155;
   }
 }

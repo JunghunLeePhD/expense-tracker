@@ -8,6 +8,10 @@ class ExpenseStore {
   constructor() {
     const savedBudget = typeof localStorage !== 'undefined' ? Number(localStorage.getItem('expense_monthly_budget')) || 0 : 0;
     const savedSummaryHidden = typeof localStorage !== 'undefined' ? localStorage.getItem('expense_summary_hidden') === 'true' : false;
+    const savedThemePreference = typeof localStorage !== 'undefined' ? localStorage.getItem('expense_theme') || 'system' : 'system';
+    const prefersDark = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : false;
+    const initialActiveTheme = savedThemePreference === 'dark' || (savedThemePreference === 'system' && prefersDark) ? 'dark' : 'light';
+
     this.state = {
       items: [],
       options: [],
@@ -34,9 +38,34 @@ class ExpenseStore {
         totalPages: 1,
         hasMore: false,
         isLoadingMore: false
-      }
+      },
+      themePreference: savedThemePreference, // 'system' | 'light' | 'dark'
+      activeTheme: initialActiveTheme        // 'light' | 'dark'
     };
     this.listeners = new Map();
+
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      try {
+        const mql = window.matchMedia('(prefers-color-scheme: dark)');
+        const handler = (e) => {
+          if (this.state.themePreference === 'system') {
+            const effective = e.matches ? 'dark' : 'light';
+            this.applyTheme('system', effective);
+          }
+        };
+        if (mql.addEventListener) {
+          mql.addEventListener('change', handler);
+        } else if (mql.addListener) {
+          mql.addListener(handler);
+        }
+      } catch (err) {
+        console.warn('[ExpenseStore] Theme media query setup error:', err);
+      }
+    }
+
+    if (typeof document !== 'undefined') {
+      this.applyTheme(savedThemePreference, initialActiveTheme);
+    }
   }
 
   getState() {
@@ -243,6 +272,35 @@ class ExpenseStore {
       items: updatedItems,
       pagination: updatedPagination
     });
+  }
+
+  setTheme(preference) {
+    const pref = ['light', 'dark', 'system'].includes(preference) ? preference : 'system';
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('expense_theme', pref);
+    }
+    const prefersDark = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : false;
+    const effectiveTheme = pref === 'dark' || (pref === 'system' && prefersDark) ? 'dark' : 'light';
+    this.applyTheme(pref, effectiveTheme);
+    return effectiveTheme;
+  }
+
+  toggleTheme() {
+    const next = this.state.activeTheme === 'dark' ? 'light' : 'dark';
+    this.setTheme(next);
+    return next;
+  }
+
+  applyTheme(preference, effectiveTheme) {
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-theme', effectiveTheme);
+      document.documentElement.setAttribute('data-theme-preference', preference);
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) {
+        metaTheme.setAttribute('content', effectiveTheme === 'dark' ? '#0f172a' : '#1e73e9');
+      }
+    }
+    this.setState({ themePreference: preference, activeTheme: effectiveTheme });
   }
 }
 
