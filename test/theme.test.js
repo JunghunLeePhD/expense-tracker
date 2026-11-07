@@ -8,8 +8,8 @@ console.log('--- Starting Dark / Light Mode Feature Automated Tests ---');
 // 1. Store Theme State & Toggle Tests
 console.log('1. Testing store theme initialization and state...');
 const initialState = store.getState();
-assert.ok(initialState.themePreference !== undefined, 'themePreference is defined in store');
-assert.ok(['light', 'dark'].includes(initialState.activeTheme), 'activeTheme is either light or dark');
+assert.equal(initialState.themePreference, 'dark', 'default themePreference is dark');
+assert.equal(initialState.activeTheme, 'dark', 'default activeTheme is dark');
 
 // Test explicit dark mode
 console.log('2. Testing store.setTheme("dark")...');
@@ -45,10 +45,11 @@ store.setTheme('system');
 assert.equal(store.getState().themePreference, 'system', 'themePreference is system');
 assert.ok(['light', 'dark'].includes(store.getState().activeTheme), 'system activeTheme resolved');
 
-// Test invalid input fallback to system
+// Test invalid input fallback to dark
 console.log('6. Testing invalid theme preference input...');
 store.setTheme('some-invalid-mode');
-assert.equal(store.getState().themePreference, 'system', 'Invalid preference falls back to system');
+assert.equal(store.getState().themePreference, 'dark', 'Invalid preference falls back to dark');
+assert.equal(store.getState().activeTheme, 'dark', 'Invalid preference activeTheme is dark');
 
 unsubTheme();
 unsubPref();
@@ -60,9 +61,9 @@ const publicDir = path.resolve('/workspace/public');
 
 // 7.1 index.html
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
-assert.ok(indexHtml.includes('localStorage.getItem(\'expense_theme\')'), 'index.html has FOUC prevention script');
-assert.ok(indexHtml.includes('data-theme'), 'index.html sets data-theme attribute');
-assert.ok(indexHtml.includes('app.css?v=2.5.0'), 'index.html references app.css v=2.5.0');
+assert.ok(indexHtml.includes('localStorage.getItem(\'expense_theme\') || \'dark\''), 'index.html defaults to dark mode');
+assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets default data-theme="dark" attribute');
+assert.ok(indexHtml.includes('app.css?v=2.6.0'), 'index.html references app.css v=2.6.0');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js
@@ -105,9 +106,9 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v2.5.0'), 'sw.js cache name updated to v2.5.0');
+assert.ok(swJs.includes('expense-tracker-v2.6.0'), 'sw.js cache name updated to v2.6.0');
 const pkgJson = JSON.parse(fs.readFileSync(path.resolve('/workspace/package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '2.5.0', 'package.json version is 2.5.0');
+assert.equal(pkgJson.version, '2.6.0', 'package.json version is 2.6.0');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
 // 8. Dark Mode Contrast, Pure White Text & All-Dark Backgrounds

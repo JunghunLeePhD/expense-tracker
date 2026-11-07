@@ -56,7 +56,7 @@ export class ExpenseApp extends HTMLElement {
             <button type="button" class="btn-mode-tab" data-mode="add">➕ 추가</button>
           </div>
           <div class="mobile-header-tools">
-            <button type="button" class="theme-pill-switch theme-pill-switch-mobile" id="theme-toggle-switch-mobile" role="switch" aria-checked="false" aria-label="다크/라이트 모드 전환" title="다크/라이트 모드 전환 (Alt+L)">
+            <button type="button" class="theme-pill-switch theme-pill-switch-mobile is-dark" id="theme-toggle-switch-mobile" role="switch" aria-checked="true" aria-label="다크/라이트 모드 전환" title="라이트 모드 [Alt+L]">
               <span class="switch-track">
                 <span class="switch-icon switch-sun" aria-hidden="true">☀️</span>
                 <span class="switch-thumb"></span>
@@ -93,7 +93,7 @@ export class ExpenseApp extends HTMLElement {
               <div class="desktop-header-tools">
                 <button type="button" class="btn-header-action" id="btn-toggle-stats-desktop" title="지출 분석 통계 (Stats)">📊</button>
                 <button type="button" class="btn-header-action" id="btn-open-options-desktop" title="옵션 및 카테고리 관리 (Settings)">⚙️</button>
-                <button type="button" class="theme-pill-switch" id="theme-toggle-switch-desktop" role="switch" aria-checked="false" aria-label="다크/라이트 모드 전환" title="다크 모드 [Alt+L]">
+                <button type="button" class="theme-pill-switch is-dark" id="theme-toggle-switch-desktop" role="switch" aria-checked="true" aria-label="다크/라이트 모드 전환" title="라이트 모드 [Alt+L]">
                   <span class="switch-track">
                     <span class="switch-icon switch-sun" aria-hidden="true">☀️</span>
                     <span class="switch-thumb"></span>

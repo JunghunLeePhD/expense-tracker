@@ -8,9 +8,9 @@ class ExpenseStore {
   constructor() {
     const savedBudget = typeof localStorage !== 'undefined' ? Number(localStorage.getItem('expense_monthly_budget')) || 0 : 0;
     const savedSummaryHidden = typeof localStorage !== 'undefined' ? localStorage.getItem('expense_summary_hidden') === 'true' : false;
-    const savedThemePreference = typeof localStorage !== 'undefined' ? localStorage.getItem('expense_theme') || 'system' : 'system';
-    const prefersDark = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : false;
-    const initialActiveTheme = savedThemePreference === 'dark' || (savedThemePreference === 'system' && prefersDark) ? 'dark' : 'light';
+    const savedThemePreference = typeof localStorage !== 'undefined' ? localStorage.getItem('expense_theme') || 'dark' : 'dark';
+    const prefersDark = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : true;
+    const initialActiveTheme = savedThemePreference === 'light' ? 'light' : (savedThemePreference === 'system' ? (prefersDark ? 'dark' : 'light') : 'dark');
 
     this.state = {
       items: [],
@@ -275,12 +275,12 @@ class ExpenseStore {
   }
 
   setTheme(preference) {
-    const pref = ['light', 'dark', 'system'].includes(preference) ? preference : 'system';
+    const pref = ['light', 'dark', 'system'].includes(preference) ? preference : 'dark';
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem('expense_theme', pref);
     }
-    const prefersDark = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : false;
-    const effectiveTheme = pref === 'dark' || (pref === 'system' && prefersDark) ? 'dark' : 'light';
+    const prefersDark = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : true;
+    const effectiveTheme = pref === 'light' ? 'light' : (pref === 'system' ? (prefersDark ? 'dark' : 'light') : 'dark');
     this.applyTheme(pref, effectiveTheme);
     return effectiveTheme;
   }

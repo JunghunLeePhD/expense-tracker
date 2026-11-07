@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-theme="dark" data-theme-preference="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -9,16 +9,16 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Expenses" />
-  <meta name="theme-color" content="#1e73e9" />
+  <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="/manifest.json" />
 
-  <!-- Immediate Theme Initialization (Prevents FOUC) -->
+  <!-- Immediate Theme Initialization (Prevents FOUC - Dark mode default) -->
   <script>
     (function() {
       try {
-        var saved = localStorage.getItem('expense_theme') || 'system';
+        var saved = localStorage.getItem('expense_theme') || 'dark';
         var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        var active = saved === 'dark' || (saved === 'system' && prefersDark) ? 'dark' : 'light';
+        var active = saved === 'light' ? 'light' : (saved === 'system' ? (prefersDark ? 'dark' : 'light') : 'dark');
         document.documentElement.setAttribute('data-theme', active);
         document.documentElement.setAttribute('data-theme-preference', saved);
         var meta = document.querySelector('meta[name="theme-color"]');
@@ -32,14 +32,14 @@
   <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2248%22 fill=%22%231e73e9%22/><text x=%2250%22 y=%2265%22 font-size=%2246%22 font-family=%22sans-serif%22 text-anchor=%22middle%22 fill=%22white%22>$</text></svg>" />
 
   <!-- Styles -->
-  <link rel="stylesheet" href="/css/app.css?v=2.5.0" />
+  <link rel="stylesheet" href="/css/app.css?v=2.6.0" />
 </head>
 <body>
   <!-- Native Web Component App Root -->
   <expense-app></expense-app>
 
   <!-- ES Module entry -->
-  <script type="module" src="/js/components/expense-app.js?v=2.4.0"></script>
+  <script type="module" src="/js/components/expense-app.js?v=2.6.0"></script>
 
   <!-- Service Worker registration for PWA offline shell -->
   <script>

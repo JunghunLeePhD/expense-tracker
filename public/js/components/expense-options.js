@@ -568,8 +568,8 @@ export class ExpenseOptions extends HTMLElement {
   }
 
   updateThemeUI(preference, activeTheme) {
-    const pref = preference || store.getState().themePreference || 'system';
-    const active = activeTheme || store.getState().activeTheme || 'light';
+    const pref = preference || store.getState().themePreference || 'dark';
+    const active = activeTheme || store.getState().activeTheme || 'dark';
 
     const cards = this.querySelectorAll('.theme-choice-card');
     cards.forEach(card => {
