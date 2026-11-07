@@ -292,3 +292,113 @@
     border-color: var(--color-border);
   }
 }
+
+/* ==========================================================================
+   Progressive Infinite Scroll Sentinel & Triggers
+   ========================================================================== */
+
+.scroll-sentinel {
+  padding: 1.25rem 1rem 2rem 1rem;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.sentinel-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  border-radius: 8px;
+  max-width: 680px;
+  width: 100%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.sentinel-card.sentinel-loading {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: var(--color-text-main, #334155);
+  justify-content: center;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.sentinel-spinner {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(30, 115, 233, 0.25);
+  border-top-color: #1e73e9;
+  border-radius: 50%;
+  animation: spinLoading 0.7s linear infinite;
+  margin-right: 0.5rem;
+}
+
+.sentinel-card.sentinel-has-more {
+  background: #f8fafc;
+  border: 1px solid var(--color-border);
+  flex-wrap: wrap;
+}
+
+.sentinel-info {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+  color: var(--color-text-muted);
+}
+
+.sentinel-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.sentinel-card.sentinel-end {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  justify-content: center;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  gap: 0.4rem;
+}
+
+.summary-page-note {
+  font-size: 0.82rem;
+  opacity: 0.85;
+  font-weight: 500;
+}
+
+@media (max-width: 768px) {
+  .sentinel-card.sentinel-has-more {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.6rem;
+  }
+  .sentinel-actions {
+    justify-content: space-between;
+  }
+  .sentinel-actions .btn {
+    flex: 1;
+    text-align: center;
+    font-size: 0.82rem;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .sentinel-card.sentinel-loading {
+    background: #1e293b;
+    border-color: #334155;
+    color: #f8fafc;
+  }
+  .sentinel-card.sentinel-has-more {
+    background: #1e293b;
+    border-color: #334155;
+  }
+  .sentinel-info {
+    color: #94a3b8;
+  }
+}
+

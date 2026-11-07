@@ -25,7 +25,15 @@ class ExpenseStore {
       isMobileFormOpen: false,
       isSummaryHidden: savedSummaryHidden,
       isLoading: false,
-      loadingProgress: { loaded: 0, total: 0, percent: 0, message: '' }
+      loadingProgress: { loaded: 0, total: 0, percent: 0, message: '' },
+      pagination: {
+        page: 1,
+        perPage: 1000,
+        totalItems: 0,
+        totalPages: 1,
+        hasMore: false,
+        isLoadingMore: false
+      }
     };
     this.listeners = new Map();
   }
@@ -202,6 +210,33 @@ class ExpenseStore {
     this.setState({
       isLoading: true,
       loadingProgress: { loaded, total, percent, message }
+    });
+  }
+
+  setPagination(pagination) {
+    const current = this.state.pagination || {};
+    this.setState({
+      pagination: {
+        ...current,
+        ...pagination
+      }
+    });
+  }
+
+  appendItems(newItems, pagination = {}) {
+    const itemsToAdd = Array.isArray(newItems) ? newItems : [];
+    const currentItems = Array.isArray(this.state.items) ? this.state.items : [];
+    const updatedItems = [...currentItems, ...itemsToAdd];
+
+    const currentPagination = this.state.pagination || {};
+    const updatedPagination = {
+      ...currentPagination,
+      ...pagination
+    };
+
+    this.setState({
+      items: updatedItems,
+      pagination: updatedPagination
     });
   }
 }

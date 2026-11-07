@@ -288,6 +288,71 @@ export function exportDb() {
   document.body.removeChild(link);
 }
 
+export function buildFilterClauses(filters = {}) {
+  const filterClauses = [];
+
+  // Currency / Country (supports two space-separated words)
+  const currencyFilter = filters.currency || filters.country;
+  if (currencyFilter && currencyFilter.trim()) {
+    const parts = currencyFilter.trim().split(/\s+/);
+    const orClauses = parts.map(p => {
+      const escaped = p.replace(/'/g, "\\'");
+      return `(currency ~ '${escaped}' || country ~ '${escaped}')`;
+    });
+    filterClauses.push(`(${orClauses.join(' || ')})`);
+  }
+
+  // Kind (supports two space-separated words)
+  if (filters.kind && filters.kind.trim()) {
+    const parts = filters.kind.trim().split(/\s+/);
+    const orClauses = parts.map(p => `kind ~ '${p.replace(/'/g, "\\'")}'`);
+    filterClauses.push(`(${orClauses.join(' || ')})`);
+  }
+
+  // Method (supports two space-separated words)
+  if (filters.method && filters.method.trim()) {
+    const parts = filters.method.trim().split(/\s+/);
+    const orClauses = parts.map(p => `method ~ '${p.replace(/'/g, "\\'")}'`);
+    filterClauses.push(`(${orClauses.join(' || ')})`);
+  }
+
+  // Owner
+  if (filters.owner && filters.owner.trim()) {
+    filterClauses.push(`owner ~ '${filters.owner.trim().replace(/'/g, "\\'")}'`);
+  }
+
+  // Memo (supports two space-separated words)
+  if (filters.memo && filters.memo.trim()) {
+    const parts = filters.memo.trim().split(/\s+/);
+    const orClauses = parts.map(p => `memo ~ '${p.replace(/'/g, "\\'")}'`);
+    filterClauses.push(`(${orClauses.join(' || ')})`);
+  }
+
+  // Date range
+  if (filters.date && filters.date.trim()) {
+    const dateParts = filters.date.trim().split(/\s+/);
+    if (dateParts.length === 1) {
+      filterClauses.push(`date >= '${dateParts[0]}'`);
+    } else if (dateParts.length >= 2) {
+      filterClauses.push(`date >= '${dateParts[0]}' && date <= '${dateParts[1]}'`);
+    }
+  }
+
+  // Price range
+  if (filters.price !== undefined && String(filters.price).trim() !== '') {
+    const priceParts = String(filters.price).trim().split(/\s+/);
+    if (priceParts.length === 1 && !isNaN(Number(priceParts[0]))) {
+      filterClauses.push(`price >= ${Number(priceParts[0])}`);
+    } else if (priceParts.length >= 2) {
+      const pMin = Number(priceParts[0]) || 0;
+      const pMax = Number(priceParts[1]) || 999999999;
+      filterClauses.push(`price >= ${pMin} && price <= ${pMax}`);
+    }
+  }
+
+  return filterClauses;
+}
+
 export const api = {
   baseUrl: '',
   // Database Export
@@ -318,69 +383,34 @@ export const api = {
     }
     return data;
   },
-  // Items
+  // Fetch a single page of items with backend filtering & sorting across the full database
+  async getItemsPage(filters = {}, page = 1, perPage = 1000, sort = '-date,-id', signal = null) {
+    const filterClauses = buildFilterClauses(filters);
+
+    const params = new URLSearchParams({
+      sort: sort || '-date,-id',
+      page: String(page || 1),
+      perPage: String(perPage || 1000)
+    });
+
+    if (filterClauses.length > 0) {
+      params.append('filter', filterClauses.join(' && '));
+    }
+
+    const res = await fetch(`${api.baseUrl}/api/collections/items/records?${params.toString()}`, { signal });
+    if (!res.ok) throw new Error(`Failed to fetch items: ${res.statusText}`);
+    const data = await res.json();
+
+    return {
+      items: data.items || [],
+      page: data.page || page,
+      perPage: data.perPage || perPage,
+      totalItems: data.totalItems !== undefined ? data.totalItems : (data.items?.length || 0),
+      totalPages: data.totalPages || 1
+    };
+  },
+  // Stream or fetch all matching items across all pages
   async getItems(filters = {}, onProgress = null, signal = null) {
-    const filterClauses = [];
-
-    // Currency / Country (supports two space-separated words)
-    const currencyFilter = filters.currency || filters.country;
-    if (currencyFilter && currencyFilter.trim()) {
-      const parts = currencyFilter.trim().split(/\s+/);
-      const orClauses = parts.map(p => {
-        const escaped = p.replace(/'/g, "\\'");
-        return `(currency ~ '${escaped}' || country ~ '${escaped}')`;
-      });
-      filterClauses.push(`(${orClauses.join(' || ')})`);
-    }
-
-    // Kind (supports two space-separated words)
-    if (filters.kind && filters.kind.trim()) {
-      const parts = filters.kind.trim().split(/\s+/);
-      const orClauses = parts.map(p => `kind ~ '${p.replace(/'/g, "\\'")}'`);
-      filterClauses.push(`(${orClauses.join(' || ')})`);
-    }
-
-    // Method (supports two space-separated words)
-    if (filters.method && filters.method.trim()) {
-      const parts = filters.method.trim().split(/\s+/);
-      const orClauses = parts.map(p => `method ~ '${p.replace(/'/g, "\\'")}'`);
-      filterClauses.push(`(${orClauses.join(' || ')})`);
-    }
-
-    // Owner
-    if (filters.owner && filters.owner.trim()) {
-      filterClauses.push(`owner ~ '${filters.owner.trim().replace(/'/g, "\\'")}'`);
-    }
-
-    // Memo (supports two space-separated words)
-    if (filters.memo && filters.memo.trim()) {
-      const parts = filters.memo.trim().split(/\s+/);
-      const orClauses = parts.map(p => `memo ~ '${p.replace(/'/g, "\\'")}'`);
-      filterClauses.push(`(${orClauses.join(' || ')})`);
-    }
-
-    // Date range
-    if (filters.date && filters.date.trim()) {
-      const dateParts = filters.date.trim().split(/\s+/);
-      if (dateParts.length === 1) {
-        filterClauses.push(`date >= '${dateParts[0]}'`);
-      } else if (dateParts.length >= 2) {
-        filterClauses.push(`date >= '${dateParts[0]}' && date <= '${dateParts[1]}'`);
-      }
-    }
-
-    // Price range
-    if (filters.price !== undefined && String(filters.price).trim() !== '') {
-      const priceParts = String(filters.price).trim().split(/\s+/);
-      if (priceParts.length === 1 && !isNaN(Number(priceParts[0]))) {
-        filterClauses.push(`price >= ${Number(priceParts[0])}`);
-      } else if (priceParts.length >= 2) {
-        const pMin = Number(priceParts[0]) || 0;
-        const pMax = Number(priceParts[1]) || 999999999;
-        filterClauses.push(`price >= ${pMin} && price <= ${pMax}`);
-      }
-    }
-
     let page = 1;
     const perPage = 1000;
     let allItems = [];
@@ -396,24 +426,10 @@ export const api = {
         throw new DOMException('Aborted', 'AbortError');
       }
 
-      const params = new URLSearchParams({
-        sort: '-date,-id',
-        page: String(page),
-        perPage: String(perPage)
-      });
-
-      if (filterClauses.length > 0) {
-        params.append('filter', filterClauses.join(' && '));
-      }
-
-      const res = await fetch(`${api.baseUrl}/api/collections/items/records?${params.toString()}`, { signal });
-      if (!res.ok) throw new Error(`Failed to fetch items: ${res.statusText}`);
-      const data = await res.json();
-
-      const items = data.items || [];
-      allItems.push(...items);
-      totalPages = data.totalPages || 1;
-      totalItems = data.totalItems !== undefined ? data.totalItems : allItems.length;
+      const res = await this.getItemsPage(filters, page, perPage, '-date,-id', signal);
+      allItems.push(...res.items);
+      totalPages = res.totalPages;
+      totalItems = res.totalItems;
 
       const percent = totalItems > 0 ? Math.min(100, Math.round((allItems.length / totalItems) * 100)) : 100;
       if (onProgress) {

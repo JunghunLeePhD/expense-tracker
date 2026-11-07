@@ -50,14 +50,30 @@ export class ExpenseList extends HTMLElement {
           <!-- Rendered dynamically -->
         </div>
 
+        <!-- Progressive Infinite Scroll Sentinel -->
+        <div class="scroll-sentinel" id="scroll-sentinel" style="display: none;"></div>
+
         <div class="empty-state" id="empty-state" style="display: none;">
           <p>등록된 지출 내역이 없습니다.</p>
         </div>
       </div>
     `;
 
-    // Click handler for Delete, Edit, Sorting, and Badge Filtering
+    // Click handler for Delete, Edit, Sorting, Load More, and Badge Filtering
     this.addEventListener('click', (e) => {
+      // Load More / Load All action buttons
+      if (e.target.closest('#btn-load-more')) {
+        this.triggerLoadMore();
+        return;
+      }
+      if (e.target.closest('#btn-load-all')) {
+        this.dispatchEvent(new CustomEvent('load-all-items', {
+          bubbles: true,
+          composed: true
+        }));
+        return;
+      }
+
       // Interactive Badge Filtering
       const badge = e.target.closest('.clickable-badge');
       if (badge) {
@@ -111,7 +127,16 @@ export class ExpenseList extends HTMLElement {
     // Reactive subscriptions to store
     this._unsubs.push(
       store.subscribe('items', (items) => {
-        this.setItems(items);
+        const nextItems = items || [];
+        // If items are appended sequentially, append directly to preserve scroll position
+        if (nextItems.length > this.items.length && this.items.length > 0 && nextItems[0]?.id === this.items[0]?.id) {
+          const newChunk = nextItems.slice(this.items.length);
+          this.appendRows(newChunk);
+          this.items = nextItems;
+          this.renderSentinel();
+        } else {
+          this.setItems(nextItems);
+        }
       })
     );
 
@@ -122,16 +147,62 @@ export class ExpenseList extends HTMLElement {
         }
       })
     );
+
+    this._unsubs.push(
+      store.subscribe('pagination', () => {
+        this.renderSentinel();
+      })
+    );
+
+    this.setupObserver();
   }
 
   disconnectedCallback() {
+    if (this._observer) {
+      this._observer.disconnect();
+      this._observer = null;
+    }
     this._unsubs.forEach(unsub => unsub());
     this._unsubs = [];
+  }
+
+  setupObserver() {
+    if (this._observer) {
+      this._observer.disconnect();
+      this._observer = null;
+    }
+
+    const sentinel = this.querySelector('#scroll-sentinel');
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+
+    this._observer = new IntersectionObserver((entries) => {
+      const entry = entries[0];
+      if (entry && entry.isIntersecting) {
+        this.triggerLoadMore();
+      }
+    }, {
+      root: null,
+      rootMargin: '250px',
+      threshold: 0.05
+    });
+
+    this._observer.observe(sentinel);
+  }
+
+  triggerLoadMore() {
+    const pagination = store.getState().pagination || {};
+    if (pagination.hasMore && !pagination.isLoadingMore && !store.getState().isLoading) {
+      this.dispatchEvent(new CustomEvent('load-more-items', {
+        bubbles: true,
+        composed: true
+      }));
+    }
   }
 
   setItems(items) {
     this.items = items || [];
     this.render();
+    this.renderSentinel();
   }
 
   toggleSort(field) {
@@ -141,7 +212,23 @@ export class ExpenseList extends HTMLElement {
       this.sortField = field;
       this.sortOrder = 'desc';
     }
-    this.render();
+    this.updateSortIcons();
+    this.dispatchEvent(new CustomEvent('sort-changed', {
+      bubbles: true,
+      composed: true,
+      detail: { field: this.sortField, order: this.sortOrder }
+    }));
+  }
+
+  updateSortIcons() {
+    const dateIcon = this.querySelector('#sort-date-icon');
+    const priceIcon = this.querySelector('#sort-price-icon');
+    if (dateIcon) {
+      dateIcon.textContent = this.sortField === 'date' ? (this.sortOrder === 'asc' ? '▲' : '▼') : '↕';
+    }
+    if (priceIcon) {
+      priceIcon.textContent = this.sortField === 'price' ? (this.sortOrder === 'asc' ? '▲' : '▼') : '↕';
+    }
   }
 
   getSortedItems() {
@@ -186,65 +273,21 @@ export class ExpenseList extends HTMLElement {
     }
   }
 
-  render() {
+  appendRows(newItems) {
     const desktopTbody = this.querySelector('#desktop-tbody');
     const mobileContainer = this.querySelector('#mobile-cards');
-    const emptyState = this.querySelector('#empty-state');
+    if (!desktopTbody || !mobileContainer || !newItems || newItems.length === 0) return;
 
-    if (!desktopTbody || !mobileContainer) return;
+    const desktopHtml = newItems.map(item => this.renderDesktopRow(item)).join('');
+    const mobileHtml = newItems.map(item => this.renderMobileCard(item)).join('');
 
-    // Update sort icons
-    const dateIcon = this.querySelector('#sort-date-icon');
-    const priceIcon = this.querySelector('#sort-price-icon');
-    if (dateIcon) {
-      dateIcon.textContent = this.sortField === 'date' ? (this.sortOrder === 'asc' ? '▲' : '▼') : '↕';
-    }
-    if (priceIcon) {
-      priceIcon.textContent = this.sortField === 'price' ? (this.sortOrder === 'asc' ? '▲' : '▼') : '↕';
-    }
+    desktopTbody.insertAdjacentHTML('beforeend', desktopHtml);
+    mobileContainer.insertAdjacentHTML('beforeend', mobileHtml);
+  }
 
-    if (this.items.length === 0) {
-      desktopTbody.innerHTML = '';
-      mobileContainer.innerHTML = '';
-      emptyState.style.display = 'block';
-
-      if (store.getState().isLoading) {
-        emptyState.innerHTML = `
-          <div class="list-loading-state">
-            <div class="list-loading-spinner"></div>
-            <p class="list-loading-title">데이터를 불러오는 중입니다...</p>
-            <p class="list-loading-subtitle">잠시만 기다려 주세요</p>
-          </div>
-        `;
-        return;
-      }
-
-      const filters = store.getState().filters || {};
-      const hasFilter = Object.entries(filters).some(([k, v]) => k !== 'limit' && Boolean(v && String(v).trim()));
-      if (hasFilter) {
-        emptyState.innerHTML = `
-          <p>선택된 기간 또는 조건에 일치하는 지출 내역이 없습니다.</p>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-show-all-empty" style="margin-top: 0.6rem;">
-            🔍 전체 기간 내역 보기 (Show All)
-          </button>
-        `;
-        emptyState.querySelector('#btn-show-all-empty')?.addEventListener('click', () => {
-          this.dispatchEvent(new CustomEvent('reset-filters', { bubbles: true, composed: true }));
-        });
-      } else {
-        emptyState.innerHTML = '<p>등록된 지출 내역이 없습니다.</p>';
-      }
-      return;
-    }
-
-    emptyState.style.display = 'none';
-
-    const displayItems = this.getSortedItems();
-
-    // 1. Render Desktop Rows
-    desktopTbody.innerHTML = displayItems.map(item => {
-      const curr = item.currency || item.country || '';
-      return `
+  renderDesktopRow(item) {
+    const curr = item.currency || item.country || '';
+    return `
       <tr class="item-row" data-id="${item.id}">
         <td class="col-currency col-country">
           <span class="badge badge-country clickable-badge" data-filter-type="currency" data-filter-val="${this.escape(curr)}" title="'${this.escape(curr)}' 필터링">
@@ -285,12 +328,11 @@ export class ExpenseList extends HTMLElement {
         </td>
       </tr>
     `;
-    }).join('');
+  }
 
-    // 2. Render Mobile Cards
-    mobileContainer.innerHTML = displayItems.map(item => {
-      const curr = item.currency || item.country || '';
-      return `
+  renderMobileCard(item) {
+    const curr = item.currency || item.country || '';
+    return `
       <div class="expense-card" data-id="${item.id}">
         <div class="card-header">
           <div class="card-badges">
@@ -321,7 +363,116 @@ export class ExpenseList extends HTMLElement {
         </div>
       </div>
     `;
-    }).join('');
+  }
+
+  renderSentinel() {
+    const sentinel = this.querySelector('#scroll-sentinel');
+    if (!sentinel) return;
+
+    const pagination = store.getState().pagination || {};
+    const itemsCount = this.items.length;
+    const total = pagination.totalItems || itemsCount;
+    const hasMore = Boolean(pagination.hasMore);
+    const isLoadingMore = Boolean(pagination.isLoadingMore);
+
+    if (itemsCount === 0) {
+      sentinel.innerHTML = '';
+      sentinel.style.display = 'none';
+      return;
+    }
+
+    sentinel.style.display = 'block';
+
+    if (isLoadingMore) {
+      sentinel.innerHTML = `
+        <div class="sentinel-card sentinel-loading">
+          <span class="sentinel-spinner"></span>
+          <span class="sentinel-text">다음 1,000개 불러오는 중... (${itemsCount.toLocaleString()} / ${total.toLocaleString()})</span>
+        </div>
+      `;
+    } else if (hasMore) {
+      sentinel.innerHTML = `
+        <div class="sentinel-card sentinel-has-more">
+          <div class="sentinel-info">
+            <span class="sentinel-icon">⏬</span>
+            <span class="sentinel-text">
+              현재 <strong>${itemsCount.toLocaleString()}</strong>건 표시 중 (전체 <strong>${total.toLocaleString()}</strong>건)
+            </span>
+          </div>
+          <div class="sentinel-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-load-more" title="다음 1,000개 항목 불러오기">
+              ⬇️ 다음 1,000개 불러오기
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-load-all" title="남은 모든 내역 한 번에 불러오기">
+              ⚡ 전체 한 번에 불러오기
+            </button>
+          </div>
+        </div>
+      `;
+    } else {
+      sentinel.innerHTML = `
+        <div class="sentinel-card sentinel-end">
+          <span>✓</span>
+          <span>전체 <strong>${total.toLocaleString()}</strong>건의 지출 내역을 모두 불러왔습니다.</span>
+        </div>
+      `;
+    }
+  }
+
+  render() {
+    const desktopTbody = this.querySelector('#desktop-tbody');
+    const mobileContainer = this.querySelector('#mobile-cards');
+    const emptyState = this.querySelector('#empty-state');
+
+    if (!desktopTbody || !mobileContainer) return;
+
+    this.updateSortIcons();
+
+    if (this.items.length === 0) {
+      desktopTbody.innerHTML = '';
+      mobileContainer.innerHTML = '';
+      emptyState.style.display = 'block';
+
+      if (store.getState().isLoading) {
+        emptyState.innerHTML = `
+          <div class="list-loading-state">
+            <div class="list-loading-spinner"></div>
+            <p class="list-loading-title">데이터를 불러오는 중입니다...</p>
+            <p class="list-loading-subtitle">잠시만 기다려 주세요</p>
+          </div>
+        `;
+        this.renderSentinel();
+        return;
+      }
+
+      const filters = store.getState().filters || {};
+      const hasFilter = Object.entries(filters).some(([k, v]) => k !== 'limit' && Boolean(v && String(v).trim()));
+      if (hasFilter) {
+        emptyState.innerHTML = `
+          <p>선택된 기간 또는 조건에 일치하는 지출 내역이 없습니다.</p>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-show-all-empty" style="margin-top: 0.6rem;">
+            🔍 전체 기간 내역 보기 (Show All)
+          </button>
+        `;
+        emptyState.querySelector('#btn-show-all-empty')?.addEventListener('click', () => {
+          this.dispatchEvent(new CustomEvent('reset-filters', { bubbles: true, composed: true }));
+        });
+      } else {
+        emptyState.innerHTML = '<p>등록된 지출 내역이 없습니다.</p>';
+      }
+      this.renderSentinel();
+      return;
+    }
+
+    emptyState.style.display = 'none';
+
+    // 1. Render Desktop Rows
+    desktopTbody.innerHTML = this.items.map(item => this.renderDesktopRow(item)).join('');
+
+    // 2. Render Mobile Cards
+    mobileContainer.innerHTML = this.items.map(item => this.renderMobileCard(item)).join('');
+
+    this.renderSentinel();
   }
 
   escape(str) {

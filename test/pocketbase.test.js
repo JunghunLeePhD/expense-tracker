@@ -229,6 +229,29 @@ async function run() {
     assert.equal(progressReports[progressReports.length - 1].percent, 100, 'Final progress report percent is 100');
     console.log(`✓ api.getItemCount() and api.getItems() with onProgress verified (${progressReports.length} progress events recorded)`);
 
+    // 10.2 Verify Progressive 1,000-Item getItemsPage and Full-Database Search
+    const page1Res = await api.getItemsPage({}, 1, 1000, '-date,-id');
+    assert.ok(Array.isArray(page1Res.items), 'page1 returns items array');
+    assert.equal(page1Res.page, 1, 'page1 response page is 1');
+    assert.equal(page1Res.perPage, 1000, 'page1 response perPage is 1000');
+    assert.ok(page1Res.totalItems !== undefined, 'page1 response has totalItems count');
+
+    // Test store appendItems and pagination state
+    store.setItems([{ id: 'test1', date: '2026-11-01', price: 1000 }]);
+    store.setPagination({ page: 1, perPage: 1000, totalItems: 2, totalPages: 2, hasMore: true });
+    assert.equal(store.getState().items.length, 1);
+    assert.equal(store.getState().pagination.hasMore, true);
+
+    store.appendItems([{ id: 'test2', date: '2026-11-02', price: 2000 }], {
+      page: 2,
+      hasMore: false,
+      isLoadingMore: false
+    });
+    assert.equal(store.getState().items.length, 2);
+    assert.equal(store.getState().pagination.page, 2);
+    assert.equal(store.getState().pagination.hasMore, false);
+    console.log('✓ api.getItemsPage() and store.appendItems() pagination verified');
+
     // 11. Verify CSV Export Data Formatting
     const sampleItems = [
       { date: '2026-11-05', currency: 'KRW', country: 'Korea', kind: 'Food', method: 'Card', owner: 'Dad', price: 35000, memo: 'Dinner "Special"' }

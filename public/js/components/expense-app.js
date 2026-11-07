@@ -19,6 +19,7 @@ export class ExpenseApp extends HTMLElement {
     super();
     this._unsubs = [];
     this._loadAbortController = null;
+    this._currentSort = '-date,-id';
   }
 
   async connectedCallback() {
@@ -225,6 +226,7 @@ export class ExpenseApp extends HTMLElement {
     const onSummaryChange = () => this.updateSummaryBar();
     this._unsubs.push(store.subscribe('currentPriceInput', onSummaryChange));
     this._unsubs.push(store.subscribe('items', onSummaryChange));
+    this._unsubs.push(store.subscribe('pagination', onSummaryChange));
 
     // Stats active button state
     this._unsubs.push(
@@ -323,6 +325,11 @@ export class ExpenseApp extends HTMLElement {
     this.addEventListener('reset-filters', () => {
       this.querySelector('#expense-search')?.applyPeriod('all');
     });
+
+    // Progressive pagination events
+    this.addEventListener('load-more-items', () => this.handleLoadMore());
+    this.addEventListener('load-all-items', () => this.handleLoadAll());
+    this.addEventListener('sort-changed', (e) => this.handleSortChanged(e.detail));
 
     // Handle Data Reset & Factory Initialization
     this.addEventListener('data-reset', async (e) => {
@@ -563,15 +570,21 @@ export class ExpenseApp extends HTMLElement {
     const amount = this.querySelector('#summary-amount');
     if (!label || !amount) return;
 
-    const { mode, currentPriceInput, items } = store.getState();
+    const { mode, currentPriceInput, items, pagination } = store.getState();
     if (mode === 'add') {
       label.textContent = '입력 금액 (Current):';
       const addCurrency = this.querySelector('#expense-add')?.querySelector('#input-currency')?.value ||
                           this.querySelector('#expense-add')?.querySelector('#input-country')?.value;
       amount.textContent = formatCurrency(currentPriceInput, addCurrency);
     } else {
-      label.textContent = '지출 합계 (Total):';
-      amount.innerHTML = formatCurrencyTotalsHtml(items);
+      const total = pagination?.totalItems || items.length;
+      if (total > items.length && items.length > 0) {
+        label.innerHTML = `지출 합계 <span class="summary-page-note">(${items.length.toLocaleString()} / ${total.toLocaleString()}건)</span>:`;
+        amount.innerHTML = formatCurrencyTotalsHtml(items);
+      } else {
+        label.textContent = total > 0 ? `지출 합계 (${total.toLocaleString()}건):` : '지출 합계 (Total):';
+        amount.innerHTML = formatCurrencyTotalsHtml(items);
+      }
     }
   }
 
@@ -657,14 +670,31 @@ export class ExpenseApp extends HTMLElement {
     try {
       store.setLoading(true, { loaded: 0, total: 0, percent: 0, message: '데이터를 불러오는 중입니다...' });
       const activeFilters = filters || store.getState().filters;
-      const items = await api.getItems(activeFilters, (progress) => {
-        store.setLoadingProgress(progress);
-      }, controller.signal);
+      const result = await api.getItemsPage(activeFilters, 1, 1000, this._currentSort, controller.signal);
 
       // Apply results if request was not aborted
       if (!controller.signal.aborted) {
-        store.setItems(items);
-        store.setLoading(false);
+        store.setItems(result.items);
+        store.setPagination({
+          page: result.page,
+          perPage: result.perPage,
+          totalItems: result.totalItems,
+          totalPages: result.totalPages,
+          hasMore: result.page < result.totalPages,
+          isLoadingMore: false
+        });
+
+        const total = result.totalItems;
+        const msg = total > 1000
+          ? `1,000 / ${total.toLocaleString()}건 로딩 완료 (스크롤하여 더 보기)`
+          : `${total.toLocaleString()}건 로딩 완료`;
+
+        store.setLoading(false, {
+          loaded: result.items.length,
+          total,
+          percent: 100,
+          message: msg
+        });
       }
     } catch (err) {
       if (err.name === 'AbortError') {
@@ -678,6 +708,89 @@ export class ExpenseApp extends HTMLElement {
         this._loadAbortController = null;
       }
     }
+  }
+
+  async handleLoadMore() {
+    const { pagination, filters } = store.getState();
+    if (!pagination.hasMore || pagination.isLoadingMore || this._loadAbortController) return;
+
+    const nextPage = pagination.page + 1;
+    store.setPagination({ isLoadingMore: true });
+
+    try {
+      const activeFilters = filters || {};
+      const result = await api.getItemsPage(activeFilters, nextPage, pagination.perPage, this._currentSort);
+
+      store.appendItems(result.items, {
+        page: result.page,
+        perPage: result.perPage,
+        totalItems: result.totalItems,
+        totalPages: result.totalPages,
+        hasMore: result.page < result.totalPages,
+        isLoadingMore: false
+      });
+    } catch (err) {
+      console.error('Failed to load more items:', err);
+      store.setPagination({ isLoadingMore: false });
+    }
+  }
+
+  async handleLoadAll() {
+    const { pagination, filters } = store.getState();
+    if (!pagination.hasMore || pagination.isLoadingMore) return;
+
+    const activeFilters = filters || {};
+    const total = pagination.totalItems;
+
+    store.setLoading(true, {
+      loaded: store.getState().items.length,
+      total,
+      percent: Math.min(100, Math.round((store.getState().items.length / total) * 100)),
+      message: '전체 데이터 불러오는 중...'
+    });
+
+    try {
+      while (store.getState().pagination?.hasMore) {
+        const { pagination: p } = store.getState();
+        const nextPage = p.page + 1;
+        const result = await api.getItemsPage(activeFilters, nextPage, p.perPage, this._currentSort);
+
+        store.appendItems(result.items, {
+          page: result.page,
+          perPage: result.perPage,
+          totalItems: result.totalItems,
+          totalPages: result.totalPages,
+          hasMore: result.page < result.totalPages,
+          isLoadingMore: false
+        });
+
+        const currentCount = store.getState().items.length;
+        const percent = Math.min(100, Math.round((currentCount / total) * 100));
+        store.setLoadingProgress({
+          loaded: currentCount,
+          total,
+          percent,
+          message: `전체 데이터 로딩 중... ${currentCount.toLocaleString()} / ${total.toLocaleString()} (${percent}%)`
+        });
+
+        if (result.page >= result.totalPages) break;
+      }
+    } catch (err) {
+      console.error('Failed to load all items:', err);
+    } finally {
+      store.setLoading(false);
+    }
+  }
+
+  async handleSortChanged({ field, order }) {
+    if (field === 'price') {
+      this._currentSort = order === 'asc' ? '+price,-date,-id' : '-price,-date,-id';
+    } else if (field === 'date') {
+      this._currentSort = order === 'asc' ? '+date,-id' : '-date,-id';
+    } else {
+      this._currentSort = '-date,-id';
+    }
+    await this.reloadItems();
   }
 
   async handleSearch(filters) {
