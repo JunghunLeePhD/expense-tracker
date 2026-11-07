@@ -708,14 +708,52 @@ expense-options.open {
   }
 }
 
+[data-theme="dark"] .form-group label,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .form-group label {
+    color: #94a3b8;
+  }
+}
+
+[data-theme="dark"] .category-title,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .category-title {
+    color: #cbd5e1;
+  }
+}
+
 [data-theme="dark"] .modal-dialog input,
 [data-theme="dark"] .modal-dialog select,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .modal-dialog input,
   :root:not([data-theme="light"]) .modal-dialog select {
     background: #0f172a;
-    color: var(--color-text-main);
+    color: #f8fafc;
     border-color: var(--color-border);
+  }
+}
+
+[data-theme="dark"] .modal-dialog input::placeholder,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .modal-dialog input::placeholder {
+    color: #94a3b8 !important;
+    opacity: 1 !important;
+  }
+}
+
+[data-theme="dark"] .modal-dialog select option,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .modal-dialog select option {
+    background-color: #1e293b !important;
+    color: #f8fafc !important;
+  }
+}
+
+[data-theme="dark"] .modal-dialog input[type="date"]::-webkit-calendar-picker-indicator,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .modal-dialog input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+    cursor: pointer;
   }
 }
 
@@ -741,6 +779,7 @@ expense-options.open {
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .option-chip {
     background: #1e293b;
+    color: #f8fafc;
     border-color: var(--color-border);
   }
 }

@@ -410,6 +410,48 @@
   }
 }
 
+[data-theme="dark"] .btn-month-nav:hover,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn-month-nav:hover {
+    background: #334155;
+    color: #f8fafc;
+  }
+}
+
+[data-theme="dark"] .btn-period-pill:hover,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn-period-pill:hover {
+    background: #334155;
+    color: #f8fafc;
+    border-color: #64748b;
+  }
+}
+
+[data-theme="dark"] .active-filter-chip,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .active-filter-chip {
+    background: rgba(139, 92, 246, 0.25);
+    color: #ddd6fe;
+    border-color: rgba(139, 92, 246, 0.5);
+  }
+}
+
+[data-theme="dark"] .btn-chip-remove,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn-chip-remove {
+    color: #c4b5fd;
+  }
+}
+
+[data-theme="dark"] .chips-title,
+[data-theme="dark"] .btn-clear-all-chips,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .chips-title,
+  :root:not([data-theme="light"]) .btn-clear-all-chips {
+    color: #94a3b8;
+  }
+}
+
 [data-theme="dark"] .expense-form,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .expense-form {
@@ -418,15 +460,78 @@
   }
 }
 
+[data-theme="dark"] .search-form input[type="text"],
+[data-theme="dark"] .add-form input[type="text"],
+[data-theme="dark"] .add-form select,
+[data-theme="dark"] .add-form input[type="date"],
 [data-theme="dark"] .expense-form select,
 [data-theme="dark"] .expense-form input[type="text"],
 [data-theme="dark"] .expense-form input[type="date"],
 @media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .search-form input[type="text"],
+  :root:not([data-theme="light"]) .add-form input[type="text"],
+  :root:not([data-theme="light"]) .add-form select,
+  :root:not([data-theme="light"]) .add-form input[type="date"],
   :root:not([data-theme="light"]) .expense-form select,
   :root:not([data-theme="light"]) .expense-form input[type="text"],
   :root:not([data-theme="light"]) .expense-form input[type="date"] {
-    background: #0f172a;
-    color: var(--color-text-main);
+    background: #0f172a !important;
+    color: #f8fafc !important;
+    border-color: #334155;
+  }
+}
+
+[data-theme="dark"] .search-form input[type="text"]::placeholder,
+[data-theme="dark"] .add-form input[type="text"]::placeholder,
+[data-theme="dark"] .expense-form input[type="text"]::placeholder,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .search-form input[type="text"]::placeholder,
+  :root:not([data-theme="light"]) .add-form input[type="text"]::placeholder,
+  :root:not([data-theme="light"]) .expense-form input[type="text"]::placeholder {
+    color: #94a3b8 !important;
+    opacity: 1 !important;
+  }
+}
+
+[data-theme="dark"] select option,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) select option {
+    background-color: #1e293b !important;
+    color: #f8fafc !important;
+  }
+}
+
+[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+    cursor: pointer;
+  }
+}
+
+[data-theme="dark"] .search-form input[type="text"]:focus,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .search-form input[type="text"]:focus {
+    border-bottom-color: #f43f5e;
+    background: #1e293b !important;
+  }
+}
+
+[data-theme="dark"] .add-form input[type="text"]:focus,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .add-form input[type="text"]:focus {
+    border-bottom-color: #38bdf8;
+    background: #1e293b !important;
+  }
+}
+
+[data-theme="dark"] .add-form select:focus,
+[data-theme="dark"] .add-form input[type="date"]:focus,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .add-form select:focus,
+  :root:not([data-theme="light"]) .add-form input[type="date"]:focus {
+    border-color: #38bdf8;
+    background: #1e293b !important;
   }
 }
 

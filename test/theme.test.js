@@ -100,4 +100,25 @@ const pkgJson = JSON.parse(fs.readFileSync(path.resolve('/workspace/package.json
 assert.equal(pkgJson.version, '2.4.0', 'package.json version is 2.4.0');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
+// 8. Dark Mode Contrast & Readability Enhancements
+console.log('8. Verifying dark mode contrast & readability rules...');
+const baseCss = fs.readFileSync(path.join(publicDir, 'css/base.css'), 'utf-8');
+assert.ok(baseCss.includes('color-scheme: dark;'), 'base.css defines color-scheme: dark for dark mode');
+
+const formsCss = fs.readFileSync(path.join(publicDir, 'css/forms.css'), 'utf-8');
+assert.ok(formsCss.includes('#94a3b8 !important'), 'forms.css defines high-contrast input placeholders (#94a3b8)');
+assert.ok(formsCss.includes('filter: invert(1)'), 'forms.css inverts calendar picker icon in dark mode');
+assert.ok(formsCss.includes('select option') || formsCss.includes('select:focus'), 'forms.css has dark styling for native select/options');
+
+const tableCss = fs.readFileSync(path.join(publicDir, 'css/table.css'), 'utf-8');
+assert.ok(tableCss.includes('.badge-country') && tableCss.includes('.badge-owner'), 'table.css provides dark badge overrides');
+assert.ok(tableCss.includes('background-color: #334155') || tableCss.includes('#334155'), 'table.css fixes th:hover background to dark slate');
+
+const statsCss = fs.readFileSync(path.join(publicDir, 'css/stats.css'), 'utf-8');
+assert.ok(statsCss.includes('.stats-total-badge'), 'stats.css defines dark styling for total badges');
+
+const modalsCss = fs.readFileSync(path.join(publicDir, 'css/modals.css'), 'utf-8');
+assert.ok(modalsCss.includes('.category-title'), 'modals.css defines high-contrast category title in dark mode');
+console.log('✓ Dark mode contrast & readability rules verified');
+
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');

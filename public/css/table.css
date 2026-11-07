@@ -277,17 +277,32 @@
   }
 }
 
+[data-theme="dark"] .expense-thead th.sortable:hover,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .expense-thead th.sortable:hover {
+    color: #f8fafc;
+    background-color: #334155;
+  }
+}
+
+[data-theme="dark"] .expense-table tr.item-row:nth-child(odd),
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .expense-table tr.item-row:nth-child(odd) {
+    background-color: #0f172a;
+  }
+}
+
 [data-theme="dark"] .expense-table tr.item-row:nth-child(even),
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .expense-table tr.item-row:nth-child(even) {
-    background-color: #1e293b;
+    background-color: #182234;
   }
 }
 
 [data-theme="dark"] .expense-table tr.item-row:hover,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .expense-table tr.item-row:hover {
-    background-color: #334155;
+    background-color: #273549;
   }
 }
 
@@ -298,11 +313,68 @@
   }
 }
 
+[data-theme="dark"] .badge-owner,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .badge-owner {
+    background: rgba(168, 85, 247, 0.22);
+    color: #d8b4fe;
+    border: 1px solid rgba(168, 85, 247, 0.4);
+  }
+}
+
+[data-theme="dark"] .badge-kind,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .badge-kind {
+    background: rgba(59, 130, 246, 0.22);
+    color: #93c5fd;
+    border: 1px solid rgba(59, 130, 246, 0.4);
+  }
+}
+
+[data-theme="dark"] .badge-method,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .badge-method {
+    background: rgba(245, 158, 11, 0.22);
+    color: #fde68a;
+    border: 1px solid rgba(245, 158, 11, 0.4);
+  }
+}
+
+[data-theme="dark"] .badge-country,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .badge-country {
+    background: rgba(148, 163, 184, 0.22);
+    color: #f1f5f9;
+    border: 1px solid rgba(148, 163, 184, 0.4);
+  }
+}
+
 [data-theme="dark"] .expense-card,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .expense-card {
     background: #1e293b;
     border-color: var(--color-border);
+  }
+}
+
+[data-theme="dark"] .card-price,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .card-price {
+    color: #f8fafc;
+  }
+}
+
+[data-theme="dark"] .card-memo,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .card-memo {
+    color: #e2e8f0;
+  }
+}
+
+[data-theme="dark"] .card-date,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .card-date {
+    color: #94a3b8;
   }
 }
 
