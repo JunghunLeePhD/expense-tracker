@@ -70,31 +70,30 @@ export class ExpenseApp extends HTMLElement {
 
         <!-- Main Workspace Container -->
         <div class="workspace-container">
-          <!-- Desktop Sidebar / Mode Switch Trigger (left side strip) -->
-          <aside class="desktop-sidebar mode-search" id="mode-sidebar" title="클릭하여 모드 전환 (Shift+Enter)">
-            <div class="sidebar-top-actions">
-              <button type="button" class="sidebar-btn" id="btn-toggle-stats-desktop" title="지출 분석 통계">📊</button>
-              <div class="realtime-indicator-desktop" id="realtime-indicator-desktop" title="실시간 동기화 연결 중...">
-                <span class="realtime-status-dot connecting" id="realtime-dot-desktop"></span>
-                <span class="realtime-status-text" id="realtime-text-desktop">동기화</span>
-              </div>
-            </div>
-            <div class="sidebar-track">
-              <span class="sidebar-label">검색 / 추가 전환</span>
-            </div>
-            <button type="button" class="sidebar-settings-btn" id="btn-open-options-desktop" title="옵션 설정">⚙️</button>
-          </aside>
-
           <!-- Main Content Area -->
           <main class="main-content">
             <!-- Desktop Top Header Bar (> 768px) -->
-            <header class="app-desktop-header">
-              <div class="desktop-header-brand">
-                <span class="desktop-brand-title">ExpenseTracker</span>
-                <span class="realtime-status-dot connecting" id="realtime-dot-desktop-header" title="실시간 동기화 연결 중..."></span>
+            <header class="app-desktop-header mode-search" id="app-desktop-header">
+              <div class="desktop-header-left">
+                <div class="desktop-header-brand">
+                  <span class="desktop-brand-title">ExpenseTracker</span>
+                  <span class="realtime-status-dot connecting" id="realtime-dot-desktop-header" title="실시간 동기화 연결 중..."></span>
+                </div>
               </div>
+
+              <div class="desktop-mode-switcher" id="desktop-mode-switcher">
+                <button type="button" class="btn-mode-tab desktop-mode-tab active" data-mode="search" title="검색 및 필터 모드 [Shift+Enter]">
+                  🔍 검색
+                </button>
+                <button type="button" class="btn-mode-tab desktop-mode-tab" data-mode="add" title="새 지출 추가 모드 [Shift+Enter]">
+                  ➕ 추가
+                </button>
+              </div>
+
               <div class="desktop-header-tools">
-                <button type="button" class="theme-pill-switch" id="theme-toggle-switch-desktop" role="switch" aria-checked="false" aria-label="다크/라이트 모드 전환" title="다크/라이트 모드 전환 (Alt+L)">
+                <button type="button" class="btn-header-action" id="btn-toggle-stats-desktop" title="지출 분석 통계 (Stats)">📊</button>
+                <button type="button" class="btn-header-action" id="btn-open-options-desktop" title="옵션 및 카테고리 관리 (Settings)">⚙️</button>
+                <button type="button" class="theme-pill-switch" id="theme-toggle-switch-desktop" role="switch" aria-checked="false" aria-label="다크/라이트 모드 전환" title="다크 모드 [Alt+L]">
                   <span class="switch-track">
                     <span class="switch-icon switch-sun" aria-hidden="true">☀️</span>
                     <span class="switch-thumb"></span>
@@ -225,14 +224,14 @@ export class ExpenseApp extends HTMLElement {
         this.querySelector('#search-section')?.classList.toggle('hide', isAdd);
         this.querySelector('#add-section')?.classList.toggle('hide', !isAdd);
 
-        // Sidebar styling
-        const sidebar = this.querySelector('#mode-sidebar');
-        if (sidebar) {
-          sidebar.classList.toggle('mode-search', !isAdd);
-          sidebar.classList.toggle('mode-add', isAdd);
+        // Header & Sidebar mode styling
+        const desktopHeader = this.querySelector('#app-desktop-header');
+        if (desktopHeader) {
+          desktopHeader.classList.toggle('mode-search', !isAdd);
+          desktopHeader.classList.toggle('mode-add', isAdd);
         }
 
-        // Mobile header tabs
+        // Header tabs (desktop & mobile)
         this.querySelectorAll('.btn-mode-tab').forEach(btn => {
           btn.classList.toggle('active', btn.dataset.mode === mode);
         });
@@ -322,17 +321,6 @@ export class ExpenseApp extends HTMLElement {
   }
 
   bindEvents() {
-    // Mode toggling via Desktop Sidebar Click (ignore clicks on tool buttons)
-    const sidebar = this.querySelector('#mode-sidebar');
-    sidebar.addEventListener('click', (e) => {
-      if (e.target.closest('#btn-open-options-desktop') || 
-          e.target.closest('#btn-toggle-stats-desktop') ||
-          e.target.closest('#realtime-indicator-desktop')) {
-        return;
-      }
-      store.toggleMode();
-    });
-
     // Theme Toggle triggers
     const toggleTheme = (e) => {
       if (e) e.stopPropagation();
@@ -341,7 +329,7 @@ export class ExpenseApp extends HTMLElement {
     this.querySelector('#theme-toggle-switch-desktop')?.addEventListener('click', toggleTheme);
     this.querySelector('#theme-toggle-switch-mobile')?.addEventListener('click', toggleTheme);
 
-    // Mode toggling via Mobile Header Tabs
+    // Mode toggling via Header Tabs (desktop & mobile)
     this.querySelectorAll('.btn-mode-tab').forEach(btn => {
       btn.addEventListener('click', () => {
         const targetMode = btn.dataset.mode;

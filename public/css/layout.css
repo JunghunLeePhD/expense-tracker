@@ -10,8 +10,9 @@
 
 .workspace-container {
   display: flex;
+  flex-direction: column;
   flex: 1;
-  width: 100vw;
+  width: 100%;
   min-height: 100vh;
 }
 
@@ -19,30 +20,21 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  width: calc(100vw - 3.5vw);
+  width: 100%;
+  max-width: 100%;
   background: var(--color-card-bg);
 }
 
 /* ==========================================================================
-   Desktop Sidebar Strip
+   Desktop Sidebar (Deprecated - Merged into Desktop Header)
    ========================================================================== */
 
 .desktop-sidebar {
-  width: 3.5vw;
-  min-width: 44px;
+  display: none !important;
+  width: 0;
+  height: 0;
+  visibility: hidden;
   background-color: var(--color-search-bg);
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1.5rem 0;
-  transition: background-color 0.3s ease;
-  user-select: none;
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  z-index: 100;
 }
 
 .desktop-sidebar.mode-search {
@@ -54,53 +46,19 @@
 }
 
 .sidebar-top-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  align-items: center;
+  display: none;
 }
 
 .sidebar-btn {
-  background: transparent;
-  border: none;
-  font-size: 1.3rem;
-  cursor: pointer;
-  padding: 0.4rem;
-  border-radius: 8px;
-  transition: transform 0.15s, background-color 0.2s;
-}
-
-.sidebar-btn:hover {
-  transform: scale(1.15);
-  background: rgba(255, 255, 255, 0.2);
-}
-
-.sidebar-btn.active {
-  background: rgba(255, 255, 255, 0.35);
+  display: none;
 }
 
 .sidebar-track {
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  color: #ffffff;
-  font-weight: 700;
-  font-size: 0.95rem;
-  letter-spacing: 0.35em;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  display: none;
 }
 
 .sidebar-settings-btn {
-  background: transparent;
-  border: none;
-  font-size: 1.4rem;
-  cursor: pointer;
-  padding: 0.5rem;
-  border-radius: 50%;
-  transition: transform 0.2s;
-}
-
-.sidebar-settings-btn:hover {
-  transform: rotate(45deg);
+  display: none;
 }
 
 /* ==========================================================================
@@ -111,13 +69,27 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.55rem 1.25rem;
+  padding: 0.55rem 1.5rem;
   background: var(--color-card-bg);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 2px solid var(--color-border);
   position: sticky;
   top: 0;
   z-index: 95;
   transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.app-desktop-header.mode-search {
+  border-bottom-color: rgba(244, 63, 94, 0.4);
+}
+
+.app-desktop-header.mode-add {
+  border-bottom-color: rgba(56, 189, 248, 0.4);
+}
+
+.desktop-header-left {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
 }
 
 .desktop-header-brand {
@@ -128,15 +100,76 @@
 
 .desktop-brand-title {
   font-weight: 800;
-  font-size: 1.05rem;
+  font-size: 1.1rem;
   color: var(--color-text-main);
   letter-spacing: -0.01em;
+}
+
+.desktop-mode-switcher {
+  display: flex;
+  align-items: center;
+  background: #f1f5f9;
+  padding: 3px;
+  border-radius: 9999px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.desktop-mode-tab {
+  padding: 0.45rem 1.25rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: var(--color-text-muted);
+}
+
+.desktop-mode-tab:hover:not(.active) {
+  color: var(--color-text-main);
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.desktop-mode-tab.active[data-mode="search"] {
+  background: var(--color-search-btn);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(244, 63, 94, 0.35);
+}
+
+.desktop-mode-tab.active[data-mode="add"] {
+  background: var(--color-add-btn);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(56, 189, 248, 0.35);
 }
 
 .desktop-header-tools {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+}
+
+.btn-header-action {
+  background: transparent;
+  border: none;
+  font-size: 1.25rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  color: var(--color-text-main);
+}
+
+.btn-header-action:hover {
+  transform: scale(1.1);
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.btn-header-action.active {
+  background: rgba(0, 0, 0, 0.1);
 }
 
 @media (max-width: 768px) {
@@ -684,7 +717,42 @@
 
 [data-theme="dark"] .app-desktop-header {
   background: #0f172a;
-  border-bottom: 1px solid #1e293b;
+  border-bottom: 2px solid #1e293b;
+}
+
+[data-theme="dark"] .app-desktop-header.mode-search {
+  border-bottom-color: rgba(244, 63, 94, 0.5);
+}
+
+[data-theme="dark"] .app-desktop-header.mode-add {
+  border-bottom-color: rgba(56, 189, 248, 0.5);
+}
+
+[data-theme="dark"] .desktop-mode-switcher {
+  background: #080d19;
+  border: 1px solid #1e293b;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+[data-theme="dark"] .desktop-mode-tab {
+  color: #94a3b8;
+}
+
+[data-theme="dark"] .desktop-mode-tab:hover:not(.active) {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme="dark"] .desktop-mode-tab.active[data-mode="search"] {
+  background: #e11d48;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(225, 29, 72, 0.4);
+}
+
+[data-theme="dark"] .desktop-mode-tab.active[data-mode="add"] {
+  background: #0284c7;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.4);
 }
 
 [data-theme="dark"] .app-header-title,
@@ -753,7 +821,34 @@
 
   :root:not([data-theme="light"]) .app-desktop-header {
     background: #0f172a;
-    border-bottom: 1px solid #1e293b;
+    border-bottom: 2px solid #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .app-desktop-header.mode-search {
+    border-bottom-color: rgba(244, 63, 94, 0.5);
+  }
+
+  :root:not([data-theme="light"]) .app-desktop-header.mode-add {
+    border-bottom-color: rgba(56, 189, 248, 0.5);
+  }
+
+  :root:not([data-theme="light"]) .desktop-mode-switcher {
+    background: #080d19;
+    border: 1px solid #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .desktop-mode-tab {
+    color: #94a3b8;
+  }
+
+  :root:not([data-theme="light"]) .desktop-mode-tab.active[data-mode="search"] {
+    background: #e11d48;
+    color: #ffffff;
+  }
+
+  :root:not([data-theme="light"]) .desktop-mode-tab.active[data-mode="add"] {
+    background: #0284c7;
+    color: #ffffff;
   }
 
   :root:not([data-theme="light"]) .app-header-title,

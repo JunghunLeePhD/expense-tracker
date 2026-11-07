@@ -62,7 +62,7 @@ const publicDir = path.resolve('/workspace/public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(indexHtml.includes('localStorage.getItem(\'expense_theme\')'), 'index.html has FOUC prevention script');
 assert.ok(indexHtml.includes('data-theme'), 'index.html sets data-theme attribute');
-assert.ok(indexHtml.includes('app.css?v=2.4.0'), 'index.html references app.css v=2.4.0');
+assert.ok(indexHtml.includes('app.css?v=2.5.0'), 'index.html references app.css v=2.5.0');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js
@@ -71,6 +71,9 @@ assert.ok(expenseAppJs.includes('theme-toggle-switch-desktop'), 'expense-app has
 assert.ok(expenseAppJs.includes('theme-toggle-switch-mobile'), 'expense-app has mobile top-right header theme toggle switch');
 assert.ok(expenseAppJs.includes('theme-pill-switch'), 'expense-app uses theme-pill-switch class');
 assert.ok(expenseAppJs.includes('app-desktop-header'), 'expense-app has app-desktop-header');
+assert.ok(expenseAppJs.includes('desktop-mode-switcher'), 'expense-app has desktop-mode-switcher');
+assert.ok(expenseAppJs.includes('btn-toggle-stats-desktop'), 'expense-app has btn-toggle-stats-desktop in topbar');
+assert.ok(expenseAppJs.includes('btn-open-options-desktop'), 'expense-app has btn-open-options-desktop in topbar');
 assert.ok(expenseAppJs.includes('handleThemeToggle'), 'expense-app has handleThemeToggle method');
 assert.ok(expenseAppJs.includes("key === 'l' || e.key === 'L' || e.key === 'ㅣ'"), 'expense-app binds Alt+L keyboard shortcut');
 assert.ok(expenseAppJs.includes("'🌙 다크 모드'") && expenseAppJs.includes("'☀️ 라이트 모드'"), 'expense-app uses concise theme toast message');
@@ -102,9 +105,9 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v2.4.0'), 'sw.js cache name updated to v2.4.0');
+assert.ok(swJs.includes('expense-tracker-v2.5.0'), 'sw.js cache name updated to v2.5.0');
 const pkgJson = JSON.parse(fs.readFileSync(path.resolve('/workspace/package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '2.4.0', 'package.json version is 2.4.0');
+assert.equal(pkgJson.version, '2.5.0', 'package.json version is 2.5.0');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
 // 8. Dark Mode Contrast, Pure White Text & All-Dark Backgrounds
@@ -123,6 +126,9 @@ assert.ok(layoutCss.includes('background-color: #080d19 !important'), 'layout.cs
 assert.ok(layoutCss.includes('border-left: 3px solid #f43f5e'), 'layout.css adds mode-search accent border');
 assert.ok(layoutCss.includes('border-left: 3px solid #38bdf8'), 'layout.css adds mode-add accent border');
 assert.ok(layoutCss.includes('.app-desktop-header') && layoutCss.includes('background: #0f172a'), 'layout.css sets dark app-desktop-header #0f172a');
+assert.ok(layoutCss.includes('.desktop-mode-switcher') && layoutCss.includes('background: #080d19'), 'layout.css sets dark desktop mode switcher #080d19');
+assert.ok(layoutCss.includes('.desktop-mode-tab.active[data-mode="search"]'), 'layout.css has search mode active tab styling');
+assert.ok(layoutCss.includes('.desktop-mode-tab.active[data-mode="add"]'), 'layout.css has add mode active tab styling');
 assert.ok(layoutCss.includes('.mode-toast') && layoutCss.includes('white-space: nowrap;'), 'layout.css forces mode-toast to stay in one line (white-space: nowrap)');
 assert.ok(layoutCss.includes('.mode-toast') && layoutCss.includes('font-size: clamp(1.3rem, 4vw, 2.25rem);'), 'layout.css resizes mode-toast font size with responsive clamp');
 assert.ok(layoutCss.includes('[data-theme="dark"] .mode-toast.mode-theme .mode-toast-text'), 'layout.css sets dark mode-theme toast text color');
