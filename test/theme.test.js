@@ -122,12 +122,15 @@ assert.ok(formsCss.includes('color: #ffffff !important'), 'forms.css defines pur
 assert.ok(formsCss.includes('background: #080d19 !important'), 'forms.css defines dark input background #080d19');
 assert.ok(formsCss.includes('filter: invert(1)'), 'forms.css inverts calendar picker icon in dark mode');
 assert.ok(formsCss.includes('select option') && formsCss.includes('background-color: #0f172a !important'), 'forms.css has dark styling for native select/options');
+assert.ok(formsCss.includes('.search-container') && formsCss.includes('[data-theme="dark"] .search-container'), 'forms.css defines dark .search-container');
+assert.ok(formsCss.includes('[data-theme="dark"] .btn-period-pill.active'), 'forms.css defines dark active period pill (.btn-period-pill.active)');
 
 const tableCss = fs.readFileSync(path.join(publicDir, 'css/table.css'), 'utf-8');
 assert.ok(tableCss.includes('.expense-thead th') && tableCss.includes('color: #ffffff !important'), 'table.css enforces pure white table headers');
 assert.ok(tableCss.includes('.expense-table td') && tableCss.includes('color: #ffffff !important'), 'table.css enforces pure white table cells');
 assert.ok(tableCss.includes('.badge-country') && tableCss.includes('color: #ffffff !important'), 'table.css provides pure white badge overrides');
-assert.ok(tableCss.includes('background-color: #0b1120') && tableCss.includes('background-color: #0f172a'), 'table.css provides dark zebra striping');
+assert.ok(tableCss.includes('[data-theme="dark"] .expense-table tr.item-row:nth-child(odd) {\n  background-color: #0b1120;\n}'), 'table.css provides dark odd row styling #0b1120');
+assert.ok(tableCss.includes('[data-theme="dark"] .expense-table tr.item-row:nth-child(even) {\n  background-color: #0f172a;\n}'), 'table.css provides dark even row styling #0f172a');
 
 const statsCss = fs.readFileSync(path.join(publicDir, 'css/stats.css'), 'utf-8');
 assert.ok(statsCss.includes('.stats-title') && statsCss.includes('color: #ffffff !important'), 'stats.css defines pure white title');
@@ -138,6 +141,20 @@ const modalsCss = fs.readFileSync(path.join(publicDir, 'css/modals.css'), 'utf-8
 assert.ok(modalsCss.includes('.modal-dialog') && modalsCss.includes('background: #0f172a'), 'modals.css defines dark modal background #0f172a');
 assert.ok(modalsCss.includes('.category-title') && modalsCss.includes('color: #ffffff !important'), 'modals.css defines pure white category titles');
 assert.ok(modalsCss.includes('.migration-card-danger') && modalsCss.includes('rgba(239, 68, 68, 0.15) !important'), 'modals.css defines dark danger card background');
+
+// 9. CSS Grammar Syntax Verification (No trailing comma before @media)
+console.log('9. Verifying CSS syntax (Zero commas preceding @media)...');
+for (const file of cssFiles) {
+  const content = fs.readFileSync(path.join(publicDir, 'css', file), 'utf-8');
+  const lines = content.split('\n');
+  lines.forEach((line, idx) => {
+    if (line.includes('@media (prefers-color-scheme: dark)')) {
+      const prevLine = (lines[idx - 1] || '').trim();
+      assert.ok(!prevLine.endsWith(','), `${file}:${idx + 1} has invalid comma before @media`);
+    }
+  });
+}
+console.log('✓ CSS grammar verified: All dark theme rules are standalone and valid');
 console.log('✓ All dark mode tokens, pure white text & dark backgrounds verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');

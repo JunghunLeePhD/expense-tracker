@@ -14,6 +14,10 @@
   display: none !important;
 }
 
+.search-container {
+  background: var(--color-card-bg);
+}
+
 /* ==========================================================================
    Period Navigator Bar (Month navigation & pills)
    ========================================================================== */
@@ -389,90 +393,62 @@
    Dark Mode Overrides
    ========================================================================== */
 
+[data-theme="dark"] .search-container,
 [data-theme="dark"] .period-navigator-bar,
-[data-theme="dark"] .active-chips-bar,
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .period-navigator-bar,
-  :root:not([data-theme="light"]) .active-chips-bar {
-    background: #0f172a;
-    border-bottom-color: #1e293b;
-    color: #ffffff !important;
-  }
+[data-theme="dark"] .active-chips-bar {
+  background: #0f172a;
+  border-bottom-color: #1e293b;
+  color: #ffffff !important;
 }
 
 [data-theme="dark"] .current-month-display,
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .current-month-display {
-    color: #ffffff !important;
-  }
+[data-theme="dark"] .month-label {
+  color: #ffffff !important;
 }
 
 [data-theme="dark"] .btn-month-nav,
-[data-theme="dark"] .btn-period-pill,
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .btn-month-nav,
-  :root:not([data-theme="light"]) .btn-period-pill {
-    background: #0b1120;
-    color: #ffffff !important;
-    border-color: #1e293b;
-  }
+[data-theme="dark"] .btn-period-pill {
+  background: #0b1120;
+  color: #ffffff !important;
+  border-color: #1e293b;
 }
 
 [data-theme="dark"] .btn-month-nav:hover,
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .btn-month-nav:hover {
-    background: #1e293b;
-    color: #ffffff !important;
-  }
+[data-theme="dark"] .btn-period-pill:hover {
+  background: #1e293b;
+  color: #ffffff !important;
+  border-color: #334155;
 }
 
-[data-theme="dark"] .btn-period-pill:hover,
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .btn-period-pill:hover {
-    background: #1e293b;
-    color: #ffffff !important;
-    border-color: #334155;
-  }
+[data-theme="dark"] .btn-period-pill.active {
+  background: #1e293b;
+  color: #ffffff !important;
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 1px #38bdf8;
 }
 
-[data-theme="dark"] .active-filter-chip,
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .active-filter-chip {
-    background: rgba(139, 92, 246, 0.35);
-    color: #ffffff !important;
-    border-color: rgba(139, 92, 246, 0.6);
-  }
+[data-theme="dark"] .active-filter-chip {
+  background: rgba(139, 92, 246, 0.35);
+  color: #ffffff !important;
+  border-color: rgba(139, 92, 246, 0.6);
 }
 
-[data-theme="dark"] .btn-chip-remove,
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .btn-chip-remove {
-    color: #ffffff !important;
-  }
+[data-theme="dark"] .btn-chip-remove {
+  color: #ffffff !important;
 }
 
 [data-theme="dark"] .chips-title,
-[data-theme="dark"] .btn-clear-all-chips,
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .chips-title,
-  :root:not([data-theme="light"]) .btn-clear-all-chips {
-    color: #ffffff !important;
-  }
+[data-theme="dark"] .btn-clear-all-chips {
+  color: #ffffff !important;
 }
 
-[data-theme="dark"] .expense-form,
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .expense-form {
-    background: #0f172a;
-    border-bottom-color: #1e293b;
-  }
+[data-theme="dark"] .expense-form {
+  background: #0f172a;
+  border-bottom-color: #1e293b;
 }
 
-[data-theme="dark"] .expense-form .field-label,
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .expense-form .field-label {
-    color: #ffffff !important;
-  }
+[data-theme="dark"] .expense-form .field-label {
+  color: #ffffff !important;
 }
 
 [data-theme="dark"] .search-form input[type="text"],
@@ -481,8 +457,114 @@
 [data-theme="dark"] .add-form input[type="date"],
 [data-theme="dark"] .expense-form select,
 [data-theme="dark"] .expense-form input[type="text"],
-[data-theme="dark"] .expense-form input[type="date"],
+[data-theme="dark"] .expense-form input[type="date"] {
+  background: #080d19 !important;
+  color: #ffffff !important;
+  border-color: #1e293b;
+}
+
+[data-theme="dark"] .search-form input[type="text"]::placeholder,
+[data-theme="dark"] .add-form input[type="text"]::placeholder,
+[data-theme="dark"] .expense-form input[type="text"]::placeholder {
+  color: #ffffff !important;
+  opacity: 0.85 !important;
+}
+
+[data-theme="dark"] select option {
+  background-color: #0f172a !important;
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+  cursor: pointer;
+}
+
+[data-theme="dark"] .search-form input[type="text"]:focus {
+  border-bottom-color: #f43f5e;
+  background: #0b1120 !important;
+}
+
+[data-theme="dark"] .add-form input[type="text"]:focus {
+  border-bottom-color: #38bdf8;
+  background: #0b1120 !important;
+}
+
+[data-theme="dark"] .add-form select:focus,
+[data-theme="dark"] .add-form input[type="date"]:focus {
+  border-color: #38bdf8;
+  background: #0b1120 !important;
+}
+
+[data-theme="dark"] .btn-mobile-hide-drawer {
+  background: #1e293b;
+  color: #ffffff !important;
+  border-color: #334155;
+}
+
+[data-theme="dark"] .btn-mobile-hide-drawer:active {
+  background: #334155;
+}
+
 @media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .search-container,
+  :root:not([data-theme="light"]) .period-navigator-bar,
+  :root:not([data-theme="light"]) .active-chips-bar {
+    background: #0f172a;
+    border-bottom-color: #1e293b;
+    color: #ffffff !important;
+  }
+
+  :root:not([data-theme="light"]) .current-month-display,
+  :root:not([data-theme="light"]) .month-label {
+    color: #ffffff !important;
+  }
+
+  :root:not([data-theme="light"]) .btn-month-nav,
+  :root:not([data-theme="light"]) .btn-period-pill {
+    background: #0b1120;
+    color: #ffffff !important;
+    border-color: #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .btn-month-nav:hover,
+  :root:not([data-theme="light"]) .btn-period-pill:hover {
+    background: #1e293b;
+    color: #ffffff !important;
+    border-color: #334155;
+  }
+
+  :root:not([data-theme="light"]) .btn-period-pill.active {
+    background: #1e293b;
+    color: #ffffff !important;
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 1px #38bdf8;
+  }
+
+  :root:not([data-theme="light"]) .active-filter-chip {
+    background: rgba(139, 92, 246, 0.35);
+    color: #ffffff !important;
+    border-color: rgba(139, 92, 246, 0.6);
+  }
+
+  :root:not([data-theme="light"]) .btn-chip-remove {
+    color: #ffffff !important;
+  }
+
+  :root:not([data-theme="light"]) .chips-title,
+  :root:not([data-theme="light"]) .btn-clear-all-chips {
+    color: #ffffff !important;
+  }
+
+  :root:not([data-theme="light"]) .expense-form {
+    background: #0f172a;
+    border-bottom-color: #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .expense-form .field-label {
+    color: #ffffff !important;
+  }
+
   :root:not([data-theme="light"]) .search-form input[type="text"],
   :root:not([data-theme="light"]) .add-form input[type="text"],
   :root:not([data-theme="light"]) .add-form select,
@@ -494,73 +576,46 @@
     color: #ffffff !important;
     border-color: #1e293b;
   }
-}
 
-[data-theme="dark"] .search-form input[type="text"]::placeholder,
-[data-theme="dark"] .add-form input[type="text"]::placeholder,
-[data-theme="dark"] .expense-form input[type="text"]::placeholder,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .search-form input[type="text"]::placeholder,
   :root:not([data-theme="light"]) .add-form input[type="text"]::placeholder,
   :root:not([data-theme="light"]) .expense-form input[type="text"]::placeholder {
     color: #ffffff !important;
     opacity: 0.85 !important;
   }
-}
 
-[data-theme="dark"] select option,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) select option {
     background-color: #0f172a !important;
     color: #ffffff !important;
   }
-}
 
-[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) input[type="date"]::-webkit-calendar-picker-indicator {
     filter: invert(1);
     cursor: pointer;
   }
-}
 
-[data-theme="dark"] .search-form input[type="text"]:focus,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .search-form input[type="text"]:focus {
     border-bottom-color: #f43f5e;
     background: #0b1120 !important;
   }
-}
 
-[data-theme="dark"] .add-form input[type="text"]:focus,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .add-form input[type="text"]:focus {
     border-bottom-color: #38bdf8;
     background: #0b1120 !important;
   }
-}
 
-[data-theme="dark"] .add-form select:focus,
-[data-theme="dark"] .add-form input[type="date"]:focus,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .add-form select:focus,
   :root:not([data-theme="light"]) .add-form input[type="date"]:focus {
     border-color: #38bdf8;
     background: #0b1120 !important;
   }
-}
 
-[data-theme="dark"] .btn-mobile-hide-drawer,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .btn-mobile-hide-drawer {
     background: #1e293b;
     color: #ffffff !important;
     border-color: #334155;
   }
-}
 
-[data-theme="dark"] .btn-mobile-hide-drawer:active,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .btn-mobile-hide-drawer:active {
     background: #334155;
   }

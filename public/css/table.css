@@ -269,129 +269,163 @@
    Dark Mode Overrides
    ========================================================================== */
 
-[data-theme="dark"] .expense-thead,
+[data-theme="dark"] .expense-thead {
+  background: #0f172a;
+  border-bottom-color: #1e293b;
+}
+
+[data-theme="dark"] .expense-thead th {
+  color: #ffffff !important;
+  font-weight: 700;
+}
+
+[data-theme="dark"] .expense-thead th.sortable:hover {
+  color: #ffffff !important;
+  background-color: #1e293b;
+}
+
+[data-theme="dark"] .expense-table tr.item-row:nth-child(odd) {
+  background-color: #0b1120;
+}
+
+[data-theme="dark"] .expense-table tr.item-row:nth-child(even) {
+  background-color: #0f172a;
+}
+
+[data-theme="dark"] .expense-table tr.item-row:hover {
+  background-color: #1e293b;
+}
+
+[data-theme="dark"] .expense-table td {
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .badge-owner {
+  background: rgba(168, 85, 247, 0.35);
+  color: #ffffff !important;
+  border: 1px solid rgba(168, 85, 247, 0.6);
+  font-weight: 700;
+}
+
+[data-theme="dark"] .badge-kind {
+  background: rgba(59, 130, 246, 0.35);
+  color: #ffffff !important;
+  border: 1px solid rgba(59, 130, 246, 0.6);
+  font-weight: 700;
+}
+
+[data-theme="dark"] .badge-method {
+  background: rgba(245, 158, 11, 0.35);
+  color: #ffffff !important;
+  border: 1px solid rgba(245, 158, 11, 0.6);
+  font-weight: 700;
+}
+
+[data-theme="dark"] .badge-country {
+  background: rgba(100, 116, 139, 0.35);
+  color: #ffffff !important;
+  border: 1px solid rgba(100, 116, 139, 0.6);
+  font-weight: 700;
+}
+
+[data-theme="dark"] .expense-card {
+  background: #0f172a;
+  border-color: #1e293b;
+}
+
+[data-theme="dark"] .card-price {
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .card-memo {
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .card-date {
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .empty-state {
+  color: #ffffff !important;
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .expense-thead {
     background: #0f172a;
     border-bottom-color: #1e293b;
   }
-}
 
-[data-theme="dark"] .expense-thead th,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .expense-thead th {
     color: #ffffff !important;
     font-weight: 700;
   }
-}
 
-[data-theme="dark"] .expense-thead th.sortable:hover,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .expense-thead th.sortable:hover {
     color: #ffffff !important;
     background-color: #1e293b;
   }
-}
 
-[data-theme="dark"] .expense-table tr.item-row:nth-child(odd),
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .expense-table tr.item-row:nth-child(odd) {
     background-color: #0b1120;
   }
-}
 
-[data-theme="dark"] .expense-table tr.item-row:nth-child(even),
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .expense-table tr.item-row:nth-child(even) {
     background-color: #0f172a;
   }
-}
 
-[data-theme="dark"] .expense-table tr.item-row:hover,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .expense-table tr.item-row:hover {
     background-color: #1e293b;
   }
-}
 
-[data-theme="dark"] .expense-table td,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .expense-table td {
     color: #ffffff !important;
   }
-}
 
-[data-theme="dark"] .badge-owner,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .badge-owner {
     background: rgba(168, 85, 247, 0.35);
     color: #ffffff !important;
     border: 1px solid rgba(168, 85, 247, 0.6);
     font-weight: 700;
   }
-}
 
-[data-theme="dark"] .badge-kind,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .badge-kind {
     background: rgba(59, 130, 246, 0.35);
     color: #ffffff !important;
     border: 1px solid rgba(59, 130, 246, 0.6);
     font-weight: 700;
   }
-}
 
-[data-theme="dark"] .badge-method,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .badge-method {
     background: rgba(245, 158, 11, 0.35);
     color: #ffffff !important;
     border: 1px solid rgba(245, 158, 11, 0.6);
     font-weight: 700;
   }
-}
 
-[data-theme="dark"] .badge-country,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .badge-country {
     background: rgba(100, 116, 139, 0.35);
     color: #ffffff !important;
     border: 1px solid rgba(100, 116, 139, 0.6);
     font-weight: 700;
   }
-}
 
-[data-theme="dark"] .expense-card,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .expense-card {
     background: #0f172a;
     border-color: #1e293b;
   }
-}
 
-[data-theme="dark"] .card-price,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .card-price {
     color: #ffffff !important;
   }
-}
 
-[data-theme="dark"] .card-memo,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .card-memo {
     color: #ffffff !important;
   }
-}
 
-[data-theme="dark"] .card-date,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .card-date {
     color: #ffffff !important;
   }
-}
 
-[data-theme="dark"] .empty-state,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .empty-state {
     color: #ffffff !important;
   }
@@ -491,26 +525,34 @@
   }
 }
 
-[data-theme="dark"] .sentinel-card.sentinel-loading,
+[data-theme="dark"] .sentinel-card.sentinel-loading {
+  background: #0f172a;
+  border-color: #1e293b;
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .sentinel-card.sentinel-has-more {
+  background: #0f172a;
+  border-color: #1e293b;
+}
+
+[data-theme="dark"] .sentinel-info,
+[data-theme="dark"] .sentinel-card.sentinel-end {
+  color: #ffffff !important;
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .sentinel-card.sentinel-loading {
     background: #0f172a;
     border-color: #1e293b;
     color: #ffffff !important;
   }
-}
 
-[data-theme="dark"] .sentinel-card.sentinel-has-more,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .sentinel-card.sentinel-has-more {
     background: #0f172a;
     border-color: #1e293b;
   }
-}
 
-[data-theme="dark"] .sentinel-info,
-[data-theme="dark"] .sentinel-card.sentinel-end,
-@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .sentinel-info,
   :root:not([data-theme="light"]) .sentinel-card.sentinel-end {
     color: #ffffff !important;
