@@ -588,6 +588,52 @@ conn.close()
     assert.ok(!dockerignoreContent.split('\n').includes('bin'), '.dockerignore does not block bin/ directory for offline builds');
     console.log('✓ Docker NAS deployment resilience and pre-bundled multi-arch binaries verified');
 
+    // 21. Data Reset & Initialization API Verification (/api/reset-data)
+    // 21.1 Test clear_items mode
+    await fetch(`${baseUrl}/api/collections/items/records`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        date: '2026-11-07',
+        price: 55000,
+        currency: 'KRW',
+        memo: 'Temp Expense Before Clear'
+      })
+    });
+    const countBeforeClear = await api.getItemCount();
+    assert.ok(countBeforeClear >= 1, 'At least 1 item exists before clear');
+
+    const clearRes = await api.resetData('clear_items');
+    assert.equal(clearRes.success, true);
+    assert.equal(clearRes.mode, 'clear_items');
+    const countAfterClear = await api.getItemCount();
+    assert.equal(countAfterClear, 0, 'All items cleared');
+
+    // Verify options still exist after clear_items
+    const optsAfterClear = await fetch(`${baseUrl}/api/collections/options/records?perPage=500`);
+    const optsData = await optsAfterClear.json();
+    assert.ok(optsData.items.length >= 10, 'Options preserved when only items cleared');
+    console.log(`✓ Data clear (/api/reset-data with mode=clear_items) verified (${clearRes.deletedCount} items cleared)`);
+
+    // 21.2 Test reset_all mode (Factory Reset)
+    // Add custom option first
+    await fetch(`${baseUrl}/api/collections/options/records`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ category: 'Owner', option: 'TemporaryCustomOwner' })
+    });
+    const resetAllRes = await api.resetData('reset_all');
+    assert.equal(resetAllRes.success, true);
+    assert.equal(resetAllRes.mode, 'reset_all');
+    assert.equal(resetAllRes.optionsReset, true);
+
+    const optsAfterReset = await fetch(`${baseUrl}/api/collections/options/records?perPage=500`);
+    const resetOptsData = await optsAfterReset.json();
+    assert.ok(!resetOptsData.items.some(o => o.option === 'TemporaryCustomOwner'), 'Custom option removed after factory reset');
+    assert.ok(resetOptsData.items.some(o => o.option === 'Dad'), 'Default option Dad restored after factory reset');
+    assert.ok(resetOptsData.items.some(o => o.option === 'Food'), 'Default option Food restored after factory reset');
+    console.log('✓ Factory data reset (/api/reset-data with mode=reset_all) verified (options restored to default seeds)');
+
     console.log('\n--- All PocketBase Integration Tests Passed! ---\n');
   } finally {
     pbProcess.kill('SIGTERM');

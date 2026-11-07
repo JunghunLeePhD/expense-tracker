@@ -305,6 +305,19 @@ export const api = {
       return 0;
     }
   },
+  // Reset / Clear Data
+  async resetData(mode = 'clear_items') {
+    const res = await fetch(`${api.baseUrl}/api/reset-data`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || data.message || `데이터 초기화 실패: ${res.statusText}`);
+    }
+    return data;
+  },
   // Items
   async getItems(filters = {}, onProgress = null, signal = null) {
     const filterClauses = [];

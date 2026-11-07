@@ -35,6 +35,26 @@ export class ModeToast extends HTMLElement {
       this.classList.remove('active');
     }, 550);
   }
+
+  showMessage(msg) {
+    if (this.timer) {
+      clearTimeout(this.timer);
+    }
+
+    const textEl = this.querySelector('.mode-toast-text');
+    if (!textEl) return;
+
+    textEl.textContent = msg;
+    this.classList.remove('mode-add', 'mode-search', 'active');
+    this.classList.add('mode-search');
+
+    void this.offsetWidth;
+    this.classList.add('active');
+
+    this.timer = setTimeout(() => {
+      this.classList.remove('active');
+    }, 850);
+  }
 }
 
 customElements.define('mode-toast', ModeToast);

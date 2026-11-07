@@ -130,6 +130,25 @@ export class ExpenseOptions extends HTMLElement {
                 </div>
               </div>
 
+              <!-- Danger Zone: Clear / Initialize Data -->
+              <div class="migration-card migration-card-danger" style="margin-top: 1.25rem;">
+                <h4 class="migration-card-title danger-title" style="margin: 0 0 0.5rem 0; font-size: 0.95rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem;">
+                  <span>⚠️</span> 데이터 초기화 및 전체 삭제 (Danger Zone)
+                </h4>
+                <p class="migration-card-subtitle danger-subtitle" style="margin-bottom: 0.85rem; font-size: 0.85rem;">
+                  등록된 모든 지출 내역을 삭제하거나, 기본 카테고리 옵션으로 공장 초기화합니다. 이 작업은 되돌릴 수 없으므로 미리 백업하는 것을 권장합니다.
+                </p>
+                <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                  <button type="button" class="btn btn-danger" id="btn-clear-expenses" style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; cursor: pointer;">
+                    <span>🗑️</span> <strong>지출 내역 전체 삭제 (Clear Expenses)</strong>
+                  </button>
+                  <button type="button" class="btn btn-danger-dark" id="btn-reset-all-data" style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; cursor: pointer;">
+                    <span>🔄</span> <strong>전체 데이터 초기화 (Factory Reset)</strong>
+                  </button>
+                </div>
+                <div id="reset-status-feedback" class="migration-status" style="margin-top: 0.6rem;"></div>
+              </div>
+
 
             </div>
           </div>
@@ -238,6 +257,10 @@ export class ExpenseOptions extends HTMLElement {
       const nowStr = new Date().toISOString().split('T')[0];
       exportToCsv(store.getState().items, `expenses_${nowStr}.csv`);
     });
+
+    // Clear Expenses and Reset Data triggers
+    this.querySelector('#btn-clear-expenses')?.addEventListener('click', () => this.handleClearExpenses());
+    this.querySelector('#btn-reset-all-data')?.addEventListener('click', () => this.handleResetAllData());
   }
 
   setupDropzone() {
@@ -645,6 +668,94 @@ export class ExpenseOptions extends HTMLElement {
         </div>
       `;
     }).join('');
+  }
+
+  async handleClearExpenses() {
+    const statusEl = this.querySelector('#reset-status-feedback');
+    const total = await api.getItemCount();
+    if (total === 0) {
+      alert('삭제할 지출 내역이 없습니다.');
+      return;
+    }
+
+    const isConfirmed = confirm(
+      `⚠️ [지출 내역 전체 삭제]\n\n현재 등록된 모든 지출 내역(총 ${total.toLocaleString()}건)이 영구적으로 삭제됩니다.\n\n* 카테고리 옵션(통화, 분류, 결제수단, 소유자)은 그대로 유지됩니다.\n* 삭제된 데이터는 복구할 수 없습니다.\n\n정말 모든 지출 내역을 삭제하시겠습니까?`
+    );
+    if (!isConfirmed) return;
+
+    try {
+      if (statusEl) {
+        statusEl.className = 'migration-status info';
+        statusEl.textContent = '지출 내역 삭제 중...';
+      }
+
+      const res = await api.resetData('clear_items');
+
+      if (statusEl) {
+        statusEl.className = 'migration-status success';
+        statusEl.textContent = `✓ ${res.message || '모든 지출 내역이 삭제되었습니다.'}`;
+      }
+
+      this.dispatchEvent(new CustomEvent('data-reset', {
+        bubbles: true,
+        composed: true,
+        detail: { mode: 'clear_items', deletedCount: res.deletedCount }
+      }));
+    } catch (err) {
+      if (statusEl) {
+        statusEl.className = 'migration-status error';
+        statusEl.textContent = `삭제 실패: ${err.message}`;
+      }
+    }
+  }
+
+  async handleResetAllData() {
+    const statusEl = this.querySelector('#reset-status-feedback');
+    const total = await api.getItemCount();
+
+    const promptText = prompt(
+      `🚨 [위험: 전체 데이터 공장 초기화]\n\n1. 모든 지출 내역(총 ${total.toLocaleString()}건)이 영구 삭제됩니다.\n2. 추가한 모든 카테고리 옵션이 삭제되고 기본값으로 복원됩니다.\n3. 월간 목표 예산 설정이 초기화됩니다.\n\n정말 초기화하시려면 아래에 "초기화"를 정확히 입력하세요:`
+    );
+
+    if (promptText === null) return;
+    if (promptText.trim() !== '초기화') {
+      alert('입력값이 일치하지 않아 데이터 초기화가 취소되었습니다.');
+      return;
+    }
+
+    try {
+      if (statusEl) {
+        statusEl.className = 'migration-status info';
+        statusEl.textContent = '전체 데이터 초기화 실행 중...';
+      }
+
+      const res = await api.resetData('reset_all');
+
+      if (statusEl) {
+        statusEl.className = 'migration-status success';
+        statusEl.textContent = `✓ ${res.message || '전체 데이터가 초기화되었습니다.'}`;
+      }
+
+      // Reset monthly budget in store
+      store.setBudget(0);
+
+      // Reload options from backend
+      const options = await api.getOptions();
+      store.setOptions(options);
+      this.options = options;
+      this.renderOptionsList();
+
+      this.dispatchEvent(new CustomEvent('data-reset', {
+        bubbles: true,
+        composed: true,
+        detail: { mode: 'reset_all', deletedCount: res.deletedCount }
+      }));
+    } catch (err) {
+      if (statusEl) {
+        statusEl.className = 'migration-status error';
+        statusEl.textContent = `초기화 실패: ${err.message}`;
+      }
+    }
   }
 
   escape(str) {

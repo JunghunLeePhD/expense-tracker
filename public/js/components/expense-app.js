@@ -324,6 +324,22 @@ export class ExpenseApp extends HTMLElement {
       this.querySelector('#expense-search')?.applyPeriod('all');
     });
 
+    // Handle Data Reset & Factory Initialization
+    this.addEventListener('data-reset', async (e) => {
+      await this.reloadOptions();
+      const searchEl = this.querySelector('#expense-search');
+      if (searchEl) {
+        searchEl.applyPeriod('this-month');
+      } else {
+        await this.reloadItems({});
+      }
+      const modeToast = this.querySelector('#mode-toast');
+      if (modeToast) {
+        const msg = e.detail?.mode === 'reset_all' ? '전체 초기화 완료' : '전체 삭제 완료';
+        modeToast.showMessage(msg);
+      }
+    });
+
     // Badge filter event (interactive chips from list and stats)
     this.addEventListener('filter-by-badge', (e) => {
       const { type, value } = e.detail;
