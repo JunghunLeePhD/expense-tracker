@@ -50,11 +50,13 @@ html, body {
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --color-bg: #0f172a;
-  --color-card-bg: #1e293b;
-  --color-text-main: #f8fafc;
-  --color-text-muted: #94a3b8;
-  --color-border: #334155;
+  --color-bg: #0b1120;
+  --color-card-bg: #0f172a;
+  --color-text-main: #ffffff;
+  --color-text-muted: #ffffff;
+  --color-border: #1e293b;
+  --color-search-bg: #080d19;
+  --color-add-bg: #080d19;
 }
 
 :root[data-theme="dark"] body {
@@ -65,11 +67,13 @@ html, body {
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --color-bg: #0f172a;
-    --color-card-bg: #1e293b;
-    --color-text-main: #f8fafc;
-    --color-text-muted: #94a3b8;
-    --color-border: #334155;
+    --color-bg: #0b1120;
+    --color-card-bg: #0f172a;
+    --color-text-main: #ffffff;
+    --color-text-muted: #ffffff;
+    --color-border: #1e293b;
+    --color-search-bg: #080d19;
+    --color-add-bg: #080d19;
   }
 
   :root:not([data-theme="light"]) body {

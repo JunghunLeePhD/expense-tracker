@@ -262,8 +262,15 @@
 [data-theme="dark"] .stats-card,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .stats-card {
-    background: #1e293b;
-    border-color: var(--color-border);
+    background: #0f172a;
+    border-color: #1e293b;
+  }
+}
+
+[data-theme="dark"] .stats-title,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .stats-title {
+    color: #ffffff !important;
   }
 }
 
@@ -272,87 +279,89 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .stats-progress-bar,
   :root:not([data-theme="light"]) .budget-progress-track {
-    background: #334155;
+    background: #1e293b;
   }
 }
 
 [data-theme="dark"] .budget-card-section,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .budget-card-section {
-    background: #0f172a;
-    border-color: var(--color-border);
+    background: #0b1120;
+    border-color: #1e293b;
   }
 }
 
 [data-theme="dark"] .budget-card-section.budget-empty,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .budget-card-section.budget-empty {
-    background: #0f172a;
+    background: #0b1120;
   }
 }
 
 [data-theme="dark"] .btn-budget-action,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .btn-budget-action {
-    background: #1e293b;
-    color: var(--color-text-main);
-    border-color: var(--color-border);
+    background: #0b1120;
+    color: #ffffff !important;
+    border-color: #1e293b;
   }
 }
 
 [data-theme="dark"] .stats-total-badge,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .stats-total-badge {
-    background: rgba(168, 85, 247, 0.22);
-    color: #d8b4fe;
-    border: 1px solid rgba(168, 85, 247, 0.4);
+    background: rgba(168, 85, 247, 0.35);
+    color: #ffffff !important;
+    border: 1px solid rgba(168, 85, 247, 0.6);
+  }
+}
+
+[data-theme="dark"] .btn-close-stats,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn-close-stats {
+    color: #ffffff !important;
   }
 }
 
 [data-theme="dark"] .btn-close-stats:hover,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .btn-close-stats:hover {
-    color: #f8fafc;
-    background: #334155;
+    color: #ffffff !important;
+    background: #1e293b;
   }
 }
 
 [data-theme="dark"] .btn-budget-action:hover,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .btn-budget-action:hover {
-    background: #334155;
-    color: #f8fafc;
-    border-color: #64748b;
+    background: #1e293b;
+    color: #ffffff !important;
+    border-color: #334155;
   }
 }
 
 [data-theme="dark"] .legend-label,
 [data-theme="dark"] .legend-amount,
+[data-theme="dark"] .legend-percent,
 [data-theme="dark"] .budget-title,
 [data-theme="dark"] .budget-stats-row,
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .legend-label,
-  :root:not([data-theme="light"]) .legend-amount,
-  :root:not([data-theme="light"]) .budget-title,
-  :root:not([data-theme="light"]) .budget-stats-row {
-    color: #f8fafc;
-  }
-}
-
-[data-theme="dark"] .legend-percent,
 [data-theme="dark"] .budget-daily-tip,
 [data-theme="dark"] .budget-empty-desc,
 @media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .legend-label,
+  :root:not([data-theme="light"]) .legend-amount,
   :root:not([data-theme="light"]) .legend-percent,
+  :root:not([data-theme="light"]) .budget-title,
+  :root:not([data-theme="light"]) .budget-stats-row,
   :root:not([data-theme="light"]) .budget-daily-tip,
   :root:not([data-theme="light"]) .budget-empty-desc {
-    color: #94a3b8;
+    color: #ffffff !important;
   }
 }
 
 [data-theme="dark"] .clickable-filter:hover,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .clickable-filter:hover {
-    background-color: #334155;
+    background-color: #1e293b;
   }
 }

@@ -648,50 +648,120 @@
 }
 
 /* Dark Mode Overrides */
+[data-theme="dark"] .desktop-sidebar,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .desktop-sidebar {
+    background-color: #080d19 !important;
+    border-right: 1px solid #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .desktop-sidebar.mode-search {
+    border-left: 3px solid #f43f5e;
+  }
+
+  :root:not([data-theme="light"]) .desktop-sidebar.mode-add {
+    border-left: 3px solid #38bdf8;
+  }
+}
+
+[data-theme="dark"] .desktop-sidebar.mode-search {
+  border-left: 3px solid #f43f5e;
+}
+
+[data-theme="dark"] .desktop-sidebar.mode-add {
+  border-left: 3px solid #38bdf8;
+}
+
+[data-theme="dark"] .sidebar-track,
+[data-theme="dark"] .sidebar-btn,
+[data-theme="dark"] .sidebar-settings-btn,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sidebar-track,
+  :root:not([data-theme="light"]) .sidebar-btn,
+  :root:not([data-theme="light"]) .sidebar-settings-btn {
+    color: #ffffff;
+  }
+}
+
 [data-theme="dark"] .app-desktop-header,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .app-desktop-header {
-    background: #1e293b;
-    border-bottom-color: var(--color-border);
+    background: #0f172a;
+    border-bottom: 1px solid #1e293b;
+  }
+}
+
+[data-theme="dark"] .app-header-title,
+[data-theme="dark"] .realtime-label,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .app-header-title,
+  :root:not([data-theme="light"]) .realtime-label {
+    color: #ffffff;
   }
 }
 
 [data-theme="dark"] .mobile-header,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .mobile-header {
-    background: #1e293b;
-    border-bottom-color: var(--color-border);
+    background: #0f172a;
+    border-bottom-color: #1e293b;
+  }
+}
+
+[data-theme="dark"] .mobile-header-brand,
+[data-theme="dark"] .btn-header-action,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .mobile-header-brand,
+  :root:not([data-theme="light"]) .btn-header-action {
+    color: #ffffff;
   }
 }
 
 [data-theme="dark"] .mobile-mode-switcher,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .mobile-mode-switcher {
-    background: #0f172a;
+    background: #080d19;
+    border: 1px solid #1e293b;
+  }
+}
+
+[data-theme="dark"] .btn-mode-tab,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn-mode-tab {
+    color: #ffffff;
   }
 }
 
 [data-theme="dark"] .mobile-toggle-bar,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .mobile-toggle-bar {
-    background: #0f172a;
-    border-color: #334155;
+    background: #0b1120;
+    border-color: #1e293b;
   }
 }
 
 [data-theme="dark"] .btn-mobile-toggle,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .btn-mobile-toggle {
-    background: #1e293b;
-    border-color: #334155;
-    color: #f8fafc;
+    background: #0f172a;
+    border-color: #1e293b;
+    color: #ffffff;
   }
 }
 
 [data-theme="dark"] .btn-mobile-toggle.is-open,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .btn-mobile-toggle.is-open {
-    background: #334155;
+    background: #1e293b;
+  }
+}
+
+[data-theme="dark"] .list-loading-title,
+[data-theme="dark"] .list-loading-subtitle,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .list-loading-title,
+  :root:not([data-theme="light"]) .list-loading-subtitle {
+    color: #ffffff;
   }
 }
 

@@ -100,25 +100,44 @@ const pkgJson = JSON.parse(fs.readFileSync(path.resolve('/workspace/package.json
 assert.equal(pkgJson.version, '2.4.0', 'package.json version is 2.4.0');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
-// 8. Dark Mode Contrast & Readability Enhancements
-console.log('8. Verifying dark mode contrast & readability rules...');
+// 8. Dark Mode Contrast, Pure White Text & All-Dark Backgrounds
+console.log('8. Verifying dark mode tokens, pure white text & dark backgrounds...');
 const baseCss = fs.readFileSync(path.join(publicDir, 'css/base.css'), 'utf-8');
 assert.ok(baseCss.includes('color-scheme: dark;'), 'base.css defines color-scheme: dark for dark mode');
+assert.ok(baseCss.includes('--color-bg: #0b1120;'), 'base.css defines Deep Midnight --color-bg: #0b1120');
+assert.ok(baseCss.includes('--color-card-bg: #0f172a;'), 'base.css defines Slate Dark --color-card-bg: #0f172a');
+assert.ok(baseCss.includes('--color-text-main: #ffffff;'), 'base.css defines pure white --color-text-main: #ffffff');
+assert.ok(baseCss.includes('--color-text-muted: #ffffff;'), 'base.css defines pure white --color-text-muted: #ffffff');
+assert.ok(baseCss.includes('--color-search-bg: #080d19;'), 'base.css defines dark sidebar search bg #080d19');
+assert.ok(baseCss.includes('--color-add-bg: #080d19;'), 'base.css defines dark sidebar add bg #080d19');
+
+const layoutCss = fs.readFileSync(path.join(publicDir, 'css/layout.css'), 'utf-8');
+assert.ok(layoutCss.includes('background-color: #080d19 !important'), 'layout.css sets dark desktop sidebar #080d19');
+assert.ok(layoutCss.includes('border-left: 3px solid #f43f5e'), 'layout.css adds mode-search accent border');
+assert.ok(layoutCss.includes('border-left: 3px solid #38bdf8'), 'layout.css adds mode-add accent border');
+assert.ok(layoutCss.includes('.app-desktop-header') && layoutCss.includes('background: #0f172a'), 'layout.css sets dark app-desktop-header #0f172a');
 
 const formsCss = fs.readFileSync(path.join(publicDir, 'css/forms.css'), 'utf-8');
-assert.ok(formsCss.includes('#94a3b8 !important'), 'forms.css defines high-contrast input placeholders (#94a3b8)');
+assert.ok(formsCss.includes('color: #ffffff !important'), 'forms.css defines pure white input placeholders and text');
+assert.ok(formsCss.includes('background: #080d19 !important'), 'forms.css defines dark input background #080d19');
 assert.ok(formsCss.includes('filter: invert(1)'), 'forms.css inverts calendar picker icon in dark mode');
-assert.ok(formsCss.includes('select option') || formsCss.includes('select:focus'), 'forms.css has dark styling for native select/options');
+assert.ok(formsCss.includes('select option') && formsCss.includes('background-color: #0f172a !important'), 'forms.css has dark styling for native select/options');
 
 const tableCss = fs.readFileSync(path.join(publicDir, 'css/table.css'), 'utf-8');
-assert.ok(tableCss.includes('.badge-country') && tableCss.includes('.badge-owner'), 'table.css provides dark badge overrides');
-assert.ok(tableCss.includes('background-color: #334155') || tableCss.includes('#334155'), 'table.css fixes th:hover background to dark slate');
+assert.ok(tableCss.includes('.expense-thead th') && tableCss.includes('color: #ffffff !important'), 'table.css enforces pure white table headers');
+assert.ok(tableCss.includes('.expense-table td') && tableCss.includes('color: #ffffff !important'), 'table.css enforces pure white table cells');
+assert.ok(tableCss.includes('.badge-country') && tableCss.includes('color: #ffffff !important'), 'table.css provides pure white badge overrides');
+assert.ok(tableCss.includes('background-color: #0b1120') && tableCss.includes('background-color: #0f172a'), 'table.css provides dark zebra striping');
 
 const statsCss = fs.readFileSync(path.join(publicDir, 'css/stats.css'), 'utf-8');
-assert.ok(statsCss.includes('.stats-total-badge'), 'stats.css defines dark styling for total badges');
+assert.ok(statsCss.includes('.stats-title') && statsCss.includes('color: #ffffff !important'), 'stats.css defines pure white title');
+assert.ok(statsCss.includes('.stats-total-badge') && statsCss.includes('color: #ffffff !important'), 'stats.css defines pure white total badges');
+assert.ok(statsCss.includes('.budget-card-section') && statsCss.includes('background: #0b1120'), 'stats.css defines dark budget card section');
 
 const modalsCss = fs.readFileSync(path.join(publicDir, 'css/modals.css'), 'utf-8');
-assert.ok(modalsCss.includes('.category-title'), 'modals.css defines high-contrast category title in dark mode');
-console.log('✓ Dark mode contrast & readability rules verified');
+assert.ok(modalsCss.includes('.modal-dialog') && modalsCss.includes('background: #0f172a'), 'modals.css defines dark modal background #0f172a');
+assert.ok(modalsCss.includes('.category-title') && modalsCss.includes('color: #ffffff !important'), 'modals.css defines pure white category titles');
+assert.ok(modalsCss.includes('.migration-card-danger') && modalsCss.includes('rgba(239, 68, 68, 0.15) !important'), 'modals.css defines dark danger card background');
+console.log('✓ All dark mode tokens, pure white text & dark backgrounds verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');

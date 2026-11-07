@@ -394,8 +394,16 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .period-navigator-bar,
   :root:not([data-theme="light"]) .active-chips-bar {
-    background: #1e293b;
-    border-bottom-color: var(--color-border);
+    background: #0f172a;
+    border-bottom-color: #1e293b;
+    color: #ffffff !important;
+  }
+}
+
+[data-theme="dark"] .current-month-display,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .current-month-display {
+    color: #ffffff !important;
   }
 }
 
@@ -404,42 +412,42 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .btn-month-nav,
   :root:not([data-theme="light"]) .btn-period-pill {
-    background: #0f172a;
-    color: var(--color-text-main);
-    border-color: var(--color-border);
+    background: #0b1120;
+    color: #ffffff !important;
+    border-color: #1e293b;
   }
 }
 
 [data-theme="dark"] .btn-month-nav:hover,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .btn-month-nav:hover {
-    background: #334155;
-    color: #f8fafc;
+    background: #1e293b;
+    color: #ffffff !important;
   }
 }
 
 [data-theme="dark"] .btn-period-pill:hover,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .btn-period-pill:hover {
-    background: #334155;
-    color: #f8fafc;
-    border-color: #64748b;
+    background: #1e293b;
+    color: #ffffff !important;
+    border-color: #334155;
   }
 }
 
 [data-theme="dark"] .active-filter-chip,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .active-filter-chip {
-    background: rgba(139, 92, 246, 0.25);
-    color: #ddd6fe;
-    border-color: rgba(139, 92, 246, 0.5);
+    background: rgba(139, 92, 246, 0.35);
+    color: #ffffff !important;
+    border-color: rgba(139, 92, 246, 0.6);
   }
 }
 
 [data-theme="dark"] .btn-chip-remove,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .btn-chip-remove {
-    color: #c4b5fd;
+    color: #ffffff !important;
   }
 }
 
@@ -448,15 +456,22 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .chips-title,
   :root:not([data-theme="light"]) .btn-clear-all-chips {
-    color: #94a3b8;
+    color: #ffffff !important;
   }
 }
 
 [data-theme="dark"] .expense-form,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .expense-form {
-    background: #1e293b;
-    border-bottom-color: var(--color-border);
+    background: #0f172a;
+    border-bottom-color: #1e293b;
+  }
+}
+
+[data-theme="dark"] .expense-form .field-label,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .expense-form .field-label {
+    color: #ffffff !important;
   }
 }
 
@@ -475,9 +490,9 @@
   :root:not([data-theme="light"]) .expense-form select,
   :root:not([data-theme="light"]) .expense-form input[type="text"],
   :root:not([data-theme="light"]) .expense-form input[type="date"] {
-    background: #0f172a !important;
-    color: #f8fafc !important;
-    border-color: #334155;
+    background: #080d19 !important;
+    color: #ffffff !important;
+    border-color: #1e293b;
   }
 }
 
@@ -488,16 +503,16 @@
   :root:not([data-theme="light"]) .search-form input[type="text"]::placeholder,
   :root:not([data-theme="light"]) .add-form input[type="text"]::placeholder,
   :root:not([data-theme="light"]) .expense-form input[type="text"]::placeholder {
-    color: #94a3b8 !important;
-    opacity: 1 !important;
+    color: #ffffff !important;
+    opacity: 0.85 !important;
   }
 }
 
 [data-theme="dark"] select option,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) select option {
-    background-color: #1e293b !important;
-    color: #f8fafc !important;
+    background-color: #0f172a !important;
+    color: #ffffff !important;
   }
 }
 
@@ -513,7 +528,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .search-form input[type="text"]:focus {
     border-bottom-color: #f43f5e;
-    background: #1e293b !important;
+    background: #0b1120 !important;
   }
 }
 
@@ -521,7 +536,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .add-form input[type="text"]:focus {
     border-bottom-color: #38bdf8;
-    background: #1e293b !important;
+    background: #0b1120 !important;
   }
 }
 
@@ -531,22 +546,22 @@
   :root:not([data-theme="light"]) .add-form select:focus,
   :root:not([data-theme="light"]) .add-form input[type="date"]:focus {
     border-color: #38bdf8;
-    background: #1e293b !important;
+    background: #0b1120 !important;
   }
 }
 
 [data-theme="dark"] .btn-mobile-hide-drawer,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .btn-mobile-hide-drawer {
-    background: #334155;
-    color: #e2e8f0;
-    border-color: #475569;
+    background: #1e293b;
+    color: #ffffff !important;
+    border-color: #334155;
   }
 }
 
 [data-theme="dark"] .btn-mobile-hide-drawer:active,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .btn-mobile-hide-drawer:active {
-    background: #475569;
+    background: #334155;
   }
 }
