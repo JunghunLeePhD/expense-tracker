@@ -56,7 +56,13 @@ export class ExpenseApp extends HTMLElement {
             <button type="button" class="btn-mode-tab" data-mode="add">➕ 추가</button>
           </div>
           <div class="mobile-header-tools">
-            <button type="button" class="btn-header-action" id="btn-toggle-theme-mobile" title="다크/라이트 모드 전환 (Alt+L)">🌙</button>
+            <button type="button" class="theme-pill-switch theme-pill-switch-mobile" id="theme-toggle-switch-mobile" role="switch" aria-checked="false" aria-label="다크/라이트 모드 전환" title="다크/라이트 모드 전환 (Alt+L)">
+              <span class="switch-track">
+                <span class="switch-icon switch-sun" aria-hidden="true">☀️</span>
+                <span class="switch-thumb"></span>
+                <span class="switch-icon switch-moon" aria-hidden="true">🌙</span>
+              </span>
+            </button>
             <button type="button" class="btn-header-action" id="btn-toggle-stats-mobile" title="지출 통계">📊</button>
             <button type="button" class="btn-header-action" id="btn-open-options-mobile" title="옵션 설정">⚙️</button>
           </div>
@@ -76,16 +82,28 @@ export class ExpenseApp extends HTMLElement {
             <div class="sidebar-track">
               <span class="sidebar-label">검색 / 추가 전환</span>
             </div>
-            <div class="sidebar-bottom-actions">
-              <button type="button" class="sidebar-btn sidebar-theme-btn" id="btn-toggle-theme-desktop" title="다크/라이트 모드 전환 (Alt+L)">
-                <span id="theme-icon-desktop">🌙</span>
-              </button>
-              <button type="button" class="sidebar-settings-btn" id="btn-open-options-desktop" title="옵션 설정">⚙️</button>
-            </div>
+            <button type="button" class="sidebar-settings-btn" id="btn-open-options-desktop" title="옵션 설정">⚙️</button>
           </aside>
 
           <!-- Main Content Area -->
           <main class="main-content">
+            <!-- Desktop Top Header Bar (> 768px) -->
+            <header class="app-desktop-header">
+              <div class="desktop-header-brand">
+                <span class="desktop-brand-title">ExpenseTracker</span>
+                <span class="realtime-status-dot connecting" id="realtime-dot-desktop-header" title="실시간 동기화 연결 중..."></span>
+              </div>
+              <div class="desktop-header-tools">
+                <button type="button" class="theme-pill-switch" id="theme-toggle-switch-desktop" role="switch" aria-checked="false" aria-label="다크/라이트 모드 전환" title="다크/라이트 모드 전환 (Alt+L)">
+                  <span class="switch-track">
+                    <span class="switch-icon switch-sun" aria-hidden="true">☀️</span>
+                    <span class="switch-thumb"></span>
+                    <span class="switch-icon switch-moon" aria-hidden="true">🌙</span>
+                  </span>
+                </button>
+              </div>
+            </header>
+
             <!-- Loading Progress Bar -->
             <loading-progress-bar id="loading-progress-bar"></loading-progress-bar>
 
@@ -291,19 +309,14 @@ export class ExpenseApp extends HTMLElement {
     this._unsubs.push(
       store.subscribe('activeTheme', (theme) => {
         const isDark = theme === 'dark';
-        const icon = isDark ? '☀️' : '🌙';
         const title = isDark ? '라이트 모드로 전환 (현재: 다크 모드) [Alt+L]' : '다크 모드로 전환 (현재: 라이트 모드) [Alt+L]';
 
-        const desktopIcon = this.querySelector('#theme-icon-desktop');
-        const desktopBtn = this.querySelector('#btn-toggle-theme-desktop');
-        if (desktopIcon) desktopIcon.textContent = icon;
-        if (desktopBtn) desktopBtn.title = title;
-
-        const mobileBtn = this.querySelector('#btn-toggle-theme-mobile');
-        if (mobileBtn) {
-          mobileBtn.textContent = icon;
-          mobileBtn.title = title;
-        }
+        const switches = this.querySelectorAll('.theme-pill-switch');
+        switches.forEach(sw => {
+          sw.classList.toggle('is-dark', isDark);
+          sw.setAttribute('aria-checked', String(isDark));
+          sw.title = title;
+        });
       })
     );
   }
@@ -314,7 +327,6 @@ export class ExpenseApp extends HTMLElement {
     sidebar.addEventListener('click', (e) => {
       if (e.target.closest('#btn-open-options-desktop') || 
           e.target.closest('#btn-toggle-stats-desktop') ||
-          e.target.closest('#btn-toggle-theme-desktop') ||
           e.target.closest('#realtime-indicator-desktop')) {
         return;
       }
@@ -326,8 +338,8 @@ export class ExpenseApp extends HTMLElement {
       if (e) e.stopPropagation();
       this.handleThemeToggle();
     };
-    this.querySelector('#btn-toggle-theme-desktop')?.addEventListener('click', toggleTheme);
-    this.querySelector('#btn-toggle-theme-mobile')?.addEventListener('click', toggleTheme);
+    this.querySelector('#theme-toggle-switch-desktop')?.addEventListener('click', toggleTheme);
+    this.querySelector('#theme-toggle-switch-mobile')?.addEventListener('click', toggleTheme);
 
     // Mode toggling via Mobile Header Tabs
     this.querySelectorAll('.btn-mode-tab').forEach(btn => {
@@ -708,6 +720,7 @@ export class ExpenseApp extends HTMLElement {
   updateRealtimeIndicator(status) {
     const dotMobile = this.querySelector('#realtime-dot-mobile');
     const dotDesktop = this.querySelector('#realtime-dot-desktop');
+    const dotDesktopHeader = this.querySelector('#realtime-dot-desktop-header');
     const textDesktop = this.querySelector('#realtime-text-desktop');
     const indicatorDesktop = this.querySelector('#realtime-indicator-desktop');
 
@@ -737,7 +750,7 @@ export class ExpenseApp extends HTMLElement {
     const tooltip = getTooltip(activeClass);
     const label = getLabel(activeClass);
 
-    [dotMobile, dotDesktop].forEach(dot => {
+    [dotMobile, dotDesktop, dotDesktopHeader].forEach(dot => {
       if (!dot) return;
       statusClasses.forEach(cls => dot.classList.remove(cls));
       dot.classList.add(activeClass);

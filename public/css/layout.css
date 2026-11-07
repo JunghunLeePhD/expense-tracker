@@ -89,28 +89,6 @@
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
-.sidebar-bottom-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.sidebar-theme-btn {
-  background: transparent;
-  border: none;
-  font-size: 1.3rem;
-  cursor: pointer;
-  padding: 0.4rem;
-  border-radius: 8px;
-  transition: transform 0.2s, background-color 0.2s;
-}
-
-.sidebar-theme-btn:hover {
-  transform: scale(1.15) rotate(15deg);
-  background: rgba(255, 255, 255, 0.2);
-}
-
 .sidebar-settings-btn {
   background: transparent;
   border: none;
@@ -123,6 +101,147 @@
 
 .sidebar-settings-btn:hover {
   transform: rotate(45deg);
+}
+
+/* ==========================================================================
+   Desktop Top Header Bar (> 768px)
+   ========================================================================== */
+
+.app-desktop-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.55rem 1.25rem;
+  background: var(--color-card-bg);
+  border-bottom: 1px solid var(--color-border);
+  position: sticky;
+  top: 0;
+  z-index: 95;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.desktop-header-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.desktop-brand-title {
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: var(--color-text-main);
+  letter-spacing: -0.01em;
+}
+
+.desktop-header-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+@media (max-width: 768px) {
+  .app-desktop-header {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   Modern Pill Slider Switch (☀️ ──● 🌙)
+   ========================================================================== */
+
+.theme-pill-switch {
+  position: relative;
+  width: 58px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 9999px;
+  outline: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s ease;
+}
+
+.theme-pill-switch:hover {
+  transform: scale(1.05);
+}
+
+.theme-pill-switch:active {
+  transform: scale(0.96);
+}
+
+.theme-pill-switch:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
+.theme-pill-switch .switch-track {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 100%;
+  padding: 0 6px;
+  border-radius: 9999px;
+  background: #e2e8f0;
+  border: 1.5px solid #cbd5e1;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.1);
+  transition: background-color 0.25s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  box-sizing: border-box;
+  position: relative;
+}
+
+.theme-pill-switch .switch-icon {
+  font-size: 11px;
+  line-height: 1;
+  z-index: 1;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.theme-pill-switch .switch-sun {
+  opacity: 1;
+}
+
+.theme-pill-switch .switch-moon {
+  opacity: 0.55;
+}
+
+.theme-pill-switch .switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25), 0 0 1px rgba(0, 0, 0, 0.15);
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s ease, box-shadow 0.25s ease;
+  pointer-events: none;
+  transform: translateX(0);
+}
+
+/* Dark Mode State for the Pill Switch */
+.theme-pill-switch.is-dark .switch-track {
+  background: #0f172a;
+  border-color: #334155;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+.theme-pill-switch.is-dark .switch-thumb {
+  transform: translateX(28px);
+  background: #38bdf8;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4), 0 0 8px rgba(56, 189, 248, 0.6);
+}
+
+.theme-pill-switch.is-dark .switch-sun {
+  opacity: 0.5;
+}
+
+.theme-pill-switch.is-dark .switch-moon {
+  opacity: 1;
 }
 
 /* ==========================================================================
@@ -188,6 +307,12 @@
   .btn-mode-tab.active[data-mode="add"] {
     background: var(--color-add-btn);
     color: #ffffff;
+  }
+
+  .mobile-header-tools {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
   }
 
   .btn-header-action {
@@ -523,6 +648,14 @@
 }
 
 /* Dark Mode Overrides */
+[data-theme="dark"] .app-desktop-header,
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .app-desktop-header {
+    background: #1e293b;
+    border-bottom-color: var(--color-border);
+  }
+}
+
 [data-theme="dark"] .mobile-header,
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .mobile-header {

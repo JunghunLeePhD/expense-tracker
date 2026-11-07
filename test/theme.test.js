@@ -67,8 +67,10 @@ console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js
 const expenseAppJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-app.js'), 'utf-8');
-assert.ok(expenseAppJs.includes('btn-toggle-theme-desktop'), 'expense-app has desktop sidebar theme toggle button');
-assert.ok(expenseAppJs.includes('btn-toggle-theme-mobile'), 'expense-app has mobile header theme toggle button');
+assert.ok(expenseAppJs.includes('theme-toggle-switch-desktop'), 'expense-app has desktop top-right theme toggle switch');
+assert.ok(expenseAppJs.includes('theme-toggle-switch-mobile'), 'expense-app has mobile top-right header theme toggle switch');
+assert.ok(expenseAppJs.includes('theme-pill-switch'), 'expense-app uses theme-pill-switch class');
+assert.ok(expenseAppJs.includes('app-desktop-header'), 'expense-app has app-desktop-header');
 assert.ok(expenseAppJs.includes('handleThemeToggle'), 'expense-app has handleThemeToggle method');
 assert.ok(expenseAppJs.includes("key === 'l' || e.key === 'L' || e.key === 'ㅣ'"), 'expense-app binds Alt+L keyboard shortcut');
 console.log('✓ expense-app UI elements and event bindings verified');
