@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
-import { parsePrice, formatCurrency, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange } from '../public/js/api.js';
+import { api, parsePrice, formatCurrency, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const TEST_PORT = 8099;
@@ -68,6 +68,9 @@ async function run() {
     const statsJsRes = await fetch(`${baseUrl}/js/components/expense-stats.js`);
     assert.equal(statsJsRes.status, 200, 'expense-stats.js served');
 
+    const loadingBarJsRes = await fetch(`${baseUrl}/js/components/loading-progress-bar.js`);
+    assert.equal(loadingBarJsRes.status, 200, 'loading-progress-bar.js served');
+
     const swRes = await fetch(`${baseUrl}/sw.js`);
     assert.equal(swRes.status, 200, 'sw.js service worker served');
     const swText = await swRes.text();
@@ -96,6 +99,30 @@ async function run() {
     assert.deepEqual(store.getState().groupedOptions.countries, ['KRW', 'Korea']);
     assert.deepEqual(store.getState().groupedOptions.kinds, ['Food']);
     assert.equal(store.getState().filters.date, getCurrentMonthRange(), 'Initial store filters default to this month');
+
+    // 2.2 Reactive Store Loading Progress State Unit Assertions
+    assert.equal(store.getState().isLoading, false, 'Initial isLoading is false');
+    assert.equal(store.getState().loadingProgress.percent, 0, 'Initial loading percent is 0');
+
+    let loadingStateObserved = false;
+    const unsubLoading = store.subscribe('isLoading', (loading) => {
+      if (loading) loadingStateObserved = true;
+    });
+
+    store.setLoading(true, { loaded: 0, total: 200, percent: 0, message: 'Loading...' });
+    assert.equal(store.getState().isLoading, true, 'Store isLoading updated to true');
+    assert.equal(loadingStateObserved, true, 'Subscriber notified of loading state');
+
+    store.setLoadingProgress({ loaded: 100, total: 200, percent: 50, message: '50% loaded' });
+    assert.equal(store.getState().loadingProgress.loaded, 100);
+    assert.equal(store.getState().loadingProgress.total, 200);
+    assert.equal(store.getState().loadingProgress.percent, 50);
+
+    store.setLoading(false);
+    assert.equal(store.getState().isLoading, false);
+    assert.equal(store.getState().loadingProgress.percent, 100);
+    unsubLoading();
+    console.log('✓ Reactive Store (store.js) loading progress state and notifications verified');
     console.log('✓ Reactive Store (store.js) subscriptions and unidirectional flow verified');
 
     // 3. Admin UI endpoint
@@ -186,6 +213,21 @@ async function run() {
     });
     assert.equal(delRes.status, 204, 'Delete status 204');
     console.log('✓ Item deletion succeeded with string ID');
+
+    // 10.1 Verify Frontend API Client Paginated Fetching & Progress Reporting
+    api.baseUrl = baseUrl;
+    const initialCount = await api.getItemCount();
+    assert.ok(typeof initialCount === 'number', 'getItemCount returns a numeric total');
+
+    const progressReports = [];
+    const fetchedItems = await api.getItems({}, (prog) => {
+      progressReports.push({ ...prog });
+    });
+    assert.ok(Array.isArray(fetchedItems), 'getItems returns an array of items');
+    assert.ok(progressReports.length >= 1, 'getItems triggers progress callback');
+    assert.equal(progressReports[progressReports.length - 1].status, 'completed', 'Final progress report marked completed');
+    assert.equal(progressReports[progressReports.length - 1].percent, 100, 'Final progress report percent is 100');
+    console.log(`✓ api.getItemCount() and api.getItems() with onProgress verified (${progressReports.length} progress events recorded)`);
 
     // 11. Verify CSV Export Data Formatting
     const sampleItems = [

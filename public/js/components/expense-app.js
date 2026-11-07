@@ -1,6 +1,7 @@
 import { api, exportToCsv, exportDb, formatCurrency, formatCurrencyTotalsHtml } from '../api.js';
 import { store } from '../store.js';
 import './mode-toast.js';
+import './loading-progress-bar.js';
 import './expense-modal.js';
 import './expense-options.js';
 import './expense-search.js';
@@ -17,6 +18,7 @@ export class ExpenseApp extends HTMLElement {
   constructor() {
     super();
     this._unsubs = [];
+    this._loadAbortController = null;
   }
 
   async connectedCallback() {
@@ -70,6 +72,9 @@ export class ExpenseApp extends HTMLElement {
 
           <!-- Main Content Area -->
           <main class="main-content">
+            <!-- Loading Progress Bar -->
+            <loading-progress-bar id="loading-progress-bar"></loading-progress-bar>
+
             <!-- Mobile Toggle Bar for Input Window (< 768px) -->
             <div class="mobile-toggle-bar" id="mobile-toggle-bar">
               <button type="button" class="btn-mobile-toggle" id="btn-toggle-mobile-form">
@@ -134,6 +139,10 @@ export class ExpenseApp extends HTMLElement {
   }
 
   disconnectedCallback() {
+    if (this._loadAbortController) {
+      this._loadAbortController.abort();
+      this._loadAbortController = null;
+    }
     if (this._unsubscribeRealtime) {
       this._unsubscribeRealtime();
     }
@@ -584,8 +593,8 @@ export class ExpenseApp extends HTMLElement {
     try {
       // Auto-migrate on initial startup if database is empty and legacy db.sqlite exists
       try {
-        const initialItems = await api.getItems({});
-        if (initialItems.length === 0) {
+        const count = await api.getItemCount();
+        if (count === 0) {
           const mig = await api.migrateFromLegacyDb();
           if (mig && (mig.itemsMigrated > 0 || mig.optionsMigrated > 0)) {
             console.log(`[Auto-Migrate] Automatically imported ${mig.itemsMigrated} items and ${mig.optionsMigrated} options on startup.`);
@@ -623,12 +632,35 @@ export class ExpenseApp extends HTMLElement {
   }
 
   async reloadItems(filters) {
+    if (this._loadAbortController) {
+      this._loadAbortController.abort();
+    }
+    const controller = new AbortController();
+    this._loadAbortController = controller;
+
     try {
+      store.setLoading(true, { loaded: 0, total: 0, percent: 0, message: '데이터를 불러오는 중입니다...' });
       const activeFilters = filters || store.getState().filters;
-      const items = await api.getItems(activeFilters);
-      store.setItems(items);
+      const items = await api.getItems(activeFilters, (progress) => {
+        store.setLoadingProgress(progress);
+      }, controller.signal);
+
+      // Apply results if request was not aborted
+      if (!controller.signal.aborted) {
+        store.setItems(items);
+        store.setLoading(false);
+      }
     } catch (err) {
+      if (err.name === 'AbortError') {
+        // Request superseded by newer query - safe ignore
+        return;
+      }
       console.error('Failed to reload items:', err);
+      store.setLoading(false);
+    } finally {
+      if (this._loadAbortController === controller) {
+        this._loadAbortController = null;
+      }
     }
   }
 

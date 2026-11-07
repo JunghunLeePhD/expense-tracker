@@ -12,7 +12,7 @@ export class ExpenseList extends HTMLElement {
     this.items = [];
     this.sortField = null; // 'date' | 'price' | null
     this.sortOrder = 'desc'; // 'asc' | 'desc'
-    this._unsub = null;
+    this._unsubs = [];
   }
 
   connectedCallback() {
@@ -108,17 +108,25 @@ export class ExpenseList extends HTMLElement {
       }
     });
 
-    // Reactive subscription to store
-    this._unsub = store.subscribe('items', (items) => {
-      this.setItems(items);
-    });
+    // Reactive subscriptions to store
+    this._unsubs.push(
+      store.subscribe('items', (items) => {
+        this.setItems(items);
+      })
+    );
+
+    this._unsubs.push(
+      store.subscribe('isLoading', (isLoading) => {
+        if (this.items.length === 0) {
+          this.render();
+        }
+      })
+    );
   }
 
   disconnectedCallback() {
-    if (this._unsub) {
-      this._unsub();
-      this._unsub = null;
-    }
+    this._unsubs.forEach(unsub => unsub());
+    this._unsubs = [];
   }
 
   setItems(items) {
@@ -199,6 +207,17 @@ export class ExpenseList extends HTMLElement {
       desktopTbody.innerHTML = '';
       mobileContainer.innerHTML = '';
       emptyState.style.display = 'block';
+
+      if (store.getState().isLoading) {
+        emptyState.innerHTML = `
+          <div class="list-loading-state">
+            <div class="list-loading-spinner"></div>
+            <p class="list-loading-title">데이터를 불러오는 중입니다...</p>
+            <p class="list-loading-subtitle">잠시만 기다려 주세요</p>
+          </div>
+        `;
+        return;
+      }
 
       const filters = store.getState().filters || {};
       const hasFilter = Object.entries(filters).some(([k, v]) => k !== 'limit' && Boolean(v && String(v).trim()));

@@ -23,7 +23,9 @@ class ExpenseStore {
       editItem: null,
       isOptionsOpen: false,
       isMobileFormOpen: false,
-      isSummaryHidden: savedSummaryHidden
+      isSummaryHidden: savedSummaryHidden,
+      isLoading: false,
+      loadingProgress: { loaded: 0, total: 0, percent: 0, message: '' }
     };
     this.listeners = new Map();
   }
@@ -181,6 +183,26 @@ class ExpenseStore {
       localStorage.setItem('expense_summary_hidden', String(val));
     }
     this.setState({ isSummaryHidden: val });
+  }
+
+  setLoading(isLoading, progress = {}) {
+    const current = this.state.loadingProgress || { loaded: 0, total: 0, percent: 0, message: '' };
+    this.setState({
+      isLoading: Boolean(isLoading),
+      loadingProgress: {
+        loaded: progress.loaded !== undefined ? progress.loaded : (isLoading ? current.loaded : 0),
+        total: progress.total !== undefined ? progress.total : (isLoading ? current.total : 0),
+        percent: progress.percent !== undefined ? progress.percent : (isLoading ? current.percent : (isLoading ? 0 : 100)),
+        message: progress.message !== undefined ? progress.message : (isLoading ? current.message : '')
+      }
+    });
+  }
+
+  setLoadingProgress({ loaded = 0, total = 0, percent = 0, message = '' }) {
+    this.setState({
+      isLoading: true,
+      loadingProgress: { loaded, total, percent, message }
+    });
   }
 }
 

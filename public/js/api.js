@@ -289,12 +289,24 @@ export function exportDb() {
 }
 
 export const api = {
+  baseUrl: '',
   // Database Export
   downloadDb() {
     exportDb();
   },
+  // Item count check
+  async getItemCount() {
+    try {
+      const res = await fetch(`${api.baseUrl}/api/collections/items/records?perPage=1`);
+      if (!res.ok) return 0;
+      const data = await res.json();
+      return data.totalItems || 0;
+    } catch {
+      return 0;
+    }
+  },
   // Items
-  async getItems(filters = {}) {
+  async getItems(filters = {}, onProgress = null, signal = null) {
     const filterClauses = [];
 
     // Currency / Country (supports two space-separated words)
@@ -356,19 +368,59 @@ export const api = {
       }
     }
 
-    const params = new URLSearchParams({
-      sort: '-date,-id',
-      perPage: '50000'
-    });
+    let page = 1;
+    const perPage = 1000;
+    let allItems = [];
+    let totalPages = 1;
+    let totalItems = 0;
 
-    if (filterClauses.length > 0) {
-      params.append('filter', filterClauses.join(' && '));
+    if (onProgress) {
+      onProgress({ loaded: 0, total: 0, percent: 0, page: 0, totalPages: 1, status: 'started' });
     }
 
-    const res = await fetch(`/api/collections/items/records?${params.toString()}`);
-    if (!res.ok) throw new Error(`Failed to fetch items: ${res.statusText}`);
-    const data = await res.json();
-    return data.items || [];
+    while (page <= totalPages) {
+      if (signal?.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
+      }
+
+      const params = new URLSearchParams({
+        sort: '-date,-id',
+        page: String(page),
+        perPage: String(perPage)
+      });
+
+      if (filterClauses.length > 0) {
+        params.append('filter', filterClauses.join(' && '));
+      }
+
+      const res = await fetch(`${api.baseUrl}/api/collections/items/records?${params.toString()}`, { signal });
+      if (!res.ok) throw new Error(`Failed to fetch items: ${res.statusText}`);
+      const data = await res.json();
+
+      const items = data.items || [];
+      allItems.push(...items);
+      totalPages = data.totalPages || 1;
+      totalItems = data.totalItems !== undefined ? data.totalItems : allItems.length;
+
+      const percent = totalItems > 0 ? Math.min(100, Math.round((allItems.length / totalItems) * 100)) : 100;
+      if (onProgress) {
+        onProgress({
+          loaded: allItems.length,
+          total: totalItems,
+          percent,
+          page,
+          totalPages,
+          status: page >= totalPages ? 'completed' : 'loading'
+        });
+      }
+
+      if (page >= totalPages) {
+        break;
+      }
+      page++;
+    }
+
+    return allItems;
   },
 
   async getItem(id) {
