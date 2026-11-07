@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
+import http from 'node:http';
 import { api, parsePrice, formatCurrency, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
@@ -656,6 +657,129 @@ conn.close()
     assert.ok(resetOptsData.items.some(o => o.option === 'Dad'), 'Default option Dad restored after factory reset');
     assert.ok(resetOptsData.items.some(o => o.option === 'Food'), 'Default option Food restored after factory reset');
     console.log('✓ Factory data reset (/api/reset-data with mode=reset_all) verified (options restored to default seeds)');
+
+    // 22. Multi-Device Real-Time SSE Synchronization Verification
+    console.log('\n--- Testing Multi-Device Real-Time SSE Synchronization ---');
+    api.baseUrl = baseUrl;
+
+    // Simulate Device A connecting via SSE
+    const receivedEvents = [];
+    let sseConnectedResolve;
+    const sseConnectedPromise = new Promise(resolve => { sseConnectedResolve = resolve; });
+
+    const sseReq = http.request({
+      hostname: '127.0.0.1',
+      port: TEST_PORT,
+      path: '/api/realtime',
+      method: 'GET',
+      headers: { 'Accept': 'text/event-stream' }
+    }, (sseRes) => {
+      let currentEvent = 'message';
+      let buffer = '';
+
+      sseRes.on('data', async (chunk) => {
+        buffer += chunk.toString();
+        const lines = buffer.split('\n');
+        buffer = lines.pop(); // Keep unfinished chunk
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed) {
+            currentEvent = 'message';
+            continue;
+          }
+          if (trimmed.startsWith('event:')) {
+            currentEvent = trimmed.slice(6).trim();
+          } else if (trimmed.startsWith('data:')) {
+            const rawData = trimmed.slice(5).trim();
+            try {
+              const parsed = JSON.parse(rawData);
+              if (currentEvent === 'PB_CONNECT') {
+                const clientId = parsed.clientId;
+                assert.ok(clientId, 'PocketBase issued SSE clientId');
+
+                // Subscribe Client A to items/* and options/*
+                const subRes = await fetch(`${baseUrl}/api/realtime`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    clientId,
+                    subscriptions: ['items/*', 'options/*']
+                  })
+                });
+                assert.equal(subRes.status, 204, 'Subscription accepted (204 No Content)');
+                sseConnectedResolve(clientId);
+              } else {
+                receivedEvents.push({ eventType: currentEvent, data: parsed });
+              }
+            } catch (err) {
+              console.error('SSE JSON parse error in test:', err);
+            }
+          }
+        }
+      });
+    });
+
+    sseReq.end();
+
+    const clientId = await sseConnectedPromise;
+    assert.ok(clientId, 'Device A successfully connected and subscribed to realtime SSE stream');
+
+    // Store state test for realtimeStatus
+    store.setRealtimeStatus('connected');
+    assert.equal(store.getState().realtimeStatus, 'connected', 'Store reflects realtimeStatus=connected');
+
+    // Simulate Device B performing actions:
+    // 22.1 Create Item on Device B -> Device A receives real-time event
+    const syncItem = await api.addItem({
+      date: '2026-11-07',
+      currency: 'KRW',
+      price: 15000,
+      kind: 'Food',
+      memo: 'Sync E2E Test Expense'
+    });
+    assert.ok(syncItem.id, 'Item created on Device B');
+
+    await wait(400);
+
+    const createEvt = receivedEvents.find(e => e.eventType === 'items/*' && e.data?.action === 'create' && e.data?.record?.id === syncItem.id);
+    assert.ok(createEvt, 'Device A received real-time items/* create event');
+    assert.equal(createEvt.data.record.price, 15000, 'Realtime event contains correct price');
+    assert.equal(createEvt.data.record.memo, 'Sync E2E Test Expense', 'Realtime event contains correct memo');
+
+    // 22.2 Update Item on Device B -> Device A receives real-time event
+    await api.updateItem(syncItem.id, {
+      price: 25000,
+      memo: 'Sync E2E Test Expense (Updated)'
+    });
+
+    await wait(400);
+
+    const updateEvt = receivedEvents.find(e => e.eventType === 'items/*' && e.data?.action === 'update' && e.data?.record?.id === syncItem.id);
+    assert.ok(updateEvt, 'Device A received real-time items/* update event');
+    assert.equal(updateEvt.data.record.price, 25000, 'Realtime event contains updated price');
+    assert.equal(updateEvt.data.record.memo, 'Sync E2E Test Expense (Updated)', 'Realtime event contains updated memo');
+
+    // 22.3 Delete Item on Device B -> Device A receives real-time event
+    await api.deleteItem(syncItem.id);
+
+    await wait(400);
+
+    const deleteEvt = receivedEvents.find(e => e.eventType === 'items/*' && e.data?.action === 'delete' && e.data?.record?.id === syncItem.id);
+    assert.ok(deleteEvt, 'Device A received real-time items/* delete event');
+
+    // 22.4 Add Option on Device B -> Device A receives real-time options event
+    const newOpt = await api.addOption('Kind', 'SyncTestKind');
+    assert.ok(newOpt.id, 'Option created on Device B');
+
+    await wait(400);
+
+    const optEvt = receivedEvents.find(e => e.eventType === 'options/*' && e.data?.action === 'create' && e.data?.record?.option === 'SyncTestKind');
+    assert.ok(optEvt, 'Device A received real-time options/* create event');
+
+    // Cleanup SSE connection
+    sseReq.destroy();
+    console.log('✓ Multi-Device Real-Time SSE Synchronization verified (create, update, delete, options)');
 
     console.log('\n--- All PocketBase Integration Tests Passed! ---\n');
   } finally {

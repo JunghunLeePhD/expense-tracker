@@ -453,7 +453,7 @@ export const api = {
   },
 
   async getItem(id) {
-    const res = await fetch(`/api/collections/items/records/${id}`);
+    const res = await fetch(`${api.baseUrl}/api/collections/items/records/${id}`);
     if (!res.ok) throw new Error(`Failed to fetch item ${id}`);
     return res.json();
   },
@@ -471,7 +471,7 @@ export const api = {
       memo: item.memo || ''
     };
 
-    const res = await fetch('/api/collections/items/records', {
+    const res = await fetch(`${api.baseUrl}/api/collections/items/records`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -496,7 +496,7 @@ export const api = {
       memo: item.memo || ''
     };
 
-    const res = await fetch(`/api/collections/items/records/${id}`, {
+    const res = await fetch(`${api.baseUrl}/api/collections/items/records/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -509,7 +509,7 @@ export const api = {
   },
 
   async deleteItem(id) {
-    const res = await fetch(`/api/collections/items/records/${id}`, {
+    const res = await fetch(`${api.baseUrl}/api/collections/items/records/${id}`, {
       method: 'DELETE'
     });
     if (!res.ok) throw new Error(`Failed to delete item: ${res.statusText}`);
@@ -518,14 +518,14 @@ export const api = {
 
   // Options
   async getOptions() {
-    const res = await fetch('/api/collections/options/records?sort=category,option&perPage=500');
+    const res = await fetch(`${api.baseUrl}/api/collections/options/records?sort=category,option&perPage=500`);
     if (!res.ok) throw new Error(`Failed to fetch options: ${res.statusText}`);
     const data = await res.json();
     return data.items || [];
   },
 
   async addOption(category, option) {
-    const res = await fetch('/api/collections/options/records', {
+    const res = await fetch(`${api.baseUrl}/api/collections/options/records`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -544,7 +544,7 @@ export const api = {
     if (!id || id === 'NaN' || id === 'undefined') {
       throw new Error(`유효하지 않은 옵션 ID입니다 (${id}). 브라우저를 새로고침(Cmd+Shift+R)해 주세요.`);
     }
-    const res = await fetch(`/api/collections/options/records/${encodeURIComponent(id)}`, {
+    const res = await fetch(`${api.baseUrl}/api/collections/options/records/${encodeURIComponent(id)}`, {
       method: 'DELETE'
     });
     if (!res.ok) {
@@ -597,48 +597,123 @@ export const api = {
 
 
 
-  // Realtime Server-Sent Events (SSE) synchronization
-  subscribeRealtime(onMessage) {
-    try {
-      const eventSource = new EventSource('/api/realtime');
-
-      eventSource.addEventListener('PB_CONNECT', async (e) => {
-        try {
-          const { clientId } = JSON.parse(e.data);
-          // Subscribe to all changes in items and options collections
-          await fetch('/api/realtime', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              clientId,
-              subscriptions: ['items/*', 'options/*']
-            })
-          });
-          console.log('[PocketBase SSE] Realtime sync connected!');
-        } catch (err) {
-          console.warn('[PocketBase SSE] Subscription setup error:', err);
-        }
-      });
-
-      eventSource.addEventListener('message', (e) => {
-        try {
-          const data = JSON.parse(e.data);
-          if (onMessage) onMessage(data);
-        } catch (err) {
-          console.error('[PocketBase SSE] Message parse error:', err);
-        }
-      });
-
-      eventSource.onerror = (err) => {
-        console.warn('[PocketBase SSE] Connection error, reconnecting...', err);
-      };
-
-      return () => {
-        eventSource.close();
-      };
-    } catch (err) {
-      console.warn('[PocketBase SSE] Realtime not available:', err);
+  // Realtime Server-Sent Events (SSE) synchronization across multiple devices
+  subscribeRealtime(onMessage, onStatusChange = null, onCatchup = null) {
+    if (typeof EventSource === 'undefined') {
+      console.warn('[PocketBase SSE] EventSource not supported in this environment');
       return () => {};
     }
+
+    let eventSource = null;
+    let isDisposed = false;
+    const subscriptions = ['items/*', 'options/*'];
+
+    const handleEventData = (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        if (onMessage) onMessage(data, e.type);
+      } catch (err) {
+        console.error('[PocketBase SSE] Event payload parse error:', err);
+      }
+    };
+
+    const connect = () => {
+      if (isDisposed) return;
+      if (eventSource) {
+        try { eventSource.close(); } catch (_) {}
+      }
+
+      if (onStatusChange) onStatusChange('connecting');
+
+      try {
+        eventSource = new EventSource(`${api.baseUrl}/api/realtime`);
+
+        eventSource.addEventListener('PB_CONNECT', async (e) => {
+          if (isDisposed) return;
+          try {
+            const { clientId } = JSON.parse(e.data);
+            const res = await fetch(`${api.baseUrl}/api/realtime`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                clientId,
+                subscriptions
+              })
+            });
+
+            if (!res.ok) {
+              throw new Error(`Realtime subscription failed: ${res.statusText}`);
+            }
+
+            console.log('[PocketBase SSE] Realtime multi-device sync connected!');
+            if (onStatusChange) onStatusChange('connected');
+          } catch (err) {
+            console.warn('[PocketBase SSE] Subscription setup error:', err);
+            if (onStatusChange) onStatusChange('reconnecting');
+          }
+        });
+
+        // Listen for named collection events dispatched by PocketBase
+        eventSource.addEventListener('items/*', handleEventData);
+        eventSource.addEventListener('options/*', handleEventData);
+        eventSource.addEventListener('message', handleEventData);
+
+        eventSource.onerror = (err) => {
+          if (isDisposed) return;
+          console.warn('[PocketBase SSE] Connection error, reconnecting...', err);
+          if (onStatusChange) onStatusChange('reconnecting');
+        };
+      } catch (err) {
+        console.warn('[PocketBase SSE] Failed to initialize EventSource:', err);
+        if (onStatusChange) onStatusChange('disconnected');
+      }
+    };
+
+    connect();
+
+    // Catch-up synchronization when waking from mobile sleep or reconnecting to network
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible' && !isDisposed) {
+        if (!eventSource || eventSource.readyState === EventSource.CLOSED) {
+          connect();
+        }
+        if (onCatchup) {
+          onCatchup();
+        }
+      }
+    };
+
+    const handleOnline = () => {
+      if (!isDisposed) {
+        if (!eventSource || eventSource.readyState === EventSource.CLOSED) {
+          connect();
+        }
+        if (onCatchup) {
+          onCatchup();
+        }
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', handleOnline);
+    }
+
+    return () => {
+      isDisposed = true;
+      if (eventSource) {
+        try { eventSource.close(); } catch (_) {}
+        eventSource = null;
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('online', handleOnline);
+      }
+      if (onStatusChange) onStatusChange('disconnected');
+    };
   }
 };

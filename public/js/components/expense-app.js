@@ -20,6 +20,8 @@ export class ExpenseApp extends HTMLElement {
     this._unsubs = [];
     this._loadAbortController = null;
     this._currentSort = '-date,-id';
+    this._realtimeItemDebounceTimer = null;
+    this._realtimeOptionDebounceTimer = null;
   }
 
   async connectedCallback() {
@@ -47,6 +49,7 @@ export class ExpenseApp extends HTMLElement {
         <header class="mobile-header">
           <div class="mobile-header-brand">
             <span class="brand-title">ExpenseTracker</span>
+            <span class="realtime-status-dot connecting" id="realtime-dot-mobile" title="실시간 동기화 연결 중..."></span>
           </div>
           <div class="mobile-mode-switcher">
             <button type="button" class="btn-mode-tab active" data-mode="search">🔍 검색</button>
@@ -64,6 +67,10 @@ export class ExpenseApp extends HTMLElement {
           <aside class="desktop-sidebar mode-search" id="mode-sidebar" title="클릭하여 모드 전환 (Shift+Enter)">
             <div class="sidebar-top-actions">
               <button type="button" class="sidebar-btn" id="btn-toggle-stats-desktop" title="지출 분석 통계">📊</button>
+              <div class="realtime-indicator-desktop" id="realtime-indicator-desktop" title="실시간 동기화 연결 중...">
+                <span class="realtime-status-dot connecting" id="realtime-dot-desktop"></span>
+                <span class="realtime-status-text" id="realtime-text-desktop">동기화</span>
+              </div>
             </div>
             <div class="sidebar-track">
               <span class="sidebar-label">검색 / 추가 전환</span>
@@ -128,18 +135,42 @@ export class ExpenseApp extends HTMLElement {
     await this.loadInitialData();
 
     // Connect Realtime SSE sync across devices
-    this._unsubscribeRealtime = api.subscribeRealtime((event) => {
-      if (event && event.record) {
-        if (event.record.collectionName === 'options') {
-          this.reloadOptions();
-        } else {
-          this.reloadItems();
+    this._unsubscribeRealtime = api.subscribeRealtime(
+      (event) => {
+        if (event && event.record) {
+          if (event.record.collectionName === 'options') {
+            if (this._realtimeOptionDebounceTimer) clearTimeout(this._realtimeOptionDebounceTimer);
+            this._realtimeOptionDebounceTimer = setTimeout(() => {
+              this.reloadOptions();
+            }, 120);
+          } else {
+            if (this._realtimeItemDebounceTimer) clearTimeout(this._realtimeItemDebounceTimer);
+            this._realtimeItemDebounceTimer = setTimeout(() => {
+              this.silentReloadItems();
+            }, 120);
+          }
         }
+      },
+      (status) => {
+        store.setRealtimeStatus(status);
+      },
+      () => {
+        // Catch-up refresh on device wake / reconnect
+        this.silentReloadItems();
+        this.reloadOptions();
       }
-    });
+    );
   }
 
   disconnectedCallback() {
+    if (this._realtimeItemDebounceTimer) {
+      clearTimeout(this._realtimeItemDebounceTimer);
+      this._realtimeItemDebounceTimer = null;
+    }
+    if (this._realtimeOptionDebounceTimer) {
+      clearTimeout(this._realtimeOptionDebounceTimer);
+      this._realtimeOptionDebounceTimer = null;
+    }
     if (this._loadAbortController) {
       this._loadAbortController.abort();
       this._loadAbortController = null;
@@ -242,6 +273,13 @@ export class ExpenseApp extends HTMLElement {
         this.updateNetworkStatus(isOnline);
       })
     );
+
+    // Realtime connection status
+    this._unsubs.push(
+      store.subscribe('realtimeStatus', (status) => {
+        this.updateRealtimeIndicator(status);
+      })
+    );
   }
 
   bindEvents() {
@@ -249,7 +287,8 @@ export class ExpenseApp extends HTMLElement {
     const sidebar = this.querySelector('#mode-sidebar');
     sidebar.addEventListener('click', (e) => {
       if (e.target.closest('#btn-open-options-desktop') || 
-          e.target.closest('#btn-toggle-stats-desktop')) {
+          e.target.closest('#btn-toggle-stats-desktop') ||
+          e.target.closest('#realtime-indicator-desktop')) {
         return;
       }
       store.toggleMode();
@@ -618,6 +657,53 @@ export class ExpenseApp extends HTMLElement {
     }
   }
 
+  updateRealtimeIndicator(status) {
+    const dotMobile = this.querySelector('#realtime-dot-mobile');
+    const dotDesktop = this.querySelector('#realtime-dot-desktop');
+    const textDesktop = this.querySelector('#realtime-text-desktop');
+    const indicatorDesktop = this.querySelector('#realtime-indicator-desktop');
+
+    const statusClasses = ['connected', 'connecting', 'reconnecting', 'disconnected'];
+    const activeClass = status || 'connecting';
+
+    const getTooltip = (s) => {
+      switch (s) {
+        case 'connected': return '실시간 동기화 연결됨 (모든 기기 자동 동기화)';
+        case 'connecting': return '실시간 동기화 연결 중...';
+        case 'reconnecting': return '실시간 동기화 재연결 중...';
+        case 'disconnected': return '실시간 동기화 연결 끊김';
+        default: return '실시간 동기화';
+      }
+    };
+
+    const getLabel = (s) => {
+      switch (s) {
+        case 'connected': return '실시간';
+        case 'connecting': return '연결 중';
+        case 'reconnecting': return '재연결';
+        case 'disconnected': return '오프라인';
+        default: return '동기화';
+      }
+    };
+
+    const tooltip = getTooltip(activeClass);
+    const label = getLabel(activeClass);
+
+    [dotMobile, dotDesktop].forEach(dot => {
+      if (!dot) return;
+      statusClasses.forEach(cls => dot.classList.remove(cls));
+      dot.classList.add(activeClass);
+      dot.setAttribute('title', tooltip);
+    });
+
+    if (indicatorDesktop) {
+      indicatorDesktop.setAttribute('title', tooltip);
+    }
+    if (textDesktop) {
+      textDesktop.textContent = label;
+    }
+  }
+
   async loadInitialData() {
     try {
       // Auto-migrate on initial startup if database is empty and legacy db.sqlite exists
@@ -707,6 +793,24 @@ export class ExpenseApp extends HTMLElement {
       if (this._loadAbortController === controller) {
         this._loadAbortController = null;
       }
+    }
+  }
+
+  async silentReloadItems() {
+    try {
+      const activeFilters = store.getState().filters;
+      const result = await api.getItemsPage(activeFilters, 1, 1000, this._currentSort);
+      store.setItems(result.items);
+      store.setPagination({
+        page: result.page,
+        perPage: result.perPage,
+        totalItems: result.totalItems,
+        totalPages: result.totalPages,
+        hasMore: result.page < result.totalPages,
+        isLoadingMore: false
+      });
+    } catch (err) {
+      console.warn('[Realtime Sync] Silent background refresh error:', err);
     }
   }
 

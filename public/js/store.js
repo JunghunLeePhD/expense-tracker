@@ -19,6 +19,7 @@ class ExpenseStore {
       monthlyBudget: savedBudget,
       currentPriceInput: 0,
       isOnline: typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
+      realtimeStatus: 'connecting', // 'connected' | 'connecting' | 'disconnected'
       isStatsOpen: false,
       editItem: null,
       isOptionsOpen: false,
@@ -147,6 +148,10 @@ class ExpenseStore {
 
   setIsOnline(isOnline) {
     this.setState({ isOnline: Boolean(isOnline) });
+  }
+
+  setRealtimeStatus(status) {
+    this.setState({ realtimeStatus: status || 'disconnected' });
   }
 
   toggleStats() {
