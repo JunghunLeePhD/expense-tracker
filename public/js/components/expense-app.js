@@ -309,7 +309,7 @@ export class ExpenseApp extends HTMLElement {
     this._unsubs.push(
       store.subscribe('activeTheme', (theme) => {
         const isDark = theme === 'dark';
-        const title = isDark ? '라이트 모드로 전환 (현재: 다크 모드) [Alt+L]' : '다크 모드로 전환 (현재: 라이트 모드) [Alt+L]';
+        const title = isDark ? '라이트 모드 [Alt+L]' : '다크 모드 [Alt+L]';
 
         const switches = this.querySelectorAll('.theme-pill-switch');
         switches.forEach(sw => {
@@ -511,7 +511,7 @@ export class ExpenseApp extends HTMLElement {
 
   handleThemeToggle() {
     const newTheme = store.toggleTheme();
-    const msg = newTheme === 'dark' ? '🌙 다크 모드로 변경되었습니다' : '☀️ 라이트 모드로 변경되었습니다';
+    const msg = newTheme === 'dark' ? '🌙 다크 모드' : '☀️ 라이트 모드';
     this.querySelector('#mode-toast')?.showMessage(msg);
   }
 

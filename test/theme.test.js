@@ -73,7 +73,9 @@ assert.ok(expenseAppJs.includes('theme-pill-switch'), 'expense-app uses theme-pi
 assert.ok(expenseAppJs.includes('app-desktop-header'), 'expense-app has app-desktop-header');
 assert.ok(expenseAppJs.includes('handleThemeToggle'), 'expense-app has handleThemeToggle method');
 assert.ok(expenseAppJs.includes("key === 'l' || e.key === 'L' || e.key === 'ㅣ'"), 'expense-app binds Alt+L keyboard shortcut');
-console.log('✓ expense-app UI elements and event bindings verified');
+assert.ok(expenseAppJs.includes("'🌙 다크 모드'") && expenseAppJs.includes("'☀️ 라이트 모드'"), 'expense-app uses concise theme toast message');
+assert.ok(expenseAppJs.includes("'다크 모드 [Alt+L]'") && expenseAppJs.includes("'라이트 모드 [Alt+L]'"), 'expense-app uses concise tooltip text');
+console.log('✓ expense-app UI elements, event bindings & concise toasts verified');
 
 // 7.3 expense-options.js
 const expenseOptionsJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-options.js'), 'utf-8');
