@@ -10,7 +10,7 @@ function parsePrice(val) {
   return String(val)
     .trim()
     .split(/\s+/)
-    .map((v) => Number.parseFloat(v) || 0)
+    .map((v) => Number.parseFloat(v.replace(/,/g, '')) || 0)
     .reduce((acc, v) => acc + v, 0);
 }
 

@@ -18,7 +18,7 @@ routerAdd("POST", "/api/installments", (e) => {
     const parts = trimmed.split(/\s+/);
     let sum = 0;
     for (const p of parts) {
-      const n = Number(p);
+      const n = Number(p.replace(/,/g, ""));
       if (!Number.isFinite(n)) return NaN;
       sum += n;
     }
