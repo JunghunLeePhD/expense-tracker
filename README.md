@@ -193,8 +193,6 @@ ExpenseTracker provides a full suite of desktop productivity shortcuts designed 
 | :--- | :--- | :--- | :--- |
 | `Shift + Enter` | `Shift + Enter` | **모드 전환 (Mode Toggle)** | Toggle between **Add** mode and **Search** mode |
 | `Cmd + Enter` | `Ctrl + Enter` | **저장 / 검색 (Submit / Search)** | Submit expense item (in Add mode) or execute search query |
-| `Alt + ◀` (ArrowLeft) | `Alt + ◀` (ArrowLeft) | **이전 달 (Previous Month)** | Cycle to previous month (`◀`) |
-| `Alt + ▶` (ArrowRight) | `Alt + ▶` (ArrowRight) | **다음 달 (Next Month)** | Cycle to next month (`▶`) |
 | `Alt + T` | `Alt + T` | **이번 달 (Current Month)** | Jump directly to today's current month preset |
 | `Cmd + ,` or `Alt + O` | `Ctrl + ,` or `Alt + O` | **설정 모달 (Settings & Migration)** | Open / close category options & migration modal (⚙️) |
 | `Alt + S` | `Alt + S` | **예산/통계 패널 (Stats & Budget)** | Expand or collapse `<expense-stats>` spending breakdown |
