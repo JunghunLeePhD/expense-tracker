@@ -545,17 +545,6 @@ export class ExpenseApp extends HTMLElement {
       return;
     }
 
-    // 6. Settings / Options Modal: Ctrl+, or Cmd+, or Alt+O
-    if (((e.ctrlKey || e.metaKey) && (e.key === ',' || e.key === '<')) || (e.altKey && (e.key === 'o' || e.key === 'O' || e.key === 'ㅐ'))) {
-      e.preventDefault();
-      if (isOptionsOpen) {
-        store.closeOptionsModal();
-      } else {
-        store.openOptionsModal();
-      }
-      return;
-    }
-
     // 7. Spending Stats & Budget Gauge Toggle: Alt + S
     if (e.altKey && (e.key === 's' || e.key === 'S' || e.key === 'ㄴ')) {
       e.preventDefault();
