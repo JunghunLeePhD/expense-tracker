@@ -23,7 +23,6 @@ export class ExpenseOptions extends HTMLElement {
           <div class="modal-tabs">
             <button type="button" class="btn-modal-tab active" data-tab="categories">⚙️ 카테고리 관리</button>
             <button type="button" class="btn-modal-tab" data-tab="migration">📦 마이그레이션 & 백업</button>
-            <button type="button" class="btn-modal-tab" data-tab="appearance">🎨 테마 & 화면</button>
           </div>
           <button type="button" class="btn-close" data-action="close" aria-label="Close">&times;</button>
         </div>
@@ -153,56 +152,6 @@ export class ExpenseOptions extends HTMLElement {
             </div>
           </div>
 
-          <!-- Tab 3: Appearance & Theme Settings -->
-          <div class="tab-pane" id="pane-appearance" style="display: none;">
-            <div class="theme-settings-container">
-              <div class="theme-card">
-                <h4 class="theme-card-title">🎨 테마 모드 선택 (Theme Mode)</h4>
-                <p class="theme-card-subtitle">화면의 밝기와 색상 테마를 선택하세요. 기기 환경 또는 개인 선호도에 맞춰 언제든지 변경할 수 있습니다.</p>
-
-                <div class="theme-options-grid" id="theme-options-grid">
-                  <label class="theme-choice-card" data-preference="light">
-                    <input type="radio" name="theme-pref" value="light" class="theme-radio" />
-                    <div class="theme-choice-content">
-                      <span class="theme-choice-icon">☀️</span>
-                      <div class="theme-choice-info">
-                        <strong class="theme-choice-name">라이트 모드 (Light)</strong>
-                        <span class="theme-choice-desc">깨끗하고 밝은 기본 인터페이스</span>
-                      </div>
-                    </div>
-                  </label>
-
-                  <label class="theme-choice-card" data-preference="dark">
-                    <input type="radio" name="theme-pref" value="dark" class="theme-radio" />
-                    <div class="theme-choice-content">
-                      <span class="theme-choice-icon">🌙</span>
-                      <div class="theme-choice-info">
-                        <strong class="theme-choice-name">다크 모드 (Dark)</strong>
-                        <span class="theme-choice-desc">눈이 편안한 어두운 슬레이트 인터페이스</span>
-                      </div>
-                    </div>
-                  </label>
-
-                  <label class="theme-choice-card" data-preference="system">
-                    <input type="radio" name="theme-pref" value="system" class="theme-radio" />
-                    <div class="theme-choice-content">
-                      <span class="theme-choice-icon">💻</span>
-                      <div class="theme-choice-info">
-                        <strong class="theme-choice-name">시스템 설정 동기화 (Auto)</strong>
-                        <span class="theme-choice-desc">기기 OS 다크/라이트 설정에 자동 연동</span>
-                      </div>
-                    </div>
-                  </label>
-                </div>
-
-                <div class="theme-status-box" id="theme-status-box"></div>
-
-                <div class="theme-tip-box">
-                  💡 <strong>단축키 안내:</strong> 키보드 <code>Alt + L</code> (또는 좌측 사이드바 / 모바일 헤더의 테마 버튼)을 눌러 언제든지 즉시 다크/라이트 모드를 전환할 수 있습니다.
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
 
         <div class="modal-footer">
@@ -230,20 +179,6 @@ export class ExpenseOptions extends HTMLElement {
         }
       })
     );
-
-    this._unsubs.push(
-      store.subscribe('themePreference', (pref) => {
-        this.updateThemeUI(pref, store.getState().activeTheme);
-      })
-    );
-
-    this._unsubs.push(
-      store.subscribe('activeTheme', (active) => {
-        this.updateThemeUI(store.getState().themePreference, active);
-      })
-    );
-
-    this.updateThemeUI();
   }
 
   disconnectedCallback() {
@@ -326,19 +261,6 @@ export class ExpenseOptions extends HTMLElement {
     // Clear Expenses and Reset Data triggers
     this.querySelector('#btn-clear-expenses')?.addEventListener('click', () => this.handleClearExpenses());
     this.querySelector('#btn-reset-all-data')?.addEventListener('click', () => this.handleResetAllData());
-
-    // Theme Option Selection
-    const themeGrid = this.querySelector('#theme-options-grid');
-    if (themeGrid) {
-      themeGrid.addEventListener('click', (e) => {
-        const card = e.target.closest('.theme-choice-card');
-        if (!card) return;
-        const pref = card.dataset.preference;
-        if (pref) {
-          store.setTheme(pref);
-        }
-      });
-    }
   }
 
   setupDropzone() {
@@ -557,38 +479,8 @@ export class ExpenseOptions extends HTMLElement {
 
     const paneCats = this.querySelector('#pane-categories');
     const paneMig = this.querySelector('#pane-migration');
-    const paneApp = this.querySelector('#pane-appearance');
     if (paneCats) paneCats.style.display = tabName === 'categories' ? 'block' : 'none';
     if (paneMig) paneMig.style.display = tabName === 'migration' ? 'block' : 'none';
-    if (paneApp) paneApp.style.display = tabName === 'appearance' ? 'block' : 'none';
-
-    if (tabName === 'appearance') {
-      this.updateThemeUI();
-    }
-  }
-
-  updateThemeUI(preference, activeTheme) {
-    const pref = preference || store.getState().themePreference || 'dark';
-    const active = activeTheme || store.getState().activeTheme || 'dark';
-
-    const cards = this.querySelectorAll('.theme-choice-card');
-    cards.forEach(card => {
-      const p = card.dataset.preference;
-      const isSelected = p === pref;
-      card.classList.toggle('selected', isSelected);
-      const radio = card.querySelector('input[type="radio"]');
-      if (radio) radio.checked = isSelected;
-    });
-
-    const statusBox = this.querySelector('#theme-status-box');
-    if (statusBox) {
-      const prefNames = {
-        light: '☀️ 라이트 모드 (항상 밝게)',
-        dark: '🌙 다크 모드 (항상 어둡게)',
-        system: `💻 시스템 설정 동기화 (${active === 'dark' ? '현재 다크 모드 감지됨' : '현재 라이트 모드 감지됨'})`
-      };
-      statusBox.innerHTML = `<strong>현재 설정:</strong> ${prefNames[pref] || prefNames.system} &nbsp;|&nbsp; <strong>적용 상태:</strong> ${active === 'dark' ? '🌙 다크 테마 적용 중' : '☀️ 라이트 테마 적용 중'}`;
-    }
   }
 
   async handleSqliteMigration() {

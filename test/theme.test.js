@@ -83,13 +83,11 @@ console.log('✓ expense-app UI elements, event bindings & concise toasts verifi
 
 // 7.3 expense-options.js
 const expenseOptionsJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-options.js'), 'utf-8');
-assert.ok(expenseOptionsJs.includes('data-tab="appearance"'), 'expense-options has appearance tab button');
-assert.ok(expenseOptionsJs.includes('id="pane-appearance"'), 'expense-options has appearance tab pane');
-assert.ok(expenseOptionsJs.includes('data-preference="light"'), 'expense-options has light mode choice card');
-assert.ok(expenseOptionsJs.includes('data-preference="dark"'), 'expense-options has dark mode choice card');
-assert.ok(expenseOptionsJs.includes('data-preference="system"'), 'expense-options has system auto choice card');
-assert.ok(expenseOptionsJs.includes('updateThemeUI'), 'expense-options has updateThemeUI method');
-console.log('✓ expense-options Appearance & Theme tab verified');
+assert.ok(!expenseOptionsJs.includes('data-tab="appearance"'), 'expense-options does not have appearance tab button');
+assert.ok(!expenseOptionsJs.includes('id="pane-appearance"'), 'expense-options does not have appearance tab pane');
+assert.ok(expenseOptionsJs.includes('data-tab="categories"'), 'expense-options has categories tab button');
+assert.ok(expenseOptionsJs.includes('data-tab="migration"'), 'expense-options has migration tab button');
+console.log('✓ expense-options tabs verified (Theme & Display removed)');
 
 // 7.4 mode-toast.js
 const modeToastJs = fs.readFileSync(path.join(publicDir, 'js/components/mode-toast.js'), 'utf-8');
