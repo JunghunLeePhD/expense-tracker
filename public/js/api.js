@@ -12,6 +12,42 @@ export function parsePrice(price) {
     .reduce((acc, val) => acc + val, 0);
 }
 
+export function addMonthsClamped(dateStr, monthOffset) {
+  const d = new Date(dateStr);
+  const day = d.getDate();
+  d.setMonth(d.getMonth() + monthOffset);
+  
+  // Clamp day to end of month if necessary
+  const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  if (d.getDate() !== day && day > lastDay) {
+    d.setDate(lastDay);
+  }
+  return d.toISOString().split('T')[0];
+}
+
+export function computeInstallmentSchedule({ totalPrice, monthlyPrice, months, startDate, memo }) {
+    const nTotal = parsePrice(totalPrice);
+    const nMonthly = parsePrice(monthlyPrice);
+    const nMonths = parseInt(months);
+
+    if (nMonths < 2) return { valid: false, error: '개월수는 2 이상이어야 합니다.' };
+    if (nTotal <= 0) return { valid: false, error: '유효한 총 금액을 입력하세요.' };
+    
+    const firstMonthPrice = Math.round((nTotal - nMonthly * (nMonths - 1)) * 100) / 100;
+    if (firstMonthPrice < 0) return { valid: false, error: '총 금액이 할부금 총합보다 작습니다.' };
+
+    const schedule = [];
+    for (let i = 0; i < nMonths; i++) {
+        schedule.push({
+            date: addMonthsClamped(startDate, i),
+            price: (i === 0) ? firstMonthPrice : nMonthly,
+            memo: memo ? `${memo} (${i + 1}/${nMonths})` : `할부 (${i + 1}/${nMonths})`
+        });
+    }
+
+    return { valid: true, firstMonthPrice, monthlyPrice: nMonthly, totalPrice: nTotal, months: nMonths, schedule };
+}
+
 /**
  * Return date range string for the current month: "YYYY-MM-01 YYYY-MM-lastDay"
  */
