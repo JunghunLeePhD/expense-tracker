@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
-import { api, parsePrice, formatCurrency, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, addMonthsClamped, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, parsePrice, formatCurrency, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, addMonthsClamped, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const TEST_PORT = 8099;
@@ -915,6 +915,35 @@ conn.close()
     assert.ok(modalCompText.includes('modal-installment-banner'), 'expense-modal.js shows installment context banner');
 
     console.log('✓ Installment backend API, realtime SSE, scoped deletion, and UI components verified');
+
+    // 24. Price Input Thousands Separator Formatting Verification
+    assert.equal(formatNumberWithCommas('1000'), '1,000', 'Formats 4-digit string with comma');
+    assert.equal(formatNumberWithCommas(1234567), '1,234,567', 'Formats large numeric value with commas');
+    assert.equal(formatNumberWithCommas('12345.67'), '12,345.67', 'Preserves decimal digits while formatting integer part');
+    assert.equal(formatNumberWithCommas('1000.'), '1,000.', 'Preserves trailing decimal dot while typing');
+    assert.equal(formatNumberWithCommas('1000 50000'), '1,000 50,000', 'Formats space-separated price range or split entries');
+    assert.equal(formatNumberWithCommas('1,0000'), '10,000', 'Re-formats string when digits are inserted after existing comma');
+    assert.equal(formatNumberWithCommas(''), '', 'Empty string stays empty');
+    assert.equal(formatNumberWithCommas(null), '', 'Null returns empty string');
+
+    // Cursor position preservation in formatInputElementWithCommas
+    let cursorPos = 4;
+    const mockInput = {
+      value: '1234',
+      get selectionStart() { return cursorPos; },
+      setSelectionRange(start) { cursorPos = start; }
+    };
+    formatInputElementWithCommas(mockInput);
+    assert.equal(mockInput.value, '1,234', 'Input element value formatted with comma');
+    assert.equal(cursorPos, 5, 'Cursor advances past inserted comma');
+
+    assert.equal(parsePrice('1,500 2,500'), 4000, 'parsePrice handles comma-formatted space-separated amounts');
+
+    const searchCompText = fs.readFileSync(path.resolve('public/js/components/expense-search.js'), 'utf8');
+    assert.ok(addCompText.includes('formatInputElementWithCommas'), 'expense-add.js wires formatInputElementWithCommas');
+    assert.ok(modalCompText.includes('formatInputElementWithCommas'), 'expense-modal.js wires formatInputElementWithCommas');
+    assert.ok(searchCompText.includes('formatInputElementWithCommas'), 'expense-search.js wires formatInputElementWithCommas');
+    console.log('✓ Price input real-time comma formatting & cursor preservation verified');
 
     // Cleanup SSE connection
     sseReq.destroy();
