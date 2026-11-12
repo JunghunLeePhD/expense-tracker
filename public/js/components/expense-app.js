@@ -545,13 +545,6 @@ export class ExpenseApp extends HTMLElement {
       return;
     }
 
-    // 5. Month Quick Jump: Alt + T -> Current Month ("이번 달")
-    if (e.altKey && (e.key === 't' || e.key === 'T' || e.key === 'ㅅ')) {
-      e.preventDefault();
-      this.querySelector('#expense-search')?.applyPeriod('this-month', true);
-      return;
-    }
-
     // 6. Settings / Options Modal: Ctrl+, or Cmd+, or Alt+O
     if (((e.ctrlKey || e.metaKey) && (e.key === ',' || e.key === '<')) || (e.altKey && (e.key === 'o' || e.key === 'O' || e.key === 'ㅐ'))) {
       e.preventDefault();
