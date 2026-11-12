@@ -1,4 +1,5 @@
 import { store } from '../store.js';
+import { formatInputElementWithCommas } from '../api.js';
 
 /**
  * <expense-search>
@@ -121,6 +122,11 @@ export class ExpenseSearch extends HTMLElement {
     this.querySelector('#search-date').addEventListener('input', () => {
       this.activePeriod = 'custom';
       this.updatePillUI();
+    });
+
+    const searchPriceInput = this.querySelector('#search-price');
+    searchPriceInput?.addEventListener('input', () => {
+      formatInputElementWithCommas(searchPriceInput);
     });
 
     // Active filter chips dismiss handler

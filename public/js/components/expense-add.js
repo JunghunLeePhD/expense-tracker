@@ -1,4 +1,4 @@
-import { parsePrice, formatCurrency, computeInstallmentSchedule } from '../api.js';
+import { parsePrice, formatCurrency, computeInstallmentSchedule, formatNumberWithCommas, formatInputElementWithCommas } from '../api.js';
 import { store } from '../store.js';
 
 /**
@@ -44,7 +44,7 @@ export class ExpenseAdd extends HTMLElement {
           </div>
           <div class="field-cell col-price">
             <label class="field-label" id="add-price-label" for="add-price">금액</label>
-            <input type="text" id="add-price" placeholder="금액 (예: 15000 또는 10 20)" inputmode="decimal" required />
+            <input type="text" id="add-price" placeholder="금액 (예: 15,000 또는 10 20)" inputmode="decimal" required />
           </div>
           <div class="field-cell col-memo">
             <label class="field-label" for="add-memo">메모</label>
@@ -78,7 +78,7 @@ export class ExpenseAdd extends HTMLElement {
             <div class="installment-field installment-monthly-field">
               <label class="installment-label" for="add-installment-monthly">나머지 달 금액 (2회차~)</label>
               <div class="installment-monthly-wrap">
-                <input type="text" id="add-installment-monthly" inputmode="decimal" placeholder="예: 33300 (첫달은 총액에서 자동 차감)" />
+                <input type="text" id="add-installment-monthly" inputmode="decimal" placeholder="예: 33,300 (첫달은 총액에서 자동 차감)" />
                 <button type="button" class="btn-installment-even" id="btn-installment-even" title="총 금액 ÷ 개월수로 월 금액 자동 채우기">÷N 균등</button>
               </div>
             </div>
@@ -126,6 +126,7 @@ export class ExpenseAdd extends HTMLElement {
 
     const priceInput = this.querySelector('#add-price');
     priceInput.addEventListener('input', (e) => {
+      formatInputElementWithCommas(e.target);
       const sum = parsePrice(e.target.value);
       store.setCurrentPriceInput(sum);
       this.dispatchEvent(new CustomEvent('price-input-changed', {
@@ -133,6 +134,12 @@ export class ExpenseAdd extends HTMLElement {
         composed: true,
         detail: { currentPrice: sum }
       }));
+      this.updateInstallmentPreview();
+    });
+
+    const monthlyInput = this.querySelector('#add-installment-monthly');
+    monthlyInput?.addEventListener('input', (e) => {
+      formatInputElementWithCommas(e.target);
       this.updateInstallmentPreview();
     });
 
@@ -146,7 +153,7 @@ export class ExpenseAdd extends HTMLElement {
       this.updateInstallmentPreview();
     });
 
-    ['#add-date', '#add-memo', '#add-installment-months', '#add-installment-monthly'].forEach((sel) => {
+    ['#add-date', '#add-memo', '#add-installment-months'].forEach((sel) => {
       this.querySelector(sel)?.addEventListener('input', () => {
         this.updateInstallmentPreview();
       });
@@ -196,8 +203,8 @@ export class ExpenseAdd extends HTMLElement {
     }
     if (priceInput) {
       priceInput.placeholder = this.isInstallment
-        ? '총 금액 (예: 100000)'
-        : '금액 (예: 15000 또는 10 20)';
+        ? '총 금액 (예: 100,000)'
+        : '금액 (예: 15,000 또는 10 20)';
     }
     if (monthsInput) {
       monthsInput.required = this.isInstallment;
@@ -233,7 +240,7 @@ export class ExpenseAdd extends HTMLElement {
     const even = Number.isInteger(total) && total >= months
       ? Math.floor(total / months)
       : Math.floor((total / months) * 100) / 100;
-    monthlyInput.value = String(even);
+    monthlyInput.value = formatNumberWithCommas(even);
     this.updateInstallmentPreview();
   }
 

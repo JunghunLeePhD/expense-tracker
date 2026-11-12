@@ -1,5 +1,5 @@
 import { store } from '../store.js';
-import { formatCurrency } from '../api.js';
+import { formatCurrency, formatNumberWithCommas, formatInputElementWithCommas } from '../api.js';
 
 /**
  * <expense-modal>
@@ -90,6 +90,11 @@ export class ExpenseModal extends HTMLElement {
       this.handleSave();
     });
 
+    const modalPriceInput = this.querySelector('#modal-price');
+    modalPriceInput?.addEventListener('input', () => {
+      formatInputElementWithCommas(modalPriceInput);
+    });
+
     // Close on Escape
     this._onKeyDown = (e) => {
       if (e.key === 'Escape' && this.classList.contains('open')) {
@@ -132,7 +137,7 @@ export class ExpenseModal extends HTMLElement {
     populateSelect('modal-owner', this.options.owners, item.owner);
 
     this.querySelector('#modal-date').value = item.date || '';
-    this.querySelector('#modal-price').value = item.price ?? '';
+    this.querySelector('#modal-price').value = formatNumberWithCommas(item.price ?? '');
     this.querySelector('#modal-memo').value = item.memo || '';
 
     const banner = this.querySelector('#modal-installment-banner');

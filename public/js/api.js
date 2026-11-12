@@ -8,8 +8,62 @@ export function parsePrice(price) {
   return String(price)
     .trim()
     .split(/\s+/)
-    .map((val) => Number.parseFloat(val) || 0)
+    .map((val) => Number.parseFloat(val.replace(/,/g, '')) || 0)
     .reduce((acc, val) => acc + val, 0);
+}
+
+export function formatNumberWithCommas(value) {
+  if (value === null || value === undefined) return '';
+  const str = String(value);
+  if (!str) return '';
+
+  return str
+    .split(/(\s+)/)
+    .map((segment) => {
+      if (!segment || /^\s+$/.test(segment)) return segment;
+      const cleaned = segment.replace(/,/g, '');
+      const match = /^(-?)(\d*)(?:\.(\d*))?$/.exec(cleaned);
+      if (!match) return segment;
+      const [, sign, intPart, decPart] = match;
+      if (!intPart && decPart === undefined) return segment;
+      const formattedInt = intPart ? intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '';
+      if (cleaned.includes('.')) {
+        return `${sign}${formattedInt || '0'}.${decPart ?? ''}`;
+      }
+      return `${sign}${formattedInt}`;
+    })
+    .join('');
+}
+
+export function formatInputElementWithCommas(inputEl) {
+  if (!inputEl) return '';
+  const raw = inputEl.value;
+  const selStart = inputEl.selectionStart;
+  const formatted = formatNumberWithCommas(raw);
+
+  if (formatted !== raw) {
+    if (typeof selStart === 'number') {
+      let nonCommaBefore = 0;
+      for (let i = 0; i < selStart; i++) {
+        if (raw[i] !== ',') nonCommaBefore++;
+      }
+
+      inputEl.value = formatted;
+
+      let newPos = 0;
+      let seen = 0;
+      while (newPos < formatted.length && seen < nonCommaBefore) {
+        if (formatted[newPos] !== ',') seen++;
+        newPos++;
+      }
+      try {
+        inputEl.setSelectionRange(newPos, newPos);
+      } catch (_) {}
+    } else {
+      inputEl.value = formatted;
+    }
+  }
+  return formatted;
 }
 
 export function addMonthsClamped(dateStr, monthOffset) {
@@ -36,7 +90,7 @@ function parseStrictNumericInput(val) {
   const parts = trimmed.split(/\s+/);
   let sum = 0;
   for (const p of parts) {
-    const n = Number(p);
+    const n = Number(p.replace(/,/g, ''));
     if (!Number.isFinite(n)) return NaN;
     sum += n;
   }
@@ -245,7 +299,14 @@ export function getCurrencySymbol(currencyOrCountry = '') {
  */
 export function formatCurrency(amount, currencyOrCountry = '') {
   const num = Number(amount) || 0;
-  const formattedNum = num.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  // Ensure thousands separators are explicitly applied.
+  // Using 'en-US' or default locale usually handles this, 
+  // but explicit useGrouping: true ensures it.
+  const formattedNum = num.toLocaleString(undefined, { 
+    minimumFractionDigits: 0, 
+    maximumFractionDigits: 2,
+    useGrouping: true 
+  });
   const symbol = getCurrencySymbol(currencyOrCountry);
   return symbol ? `${symbol}${formattedNum}` : formattedNum;
 }
@@ -417,7 +478,7 @@ export function buildFilterClauses(filters = {}) {
 
   // Price range
   if (filters.price !== undefined && String(filters.price).trim() !== '') {
-    const priceParts = String(filters.price).trim().split(/\s+/);
+    const priceParts = String(filters.price).trim().split(/\s+/).map(p => p.replace(/,/g, ''));
     if (priceParts.length === 1 && !isNaN(Number(priceParts[0]))) {
       filterClauses.push(`price >= ${Number(priceParts[0])}`);
     } else if (priceParts.length >= 2) {
