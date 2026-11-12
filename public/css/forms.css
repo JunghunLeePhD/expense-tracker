@@ -290,14 +290,10 @@
   min-width: 140px;
 }
 
-.installment-first-field {
+.installment-first-field,
+.installment-monthly-field {
   flex: 1;
   min-width: 170px;
-}
-
-.installment-monthly-field {
-  flex: 1.3;
-  min-width: 240px;
 }
 
 .installment-label {
@@ -321,30 +317,6 @@
 .installment-field input:focus {
   border-color: var(--color-add-border);
   box-shadow: 0 0 0 2px rgba(30, 115, 233, 0.15);
-}
-
-.installment-monthly-wrap {
-  display: flex;
-  gap: 0.4rem;
-  align-items: center;
-}
-
-.btn-installment-even {
-  height: 36px;
-  padding: 0 0.7rem;
-  border-radius: 8px;
-  border: 1px solid #93c5fd;
-  background: #ffffff;
-  color: #1d4ed8;
-  font-size: 0.8rem;
-  font-weight: 700;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.btn-installment-even:hover {
-  background: #dbeafe;
 }
 
 .installment-preview {
@@ -699,16 +671,6 @@
   border-color: #38bdf8;
 }
 
-[data-theme="dark"] .btn-installment-even {
-  background: #1e293b;
-  color: #93c5fd;
-  border-color: #334155;
-}
-
-[data-theme="dark"] .btn-installment-even:hover {
-  background: #334155;
-}
-
 [data-theme="dark"] .installment-preview {
   background: #080d19;
   border-color: #1e293b;
@@ -866,12 +828,6 @@
     background: #080d19 !important;
     color: #ffffff !important;
     border-color: #1e293b;
-  }
-
-  :root:not([data-theme="light"]) .btn-installment-even {
-    background: #1e293b;
-    color: #93c5fd;
-    border-color: #334155;
   }
 
   :root:not([data-theme="light"]) .installment-preview {

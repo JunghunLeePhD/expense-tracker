@@ -81,10 +81,7 @@ export class ExpenseAdd extends HTMLElement {
             </div>
             <div class="installment-field installment-monthly-field">
               <label class="installment-label" for="add-installment-monthly">나머지 달 금액 (2회차~)</label>
-              <div class="installment-monthly-wrap">
-                <input type="text" id="add-installment-monthly" inputmode="decimal" placeholder="자동 계산 / 수정 가능" />
-                <button type="button" class="btn-installment-even" id="btn-installment-even" title="총 금액 ÷ 개월수 평균(내림)으로 다시 계산">÷N 평균</button>
-              </div>
+              <input type="text" id="add-installment-monthly" inputmode="decimal" placeholder="자동 계산 / 수정 가능" />
             </div>
           </div>
           <div class="installment-preview" id="installment-preview">
@@ -124,10 +121,6 @@ export class ExpenseAdd extends HTMLElement {
       this.setInstallmentMode(!this.isInstallment);
     });
 
-    this.querySelector('#btn-installment-even')?.addEventListener('click', () => {
-      this.autofillEvenMonthly(true);
-    });
-
     const priceInput = this.querySelector('#add-price');
     priceInput.addEventListener('input', (e) => {
       formatInputElementWithCommas(e.target);
@@ -139,7 +132,7 @@ export class ExpenseAdd extends HTMLElement {
         detail: { currentPrice: sum }
       }));
       if (this.isInstallment) {
-        this.autofillEvenMonthly(false);
+        this.autofillEvenMonthly();
       }
     });
 
@@ -167,7 +160,7 @@ export class ExpenseAdd extends HTMLElement {
 
     this.querySelector('#add-installment-months')?.addEventListener('input', () => {
       if (this.isInstallment) {
-        this.autofillEvenMonthly(false);
+        this.autofillEvenMonthly();
       }
     });
 
@@ -237,7 +230,7 @@ export class ExpenseAdd extends HTMLElement {
 
     if (this.isInstallment) {
       if ((!firstInput?.value && !monthlyInput?.value) && priceInput?.value.trim() && monthsInput?.value.trim()) {
-        this.autofillEvenMonthly(false);
+        this.autofillEvenMonthly();
       } else {
         this.updateInstallmentPreview();
       }
@@ -247,7 +240,7 @@ export class ExpenseAdd extends HTMLElement {
     }
   }
 
-  autofillEvenMonthly(focusOnInvalid = true) {
+  autofillEvenMonthly() {
     const totalRaw = this.querySelector('#add-price')?.value || '';
     const monthsRaw = this.querySelector('#add-installment-months')?.value || '';
     const firstInput = this.querySelector('#add-installment-first');
@@ -256,18 +249,9 @@ export class ExpenseAdd extends HTMLElement {
 
     const split = computeDefaultInstallmentSplit(totalRaw, monthsRaw);
     if (!split.valid) {
-      if (focusOnInvalid) {
-        const total = parsePrice(totalRaw);
-        if (!Number.isFinite(total) || total <= 0) {
-          this.querySelector('#add-price')?.focus();
-        } else {
-          this.querySelector('#add-installment-months')?.focus();
-        }
-      } else {
-        firstInput.value = '';
-        monthlyInput.value = '';
-        this.updateInstallmentPreview();
-      }
+      firstInput.value = '';
+      monthlyInput.value = '';
+      this.updateInstallmentPreview();
       return;
     }
 
