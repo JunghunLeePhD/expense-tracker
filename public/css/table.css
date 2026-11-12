@@ -126,6 +126,18 @@
   color: #334155;
 }
 
+.badge-installment {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+  font-size: 0.78rem;
+  vertical-align: middle;
+}
+
+td.col-memo .badge-installment {
+  margin-right: 0.45rem;
+}
+
 .clickable-badge {
   cursor: pointer;
   transition: transform 0.15s, opacity 0.15s, box-shadow 0.15s;
@@ -328,6 +340,13 @@
   font-weight: 700;
 }
 
+[data-theme="dark"] .badge-installment {
+  background: rgba(14, 165, 233, 0.28);
+  color: #7dd3fc !important;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  font-weight: 700;
+}
+
 [data-theme="dark"] .expense-card {
   background: #0f172a;
   border-color: #1e293b;
@@ -406,6 +425,13 @@
     background: rgba(100, 116, 139, 0.35);
     color: #ffffff !important;
     border: 1px solid rgba(100, 116, 139, 0.6);
+    font-weight: 700;
+  }
+
+  :root:not([data-theme="light"]) .badge-installment {
+    background: rgba(14, 165, 233, 0.28);
+    color: #7dd3fc !important;
+    border: 1px solid rgba(56, 189, 248, 0.55);
     font-weight: 700;
   }
 

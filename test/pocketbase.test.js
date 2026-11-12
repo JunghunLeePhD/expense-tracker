@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
-import { api, parsePrice, formatCurrency, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange } from '../public/js/api.js';
+import { api, parsePrice, formatCurrency, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, addMonthsClamped, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const TEST_PORT = 8099;
@@ -776,6 +776,145 @@ conn.close()
 
     const optEvt = receivedEvents.find(e => e.eventType === 'options/*' && e.data?.action === 'create' && e.data?.record?.option === 'SyncTestKind');
     assert.ok(optEvt, 'Device A received real-time options/* create event');
+
+    // 23. Installment (할부) Feature Unit & E2E Tests
+    console.log('\n--- Testing Installment (할부) Feature ---');
+
+    // 23.1 Pure schedule & date clamping unit assertions
+    assert.equal(addMonthsClamped('2026-01-31', 0), '2026-01-31', 'Month offset 0 preserves date');
+    assert.equal(addMonthsClamped('2026-01-31', 1), '2026-02-28', 'Clamps Jan 31 -> Feb 28 in non-leap year');
+    assert.equal(addMonthsClamped('2026-01-31', 2), '2026-03-31', 'Clamps Jan 31 + 2 months -> Mar 31');
+    assert.equal(addMonthsClamped('2024-01-31', 1), '2024-02-29', 'Clamps Jan 31 -> Feb 29 in leap year');
+
+    const schedKRW = computeInstallmentSchedule({
+      totalPrice: '100000',
+      monthlyPrice: '33300',
+      months: 3,
+      startDate: '2026-11-12',
+      memo: '노트북'
+    });
+    assert.equal(schedKRW.valid, true, 'Valid 3-month KRW schedule');
+    assert.equal(schedKRW.firstMonthPrice, 33400, 'First month absorbs remainder (33,400)');
+    assert.equal(schedKRW.schedule.length, 3);
+    assert.deepEqual(schedKRW.schedule.map(s => s.date), ['2026-11-12', '2026-12-12', '2027-01-12']);
+    assert.deepEqual(schedKRW.schedule.map(s => s.price), [33400, 33300, 33300]);
+    assert.deepEqual(schedKRW.schedule.map(s => s.memo), ['노트북 (1/3)', '노트북 (2/3)', '노트북 (3/3)']);
+
+    const schedUSD = computeInstallmentSchedule({
+      totalPrice: 100,
+      monthlyPrice: 33.33,
+      months: 3,
+      startDate: '2026-05-15',
+      memo: ''
+    });
+    assert.equal(schedUSD.valid, true, 'Valid decimal currency schedule');
+    assert.equal(schedUSD.firstMonthPrice, 33.34, 'Cent-safe first month calculation (33.34)');
+    assert.equal(schedUSD.schedule[0].memo, '할부 (1/3)', 'Default memo applied when blank');
+
+    assert.equal(computeInstallmentSchedule({ totalPrice: 100000, monthlyPrice: 60000, months: 3, startDate: '2026-11-12' }).valid, false, 'Rejects monthly * (n-1) > total');
+    assert.equal(computeInstallmentSchedule({ totalPrice: 100000, monthlyPrice: 50000, months: 1, startDate: '2026-11-12' }).valid, false, 'Rejects months < 2');
+    assert.equal(computeInstallmentSchedule({ totalPrice: 100000, monthlyPrice: '', months: 3, startDate: '2026-11-12' }).valid, false, 'Rejects empty monthly price');
+    console.log('✓ Installment schedule calculation & end-of-month clamping verified');
+
+    // 23.2 Backend validation & transactional creation via POST /api/installments
+    const badInstRes = await fetch(`${baseUrl}/api/installments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        totalPrice: 100000,
+        monthlyPrice: 60000,
+        months: 3,
+        date: '2026-01-31'
+      })
+    });
+    assert.equal(badInstRes.status, 400, 'Backend rejects installment where monthly * (months - 1) > totalPrice');
+
+    const instCreated = await api.addInstallment({
+      currency: 'KRW',
+      date: '2026-01-31',
+      kind: 'Shopping',
+      method: 'Card',
+      owner: 'Dad',
+      totalPrice: 100000,
+      monthlyPrice: 24000,
+      months: 4,
+      memo: '무이자 가전'
+    });
+    assert.equal(instCreated.success, true);
+    assert.ok(instCreated.groupId && instCreated.groupId.startsWith('inst_'), 'Returned installment groupId');
+    assert.equal(instCreated.firstMonthPrice, 28000, 'First month = 100000 - 24000 * 3 = 28000');
+    assert.equal(instCreated.items.length, 4, 'Created 4 installment items');
+    assert.deepEqual(
+      instCreated.items.map(i => i.date),
+      ['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30'],
+      'Server-generated dates clamp end-of-month properly'
+    );
+    assert.deepEqual(instCreated.items.map(i => i.price), [28000, 24000, 24000, 24000]);
+    assert.deepEqual(instCreated.items.map(i => i.installment_index), [1, 2, 3, 4]);
+    assert.ok(instCreated.items.every(i => i.installment_total === 4 && i.installment_total_price === 100000));
+
+    // Verify realtime SSE received create events for installment items
+    await wait(400);
+    const instCreateEvts = receivedEvents.filter(
+      e => e.eventType === 'items/*' && e.data?.action === 'create' && e.data?.record?.installment_group === instCreated.groupId
+    );
+    assert.equal(instCreateEvts.length, 4, 'SSE broadcast all 4 created installment items');
+
+    // Verify single-month filter sees only that month's installment
+    const febPage = await api.getItemsPage({ date: '2026-02-01 2026-02-28' }, 1, 100);
+    assert.equal(febPage.items.length, 1, 'February view contains exactly 1 installment record');
+    assert.equal(febPage.items[0].price, 24000);
+    assert.equal(febPage.items[0].memo, '무이자 가전 (2/4)');
+
+    // Verify updating an installment item preserves installment metadata
+    const editedFeb = await api.updateItem(febPage.items[0].id, {
+      ...febPage.items[0],
+      memo: '무이자 가전 수정 (2/4)'
+    });
+    assert.equal(editedFeb.installment_group, instCreated.groupId, 'Update preserves installment_group');
+    assert.equal(editedFeb.installment_index, 2, 'Update preserves installment_index');
+
+    // 23.3 Scoped Installment Deletion (single, remaining, all)
+    const delSingleRes = await api.deleteInstallment({
+      id: instCreated.items[0].id,
+      groupId: instCreated.groupId,
+      scope: 'single',
+      fromIndex: 1
+    });
+    assert.equal(delSingleRes.deletedCount, 1, 'Single scope deleted only index 1');
+
+    const delRemRes = await api.deleteInstallment({
+      groupId: instCreated.groupId,
+      scope: 'remaining',
+      fromIndex: 3
+    });
+    assert.equal(delRemRes.deletedCount, 2, 'Remaining scope from index 3 deleted indices 3 and 4');
+
+    const leftCheck = await api.getItemsPage({ memo: '무이자' }, 1, 100);
+    assert.equal(leftCheck.items.length, 1, 'Only index 2 remains after single(1) + remaining(3..4)');
+    assert.equal(leftCheck.items[0].installment_index, 2);
+
+    const delAllRes = await api.deleteInstallment({
+      groupId: instCreated.groupId,
+      scope: 'all'
+    });
+    assert.equal(delAllRes.deletedCount, 1, 'All scope cleaned up remaining item(s)');
+
+    // 23.4 Verify UI components include installment controls & badges
+    const addCompText = fs.readFileSync(path.resolve('public/js/components/expense-add.js'), 'utf8');
+    assert.ok(addCompText.includes('btn-toggle-installment'), 'expense-add.js has installment toggle button');
+    assert.ok(addCompText.includes('add-installment-months'), 'expense-add.js has months input');
+    assert.ok(addCompText.includes('add-installment-monthly'), 'expense-add.js has monthly amount input');
+    assert.ok(addCompText.includes('installment-preview'), 'expense-add.js has live installment preview');
+
+    const listCompText = fs.readFileSync(path.resolve('public/js/components/expense-list.js'), 'utf8');
+    assert.ok(listCompText.includes('badge-installment'), 'expense-list.js renders installment badge');
+    assert.ok(listCompText.includes('installment-delete-modal'), 'expense-list.js has scoped delete modal');
+
+    const modalCompText = fs.readFileSync(path.resolve('public/js/components/expense-modal.js'), 'utf8');
+    assert.ok(modalCompText.includes('modal-installment-banner'), 'expense-modal.js shows installment context banner');
+
+    console.log('✓ Installment backend API, realtime SSE, scoped deletion, and UI components verified');
 
     // Cleanup SSE connection
     sseReq.destroy();

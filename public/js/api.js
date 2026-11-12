@@ -13,39 +13,80 @@ export function parsePrice(price) {
 }
 
 export function addMonthsClamped(dateStr, monthOffset) {
-  const d = new Date(dateStr);
-  const day = d.getDate();
-  d.setMonth(d.getMonth() + monthOffset);
-  
-  // Clamp day to end of month if necessary
-  const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-  if (d.getDate() !== day && day > lastDay) {
-    d.setDate(lastDay);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || '').trim());
+  if (!match) return dateStr;
+  const origYear = Number(match[1]);
+  const origMonth = Number(match[2]); // 1-12
+  const origDay = Number(match[3]);   // 1-31
+
+  const totalMonths = origYear * 12 + (origMonth - 1) + monthOffset;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonth = (totalMonths % 12) + 1; // 1-12
+  const lastDayOfTarget = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
+  const targetDay = Math.min(origDay, lastDayOfTarget);
+
+  return `${String(targetYear).padStart(4, '0')}-${String(targetMonth).padStart(2, '0')}-${String(targetDay).padStart(2, '0')}`;
+}
+
+function parseStrictNumericInput(val) {
+  if (typeof val === 'number') return Number.isFinite(val) ? val : NaN;
+  if (val === null || val === undefined) return NaN;
+  const trimmed = String(val).trim();
+  if (!trimmed) return NaN;
+  const parts = trimmed.split(/\s+/);
+  let sum = 0;
+  for (const p of parts) {
+    const n = Number(p);
+    if (!Number.isFinite(n)) return NaN;
+    sum += n;
   }
-  return d.toISOString().split('T')[0];
+  return sum;
 }
 
 export function computeInstallmentSchedule({ totalPrice, monthlyPrice, months, startDate, memo }) {
-    const nTotal = parsePrice(totalPrice);
-    const nMonthly = parsePrice(monthlyPrice);
-    const nMonths = parseInt(months);
+  const nTotal = parseStrictNumericInput(totalPrice);
+  const nMonthly = parseStrictNumericInput(monthlyPrice);
+  const nMonths = Number(months);
+  const baseDate = String(startDate || '').trim();
+  const baseMemo = String(memo || '').trim();
 
-    if (nMonths < 2) return { valid: false, error: '개월수는 2 이상이어야 합니다.' };
-    if (nTotal <= 0) return { valid: false, error: '유효한 총 금액을 입력하세요.' };
-    
-    const firstMonthPrice = Math.round((nTotal - nMonthly * (nMonths - 1)) * 100) / 100;
-    if (firstMonthPrice < 0) return { valid: false, error: '총 금액이 할부금 총합보다 작습니다.' };
+  if (!Number.isInteger(nMonths) || nMonths < 2 || nMonths > 120) {
+    return { valid: false, error: '개월수는 2~120 사이의 정수여야 합니다.' };
+  }
+  if (!Number.isFinite(nTotal) || nTotal <= 0) {
+    return { valid: false, error: '유효한 총 금액을 입력하세요.' };
+  }
+  if (!Number.isFinite(nMonthly) || nMonthly < 0) {
+    return { valid: false, error: '유효한 나머지 달 금액을 입력하세요.' };
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(baseDate)) {
+    return { valid: false, error: '유효한 날짜(YYYY-MM-DD)를 입력하세요.' };
+  }
 
-    const schedule = [];
-    for (let i = 0; i < nMonths; i++) {
-        schedule.push({
-            date: addMonthsClamped(startDate, i),
-            price: (i === 0) ? firstMonthPrice : nMonthly,
-            memo: memo ? `${memo} (${i + 1}/${nMonths})` : `할부 (${i + 1}/${nMonths})`
-        });
-    }
+  const firstMonthPrice = Math.round((nTotal - nMonthly * (nMonths - 1)) * 100) / 100;
+  if (firstMonthPrice < 0) {
+    return { valid: false, error: '총 금액이 나머지 달 할부금 합계보다 작습니다.' };
+  }
 
-    return { valid: true, firstMonthPrice, monthlyPrice: nMonthly, totalPrice: nTotal, months: nMonths, schedule };
+  const schedule = [];
+  for (let i = 0; i < nMonths; i++) {
+    schedule.push({
+      index: i + 1,
+      total: nMonths,
+      date: addMonthsClamped(baseDate, i),
+      price: i === 0 ? firstMonthPrice : nMonthly,
+      memo: baseMemo ? `${baseMemo} (${i + 1}/${nMonths})` : `할부 (${i + 1}/${nMonths})`
+    });
+  }
+
+  return {
+    valid: true,
+    firstMonthPrice,
+    monthlyPrice: nMonthly,
+    totalPrice: nTotal,
+    months: nMonths,
+    schedule
+  };
 }
 
 /**
@@ -550,6 +591,46 @@ export const api = {
     });
     if (!res.ok) throw new Error(`Failed to delete item: ${res.statusText}`);
     return { success: true, id };
+  },
+
+  async addInstallment(data) {
+    const currencyVal = data.currency || data.country || '';
+    const payload = {
+      currency: currencyVal,
+      country: currencyVal,
+      date: data.date || new Date().toISOString().split('T')[0],
+      kind: data.kind || '',
+      method: data.method || '',
+      owner: data.owner || '',
+      totalPrice: data.totalPrice,
+      monthlyPrice: data.monthlyPrice,
+      months: Number(data.months),
+      memo: data.memo || ''
+    };
+
+    const res = await fetch(`${api.baseUrl}/api/installments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(result.error || result.message || res.statusText);
+    }
+    return result;
+  },
+
+  async deleteInstallment({ id, groupId, scope = 'single', fromIndex }) {
+    const res = await fetch(`${api.baseUrl}/api/installments/delete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, groupId, scope, fromIndex })
+    });
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(result.error || result.message || res.statusText);
+    }
+    return result;
   },
 
   // Options

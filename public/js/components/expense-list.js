@@ -56,6 +56,29 @@ export class ExpenseList extends HTMLElement {
         <div class="empty-state" id="empty-state" style="display: none;">
           <p>등록된 지출 내역이 없습니다.</p>
         </div>
+
+        <!-- Scoped Installment Delete Confirmation Modal -->
+        <div class="installment-delete-modal" id="installment-delete-modal" aria-hidden="true">
+          <div class="modal-backdrop" data-inst-action="close"></div>
+          <div class="modal-dialog installment-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="inst-del-title">
+            <div class="modal-header">
+              <h3 class="modal-title" id="inst-del-title">💳 할부 내역 삭제</h3>
+              <button type="button" class="btn-close" data-inst-action="close" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-body">
+              <div class="inst-del-summary" id="inst-del-summary"></div>
+              <p class="inst-del-prompt">삭제할 할부 범위를 선택하세요.</p>
+              <div class="inst-del-options">
+                <button type="button" class="btn inst-del-btn" data-inst-scope="single" id="btn-del-inst-single"></button>
+                <button type="button" class="btn inst-del-btn inst-del-warn" data-inst-scope="remaining" id="btn-del-inst-remaining"></button>
+                <button type="button" class="btn btn-danger inst-del-btn" data-inst-scope="all" id="btn-del-inst-all"></button>
+              </div>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-inst-action="close">취소</button>
+            </div>
+          </div>
+        </div>
       </div>
     `;
 
@@ -108,6 +131,18 @@ export class ExpenseList extends HTMLElement {
         return;
       }
 
+      // Scoped installment delete modal actions
+      if (e.target.closest('[data-inst-action="close"]')) {
+        this.closeInstallmentDeleteModal();
+        return;
+      }
+      const instScopeBtn = e.target.closest('[data-inst-scope]');
+      if (instScopeBtn) {
+        const scope = instScopeBtn.dataset.instScope;
+        this.executeInstallmentDelete(scope);
+        return;
+      }
+
       // Edit action
       const editBtn = e.target.closest('[data-action="edit"]');
       if (editBtn) {
@@ -123,6 +158,14 @@ export class ExpenseList extends HTMLElement {
         }
       }
     });
+
+    this._onKeyDown = (e) => {
+      if (e.key === 'Escape' && this.querySelector('#installment-delete-modal')?.classList.contains('open')) {
+        e.stopPropagation();
+        this.closeInstallmentDeleteModal();
+      }
+    };
+    window.addEventListener('keydown', this._onKeyDown, true);
 
     // Reactive subscriptions to store
     this._unsubs.push(
@@ -161,6 +204,10 @@ export class ExpenseList extends HTMLElement {
     if (this._observer) {
       this._observer.disconnect();
       this._observer = null;
+    }
+    if (this._onKeyDown) {
+      window.removeEventListener('keydown', this._onKeyDown, true);
+      this._onKeyDown = null;
     }
     this._unsubs.forEach(unsub => unsub());
     this._unsubs = [];
@@ -255,6 +302,12 @@ export class ExpenseList extends HTMLElement {
   confirmAndDelete(item) {
     const curr = item.currency || item.country || '';
     const formattedPrice = formatCurrency(item.price, curr);
+
+    if (item.installment_group && Number(item.installment_total) > 1) {
+      this.openInstallmentDeleteModal(item, curr, formattedPrice);
+      return;
+    }
+
     const isConfirmed = confirm(
       `정말 삭제하시겠습니까?:\n${curr}, ${item.date}, ${item.kind}, ${item.method}, ${item.owner}, ${formattedPrice}, ${item.memo}`
     );
@@ -265,6 +318,91 @@ export class ExpenseList extends HTMLElement {
         detail: { id: item.id }
       }));
     }
+  }
+
+  openInstallmentDeleteModal(item, curr, formattedPrice) {
+    const modal = this.querySelector('#installment-delete-modal');
+    if (!modal) return;
+
+    this._pendingDeleteItem = item;
+    const idx = Number(item.installment_index) || 1;
+    const total = Number(item.installment_total);
+    const totalPriceStr = item.installment_total_price
+      ? formatCurrency(item.installment_total_price, curr)
+      : '';
+
+    const summaryEl = modal.querySelector('#inst-del-summary');
+    if (summaryEl) {
+      summaryEl.innerHTML = `
+        <div><strong>${this.escape(item.date)}</strong> · ${this.escape(formattedPrice)}</div>
+        <div class="inst-del-meta">${this.escape(item.memo || '할부 내역')}${totalPriceStr ? ` (총액 ${this.escape(totalPriceStr)})` : ''}</div>
+      `;
+    }
+
+    const btnSingle = modal.querySelector('#btn-del-inst-single');
+    const btnRemaining = modal.querySelector('#btn-del-inst-remaining');
+    const btnAll = modal.querySelector('#btn-del-inst-all');
+
+    if (btnSingle) btnSingle.textContent = `이 건만 삭제 (${idx}/${total}회차)`;
+    if (btnRemaining) {
+      btnRemaining.textContent = `남은 할부 모두 삭제 (${idx}~${total}회차)`;
+      btnRemaining.style.display = idx < total ? 'block' : 'none';
+    }
+    if (btnAll) btnAll.textContent = `전체 할부 모두 삭제 (1~${total}회차)`;
+
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+  }
+
+  closeInstallmentDeleteModal() {
+    const modal = this.querySelector('#installment-delete-modal');
+    if (modal) {
+      modal.classList.remove('open');
+      modal.setAttribute('aria-hidden', 'true');
+    }
+    this._pendingDeleteItem = null;
+  }
+
+  executeInstallmentDelete(scope) {
+    const item = this._pendingDeleteItem;
+    this.closeInstallmentDeleteModal();
+    if (!item) return;
+
+    this.dispatchEvent(new CustomEvent('delete-installment', {
+      bubbles: true,
+      composed: true,
+      detail: {
+        id: item.id,
+        groupId: item.installment_group,
+        scope,
+        fromIndex: Number(item.installment_index) || 1
+      }
+    }));
+  }
+
+  getInstallmentViewInfo(item, curr) {
+    const isInstallment = Boolean(item.installment_group && Number(item.installment_total) > 1);
+    if (!isInstallment) {
+      return { isInstallment: false, badgeHtml: '', displayMemo: item.memo || '' };
+    }
+    const idx = Number(item.installment_index) || 1;
+    const total = Number(item.installment_total);
+    const totalPriceLabel = item.installment_total_price
+      ? formatCurrency(item.installment_total_price, curr)
+      : '';
+    const tooltip = `할부 ${idx}/${total}회차${totalPriceLabel ? ` · 총 결제액 ${totalPriceLabel}` : ''}`;
+    const badgeHtml = `<span class="badge badge-installment" title="${this.escape(tooltip)}">할부 ${idx}/${total}</span>`;
+
+    // Strip redundant trailing " (idx/total)" or default "할부 (idx/total)" since badge shows it
+    let cleanMemo = String(item.memo || '');
+    const suffix = ` (${idx}/${total})`;
+    if (cleanMemo === `할부${suffix}`) {
+      cleanMemo = '';
+    } else if (cleanMemo.endsWith(suffix)) {
+      cleanMemo = cleanMemo.slice(0, -suffix.length).trim();
+    }
+
+    return { isInstallment: true, badgeHtml, displayMemo: cleanMemo };
   }
 
   deleteLatest() {
@@ -287,6 +425,7 @@ export class ExpenseList extends HTMLElement {
 
   renderDesktopRow(item) {
     const curr = item.currency || item.country || '';
+    const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
     return `
       <tr class="item-row" data-id="${item.id}">
         <td class="col-currency col-country">
@@ -311,7 +450,7 @@ export class ExpenseList extends HTMLElement {
           </span>
         </td>
         <td class="col-price">${formatCurrency(item.price, curr)}</td>
-        <td class="col-memo" title="${this.escape(item.memo)}">${this.escape(item.memo)}</td>
+        <td class="col-memo" title="${this.escape(item.memo)}">${badgeHtml}${displayMemo ? `<span class="memo-text">${this.escape(displayMemo)}</span>` : ''}</td>
         <td class="col-actions">
           <div class="row-actions">
             <button type="button" class="btn-action btn-delete" data-action="delete" data-id="${item.id}" title="삭제">
@@ -332,6 +471,7 @@ export class ExpenseList extends HTMLElement {
 
   renderMobileCard(item) {
     const curr = item.currency || item.country || '';
+    const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
     return `
       <div class="expense-card" data-id="${item.id}">
         <div class="card-header">
@@ -340,12 +480,13 @@ export class ExpenseList extends HTMLElement {
             <span class="badge badge-kind clickable-badge" data-filter-type="kind" data-filter-val="${this.escape(item.kind)}" title="'${this.escape(item.kind)}' 필터링">${this.escape(item.kind)}</span>
             <span class="badge badge-method clickable-badge" data-filter-type="method" data-filter-val="${this.escape(item.method)}" title="'${this.escape(item.method)}' 필터링">${this.escape(item.method)}</span>
             <span class="badge badge-country clickable-badge" data-filter-type="currency" data-filter-val="${this.escape(curr)}" title="'${this.escape(curr)}' 필터링">${this.escape(curr)}</span>
+            ${badgeHtml}
           </div>
           <div class="card-price">${formatCurrency(item.price, curr)}</div>
         </div>
         <div class="card-body">
           <div class="card-date">${this.escape(item.date)}</div>
-          ${item.memo ? `<div class="card-memo">${this.escape(item.memo)}</div>` : ''}
+          ${displayMemo ? `<div class="card-memo">${this.escape(displayMemo)}</div>` : ''}
         </div>
         <div class="card-footer">
           <div class="row-actions">

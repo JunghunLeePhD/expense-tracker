@@ -400,8 +400,10 @@ export class ExpenseApp extends HTMLElement {
     // Custom Component Events
     this.addEventListener('search-items', (e) => this.handleSearch(e.detail));
     this.addEventListener('add-item', (e) => this.handleAddItem(e.detail));
+    this.addEventListener('add-installment', (e) => this.handleAddInstallment(e.detail));
     this.addEventListener('save-item', (e) => this.handleSaveItem(e.detail));
     this.addEventListener('delete-item', (e) => this.handleDeleteItem(e.detail.id));
+    this.addEventListener('delete-installment', (e) => this.handleDeleteInstallment(e.detail));
     this.addEventListener('add-option', (e) => this.handleAddOption(e.detail));
     this.addEventListener('delete-option', (e) => this.handleDeleteOption(e.detail.id));
     this.addEventListener('price-input-changed', () => this.updateSummaryBar());
@@ -650,8 +652,8 @@ export class ExpenseApp extends HTMLElement {
     const { mode, currentPriceInput, items, pagination } = store.getState();
     if (mode === 'add') {
       label.textContent = '입력 금액 (Current):';
-      const addCurrency = this.querySelector('#expense-add')?.querySelector('#input-currency')?.value ||
-                          this.querySelector('#expense-add')?.querySelector('#input-country')?.value;
+      const addCurrency = this.querySelector('#expense-add')?.querySelector('#add-currency')?.value ||
+                          this.querySelector('#expense-add')?.querySelector('#add-country')?.value;
       amount.textContent = formatCurrency(currentPriceInput, addCurrency);
     } else {
       const total = pagination?.totalItems || items.length;
@@ -952,6 +954,19 @@ export class ExpenseApp extends HTMLElement {
     }
   }
 
+  async handleAddInstallment(installmentData) {
+    try {
+      const res = await api.addInstallment(installmentData);
+      if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+        store.setMobileFormOpen(false);
+      }
+      await this.reloadItems();
+      this.querySelector('#mode-toast')?.showMessage(`💳 할부 ${res.months}건 등록 완료`);
+    } catch (err) {
+      alert(`할부 등록 실패: ${err.message}`);
+    }
+  }
+
   async handleSaveItem(itemData) {
     try {
       await api.updateItem(itemData.id, itemData);
@@ -967,6 +982,16 @@ export class ExpenseApp extends HTMLElement {
       await this.reloadItems();
     } catch (err) {
       alert(`항목 삭제 실패: ${err.message}`);
+    }
+  }
+
+  async handleDeleteInstallment(detail) {
+    try {
+      const res = await api.deleteInstallment(detail);
+      await this.reloadItems();
+      this.querySelector('#mode-toast')?.showMessage(`🗑️ 할부 내역 ${res.deletedCount}건 삭제 완료`);
+    } catch (err) {
+      alert(`할부 삭제 실패: ${err.message}`);
     }
   }
 

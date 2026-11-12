@@ -628,6 +628,96 @@ expense-options.open {
 }
 
 /* ==========================================================================
+   Installment Context Banner & Scoped Delete Confirmation Dialog
+   ========================================================================== */
+
+.modal-installment-banner {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+  border-radius: 8px;
+  padding: 0.55rem 0.8rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  margin-bottom: 0.9rem;
+}
+
+.installment-delete-modal {
+  display: none;
+}
+
+.installment-delete-modal.open {
+  display: block;
+}
+
+.installment-delete-dialog {
+  max-width: 440px;
+}
+
+.inst-del-summary {
+  background: #f8fafc;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+  margin-bottom: 0.85rem;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.inst-del-meta {
+  font-size: 0.86rem;
+  color: var(--color-text-muted);
+  margin-top: 0.2rem;
+}
+
+.inst-del-prompt {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  margin: 0 0 0.7rem 0;
+}
+
+.inst-del-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.inst-del-btn {
+  width: 100%;
+  text-align: left;
+  padding: 0.7rem 0.95rem;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #1e293b;
+  border: 1px solid var(--color-border);
+}
+
+.inst-del-btn:hover {
+  background: #e2e8f0;
+}
+
+.inst-del-btn.inst-del-warn {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #fde68a;
+}
+
+.inst-del-btn.inst-del-warn:hover {
+  background: #fde68a;
+}
+
+.inst-del-btn.btn-danger {
+  background: #ef4444;
+  color: #ffffff;
+  border-color: #ef4444;
+}
+
+.inst-del-btn.btn-danger:hover {
+  background: #dc2626;
+}
+
+/* ==========================================================================
    Dark Mode Overrides
    ========================================================================== */
 
@@ -759,6 +849,45 @@ expense-options.open {
   color: #ffffff !important;
 }
 
+[data-theme="dark"] .modal-installment-banner {
+  background: rgba(14, 165, 233, 0.2);
+  color: #7dd3fc !important;
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+[data-theme="dark"] .inst-del-summary {
+  background: #0b1120;
+  border-color: #1e293b;
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .inst-del-meta,
+[data-theme="dark"] .inst-del-prompt {
+  color: #cbd5e1 !important;
+}
+
+[data-theme="dark"] .inst-del-btn {
+  background: #1e293b;
+  color: #ffffff !important;
+  border-color: #334155;
+}
+
+[data-theme="dark"] .inst-del-btn:hover {
+  background: #334155;
+}
+
+[data-theme="dark"] .inst-del-btn.inst-del-warn {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fcd34d !important;
+  border-color: rgba(245, 158, 11, 0.5);
+}
+
+[data-theme="dark"] .inst-del-btn.btn-danger {
+  background: #dc2626;
+  color: #ffffff !important;
+  border-color: #ef4444;
+}
+
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .modal-dialog {
@@ -887,6 +1016,41 @@ expense-options.open {
   :root:not([data-theme="light"]) .danger-title,
   :root:not([data-theme="light"]) .danger-subtitle {
     color: #ffffff !important;
+  }
+
+  :root:not([data-theme="light"]) .modal-installment-banner {
+    background: rgba(14, 165, 233, 0.2);
+    color: #7dd3fc !important;
+    border-color: rgba(56, 189, 248, 0.45);
+  }
+
+  :root:not([data-theme="light"]) .inst-del-summary {
+    background: #0b1120;
+    border-color: #1e293b;
+    color: #ffffff !important;
+  }
+
+  :root:not([data-theme="light"]) .inst-del-meta,
+  :root:not([data-theme="light"]) .inst-del-prompt {
+    color: #cbd5e1 !important;
+  }
+
+  :root:not([data-theme="light"]) .inst-del-btn {
+    background: #1e293b;
+    color: #ffffff !important;
+    border-color: #334155;
+  }
+
+  :root:not([data-theme="light"]) .inst-del-btn.inst-del-warn {
+    background: rgba(245, 158, 11, 0.22);
+    color: #fcd34d !important;
+    border-color: rgba(245, 158, 11, 0.5);
+  }
+
+  :root:not([data-theme="light"]) .inst-del-btn.btn-danger {
+    background: #dc2626;
+    color: #ffffff !important;
+    border-color: #ef4444;
   }
 
 }

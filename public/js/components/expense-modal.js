@@ -1,4 +1,5 @@
 import { store } from '../store.js';
+import { formatCurrency } from '../api.js';
 
 /**
  * <expense-modal>
@@ -22,6 +23,7 @@ export class ExpenseModal extends HTMLElement {
           <button type="button" class="btn-close" data-action="close" aria-label="Close">&times;</button>
         </div>
         <form class="modal-body" id="edit-item-form">
+          <div class="modal-installment-banner" id="modal-installment-banner" style="display: none;"></div>
           <div class="form-grid">
             <div class="form-group">
               <label for="modal-currency">통화 (Currency)</label>
@@ -132,6 +134,22 @@ export class ExpenseModal extends HTMLElement {
     this.querySelector('#modal-date').value = item.date || '';
     this.querySelector('#modal-price').value = item.price ?? '';
     this.querySelector('#modal-memo').value = item.memo || '';
+
+    const banner = this.querySelector('#modal-installment-banner');
+    if (banner) {
+      if (item.installment_group && Number(item.installment_total) > 1) {
+        const idx = Number(item.installment_index) || 1;
+        const total = Number(item.installment_total);
+        const totalPriceStr = item.installment_total_price
+          ? ` · 총 결제액 ${formatCurrency(item.installment_total_price, currVal)}`
+          : '';
+        banner.textContent = `💳 할부 내역 (${idx}/${total}회차${totalPriceStr})`;
+        banner.style.display = 'block';
+      } else {
+        banner.textContent = '';
+        banner.style.display = 'none';
+      }
+    }
 
     this.classList.add('open');
     this.querySelector('#modal-price').focus();
