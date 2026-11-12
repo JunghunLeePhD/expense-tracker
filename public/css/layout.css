@@ -115,6 +115,10 @@
 }
 
 .desktop-mode-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
   padding: 0.45rem 1.25rem;
   font-size: 0.9rem;
   font-weight: 700;
@@ -123,6 +127,14 @@
   cursor: pointer;
   transition: all 0.2s ease;
   color: var(--color-text-muted);
+}
+
+.mode-tab-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  stroke-width: 2.5;
 }
 
 .desktop-mode-tab:hover:not(.active) {
@@ -321,6 +333,10 @@
   }
 
   .btn-mode-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
     padding: 0.4rem 0.9rem;
     border: none;
     border-radius: 9999px;
@@ -776,6 +792,14 @@
 }
 
 [data-theme="dark"] .btn-mode-tab {
+  color: #94a3b8;
+}
+
+[data-theme="dark"] .btn-mode-tab:hover:not(.active) {
+  color: #ffffff;
+}
+
+[data-theme="dark"] .btn-mode-tab.active {
   color: #ffffff;
 }
 
@@ -841,6 +865,11 @@
     color: #94a3b8;
   }
 
+  :root:not([data-theme="light"]) .desktop-mode-tab:hover:not(.active) {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.06);
+  }
+
   :root:not([data-theme="light"]) .desktop-mode-tab.active[data-mode="search"] {
     background: #e11d48;
     color: #ffffff;
@@ -872,6 +901,14 @@
   }
 
   :root:not([data-theme="light"]) .btn-mode-tab {
+    color: #94a3b8;
+  }
+
+  :root:not([data-theme="light"]) .btn-mode-tab:hover:not(.active) {
+    color: #ffffff;
+  }
+
+  :root:not([data-theme="light"]) .btn-mode-tab.active {
     color: #ffffff;
   }
 

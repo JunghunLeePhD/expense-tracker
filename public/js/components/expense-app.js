@@ -52,8 +52,20 @@ export class ExpenseApp extends HTMLElement {
             <span class="realtime-status-dot connecting" id="realtime-dot-mobile" title="실시간 동기화 연결 중..."></span>
           </div>
           <div class="mobile-mode-switcher">
-            <button type="button" class="btn-mode-tab active" data-mode="search">🔍 검색</button>
-            <button type="button" class="btn-mode-tab" data-mode="add">➕ 추가</button>
+            <button type="button" class="btn-mode-tab active" data-mode="search">
+              <svg class="mode-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <line x1="16.5" y1="16.5" x2="22" y2="22"></line>
+              </svg>
+              <span>검색</span>
+            </button>
+            <button type="button" class="btn-mode-tab" data-mode="add">
+              <svg class="mode-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              <span>추가</span>
+            </button>
           </div>
           <div class="mobile-header-tools">
             <button type="button" class="theme-pill-switch theme-pill-switch-mobile is-dark" id="theme-toggle-switch-mobile" role="switch" aria-checked="true" aria-label="다크/라이트 모드 전환" title="라이트 모드 [Alt+L]">
@@ -83,10 +95,18 @@ export class ExpenseApp extends HTMLElement {
 
               <div class="desktop-mode-switcher" id="desktop-mode-switcher">
                 <button type="button" class="btn-mode-tab desktop-mode-tab active" data-mode="search" title="검색 및 필터 모드 [Shift+Enter]">
-                  🔍 검색
+                  <svg class="mode-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <line x1="16.5" y1="16.5" x2="22" y2="22"></line>
+                  </svg>
+                  <span>검색</span>
                 </button>
                 <button type="button" class="btn-mode-tab desktop-mode-tab" data-mode="add" title="새 지출 추가 모드 [Shift+Enter]">
-                  ➕ 추가
+                  <svg class="mode-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                  <span>추가</span>
                 </button>
               </div>
 

@@ -79,6 +79,7 @@ assert.ok(expenseAppJs.includes('handleThemeToggle'), 'expense-app has handleThe
 assert.ok(expenseAppJs.includes("key === 'l' || e.key === 'L' || e.key === 'ㅣ'"), 'expense-app binds Alt+L keyboard shortcut');
 assert.ok(expenseAppJs.includes("'🌙 다크 모드'") && expenseAppJs.includes("'☀️ 라이트 모드'"), 'expense-app uses concise theme toast message');
 assert.ok(expenseAppJs.includes("'다크 모드 [Alt+L]'") && expenseAppJs.includes("'라이트 모드 [Alt+L]'"), 'expense-app uses concise tooltip text');
+assert.ok(expenseAppJs.includes('mode-tab-icon'), 'expense-app uses vector mode-tab-icon for switcher tabs');
 console.log('✓ expense-app UI elements, event bindings & concise toasts verified');
 
 // 7.3 expense-options.js
@@ -128,6 +129,7 @@ assert.ok(layoutCss.includes('.app-desktop-header') && layoutCss.includes('backg
 assert.ok(layoutCss.includes('.desktop-mode-switcher') && layoutCss.includes('background: #080d19'), 'layout.css sets dark desktop mode switcher #080d19');
 assert.ok(layoutCss.includes('.desktop-mode-tab.active[data-mode="search"]'), 'layout.css has search mode active tab styling');
 assert.ok(layoutCss.includes('.desktop-mode-tab.active[data-mode="add"]'), 'layout.css has add mode active tab styling');
+assert.ok(layoutCss.includes('.mode-tab-icon') && layoutCss.includes('stroke: currentColor'), 'layout.css defines .mode-tab-icon with stroke: currentColor');
 assert.ok(layoutCss.includes('.mode-toast') && layoutCss.includes('white-space: nowrap;'), 'layout.css forces mode-toast to stay in one line (white-space: nowrap)');
 assert.ok(layoutCss.includes('.mode-toast') && layoutCss.includes('font-size: clamp(1.3rem, 4vw, 2.25rem);'), 'layout.css resizes mode-toast font size with responsive clamp');
 assert.ok(layoutCss.includes('[data-theme="dark"] .mode-toast.mode-theme .mode-toast-text'), 'layout.css sets dark mode-theme toast text color');
