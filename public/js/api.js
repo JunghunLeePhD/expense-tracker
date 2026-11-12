@@ -97,9 +97,34 @@ function parseStrictNumericInput(val) {
   return sum;
 }
 
-export function computeInstallmentSchedule({ totalPrice, monthlyPrice, months, startDate, memo }) {
+export function computeDefaultInstallmentSplit(totalPrice, months) {
+  const nTotal = parseStrictNumericInput(totalPrice);
+  const nMonths = Number(months);
+
+  if (!Number.isInteger(nMonths) || nMonths < 2 || nMonths > 120) {
+    return { valid: false, error: '개월수는 2~120 사이의 정수여야 합니다.' };
+  }
+  if (!Number.isFinite(nTotal) || nTotal <= 0) {
+    return { valid: false, error: '유효한 총 금액을 입력하세요.' };
+  }
+
+  const monthlyPrice = Math.floor(nTotal / nMonths);
+  const firstMonthPrice = Math.round((nTotal - monthlyPrice * (nMonths - 1)) * 1000000) / 1000000;
+
+  return {
+    valid: true,
+    firstMonthPrice,
+    monthlyPrice,
+    totalPrice: nTotal,
+    months: nMonths
+  };
+}
+
+export function computeInstallmentSchedule({ totalPrice, firstMonthPrice, monthlyPrice, months, startDate, memo }) {
   const nTotal = parseStrictNumericInput(totalPrice);
   const nMonthly = parseStrictNumericInput(monthlyPrice);
+  const hasExplicitFirst = firstMonthPrice !== undefined && firstMonthPrice !== null && String(firstMonthPrice).trim() !== '';
+  const nFirst = hasExplicitFirst ? parseStrictNumericInput(firstMonthPrice) : NaN;
   const nMonths = Number(months);
   const baseDate = String(startDate || '').trim();
   const baseMemo = String(memo || '').trim();
@@ -113,13 +138,28 @@ export function computeInstallmentSchedule({ totalPrice, monthlyPrice, months, s
   if (!Number.isFinite(nMonthly) || nMonthly < 0) {
     return { valid: false, error: '유효한 나머지 달 금액을 입력하세요.' };
   }
+  if (hasExplicitFirst && (!Number.isFinite(nFirst) || nFirst < 0)) {
+    return { valid: false, error: '유효한 첫 달 금액을 입력하세요.' };
+  }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(baseDate)) {
     return { valid: false, error: '유효한 날짜(YYYY-MM-DD)를 입력하세요.' };
   }
 
-  const firstMonthPrice = Math.round((nTotal - nMonthly * (nMonths - 1)) * 100) / 100;
-  if (firstMonthPrice < 0) {
-    return { valid: false, error: '총 금액이 나머지 달 할부금 합계보다 작습니다.' };
+  let resolvedFirstMonthPrice;
+  if (hasExplicitFirst) {
+    resolvedFirstMonthPrice = Math.round(nFirst * 1000000) / 1000000;
+    const actualSum = Math.round((resolvedFirstMonthPrice + nMonthly * (nMonths - 1)) * 1000000) / 1000000;
+    if (Math.abs(actualSum - nTotal) >= 1e-6) {
+      return {
+        valid: false,
+        error: `할부 금액 합계(${formatNumberWithCommas(actualSum)})가 총 금액(${formatNumberWithCommas(nTotal)})과 일치하지 않습니다.`
+      };
+    }
+  } else {
+    resolvedFirstMonthPrice = Math.round((nTotal - nMonthly * (nMonths - 1)) * 1000000) / 1000000;
+    if (resolvedFirstMonthPrice < 0) {
+      return { valid: false, error: '총 금액이 나머지 달 할부금 합계보다 작습니다.' };
+    }
   }
 
   const schedule = [];
@@ -128,14 +168,14 @@ export function computeInstallmentSchedule({ totalPrice, monthlyPrice, months, s
       index: i + 1,
       total: nMonths,
       date: addMonthsClamped(baseDate, i),
-      price: i === 0 ? firstMonthPrice : nMonthly,
+      price: i === 0 ? resolvedFirstMonthPrice : nMonthly,
       memo: baseMemo ? `${baseMemo} (${i + 1}/${nMonths})` : `할부 (${i + 1}/${nMonths})`
     });
   }
 
   return {
     valid: true,
-    firstMonthPrice,
+    firstMonthPrice: resolvedFirstMonthPrice,
     monthlyPrice: nMonthly,
     totalPrice: nTotal,
     months: nMonths,
@@ -664,6 +704,7 @@ export const api = {
       method: data.method || '',
       owner: data.owner || '',
       totalPrice: data.totalPrice,
+      ...(data.firstMonthPrice !== undefined ? { firstMonthPrice: data.firstMonthPrice } : {}),
       monthlyPrice: data.monthlyPrice,
       months: Number(data.months),
       memo: data.memo || ''

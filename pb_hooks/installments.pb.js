@@ -51,6 +51,7 @@ routerAdd("POST", "/api/installments", (e) => {
     const body = e.requestInfo().body || {};
     const {
       totalPrice,
+      firstMonthPrice: rawFirstMonthPrice,
       monthlyPrice,
       months,
       date,
@@ -65,6 +66,8 @@ routerAdd("POST", "/api/installments", (e) => {
     const nMonths = Number(months);
     const nTotal = parseInstallmentPrice(totalPrice);
     const nMonthly = parseInstallmentPrice(monthlyPrice);
+    const hasExplicitFirst = rawFirstMonthPrice !== undefined && rawFirstMonthPrice !== null && String(rawFirstMonthPrice).trim() !== "";
+    const parsedExplicitFirst = hasExplicitFirst ? parseInstallmentPrice(rawFirstMonthPrice) : NaN;
     const currVal = String(currency || country || "").trim();
     const baseDate = String(date || "").trim() || new Date().toISOString().split("T")[0];
     const baseMemo = String(memo || "").trim();
@@ -78,13 +81,25 @@ routerAdd("POST", "/api/installments", (e) => {
     if (!Number.isFinite(nMonthly) || nMonthly < 0) {
       return e.json(400, { success: false, error: "유효한 나머지 달 금액을 입력하세요." });
     }
+    if (hasExplicitFirst && (!Number.isFinite(parsedExplicitFirst) || parsedExplicitFirst < 0)) {
+      return e.json(400, { success: false, error: "유효한 첫 달 금액을 입력하세요." });
+    }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(baseDate)) {
       return e.json(400, { success: false, error: "유효한 날짜(YYYY-MM-DD)를 입력하세요." });
     }
 
-    const firstMonthPrice = Math.round((nTotal - nMonthly * (nMonths - 1)) * 100) / 100;
-    if (firstMonthPrice < 0) {
-      return e.json(400, { success: false, error: "총 금액이 나머지 달 할부금 합계보다 작습니다." });
+    let firstMonthPrice;
+    if (hasExplicitFirst) {
+      firstMonthPrice = Math.round(parsedExplicitFirst * 1000000) / 1000000;
+      const actualSum = Math.round((firstMonthPrice + nMonthly * (nMonths - 1)) * 1000000) / 1000000;
+      if (Math.abs(actualSum - nTotal) >= 1e-6) {
+        return e.json(400, { success: false, error: "할부 금액 합계가 총 금액과 일치하지 않습니다." });
+      }
+    } else {
+      firstMonthPrice = Math.round((nTotal - nMonthly * (nMonths - 1)) * 1000000) / 1000000;
+      if (firstMonthPrice < 0) {
+        return e.json(400, { success: false, error: "총 금액이 나머지 달 할부금 합계보다 작습니다." });
+      }
     }
 
     const groupId = "inst_" + $security.randomString(12);

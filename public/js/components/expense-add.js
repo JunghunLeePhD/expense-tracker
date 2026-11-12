@@ -1,4 +1,4 @@
-import { parsePrice, formatCurrency, computeInstallmentSchedule, formatNumberWithCommas, formatInputElementWithCommas } from '../api.js';
+import { parsePrice, formatCurrency, computeDefaultInstallmentSplit, computeInstallmentSchedule, formatNumberWithCommas, formatInputElementWithCommas } from '../api.js';
 import { store } from '../store.js';
 
 /**
@@ -73,18 +73,22 @@ export class ExpenseAdd extends HTMLElement {
           <div class="installment-inputs-row">
             <div class="installment-field">
               <label class="installment-label" for="add-installment-months">개월수 (2~120)</label>
-              <input type="number" id="add-installment-months" min="2" max="120" step="1" placeholder="예: 6" />
+              <input type="number" id="add-installment-months" min="2" max="120" step="1" placeholder="예: 3" />
+            </div>
+            <div class="installment-field installment-first-field">
+              <label class="installment-label" for="add-installment-first">첫 달 금액 (1회차)</label>
+              <input type="text" id="add-installment-first" inputmode="decimal" placeholder="자동 계산 / 수정 가능" />
             </div>
             <div class="installment-field installment-monthly-field">
               <label class="installment-label" for="add-installment-monthly">나머지 달 금액 (2회차~)</label>
               <div class="installment-monthly-wrap">
-                <input type="text" id="add-installment-monthly" inputmode="decimal" placeholder="예: 33,300 (첫달은 총액에서 자동 차감)" />
-                <button type="button" class="btn-installment-even" id="btn-installment-even" title="총 금액 ÷ 개월수로 월 금액 자동 채우기">÷N 균등</button>
+                <input type="text" id="add-installment-monthly" inputmode="decimal" placeholder="자동 계산 / 수정 가능" />
+                <button type="button" class="btn-installment-even" id="btn-installment-even" title="총 금액 ÷ 개월수 평균(내림)으로 다시 계산">÷N 평균</button>
               </div>
             </div>
           </div>
           <div class="installment-preview" id="installment-preview">
-            총 금액, 개월수, 나머지 달 금액(2회차~)을 입력하면 1회차 금액이 자동 계산됩니다.
+            총 금액과 개월수를 입력하면 월 평균(내림)으로 자동 계산되며, 첫 달이 나머지 금액을 흡수합니다.
           </div>
         </div>
       </form>
@@ -121,7 +125,7 @@ export class ExpenseAdd extends HTMLElement {
     });
 
     this.querySelector('#btn-installment-even')?.addEventListener('click', () => {
-      this.autofillEvenMonthly();
+      this.autofillEvenMonthly(true);
     });
 
     const priceInput = this.querySelector('#add-price');
@@ -134,13 +138,21 @@ export class ExpenseAdd extends HTMLElement {
         composed: true,
         detail: { currentPrice: sum }
       }));
-      this.updateInstallmentPreview();
+      if (this.isInstallment) {
+        this.autofillEvenMonthly(false);
+      }
+    });
+
+    const firstInput = this.querySelector('#add-installment-first');
+    firstInput?.addEventListener('input', (e) => {
+      formatInputElementWithCommas(e.target);
+      this.recalculateMonthlyFromFirst();
     });
 
     const monthlyInput = this.querySelector('#add-installment-monthly');
     monthlyInput?.addEventListener('input', (e) => {
       formatInputElementWithCommas(e.target);
-      this.updateInstallmentPreview();
+      this.recalculateFirstFromMonthly();
     });
 
     const currSelect = this.querySelector('#add-currency') || this.querySelector('#add-country');
@@ -153,7 +165,13 @@ export class ExpenseAdd extends HTMLElement {
       this.updateInstallmentPreview();
     });
 
-    ['#add-date', '#add-memo', '#add-installment-months'].forEach((sel) => {
+    this.querySelector('#add-installment-months')?.addEventListener('input', () => {
+      if (this.isInstallment) {
+        this.autofillEvenMonthly(false);
+      }
+    });
+
+    ['#add-date', '#add-memo'].forEach((sel) => {
       this.querySelector(sel)?.addEventListener('input', () => {
         this.updateInstallmentPreview();
       });
@@ -189,6 +207,7 @@ export class ExpenseAdd extends HTMLElement {
     const priceLabel = this.querySelector('#add-price-label');
     const priceInput = this.querySelector('#add-price');
     const monthsInput = this.querySelector('#add-installment-months');
+    const firstInput = this.querySelector('#add-installment-first');
     const monthlyInput = this.querySelector('#add-installment-monthly');
 
     if (btn) {
@@ -209,38 +228,97 @@ export class ExpenseAdd extends HTMLElement {
     if (monthsInput) {
       monthsInput.required = this.isInstallment;
     }
+    if (firstInput) {
+      firstInput.required = this.isInstallment;
+    }
     if (monthlyInput) {
       monthlyInput.required = this.isInstallment;
     }
 
     if (this.isInstallment) {
-      this.updateInstallmentPreview();
+      if ((!firstInput?.value && !monthlyInput?.value) && priceInput?.value.trim() && monthsInput?.value.trim()) {
+        this.autofillEvenMonthly(false);
+      } else {
+        this.updateInstallmentPreview();
+      }
       if (priceInput && priceInput.value.trim() && monthsInput && !monthsInput.value) {
         monthsInput.focus();
       }
     }
   }
 
-  autofillEvenMonthly() {
-    const total = parsePrice(this.querySelector('#add-price')?.value || '');
-    const months = Number(this.querySelector('#add-installment-months')?.value || '');
+  autofillEvenMonthly(focusOnInvalid = true) {
+    const totalRaw = this.querySelector('#add-price')?.value || '';
+    const monthsRaw = this.querySelector('#add-installment-months')?.value || '';
+    const firstInput = this.querySelector('#add-installment-first');
+    const monthlyInput = this.querySelector('#add-installment-monthly');
+    if (!firstInput || !monthlyInput) return;
+
+    const split = computeDefaultInstallmentSplit(totalRaw, monthsRaw);
+    if (!split.valid) {
+      if (focusOnInvalid) {
+        const total = parsePrice(totalRaw);
+        if (!Number.isFinite(total) || total <= 0) {
+          this.querySelector('#add-price')?.focus();
+        } else {
+          this.querySelector('#add-installment-months')?.focus();
+        }
+      } else {
+        firstInput.value = '';
+        monthlyInput.value = '';
+        this.updateInstallmentPreview();
+      }
+      return;
+    }
+
+    firstInput.value = formatNumberWithCommas(split.firstMonthPrice);
+    monthlyInput.value = formatNumberWithCommas(split.monthlyPrice);
+    this.updateInstallmentPreview();
+  }
+
+  recalculateFirstFromMonthly() {
+    const totalRaw = this.querySelector('#add-price')?.value || '';
+    const monthsRaw = this.querySelector('#add-installment-months')?.value || '';
+    const firstInput = this.querySelector('#add-installment-first');
+    const monthlyRaw = this.querySelector('#add-installment-monthly')?.value.trim() || '';
+    if (!firstInput) return;
+
+    const split = computeDefaultInstallmentSplit(totalRaw, monthsRaw);
+    if (split.valid) {
+      if (!monthlyRaw) {
+        firstInput.value = '';
+      } else {
+        const cleanedMonthly = monthlyRaw.replace(/,/g, '');
+        const nMonthly = Number(cleanedMonthly);
+        if (Number.isFinite(nMonthly) && nMonthly >= 0) {
+          const first = Math.round((split.totalPrice - nMonthly * (split.months - 1)) * 1000000) / 1000000;
+          firstInput.value = formatNumberWithCommas(first);
+        }
+      }
+    }
+    this.updateInstallmentPreview();
+  }
+
+  recalculateMonthlyFromFirst() {
+    const totalRaw = this.querySelector('#add-price')?.value || '';
+    const monthsRaw = this.querySelector('#add-installment-months')?.value || '';
+    const firstRaw = this.querySelector('#add-installment-first')?.value.trim() || '';
     const monthlyInput = this.querySelector('#add-installment-monthly');
     if (!monthlyInput) return;
 
-    if (!Number.isFinite(total) || total <= 0) {
-      this.querySelector('#add-price')?.focus();
-      return;
+    const split = computeDefaultInstallmentSplit(totalRaw, monthsRaw);
+    if (split.valid) {
+      if (!firstRaw) {
+        monthlyInput.value = '';
+      } else {
+        const cleanedFirst = firstRaw.replace(/,/g, '');
+        const nFirst = Number(cleanedFirst);
+        if (Number.isFinite(nFirst) && nFirst >= 0) {
+          const monthly = Math.max(0, Math.floor((split.totalPrice - nFirst) / (split.months - 1)));
+          monthlyInput.value = formatNumberWithCommas(monthly);
+        }
+      }
     }
-    if (!Number.isInteger(months) || months < 2) {
-      this.querySelector('#add-installment-months')?.focus();
-      return;
-    }
-
-    // Use whole-number floor for integer-scale currencies, 2-decimal floor for small decimals
-    const even = Number.isInteger(total) && total >= months
-      ? Math.floor(total / months)
-      : Math.floor((total / months) * 100) / 100;
-    monthlyInput.value = formatNumberWithCommas(even);
     this.updateInstallmentPreview();
   }
 
@@ -252,18 +330,20 @@ export class ExpenseAdd extends HTMLElement {
     const currency = this.querySelector('#add-currency')?.value || this.querySelector('#add-country')?.value || '';
     const totalRaw = this.querySelector('#add-price')?.value.trim() || '';
     const monthsRaw = this.querySelector('#add-installment-months')?.value.trim() || '';
+    const firstRaw = this.querySelector('#add-installment-first')?.value.trim() || '';
     const monthlyRaw = this.querySelector('#add-installment-monthly')?.value.trim() || '';
     const startDate = this.querySelector('#add-date')?.value || '';
     const memo = this.querySelector('#add-memo')?.value.trim() || '';
 
-    if (!totalRaw || !monthsRaw || !monthlyRaw) {
+    if (!totalRaw || !monthsRaw || !firstRaw || !monthlyRaw) {
       previewEl.classList.remove('is-error', 'is-valid');
-      previewEl.textContent = '총 금액, 개월수, 나머지 달 금액(2회차~)을 입력하면 1회차 금액이 자동 계산됩니다.';
+      previewEl.textContent = '총 금액과 개월수를 입력하면 월 평균(내림)으로 자동 계산되며, 첫 달이 나머지 금액을 흡수합니다.';
       return;
     }
 
     const res = computeInstallmentSchedule({
       totalPrice: totalRaw,
+      firstMonthPrice: firstRaw,
       monthlyPrice: monthlyRaw,
       months: monthsRaw,
       startDate,
@@ -328,6 +408,7 @@ export class ExpenseAdd extends HTMLElement {
     const priceInput = this.querySelector('#add-price');
     const memoInput = this.querySelector('#add-memo');
     const monthsInput = this.querySelector('#add-installment-months');
+    const firstInput = this.querySelector('#add-installment-first');
     const monthlyInput = this.querySelector('#add-installment-monthly');
 
     if (!priceInput) return;
@@ -341,9 +422,11 @@ export class ExpenseAdd extends HTMLElement {
 
     if (this.isInstallment) {
       const monthsVal = monthsInput?.value.trim() || '';
+      const firstVal = firstInput?.value.trim() || '';
       const monthlyVal = monthlyInput?.value.trim() || '';
       const res = computeInstallmentSchedule({
         totalPrice: price,
+        firstMonthPrice: firstVal,
         monthlyPrice: monthlyVal,
         months: monthsVal,
         startDate: date,
@@ -354,10 +437,12 @@ export class ExpenseAdd extends HTMLElement {
         this.updateInstallmentPreview();
         if (!monthsVal || Number(monthsVal) < 2) {
           monthsInput?.focus();
+        } else if (!firstVal) {
+          firstInput?.focus();
         } else if (!monthlyVal) {
           monthlyInput?.focus();
         } else {
-          priceInput.focus();
+          firstInput?.focus();
         }
         return;
       }
@@ -399,6 +484,7 @@ export class ExpenseAdd extends HTMLElement {
             method,
             owner,
             totalPrice: res.totalPrice,
+            firstMonthPrice: res.firstMonthPrice,
             monthlyPrice: res.monthlyPrice,
             months: res.months,
             memo
@@ -408,6 +494,7 @@ export class ExpenseAdd extends HTMLElement {
         priceInput.value = '';
         if (memoInput) memoInput.value = '';
         if (monthsInput) monthsInput.value = '';
+        if (firstInput) firstInput.value = '';
         if (monthlyInput) monthlyInput.value = '';
         this.setInstallmentMode(false);
         store.setCurrentPriceInput(0);

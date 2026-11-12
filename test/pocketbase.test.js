@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
-import { api, parsePrice, formatCurrency, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, addMonthsClamped, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, parsePrice, formatCurrency, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const TEST_PORT = 8099;
@@ -814,6 +814,38 @@ conn.close()
     assert.equal(computeInstallmentSchedule({ totalPrice: 100000, monthlyPrice: 60000, months: 3, startDate: '2026-11-12' }).valid, false, 'Rejects monthly * (n-1) > total');
     assert.equal(computeInstallmentSchedule({ totalPrice: 100000, monthlyPrice: 50000, months: 1, startDate: '2026-11-12' }).valid, false, 'Rejects months < 2');
     assert.equal(computeInstallmentSchedule({ totalPrice: 100000, monthlyPrice: '', months: 3, startDate: '2026-11-12' }).valid, false, 'Rejects empty monthly price');
+
+    // Auto integer-floor split & explicit firstMonthPrice exact-sum validation
+    const splitKRW = computeDefaultInstallmentSplit('100,000', 3);
+    assert.equal(splitKRW.valid, true);
+    assert.equal(splitKRW.monthlyPrice, 33333, 'Remaining months use integer floor (33,333)');
+    assert.equal(splitKRW.firstMonthPrice, 33334, 'First month absorbs remainder (33,334)');
+
+    const splitSmall = computeDefaultInstallmentSplit(100, 3);
+    assert.equal(splitSmall.valid, true);
+    assert.equal(splitSmall.monthlyPrice, 33, 'Auto-calculation always computes integer floor (33)');
+    assert.equal(splitSmall.firstMonthPrice, 34, 'First month absorbs remainder (34)');
+
+    const manualDecimalSched = computeInstallmentSchedule({
+      totalPrice: '100,000',
+      firstMonthPrice: '33,333.34',
+      monthlyPrice: '33,333.33',
+      months: 3,
+      startDate: '2026-11-12',
+      memo: '소수점 수정'
+    });
+    assert.equal(manualDecimalSched.valid, true, 'Accepts manual decimal split when sum equals total');
+    assert.equal(manualDecimalSched.firstMonthPrice, 33333.34);
+    assert.equal(manualDecimalSched.monthlyPrice, 33333.33);
+
+    const mismatchSched = computeInstallmentSchedule({
+      totalPrice: 100000,
+      firstMonthPrice: 30000,
+      monthlyPrice: 23333,
+      months: 4,
+      startDate: '2026-11-12'
+    });
+    assert.equal(mismatchSched.valid, false, 'Rejects schedule when first + monthly*(n-1) !== total');
     console.log('✓ Installment schedule calculation & end-of-month clamping verified');
 
     // 23.2 Backend validation & transactional creation via POST /api/installments
@@ -828,6 +860,19 @@ conn.close()
       })
     });
     assert.equal(badInstRes.status, 400, 'Backend rejects installment where monthly * (months - 1) > totalPrice');
+
+    const mismatchBackendRes = await fetch(`${baseUrl}/api/installments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        totalPrice: 100000,
+        firstMonthPrice: 30000,
+        monthlyPrice: 23333,
+        months: 4,
+        date: '2026-01-31'
+      })
+    });
+    assert.equal(mismatchBackendRes.status, 400, 'Backend rejects installment when first + monthly*(n-1) !== totalPrice');
 
     const instCreated = await api.addInstallment({
       currency: 'KRW',
@@ -900,11 +945,30 @@ conn.close()
     });
     assert.equal(delAllRes.deletedCount, 1, 'All scope cleaned up remaining item(s)');
 
+    // Verify explicit decimal firstMonthPrice round-trip & cleanup
+    const decimalInstCreated = await api.addInstallment({
+      currency: 'USD',
+      date: '2026-05-01',
+      kind: 'Shopping',
+      method: 'Card',
+      owner: 'Mom',
+      totalPrice: 100,
+      firstMonthPrice: 33.34,
+      monthlyPrice: 33.33,
+      months: 3,
+      memo: 'Decimal Split'
+    });
+    assert.equal(decimalInstCreated.firstMonthPrice, 33.34);
+    assert.deepEqual(decimalInstCreated.items.map(i => i.price), [33.34, 33.33, 33.33]);
+    await api.deleteInstallment({ groupId: decimalInstCreated.groupId, scope: 'all' });
+
     // 23.4 Verify UI components include installment controls & badges
     const addCompText = fs.readFileSync(path.resolve('public/js/components/expense-add.js'), 'utf8');
     assert.ok(addCompText.includes('btn-toggle-installment'), 'expense-add.js has installment toggle button');
     assert.ok(addCompText.includes('add-installment-months'), 'expense-add.js has months input');
+    assert.ok(addCompText.includes('add-installment-first'), 'expense-add.js has editable first month input');
     assert.ok(addCompText.includes('add-installment-monthly'), 'expense-add.js has monthly amount input');
+    assert.ok(addCompText.includes('computeDefaultInstallmentSplit'), 'expense-add.js uses computeDefaultInstallmentSplit');
     assert.ok(addCompText.includes('installment-preview'), 'expense-add.js has live installment preview');
 
     const listCompText = fs.readFileSync(path.resolve('public/js/components/expense-list.js'), 'utf8');

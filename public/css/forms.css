@@ -290,8 +290,13 @@
   min-width: 140px;
 }
 
-.installment-monthly-field {
+.installment-first-field {
   flex: 1;
+  min-width: 170px;
+}
+
+.installment-monthly-field {
+  flex: 1.3;
   min-width: 240px;
 }
 
@@ -516,6 +521,7 @@
   }
 
   .installment-field,
+  .installment-first-field,
   .installment-monthly-field {
     min-width: unset;
     width: 100%;
