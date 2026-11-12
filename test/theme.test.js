@@ -158,6 +158,10 @@ const modalsCss = fs.readFileSync(path.join(publicDir, 'css/modals.css'), 'utf-8
 assert.ok(modalsCss.includes('.modal-dialog') && modalsCss.includes('background: #0f172a'), 'modals.css defines dark modal background #0f172a');
 assert.ok(modalsCss.includes('.category-title') && modalsCss.includes('color: #ffffff !important'), 'modals.css defines pure white category titles');
 assert.ok(modalsCss.includes('.migration-card-danger') && modalsCss.includes('rgba(239, 68, 68, 0.15) !important'), 'modals.css defines dark danger card background');
+assert.ok(modalsCss.includes('[data-theme="dark"] .btn-modal-tab') && modalsCss.includes('background: #0b1120'), 'modals.css defines dark mode unchosen tab button styling #0b1120');
+assert.ok(modalsCss.includes('[data-theme="dark"] .btn-modal-tab:hover'), 'modals.css defines dark mode tab button hover styling');
+assert.ok(modalsCss.includes('[data-theme="dark"] .btn-modal-tab.active'), 'modals.css defines dark mode active tab button styling');
+assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .btn-modal-tab'), 'modals.css defines prefers-color-scheme dark mode unchosen tab button styling');
 
 // 9. CSS Grammar Syntax Verification (No trailing comma before @media)
 console.log('9. Verifying CSS syntax (Zero commas preceding @media)...');
