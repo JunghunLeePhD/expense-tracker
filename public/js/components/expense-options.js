@@ -153,10 +153,6 @@ export class ExpenseOptions extends HTMLElement {
           </div>
 
         </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" data-action="close">닫기</button>
-        </div>
       </div>
     `;
 
