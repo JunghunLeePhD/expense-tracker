@@ -642,6 +642,29 @@ expense-options.open {
   margin-bottom: 0.9rem;
 }
 
+.modal-installment-convert {
+  margin-top: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.modal-installment-convert .btn-installment-toggle {
+  height: 36px;
+}
+
+.modal-installment-convert .installment-panel {
+  width: 100%;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  box-sizing: border-box;
+}
+
+.modal-installment-convert .installment-field {
+  min-width: 0;
+}
+
 .installment-delete-modal {
   display: none;
 }
@@ -855,6 +878,10 @@ expense-options.open {
   border-color: rgba(56, 189, 248, 0.45);
 }
 
+[data-theme="dark"] .modal-installment-convert .installment-panel {
+  border-color: #1e293b;
+}
+
 [data-theme="dark"] .inst-del-summary {
   background: #0b1120;
   border-color: #1e293b;
@@ -1022,6 +1049,10 @@ expense-options.open {
     background: rgba(14, 165, 233, 0.2);
     color: #7dd3fc !important;
     border-color: rgba(56, 189, 248, 0.45);
+  }
+
+  :root:not([data-theme="light"]) .modal-installment-convert .installment-panel {
+    border-color: #1e293b;
   }
 
   :root:not([data-theme="light"]) .inst-del-summary {

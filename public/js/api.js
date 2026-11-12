@@ -707,7 +707,8 @@ export const api = {
       ...(data.firstMonthPrice !== undefined ? { firstMonthPrice: data.firstMonthPrice } : {}),
       monthlyPrice: data.monthlyPrice,
       months: Number(data.months),
-      memo: data.memo || ''
+      memo: data.memo || '',
+      ...(data.replaceItemId ? { replaceItemId: data.replaceItemId } : {})
     };
 
     const res = await fetch(`${api.baseUrl}/api/installments`, {

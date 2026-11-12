@@ -962,6 +962,61 @@ conn.close()
     assert.deepEqual(decimalInstCreated.items.map(i => i.price), [33.34, 33.33, 33.33]);
     await api.deleteInstallment({ groupId: decimalInstCreated.groupId, scope: 'all' });
 
+    // 23.3b Convert an existing regular item into installments (edit modal) via replaceItemId
+    const itemStatus = async (id) => (await fetch(`${baseUrl}/api/collections/items/records/${id}`)).status;
+    const regularItem = await api.addItem({
+      currency: 'KRW', date: '2026-08-15', kind: 'Shopping', method: 'Card', owner: 'Dad',
+      price: '100,000', memo: '전환 테스트'
+    });
+    assert.ok(regularItem.id, 'Regular item created for conversion');
+
+    // Mismatched sum must be rejected and leave the original untouched
+    const convertMismatchRes = await fetch(`${baseUrl}/api/installments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        replaceItemId: regularItem.id, totalPrice: 100000, firstMonthPrice: 30000,
+        monthlyPrice: 23333, months: 4, date: '2026-08-15'
+      })
+    });
+    assert.equal(convertMismatchRes.status, 400, 'Conversion rejects mismatched installment sum');
+    assert.equal(await itemStatus(regularItem.id), 200, 'Original item still exists after rejected conversion');
+
+    // Nonexistent replaceItemId -> 404
+    const convertMissingRes = await fetch(`${baseUrl}/api/installments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        replaceItemId: 'zzzzzzzzzzzzzzz', totalPrice: 100000, monthlyPrice: 33333, months: 3, date: '2026-08-15'
+      })
+    });
+    assert.equal(convertMissingRes.status, 404, 'Conversion rejects nonexistent replaceItemId');
+
+    const converted = await api.addInstallment({
+      replaceItemId: regularItem.id,
+      currency: 'KRW', date: '2026-08-15', kind: 'Shopping', method: 'Card', owner: 'Dad',
+      totalPrice: 100000, firstMonthPrice: 33334, monthlyPrice: 33333, months: 3, memo: '전환 테스트'
+    });
+    assert.equal(converted.success, true, 'Conversion succeeded');
+    assert.equal(converted.replacedItemId, regularItem.id, 'Response reports replaced item id');
+    assert.deepEqual(converted.items.map(i => i.price), [33334, 33333, 33333], 'Converted split prices');
+    assert.deepEqual(converted.items.map(i => i.date), ['2026-08-15', '2026-09-15', '2026-10-15'], 'Converted dates start at edited date');
+    assert.ok(converted.items.every(i => i.installment_group === converted.groupId), 'All converted records share one group');
+    assert.equal(converted.items[0].memo, '전환 테스트 (1/3)', 'Converted memo uses base memo');
+    assert.equal(await itemStatus(regularItem.id), 404, 'Original regular item removed after conversion');
+
+    // Converting an existing installment record is rejected
+    const convertInstRes = await fetch(`${baseUrl}/api/installments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        replaceItemId: converted.items[1].id, totalPrice: 50000, monthlyPrice: 25000, months: 2, date: '2026-08-15'
+      })
+    });
+    assert.equal(convertInstRes.status, 400, 'Conversion rejects an item that is already an installment');
+    await api.deleteInstallment({ groupId: converted.groupId, scope: 'all' });
+    console.log('✓ Edit-modal conversion of regular item to installments verified (atomic replace)');
+
     // 23.4 Verify UI components include installment controls & badges
     const addCompText = fs.readFileSync(path.resolve('public/js/components/expense-add.js'), 'utf8');
     assert.ok(addCompText.includes('btn-toggle-installment'), 'expense-add.js has installment toggle button');
@@ -977,6 +1032,11 @@ conn.close()
 
     const modalCompText = fs.readFileSync(path.resolve('public/js/components/expense-modal.js'), 'utf8');
     assert.ok(modalCompText.includes('modal-installment-banner'), 'expense-modal.js shows installment context banner');
+    assert.ok(modalCompText.includes('modal-installment-first'), 'expense-modal.js has editable first month input');
+    assert.ok(modalCompText.includes('modal-installment-monthly'), 'expense-modal.js has editable monthly input');
+    assert.ok(modalCompText.includes('convert-to-installment'), 'expense-modal.js dispatches convert-to-installment');
+    const appCompSource = fs.readFileSync(path.resolve('public/js/components/expense-app.js'), 'utf8');
+    assert.ok(appCompSource.includes('handleConvertToInstallment'), 'expense-app.js handles convert-to-installment');
 
     console.log('✓ Installment backend API, realtime SSE, scoped deletion, and UI components verified');
 

@@ -60,9 +60,11 @@ routerAdd("POST", "/api/installments", (e) => {
       kind,
       method,
       owner,
-      memo
+      memo,
+      replaceItemId: rawReplaceItemId
     } = body;
 
+    const replaceItemId = String(rawReplaceItemId || "").trim();
     const nMonths = Number(months);
     const nTotal = parseInstallmentPrice(totalPrice);
     const nMonthly = parseInstallmentPrice(monthlyPrice);
@@ -102,11 +104,30 @@ routerAdd("POST", "/api/installments", (e) => {
       }
     }
 
+    if (replaceItemId) {
+      let original = null;
+      try {
+        original = $app.findRecordById("items", replaceItemId);
+      } catch (_) {
+        original = null;
+      }
+      if (!original) {
+        return e.json(404, { success: false, error: "전환할 원본 항목을 찾을 수 없습니다." });
+      }
+      if (String(original.get("installment_group") || "").trim()) {
+        return e.json(400, { success: false, error: "이미 할부로 등록된 항목은 전환할 수 없습니다." });
+      }
+    }
+
     const groupId = "inst_" + $security.randomString(12);
     const itemsCollection = $app.findCollectionByNameOrId("items");
     const createdItems = [];
 
     $app.runInTransaction((txApp) => {
+      if (replaceItemId) {
+        const originalInTx = txApp.findRecordById("items", replaceItemId);
+        txApp.delete(originalInTx);
+      }
       for (let i = 0; i < nMonths; i++) {
         const dateStr = addMonthsClamped(baseDate, i);
         const price = i === 0 ? firstMonthPrice : nMonthly;
@@ -140,6 +161,7 @@ routerAdd("POST", "/api/installments", (e) => {
       monthlyPrice: nMonthly,
       months: nMonths,
       totalPrice: nTotal,
+      replacedItemId: replaceItemId || null,
       items: createdItems
     });
   } catch (err) {

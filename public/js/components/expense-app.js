@@ -402,6 +402,7 @@ export class ExpenseApp extends HTMLElement {
     this.addEventListener('add-item', (e) => this.handleAddItem(e.detail));
     this.addEventListener('add-installment', (e) => this.handleAddInstallment(e.detail));
     this.addEventListener('save-item', (e) => this.handleSaveItem(e.detail));
+    this.addEventListener('convert-to-installment', (e) => this.handleConvertToInstallment(e.detail));
     this.addEventListener('delete-item', (e) => this.handleDeleteItem(e.detail.id));
     this.addEventListener('delete-installment', (e) => this.handleDeleteInstallment(e.detail));
     this.addEventListener('add-option', (e) => this.handleAddOption(e.detail));
@@ -973,6 +974,16 @@ export class ExpenseApp extends HTMLElement {
       await this.reloadItems();
     } catch (err) {
       alert(`항목 수정 실패: ${err.message}`);
+    }
+  }
+
+  async handleConvertToInstallment(installmentData) {
+    try {
+      const res = await api.addInstallment(installmentData);
+      await this.reloadItems();
+      this.querySelector('#mode-toast')?.showMessage(`💳 할부 ${res.months}건으로 전환 완료`);
+    } catch (err) {
+      alert(`할부 전환 실패: ${err.message}`);
     }
   }
 

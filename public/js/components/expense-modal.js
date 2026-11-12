@@ -1,9 +1,10 @@
 import { store } from '../store.js';
-import { formatCurrency, formatNumberWithCommas, formatInputElementWithCommas } from '../api.js';
+import { formatCurrency, formatNumberWithCommas, formatInputElementWithCommas, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../api.js';
 
 /**
  * <expense-modal>
  * Modal dialog for inspecting and updating an expense item.
+ * Regular (non-installment) items can be converted into a multi-month installment.
  * Subscribes autonomously to the reactive store for options and edit target.
  */
 export class ExpenseModal extends HTMLElement {
@@ -11,6 +12,7 @@ export class ExpenseModal extends HTMLElement {
     super();
     this.item = null;
     this.options = { countries: [], kinds: [], methods: [], owners: [] };
+    this.isConvertingToInstallment = false;
     this._unsubs = [];
   }
 
@@ -46,7 +48,7 @@ export class ExpenseModal extends HTMLElement {
               <select id="modal-owner" name="owner" required></select>
             </div>
             <div class="form-group">
-              <label for="modal-price">금액 (Price)</label>
+              <label for="modal-price" id="modal-price-label">금액 (Price)</label>
               <input type="text" id="modal-price" name="price" inputmode="decimal" required />
             </div>
             <div class="form-group full-width">
@@ -54,9 +56,31 @@ export class ExpenseModal extends HTMLElement {
               <input type="text" id="modal-memo" name="memo" placeholder="메모 입력" />
             </div>
           </div>
+          <div class="modal-installment-convert" id="modal-installment-convert">
+            <button type="button" class="btn-installment-toggle" id="modal-btn-toggle-installment" aria-pressed="false" title="이 결제를 할부로 전환">💳 할부로 전환</button>
+            <div class="installment-panel" id="modal-installment-panel" style="display: none;">
+              <div class="installment-inputs-row">
+                <div class="installment-field">
+                  <label class="installment-label" for="modal-installment-months">개월수 (2~120)</label>
+                  <input type="number" id="modal-installment-months" min="2" max="120" step="1" placeholder="예: 3" />
+                </div>
+                <div class="installment-field installment-first-field">
+                  <label class="installment-label" for="modal-installment-first">첫 달 금액 (1회차)</label>
+                  <input type="text" id="modal-installment-first" inputmode="decimal" placeholder="자동 계산 / 수정 가능" />
+                </div>
+                <div class="installment-field installment-monthly-field">
+                  <label class="installment-label" for="modal-installment-monthly">나머지 달 금액 (2회차~)</label>
+                  <input type="text" id="modal-installment-monthly" inputmode="decimal" placeholder="자동 계산 / 수정 가능" />
+                </div>
+              </div>
+              <div class="installment-preview" id="modal-installment-preview">
+                개월수를 입력하면 월 평균(내림)으로 자동 계산되며, 첫 달이 나머지 금액을 흡수합니다.
+              </div>
+            </div>
+          </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary" data-action="close">취소</button>
-            <button type="submit" class="btn btn-primary">저장</button>
+            <button type="submit" class="btn btn-primary" id="modal-btn-save">저장</button>
           </div>
         </form>
       </div>
@@ -93,7 +117,35 @@ export class ExpenseModal extends HTMLElement {
     const modalPriceInput = this.querySelector('#modal-price');
     modalPriceInput?.addEventListener('input', () => {
       formatInputElementWithCommas(modalPriceInput);
+      if (this.isConvertingToInstallment) {
+        this.autofillInstallmentSplit();
+      }
     });
+
+    this.querySelector('#modal-btn-toggle-installment')?.addEventListener('click', () => {
+      this.setConvertMode(!this.isConvertingToInstallment);
+    });
+
+    this.querySelector('#modal-installment-months')?.addEventListener('input', () => {
+      this.autofillInstallmentSplit();
+    });
+
+    const firstInput = this.querySelector('#modal-installment-first');
+    firstInput?.addEventListener('input', () => {
+      formatInputElementWithCommas(firstInput);
+      this.recalculateMonthlyFromFirst();
+    });
+
+    const monthlyInput = this.querySelector('#modal-installment-monthly');
+    monthlyInput?.addEventListener('input', () => {
+      formatInputElementWithCommas(monthlyInput);
+      this.recalculateFirstFromMonthly();
+    });
+
+    ['#modal-date', '#modal-memo'].forEach((sel) => {
+      this.querySelector(sel)?.addEventListener('input', () => this.updateInstallmentPreview());
+    });
+    this.querySelector('#modal-currency')?.addEventListener('change', () => this.updateInstallmentPreview());
 
     // Close on Escape
     this._onKeyDown = (e) => {
@@ -156,8 +208,161 @@ export class ExpenseModal extends HTMLElement {
       }
     }
 
+    // Conversion to installment is only offered for regular (non-installment) items
+    const convertWrap = this.querySelector('#modal-installment-convert');
+    if (convertWrap) {
+      convertWrap.style.display = item.installment_group ? 'none' : 'block';
+    }
+    ['#modal-installment-months', '#modal-installment-first', '#modal-installment-monthly'].forEach((sel) => {
+      const el = this.querySelector(sel);
+      if (el) el.value = '';
+    });
+    this.setConvertMode(false);
+
     this.classList.add('open');
     this.querySelector('#modal-price').focus();
+  }
+
+  setConvertMode(enabled) {
+    this.isConvertingToInstallment = Boolean(enabled) && !!this.item && !this.item.installment_group;
+    const on = this.isConvertingToInstallment;
+    const btn = this.querySelector('#modal-btn-toggle-installment');
+    const panel = this.querySelector('#modal-installment-panel');
+    const priceLabel = this.querySelector('#modal-price-label');
+    const saveBtn = this.querySelector('#modal-btn-save');
+
+    if (btn) {
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', String(on));
+    }
+    if (panel) panel.style.display = on ? 'block' : 'none';
+    if (priceLabel) priceLabel.textContent = on ? '총 금액 (Total)' : '금액 (Price)';
+    if (saveBtn) saveBtn.textContent = on ? '할부로 저장' : '저장';
+    ['#modal-installment-months', '#modal-installment-first', '#modal-installment-monthly'].forEach((sel) => {
+      const el = this.querySelector(sel);
+      if (el) el.required = on;
+    });
+
+    if (on) {
+      const monthsInput = this.querySelector('#modal-installment-months');
+      if (monthsInput && monthsInput.value.trim()) {
+        this.autofillInstallmentSplit();
+      } else {
+        this.updateInstallmentPreview();
+        monthsInput?.focus();
+      }
+    }
+  }
+
+  autofillInstallmentSplit() {
+    if (!this.isConvertingToInstallment) return;
+    const totalRaw = this.querySelector('#modal-price')?.value || '';
+    const monthsRaw = this.querySelector('#modal-installment-months')?.value || '';
+    const firstInput = this.querySelector('#modal-installment-first');
+    const monthlyInput = this.querySelector('#modal-installment-monthly');
+    if (!firstInput || !monthlyInput) return;
+
+    const split = computeDefaultInstallmentSplit(totalRaw, monthsRaw);
+    if (!split.valid) {
+      firstInput.value = '';
+      monthlyInput.value = '';
+    } else {
+      firstInput.value = formatNumberWithCommas(split.firstMonthPrice);
+      monthlyInput.value = formatNumberWithCommas(split.monthlyPrice);
+    }
+    this.updateInstallmentPreview();
+  }
+
+  recalculateFirstFromMonthly() {
+    const split = computeDefaultInstallmentSplit(
+      this.querySelector('#modal-price')?.value || '',
+      this.querySelector('#modal-installment-months')?.value || ''
+    );
+    const firstInput = this.querySelector('#modal-installment-first');
+    const monthlyRaw = (this.querySelector('#modal-installment-monthly')?.value || '').trim();
+    if (split.valid && firstInput) {
+      if (!monthlyRaw) {
+        firstInput.value = '';
+      } else {
+        const nMonthly = Number(monthlyRaw.replace(/,/g, ''));
+        if (Number.isFinite(nMonthly) && nMonthly >= 0) {
+          const first = Math.round((split.totalPrice - nMonthly * (split.months - 1)) * 1000000) / 1000000;
+          firstInput.value = formatNumberWithCommas(first);
+        }
+      }
+    }
+    this.updateInstallmentPreview();
+  }
+
+  recalculateMonthlyFromFirst() {
+    const split = computeDefaultInstallmentSplit(
+      this.querySelector('#modal-price')?.value || '',
+      this.querySelector('#modal-installment-months')?.value || ''
+    );
+    const monthlyInput = this.querySelector('#modal-installment-monthly');
+    const firstRaw = (this.querySelector('#modal-installment-first')?.value || '').trim();
+    if (split.valid && monthlyInput) {
+      if (!firstRaw) {
+        monthlyInput.value = '';
+      } else {
+        const nFirst = Number(firstRaw.replace(/,/g, ''));
+        if (Number.isFinite(nFirst) && nFirst >= 0) {
+          const monthly = Math.max(0, Math.floor((split.totalPrice - nFirst) / (split.months - 1)));
+          monthlyInput.value = formatNumberWithCommas(monthly);
+        }
+      }
+    }
+    this.updateInstallmentPreview();
+  }
+
+  getInstallmentSchedule() {
+    return computeInstallmentSchedule({
+      totalPrice: (this.querySelector('#modal-price')?.value || '').trim(),
+      firstMonthPrice: (this.querySelector('#modal-installment-first')?.value || '').trim(),
+      monthlyPrice: (this.querySelector('#modal-installment-monthly')?.value || '').trim(),
+      months: (this.querySelector('#modal-installment-months')?.value || '').trim(),
+      startDate: this.querySelector('#modal-date')?.value || '',
+      memo: (this.querySelector('#modal-memo')?.value || '').trim()
+    });
+  }
+
+  updateInstallmentPreview() {
+    if (!this.isConvertingToInstallment) return;
+    const previewEl = this.querySelector('#modal-installment-preview');
+    if (!previewEl) return;
+
+    const currency = this.querySelector('#modal-currency')?.value || '';
+    const monthsRaw = (this.querySelector('#modal-installment-months')?.value || '').trim();
+    const firstRaw = (this.querySelector('#modal-installment-first')?.value || '').trim();
+    const monthlyRaw = (this.querySelector('#modal-installment-monthly')?.value || '').trim();
+
+    if (!monthsRaw || !firstRaw || !monthlyRaw) {
+      previewEl.classList.remove('is-error', 'is-valid');
+      previewEl.textContent = '개월수를 입력하면 월 평균(내림)으로 자동 계산되며, 첫 달이 나머지 금액을 흡수합니다.';
+      return;
+    }
+
+    const res = this.getInstallmentSchedule();
+    if (!res.valid) {
+      previewEl.classList.remove('is-valid');
+      previewEl.classList.add('is-error');
+      previewEl.textContent = `⚠️ ${res.error}`;
+      return;
+    }
+
+    const { firstMonthPrice, monthlyPrice, totalPrice, months, schedule } = res;
+    const secondYm = schedule[1].date.slice(0, 7);
+    const lastYm = schedule[months - 1].date.slice(0, 7);
+    const rangeLabel = months === 2 ? secondYm : `${secondYm} ~ ${lastYm}`;
+
+    previewEl.classList.remove('is-error');
+    previewEl.classList.add('is-valid');
+    previewEl.innerHTML =
+      `<span>1회차 (${schedule[0].date}): <strong>${formatCurrency(firstMonthPrice, currency)}</strong></span>` +
+      `<span class="preview-sep">·</span>` +
+      `<span>2~${months}회차 (${rangeLabel}): <strong>${formatCurrency(monthlyPrice, currency)}</strong>/월</span>` +
+      `<span class="preview-sep">·</span>` +
+      `<span>총액 ${formatCurrency(totalPrice, currency)}</span>`;
   }
 
   close(syncStore = true) {
@@ -178,6 +383,45 @@ export class ExpenseModal extends HTMLElement {
     const owner = this.querySelector('#modal-owner').value;
     const price = this.querySelector('#modal-price').value;
     const memo = this.querySelector('#modal-memo').value;
+
+    if (this.isConvertingToInstallment) {
+      const res = this.getInstallmentSchedule();
+      if (!res.valid) {
+        this.updateInstallmentPreview();
+        const previewEl = this.querySelector('#modal-installment-preview');
+        if (previewEl && !previewEl.classList.contains('is-error')) {
+          previewEl.classList.remove('is-valid');
+          previewEl.classList.add('is-error');
+          previewEl.textContent = `⚠️ ${res.error}`;
+        }
+        const monthsInput = this.querySelector('#modal-installment-months');
+        if (!monthsInput?.value.trim()) monthsInput?.focus();
+        else this.querySelector('#modal-installment-first')?.focus();
+        return;
+      }
+
+      this.dispatchEvent(new CustomEvent('convert-to-installment', {
+        bubbles: true,
+        composed: true,
+        detail: {
+          replaceItemId: this.item.id,
+          currency,
+          country,
+          date,
+          kind,
+          method,
+          owner,
+          totalPrice: res.totalPrice,
+          firstMonthPrice: res.firstMonthPrice,
+          monthlyPrice: res.monthlyPrice,
+          months: res.months,
+          memo: memo.trim()
+        }
+      }));
+
+      this.close();
+      return;
+    }
 
     this.dispatchEvent(new CustomEvent('save-item', {
       bubbles: true,
