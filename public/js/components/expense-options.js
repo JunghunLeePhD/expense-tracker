@@ -10,7 +10,7 @@ export class ExpenseOptions extends HTMLElement {
   constructor() {
     super();
     this.options = [];
-    this.activeTab = 'categories'; // 'categories' | 'migration'
+    this.activeTab = 'categories'; // 'categories' | 'migration' | 'reset'
     this.selectedFile = null;
     this._unsubs = [];
   }
@@ -23,6 +23,7 @@ export class ExpenseOptions extends HTMLElement {
           <div class="modal-tabs">
             <button type="button" class="btn-modal-tab active" data-tab="categories">⚙️ 카테고리 관리</button>
             <button type="button" class="btn-modal-tab" data-tab="migration">📦 마이그레이션 & 백업</button>
+            <button type="button" class="btn-modal-tab btn-modal-tab-danger" data-tab="reset">⚠️ 초기화</button>
           </div>
           <button type="button" class="btn-close" data-action="close" aria-label="Close">&times;</button>
         </div>
@@ -130,8 +131,13 @@ export class ExpenseOptions extends HTMLElement {
                 </div>
               </div>
 
-              <!-- Danger Zone: Clear / Initialize Data -->
-              <div class="migration-card migration-card-danger" style="margin-top: 1.25rem;">
+            </div>
+          </div>
+
+          <!-- Tab 3: Data Initialization / Danger Zone -->
+          <div class="tab-pane" id="pane-reset" style="display: none;">
+            <div class="migration-container">
+              <div class="migration-card migration-card-danger">
                 <h4 class="migration-card-title danger-title" style="margin: 0 0 0.5rem 0; font-size: 0.95rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem;">
                   <span>⚠️</span> 데이터 초기화 및 전체 삭제 (Danger Zone)
                 </h4>
@@ -148,7 +154,6 @@ export class ExpenseOptions extends HTMLElement {
                 </div>
                 <div id="reset-status-feedback" class="migration-status" style="margin-top: 0.6rem;"></div>
               </div>
-
             </div>
           </div>
 
@@ -472,10 +477,14 @@ export class ExpenseOptions extends HTMLElement {
       btn.classList.toggle('active', btn.dataset.tab === tabName);
     });
 
-    const paneCats = this.querySelector('#pane-categories');
-    const paneMig = this.querySelector('#pane-migration');
-    if (paneCats) paneCats.style.display = tabName === 'categories' ? 'block' : 'none';
-    if (paneMig) paneMig.style.display = tabName === 'migration' ? 'block' : 'none';
+    const panes = {
+      categories: this.querySelector('#pane-categories'),
+      migration: this.querySelector('#pane-migration'),
+      reset: this.querySelector('#pane-reset')
+    };
+    Object.entries(panes).forEach(([key, pane]) => {
+      if (pane) pane.style.display = tabName === key ? 'block' : 'none';
+    });
   }
 
   async handleSqliteMigration() {

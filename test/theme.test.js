@@ -88,7 +88,9 @@ assert.ok(!expenseOptionsJs.includes('data-tab="appearance"'), 'expense-options 
 assert.ok(!expenseOptionsJs.includes('id="pane-appearance"'), 'expense-options does not have appearance tab pane');
 assert.ok(expenseOptionsJs.includes('data-tab="categories"'), 'expense-options has categories tab button');
 assert.ok(expenseOptionsJs.includes('data-tab="migration"'), 'expense-options has migration tab button');
-console.log('✓ expense-options tabs verified (Theme & Display removed)');
+assert.ok(expenseOptionsJs.includes('data-tab="reset"'), 'expense-options has reset tab button');
+assert.ok(expenseOptionsJs.includes('id="pane-reset"'), 'expense-options has pane-reset tab pane');
+console.log('✓ expense-options tabs verified (categories, migration & reset)');
 
 // 7.4 mode-toast.js
 const modeToastJs = fs.readFileSync(path.join(publicDir, 'js/components/mode-toast.js'), 'utf-8');
@@ -161,7 +163,9 @@ assert.ok(modalsCss.includes('.migration-card-danger') && modalsCss.includes('rg
 assert.ok(modalsCss.includes('[data-theme="dark"] .btn-modal-tab') && modalsCss.includes('background: #0b1120'), 'modals.css defines dark mode unchosen tab button styling #0b1120');
 assert.ok(modalsCss.includes('[data-theme="dark"] .btn-modal-tab:hover'), 'modals.css defines dark mode tab button hover styling');
 assert.ok(modalsCss.includes('[data-theme="dark"] .btn-modal-tab.active'), 'modals.css defines dark mode active tab button styling');
+assert.ok(modalsCss.includes('[data-theme="dark"] .btn-modal-tab-danger.active'), 'modals.css defines dark mode active danger tab button styling');
 assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .btn-modal-tab'), 'modals.css defines prefers-color-scheme dark mode unchosen tab button styling');
+assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .btn-modal-tab-danger.active'), 'modals.css defines prefers-color-scheme dark mode active danger tab button styling');
 
 // 9. CSS Grammar Syntax Verification (No trailing comma before @media)
 console.log('9. Verifying CSS syntax (Zero commas preceding @media)...');

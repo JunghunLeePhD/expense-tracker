@@ -42,6 +42,7 @@ expense-options.open {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 0.5rem;
   border-bottom: 1px solid var(--color-border);
   padding-bottom: 0.85rem;
   margin-bottom: 1rem;
@@ -59,6 +60,7 @@ expense-options.open {
   line-height: 1;
   cursor: pointer;
   color: var(--color-text-muted);
+  flex-shrink: 0;
 }
 
 .form-grid {
@@ -134,7 +136,9 @@ expense-options.open {
 
 .modal-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.4rem;
+  min-width: 0;
 }
 
 .btn-modal-tab {
@@ -147,6 +151,7 @@ expense-options.open {
   color: #475569;
   cursor: pointer;
   transition: all 0.2s;
+  white-space: nowrap;
 }
 
 .btn-modal-tab:hover {
@@ -159,6 +164,25 @@ expense-options.open {
   background: #ede9fe;
   color: #6d28d9;
   border-color: #ddd6fe;
+}
+
+.btn-modal-tab-danger:hover {
+  background: #fef2f2;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.btn-modal-tab-danger.active {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
+@media (max-width: 480px) {
+  .btn-modal-tab {
+    padding: 0.35rem 0.6rem;
+    font-size: 0.8rem;
+  }
 }
 
 .add-option-form {
@@ -799,6 +823,19 @@ expense-options.open {
   box-shadow: 0 0 0 1px #38bdf8;
 }
 
+[data-theme="dark"] .btn-modal-tab-danger:hover {
+  background: rgba(239, 68, 68, 0.16);
+  color: #fecaca !important;
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+[data-theme="dark"] .btn-modal-tab-danger.active {
+  background: rgba(239, 68, 68, 0.24);
+  color: #ffffff !important;
+  border-color: #ef4444;
+  box-shadow: 0 0 0 1px #ef4444;
+}
+
 [data-theme="dark"] .option-category-block,
 [data-theme="dark"] .migration-card {
   background: #0b1120;
@@ -970,6 +1007,19 @@ expense-options.open {
     color: #ffffff !important;
     border-color: #38bdf8;
     box-shadow: 0 0 0 1px #38bdf8;
+  }
+
+  :root:not([data-theme="light"]) .btn-modal-tab-danger:hover {
+    background: rgba(239, 68, 68, 0.16);
+    color: #fecaca !important;
+    border-color: rgba(239, 68, 68, 0.45);
+  }
+
+  :root:not([data-theme="light"]) .btn-modal-tab-danger.active {
+    background: rgba(239, 68, 68, 0.24);
+    color: #ffffff !important;
+    border-color: #ef4444;
+    box-shadow: 0 0 0 1px #ef4444;
   }
 
   :root:not([data-theme="light"]) .option-category-block,
