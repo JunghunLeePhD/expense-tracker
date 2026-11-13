@@ -42,6 +42,14 @@ html, body {
   font-family: var(--font-family);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a,
+select,
+input {
+  touch-action: manipulation;
 }
 
 /* ==========================================================================

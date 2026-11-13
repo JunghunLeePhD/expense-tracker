@@ -21,72 +21,98 @@ export class ExpenseAdd extends HTMLElement {
 
     this.innerHTML = `
       <form class="add-form-shell" id="add-form">
-        <div class="expense-form add-form">
-          <div class="field-cell col-currency col-country">
-            <label class="field-label" for="add-currency">통화</label>
-            <select id="add-currency" required></select>
+        <div class="mobile-sheet-header">
+          <div class="sheet-drag-handle" aria-hidden="true"></div>
+          <div class="sheet-header-row">
+            <h3 class="sheet-title">💳 새 지출 추가</h3>
+            <button type="button" class="btn-sheet-close" id="btn-close-add-sheet" aria-label="닫기">&times;</button>
           </div>
-          <div class="field-cell col-date">
-            <label class="field-label" for="add-date">날짜</label>
-            <input type="date" id="add-date" value="${today}" required />
+        </div>
+        <div class="mobile-sheet-body">
+          <div class="expense-form add-form">
+            <div class="field-cell col-currency col-country">
+              <label class="field-label" for="add-currency">통화</label>
+              <select id="add-currency" required></select>
+              <div class="mobile-chip-picker" id="add-chips-currency" data-select-id="add-currency"></div>
+            </div>
+            <div class="field-cell col-date">
+              <div class="field-label-row">
+                <label class="field-label" for="add-date">날짜</label>
+                <div class="mobile-date-shortcuts">
+                  <button type="button" class="btn-date-quick" data-date-offset="0">오늘</button>
+                  <button type="button" class="btn-date-quick" data-date-offset="-1">어제</button>
+                </div>
+              </div>
+              <input type="date" id="add-date" value="${today}" required />
+            </div>
+            <div class="field-cell col-kind">
+              <label class="field-label" for="add-kind">분류</label>
+              <select id="add-kind" required></select>
+              <div class="mobile-chip-picker" id="add-chips-kind" data-select-id="add-kind"></div>
+            </div>
+            <div class="field-cell col-method">
+              <label class="field-label" for="add-method">결제수단</label>
+              <select id="add-method" required></select>
+              <div class="mobile-chip-picker" id="add-chips-method" data-select-id="add-method"></div>
+            </div>
+            <div class="field-cell col-owner">
+              <label class="field-label" for="add-owner">소유자</label>
+              <select id="add-owner" required></select>
+              <div class="mobile-chip-picker" id="add-chips-owner" data-select-id="add-owner"></div>
+            </div>
+            <div class="field-cell col-price">
+              <div class="field-label-row">
+                <label class="field-label" id="add-price-label" for="add-price">금액</label>
+                <span class="add-price-eval-badge" id="add-price-eval-badge" style="display: none;"></span>
+              </div>
+              <input type="text" id="add-price" placeholder="금액 (예: 15,000 또는 10 20)" inputmode="decimal" required />
+            </div>
+            <div class="field-cell col-memo">
+              <label class="field-label" for="add-memo">메모</label>
+              <input type="text" id="add-memo" placeholder="상세 메모" />
+            </div>
+            <div class="field-cell col-actions">
+              <div class="add-actions-group">
+                <button type="button" class="btn-installment-toggle" id="btn-toggle-installment" aria-pressed="false" title="할부 입력 모드 전환">
+                  💳 할부
+                </button>
+                <button type="submit" class="btn-add-trigger" id="btn-add" title="추가 (Cmd+Enter)">
+                  <svg class="icon" viewBox="0 0 64 64" fill="none" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="6" d="M32 48V10M18 24L32 10l14 14" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="6" d="M10 46v12h44V46" />
+                  </svg>
+                </button>
+                <button type="button" class="btn-mobile-hide-drawer" id="btn-hide-add-drawer" title="입력창 접기">
+                  ▲ 접기
+                </button>
+              </div>
+            </div>
           </div>
-          <div class="field-cell col-kind">
-            <label class="field-label" for="add-kind">분류</label>
-            <select id="add-kind" required></select>
-          </div>
-          <div class="field-cell col-method">
-            <label class="field-label" for="add-method">결제수단</label>
-            <select id="add-method" required></select>
-          </div>
-          <div class="field-cell col-owner">
-            <label class="field-label" for="add-owner">소유자</label>
-            <select id="add-owner" required></select>
-          </div>
-          <div class="field-cell col-price">
-            <label class="field-label" id="add-price-label" for="add-price">금액</label>
-            <input type="text" id="add-price" placeholder="금액 (예: 15,000 또는 10 20)" inputmode="decimal" required />
-          </div>
-          <div class="field-cell col-memo">
-            <label class="field-label" for="add-memo">메모</label>
-            <input type="text" id="add-memo" placeholder="상세 메모" />
-          </div>
-          <div class="field-cell col-actions">
-            <div class="add-actions-group">
-              <button type="button" class="btn-installment-toggle" id="btn-toggle-installment" aria-pressed="false" title="할부 입력 모드 전환">
-                💳 할부
-              </button>
-              <button type="submit" class="btn-add-trigger" id="btn-add" title="추가 (Cmd+Enter)">
-                <svg class="icon" viewBox="0 0 64 64" fill="none" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="6" d="M32 48V10M18 24L32 10l14 14" />
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="6" d="M10 46v12h44V46" />
-                </svg>
-              </button>
-              <button type="button" class="btn-mobile-hide-drawer" id="btn-hide-add-drawer" title="입력창 접기">
-                ▲ 접기
-              </button>
+
+          <!-- Expandable Installment Panel -->
+          <div class="installment-panel" id="installment-panel" style="display: none;">
+            <div class="installment-inputs-row">
+              <div class="installment-field">
+                <label class="installment-label" for="add-installment-months">개월수 (2~120)</label>
+                <input type="number" id="add-installment-months" min="2" max="120" step="1" placeholder="예: 3" />
+              </div>
+              <div class="installment-field installment-first-field">
+                <label class="installment-label" for="add-installment-first">첫 달 금액 (1회차)</label>
+                <input type="text" id="add-installment-first" inputmode="decimal" placeholder="자동 계산 / 수정 가능" />
+              </div>
+              <div class="installment-field installment-monthly-field">
+                <label class="installment-label" for="add-installment-monthly">나머지 달 금액 (2회차~)</label>
+                <input type="text" id="add-installment-monthly" inputmode="decimal" placeholder="자동 계산 / 수정 가능" />
+              </div>
+            </div>
+            <div class="installment-preview" id="installment-preview">
+              총 금액과 개월수를 입력하면 월 평균(내림)으로 자동 계산되며, 첫 달이 나머지 금액을 흡수합니다.
             </div>
           </div>
         </div>
-
-        <!-- Expandable Installment Panel -->
-        <div class="installment-panel" id="installment-panel" style="display: none;">
-          <div class="installment-inputs-row">
-            <div class="installment-field">
-              <label class="installment-label" for="add-installment-months">개월수 (2~120)</label>
-              <input type="number" id="add-installment-months" min="2" max="120" step="1" placeholder="예: 3" />
-            </div>
-            <div class="installment-field installment-first-field">
-              <label class="installment-label" for="add-installment-first">첫 달 금액 (1회차)</label>
-              <input type="text" id="add-installment-first" inputmode="decimal" placeholder="자동 계산 / 수정 가능" />
-            </div>
-            <div class="installment-field installment-monthly-field">
-              <label class="installment-label" for="add-installment-monthly">나머지 달 금액 (2회차~)</label>
-              <input type="text" id="add-installment-monthly" inputmode="decimal" placeholder="자동 계산 / 수정 가능" />
-            </div>
-          </div>
-          <div class="installment-preview" id="installment-preview">
-            총 금액과 개월수를 입력하면 월 평균(내림)으로 자동 계산되며, 첫 달이 나머지 금액을 흡수합니다.
-          </div>
+        <div class="mobile-sheet-footer">
+          <button type="button" class="btn btn-secondary btn-sheet-cancel" id="btn-cancel-add-mobile">취소</button>
+          <button type="submit" class="btn btn-add-submit-mobile" id="btn-add-mobile">항목 추가하기</button>
         </div>
       </form>
     `;
@@ -113,8 +139,43 @@ export class ExpenseAdd extends HTMLElement {
       this.submitItem();
     });
 
-    this.querySelector('#btn-hide-add-drawer')?.addEventListener('click', () => {
-      store.setMobileFormOpen(false);
+    const closeSheet = () => store.closeMobileSheets();
+    this.querySelector('#btn-hide-add-drawer')?.addEventListener('click', closeSheet);
+    this.querySelector('#btn-close-add-sheet')?.addEventListener('click', closeSheet);
+    this.querySelector('#btn-cancel-add-mobile')?.addEventListener('click', closeSheet);
+
+    // Mobile quick date shortcuts (오늘 / 어제)
+    this.querySelectorAll('.btn-date-quick').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const offset = Number(btn.dataset.dateOffset) || 0;
+        const base = new Date();
+        const target = new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset);
+        const dateEl = this.querySelector('#add-date');
+        if (dateEl) {
+          dateEl.value = getTodayLocalDate(target);
+          this.updateInstallmentPreview();
+        }
+      });
+    });
+
+    // Mobile quick-tap chip pickers synced with underlying <select>
+    this.addEventListener('click', (e) => {
+      const chipBtn = e.target.closest('.mobile-option-chip');
+      if (!chipBtn) return;
+      const picker = chipBtn.closest('.mobile-chip-picker');
+      const selectId = picker?.dataset.selectId;
+      const selectEl = selectId ? this.querySelector(`#${selectId}`) : null;
+      if (!selectEl) return;
+
+      selectEl.value = chipBtn.dataset.value;
+      this.syncChipPickerSelection(selectId);
+      selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    ['add-currency', 'add-kind', 'add-method', 'add-owner'].forEach((id) => {
+      this.querySelector(`#${id}`)?.addEventListener('change', () => {
+        this.syncChipPickerSelection(id);
+      });
     });
 
     this.querySelector('#btn-toggle-installment')?.addEventListener('click', () => {
@@ -126,6 +187,7 @@ export class ExpenseAdd extends HTMLElement {
       formatInputElementWithCommas(e.target);
       const sum = parsePrice(e.target.value);
       store.setCurrentPriceInput(sum);
+      this.updatePriceEvalBadge(sum);
       this.dispatchEvent(new CustomEvent('price-input-changed', {
         bubbles: true,
         composed: true,
@@ -150,6 +212,7 @@ export class ExpenseAdd extends HTMLElement {
 
     const currSelect = this.querySelector('#add-currency') || this.querySelector('#add-country');
     currSelect?.addEventListener('change', () => {
+      this.updatePriceEvalBadge(store.getState().currentPriceInput);
       this.dispatchEvent(new CustomEvent('price-input-changed', {
         bubbles: true,
         composed: true,
@@ -226,6 +289,10 @@ export class ExpenseAdd extends HTMLElement {
     }
     if (monthlyInput) {
       monthlyInput.required = this.isInstallment;
+    }
+    const mobileSubmitBtn = this.querySelector('#btn-add-mobile');
+    if (mobileSubmitBtn) {
+      mobileSubmitBtn.textContent = this.isInstallment ? '할부 등록하기' : '항목 추가하기';
     }
 
     if (this.isInstallment) {
@@ -357,23 +424,84 @@ export class ExpenseAdd extends HTMLElement {
       `<span>총액 ${formatCurrency(totalPrice, currency)}</span>`;
   }
 
+  escape(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  updatePriceEvalBadge(sum) {
+    const badge = this.querySelector('#add-price-eval-badge');
+    if (!badge) return;
+    const numeric = Number(sum) || 0;
+    if (numeric > 0) {
+      const curr = this.querySelector('#add-currency')?.value || this.querySelector('#add-country')?.value || '';
+      badge.textContent = `= ${formatCurrency(numeric, curr)}`;
+      badge.style.display = 'inline-flex';
+    } else {
+      badge.textContent = '';
+      badge.style.display = 'none';
+    }
+  }
+
+  syncChipPickerSelection(selectId) {
+    const selectEl = this.querySelector(`#${selectId}`);
+    const picker = this.querySelector(`.mobile-chip-picker[data-select-id="${selectId}"]`);
+    if (!selectEl || !picker) return;
+    const val = selectEl.value;
+    picker.querySelectorAll('.mobile-option-chip').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.value === val);
+    });
+  }
+
+  setSubmittingState(submitting) {
+    this.isSubmitting = submitting;
+    [this.querySelector('#btn-add'), this.querySelector('#btn-add-mobile')].forEach(btn => {
+      if (!btn) return;
+      btn.disabled = submitting;
+      btn.classList.toggle('loading', submitting);
+    });
+  }
+
   renderDropdowns() {
-    const populate = (sel, list) => {
+    const populate = (sel, list, pickerSel) => {
       const el = this.querySelector(sel);
       if (!el || !list || list.length === 0) return;
       const prev = el.value;
-      el.innerHTML = list.map(opt => `<option value="${opt}">${opt}</option>`).join('');
+      el.innerHTML = list.map(opt => `<option value="${this.escape(opt)}">${this.escape(opt)}</option>`).join('');
       if (prev && list.includes(prev)) {
         el.value = prev;
+      }
+
+      if (pickerSel) {
+        const picker = this.querySelector(pickerSel);
+        const fieldCell = el.closest('.field-cell');
+        if (picker && fieldCell) {
+          const useChips = list.length > 0 && list.length <= 16;
+          fieldCell.classList.toggle('mobile-has-chips', useChips);
+          if (useChips) {
+            picker.innerHTML = list.map(opt => `
+              <button type="button" class="mobile-option-chip ${opt === el.value ? 'active' : ''}" data-value="${this.escape(opt)}">
+                ${this.escape(opt)}
+              </button>
+            `).join('');
+          } else {
+            picker.innerHTML = '';
+          }
+        }
       }
     };
 
     const currList = this.options.currencies || this.options.countries || [];
-    populate('#add-currency', currList);
+    populate('#add-currency', currList, '#add-chips-currency');
     populate('#add-country', currList);
-    populate('#add-kind', this.options.kinds);
-    populate('#add-method', this.options.methods);
-    populate('#add-owner', this.options.owners);
+    populate('#add-kind', this.options.kinds, '#add-chips-kind');
+    populate('#add-method', this.options.methods, '#add-chips-method');
+    populate('#add-owner', this.options.owners, '#add-chips-owner');
   }
 
   calculatePriceSum(str) {
@@ -449,12 +577,7 @@ export class ExpenseAdd extends HTMLElement {
         }
       }
 
-      this.isSubmitting = true;
-      const btnAdd = this.querySelector('#btn-add');
-      if (btnAdd) {
-        btnAdd.disabled = true;
-        btnAdd.classList.add('loading');
-      }
+      this.setSubmittingState(true);
 
       try {
         this.dispatchEvent(new CustomEvent('add-installment', {
@@ -482,6 +605,7 @@ export class ExpenseAdd extends HTMLElement {
         if (monthlyInput) monthlyInput.value = '';
         this.setInstallmentMode(false);
         store.setCurrentPriceInput(0);
+        this.updatePriceEvalBadge(0);
 
         this.dispatchEvent(new CustomEvent('price-input-changed', {
           bubbles: true,
@@ -489,14 +613,14 @@ export class ExpenseAdd extends HTMLElement {
           detail: { currentPrice: 0 }
         }));
 
-        priceInput.focus();
+        if (typeof window === 'undefined' || window.innerWidth > 768) {
+          priceInput.focus();
+        } else {
+          priceInput.blur();
+        }
       } finally {
         setTimeout(() => {
-          this.isSubmitting = false;
-          if (btnAdd) {
-            btnAdd.disabled = false;
-            btnAdd.classList.remove('loading');
-          }
+          this.setSubmittingState(false);
         }, 300);
       }
       return;
@@ -525,12 +649,7 @@ export class ExpenseAdd extends HTMLElement {
     }
 
     // Set submitting state with button visual feedback
-    this.isSubmitting = true;
-    const btnAdd = this.querySelector('#btn-add');
-    if (btnAdd) {
-      btnAdd.disabled = true;
-      btnAdd.classList.add('loading');
-    }
+    this.setSubmittingState(true);
 
     try {
       this.dispatchEvent(new CustomEvent('add-item', {
@@ -552,6 +671,7 @@ export class ExpenseAdd extends HTMLElement {
       priceInput.value = '';
       if (memoInput) memoInput.value = '';
       store.setCurrentPriceInput(0);
+      this.updatePriceEvalBadge(0);
 
       this.dispatchEvent(new CustomEvent('price-input-changed', {
         bubbles: true,
@@ -559,14 +679,14 @@ export class ExpenseAdd extends HTMLElement {
         detail: { currentPrice: 0 }
       }));
 
-      priceInput.focus();
+      if (typeof window === 'undefined' || window.innerWidth > 768) {
+        priceInput.focus();
+      } else {
+        priceInput.blur();
+      }
     } finally {
       setTimeout(() => {
-        this.isSubmitting = false;
-        if (btnAdd) {
-          btnAdd.disabled = false;
-          btnAdd.classList.remove('loading');
-        }
+        this.setSubmittingState(false);
       }, 300);
     }
   }

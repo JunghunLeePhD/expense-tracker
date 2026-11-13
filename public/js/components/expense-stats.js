@@ -1,5 +1,13 @@
 import { store } from '../store.js';
-import { formatCurrency, formatCurrencyTotals, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod } from '../api.js';
+import {
+  formatCurrency,
+  formatCurrencyTotals,
+  groupItemsByCurrency,
+  computeStatsBreakdown,
+  analyzeStatsPeriod,
+  formatNumberWithCommas,
+  formatInputElementWithCommas
+} from '../api.js';
 
 /**
  * <expense-stats>
@@ -15,6 +23,7 @@ export class ExpenseStats extends HTMLElement {
     this.monthlyBudget = typeof localStorage !== 'undefined' ? Number(localStorage.getItem('expense_monthly_budget')) || 0 : 0;
     this.currencyBudgets = this.loadCurrencyBudgets();
     this.selectedCurrencyKey = null;
+    this.isEditingBudget = false;
     this._unsubs = [];
   }
 
@@ -63,6 +72,9 @@ export class ExpenseStats extends HTMLElement {
     this._unsubs.push(
       store.subscribe('isStatsOpen', (open) => {
         this.isOpen = Boolean(open);
+        if (!this.isOpen) {
+          this.isEditingBudget = false;
+        }
         this.classList.toggle('open', this.isOpen);
         this.render();
       })
@@ -113,18 +125,20 @@ export class ExpenseStats extends HTMLElement {
     if (this.isOpen) this.render();
   }
 
-  promptSetBudget(activeGroup = null, isPrimaryGroup = true) {
-    const current = this.getBudgetForGroup(activeGroup, isPrimaryGroup);
-    const fallbackDefault = (!activeGroup || activeGroup.symbol === '₩' || isPrimaryGroup) ? 2500000 : 1000;
-    const defaultVal = current > 0 ? current : fallbackDefault;
-    const labelSuffix = activeGroup && !isPrimaryGroup ? ` (${activeGroup.label})` : '';
-    const input = prompt(
-      `이번 달 목표 예산 금액을 입력하세요${labelSuffix}:\n(0 또는 취소 시 예산 설정을 해제합니다)`,
-      String(defaultVal)
-    );
-    if (input === null) return;
-    const num = Number(input.replace(/[^0-9.]/g, '')) || 0;
-    this.setBudgetForGroup(activeGroup, isPrimaryGroup, num);
+  promptSetBudget() {
+    this.openBudgetEditor();
+  }
+
+  openBudgetEditor() {
+    this.isEditingBudget = !this.isEditingBudget;
+    this.render();
+    if (this.isEditingBudget) {
+      const input = this.querySelector('#budget-amount-input');
+      if (input) {
+        input.focus();
+        input.select?.();
+      }
+    }
   }
 
   toggle() {
@@ -178,6 +192,13 @@ export class ExpenseStats extends HTMLElement {
     if (this.items.length === 0 || allTotalSpending === 0) {
       this.innerHTML = `
         <div class="stats-card">
+          <div class="mobile-sheet-header">
+            <div class="sheet-drag-handle" aria-hidden="true"></div>
+            <div class="sheet-header-row">
+              <h3 class="sheet-title">📊 지출 분석</h3>
+              <button type="button" class="btn-sheet-close" id="btn-close-stats-sheet" aria-label="닫기">&times;</button>
+            </div>
+          </div>
           <div class="stats-header">
             <h3 class="stats-title">📊 지출 분석 (Spending Breakdown)</h3>
             <button type="button" class="btn-close-stats" id="btn-close-stats">&times;</button>
@@ -186,6 +207,7 @@ export class ExpenseStats extends HTMLElement {
         </div>
       `;
       this.querySelector('#btn-close-stats')?.addEventListener('click', () => this.toggle());
+      this.querySelector('#btn-close-stats-sheet')?.addEventListener('click', () => this.close());
       return;
     }
 
@@ -245,8 +267,19 @@ export class ExpenseStats extends HTMLElement {
       budgetColor = '#f59e0b'; // amber
     }
 
+    const fallbackDefaultBudget = (!activeGroup || activeGroup.symbol === '₩' || isPrimaryGroup) ? 2500000 : 1000;
+    const editorSeedBudget = activeBudget > 0 ? activeBudget : fallbackDefaultBudget;
+    const formattedEditorSeed = formatNumberWithCommas(String(editorSeedBudget));
+
     this.innerHTML = `
       <div class="stats-card">
+        <div class="mobile-sheet-header">
+          <div class="sheet-drag-handle" aria-hidden="true"></div>
+          <div class="sheet-header-row">
+            <h3 class="sheet-title">📊 지출 분석 & 예산</h3>
+            <button type="button" class="btn-sheet-close" id="btn-close-stats-sheet" aria-label="닫기">&times;</button>
+          </div>
+        </div>
         <div class="stats-header">
           <div class="stats-title-group">
             <h3 class="stats-title">📊 지출 분석 & 월간 예산</h3>
@@ -284,9 +317,29 @@ export class ExpenseStats extends HTMLElement {
               ` : ''}
             </div>
             <button type="button" class="btn-budget-action" id="btn-edit-budget" title="예산 설정/변경">
-              ${hasBudget ? '✏️ 예산 수정' : '+ 예산 설정'}
+              ${this.isEditingBudget ? '닫기' : (hasBudget ? '✏️ 예산 수정' : '+ 예산 설정')}
             </button>
           </div>
+
+          ${this.isEditingBudget ? `
+            <div class="budget-inline-editor" id="budget-inline-editor">
+              <div class="budget-input-wrap">
+                <input
+                  type="text"
+                  id="budget-amount-input"
+                  inputmode="decimal"
+                  value="${this.escape(formattedEditorSeed)}"
+                  placeholder="목표 예산 금액 (0 입력 시 해제)"
+                  aria-label="월간 목표 예산 금액"
+                />
+              </div>
+              <div class="budget-editor-actions">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-save-budget">저장</button>
+                ${hasBudget ? '<button type="button" class="btn btn-danger-outline btn-sm" id="btn-clear-budget">예산 해제</button>' : ''}
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-budget">취소</button>
+              </div>
+            </div>
+          ` : ''}
 
           ${hasBudget ? `
             <div class="budget-progress-container">
@@ -356,7 +409,38 @@ export class ExpenseStats extends HTMLElement {
     `;
 
     this.querySelector('#btn-close-stats')?.addEventListener('click', () => this.toggle());
-    this.querySelector('#btn-edit-budget')?.addEventListener('click', () => this.promptSetBudget(activeGroup, isPrimaryGroup));
+    this.querySelector('#btn-close-stats-sheet')?.addEventListener('click', () => this.close());
+    this.querySelector('#btn-edit-budget')?.addEventListener('click', () => this.openBudgetEditor());
+
+    const budgetInput = this.querySelector('#budget-amount-input');
+    const saveInlineBudget = () => {
+      if (!budgetInput) return;
+      const num = Number(String(budgetInput.value || '').replace(/[^0-9.]/g, '')) || 0;
+      this.isEditingBudget = false;
+      this.setBudgetForGroup(activeGroup, isPrimaryGroup, num);
+    };
+    if (budgetInput) {
+      budgetInput.addEventListener('input', () => formatInputElementWithCommas(budgetInput));
+      budgetInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          saveInlineBudget();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          this.isEditingBudget = false;
+          this.render();
+        }
+      });
+    }
+    this.querySelector('#btn-save-budget')?.addEventListener('click', saveInlineBudget);
+    this.querySelector('#btn-clear-budget')?.addEventListener('click', () => {
+      this.isEditingBudget = false;
+      this.setBudgetForGroup(activeGroup, isPrimaryGroup, 0);
+    });
+    this.querySelector('#btn-cancel-budget')?.addEventListener('click', () => {
+      this.isEditingBudget = false;
+      this.render();
+    });
 
     this.querySelectorAll('.stats-currency-pill').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -374,6 +458,9 @@ export class ExpenseStats extends HTMLElement {
         const type = item.dataset.type;
         const value = item.dataset.value;
         if (type && value) {
+          if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+            this.close();
+          }
           this.dispatchEvent(new CustomEvent('filter-by-badge', {
             bubbles: true,
             composed: true,

@@ -83,6 +83,25 @@ export class ExpenseList extends HTMLElement {
             </div>
           </div>
         </div>
+
+        <!-- Single Item Delete Confirmation Modal -->
+        <div class="single-delete-modal" id="single-delete-modal" aria-hidden="true">
+          <div class="modal-backdrop" data-single-del-action="close"></div>
+          <div class="modal-dialog single-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="single-del-title">
+            <div class="modal-header">
+              <h3 class="modal-title" id="single-del-title">🗑️ 지출 내역 삭제</h3>
+              <button type="button" class="btn-close" data-single-del-action="close" aria-label="Close">&times;</button>
+            </div>
+            <div class="modal-body">
+              <div class="inst-del-summary" id="single-del-summary"></div>
+              <p class="inst-del-prompt">이 지출 내역을 삭제하시겠습니까? 삭제한 내역은 되돌릴 수 없습니다.</p>
+            </div>
+            <div class="modal-footer single-delete-footer">
+              <button type="button" class="btn btn-secondary" data-single-del-action="close">취소</button>
+              <button type="button" class="btn btn-danger" id="btn-confirm-single-delete" data-single-del-action="confirm">삭제하기</button>
+            </div>
+          </div>
+        </div>
       </div>
     `;
 
@@ -147,26 +166,49 @@ export class ExpenseList extends HTMLElement {
         return;
       }
 
+      // Single item delete modal actions
+      if (e.target.closest('[data-single-del-action="close"]')) {
+        this.closeSingleDeleteModal();
+        return;
+      }
+      if (e.target.closest('[data-single-del-action="confirm"]')) {
+        this.executeSingleDelete();
+        return;
+      }
+
       // Edit action
       const editBtn = e.target.closest('[data-action="edit"]');
       if (editBtn) {
         const id = editBtn.dataset.id;
         const item = this.items.find(i => String(i.id) === String(id));
         if (item) {
-          store.openEditModal(item);
-          this.dispatchEvent(new CustomEvent('edit-item-request', {
-            bubbles: true,
-            composed: true,
-            detail: { item }
-          }));
+          this.openEditForItem(item);
+        }
+        return;
+      }
+
+      // Tapping anywhere on a mobile card body (outside interactive badges/buttons) opens Edit
+      const card = e.target.closest('.expense-card');
+      if (card && !e.target.closest('[data-action], .clickable-badge, button, a')) {
+        const id = card.dataset.id;
+        const item = this.items.find(i => String(i.id) === String(id));
+        if (item) {
+          this.openEditForItem(item);
         }
       }
     });
 
     this._onKeyDown = (e) => {
-      if (e.key === 'Escape' && this.querySelector('#installment-delete-modal')?.classList.contains('open')) {
-        e.stopPropagation();
-        this.closeInstallmentDeleteModal();
+      if (e.key === 'Escape') {
+        if (this.querySelector('#installment-delete-modal')?.classList.contains('open')) {
+          e.stopPropagation();
+          this.closeInstallmentDeleteModal();
+          return;
+        }
+        if (this.querySelector('#single-delete-modal')?.classList.contains('open')) {
+          e.stopPropagation();
+          this.closeSingleDeleteModal();
+        }
       }
     };
     window.addEventListener('keydown', this._onKeyDown, true);
@@ -198,6 +240,18 @@ export class ExpenseList extends HTMLElement {
     this._unsubs.push(
       store.subscribe('pagination', () => {
         this.renderSentinel();
+      })
+    );
+
+    this._unsubs.push(
+      store.subscribe('sort', (sortState) => {
+        const nextField = sortState?.field || null;
+        const nextOrder = sortState?.order || 'desc';
+        if (this.sortField !== nextField || this.sortOrder !== nextOrder) {
+          this.sortField = nextField;
+          this.sortOrder = nextOrder;
+          this.updateSortIcons();
+        }
       })
     );
 
@@ -334,6 +388,15 @@ export class ExpenseList extends HTMLElement {
     });
   }
 
+  openEditForItem(item) {
+    store.openEditModal(item);
+    this.dispatchEvent(new CustomEvent('edit-item-request', {
+      bubbles: true,
+      composed: true,
+      detail: { item }
+    }));
+  }
+
   confirmAndDelete(item) {
     const curr = item.currency || item.country || '';
     const formattedPrice = formatCurrency(item.price, curr);
@@ -343,16 +406,59 @@ export class ExpenseList extends HTMLElement {
       return;
     }
 
-    const isConfirmed = confirm(
-      `정말 삭제하시겠습니까?:\n${curr}, ${item.date}, ${item.kind}, ${item.method}, ${item.owner}, ${formattedPrice}, ${item.memo}`
-    );
-    if (isConfirmed) {
+    this.openSingleDeleteModal(item, curr, formattedPrice);
+  }
+
+  openSingleDeleteModal(item, curr, formattedPrice) {
+    const modal = this.querySelector('#single-delete-modal');
+    if (!modal) {
       this.dispatchEvent(new CustomEvent('delete-item', {
         bubbles: true,
         composed: true,
         detail: { id: item.id }
       }));
+      return;
     }
+
+    this._pendingSingleDeleteItem = item;
+    const summaryEl = modal.querySelector('#single-del-summary');
+    if (summaryEl) {
+      const { displayMemo } = this.getInstallmentViewInfo(item, curr);
+      const titleText = displayMemo || item.kind || '지출 내역';
+      const metaParts = [item.date, item.kind, item.method, item.owner].filter(Boolean);
+      summaryEl.innerHTML = `
+        <div class="single-del-top">
+          <strong>${this.escape(titleText)}</strong>
+          <span class="single-del-price">${this.escape(formattedPrice)}</span>
+        </div>
+        <div class="inst-del-meta">${this.escape(metaParts.join(' · '))}</div>
+      `;
+    }
+
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+    modal.querySelector('#btn-confirm-single-delete')?.focus?.();
+  }
+
+  closeSingleDeleteModal() {
+    const modal = this.querySelector('#single-delete-modal');
+    if (modal) {
+      modal.classList.remove('open');
+      modal.setAttribute('aria-hidden', 'true');
+    }
+    this._pendingSingleDeleteItem = null;
+  }
+
+  executeSingleDelete() {
+    const item = this._pendingSingleDeleteItem;
+    this.closeSingleDeleteModal();
+    if (!item) return;
+
+    this.dispatchEvent(new CustomEvent('delete-item', {
+      bubbles: true,
+      composed: true,
+      detail: { id: item.id }
+    }));
   }
 
   openInstallmentDeleteModal(item, curr, formattedPrice) {
@@ -509,34 +615,38 @@ export class ExpenseList extends HTMLElement {
   renderMobileCard(item) {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
+    const titleText = displayMemo || item.kind || '지출';
+    const shortDate = item.date && item.date.length >= 10 ? item.date.slice(2) : (item.date || '');
     return `
       <div class="expense-card" data-id="${item.id}">
-        <div class="card-header">
-          <div class="card-badges">
-            <span class="badge badge-owner clickable-badge" data-filter-type="owner" data-filter-val="${this.escape(item.owner)}" title="'${this.escape(item.owner)}' 필터링">${this.escape(item.owner)}</span>
-            <span class="badge badge-kind clickable-badge" data-filter-type="kind" data-filter-val="${this.escape(item.kind)}" title="'${this.escape(item.kind)}' 필터링">${this.escape(item.kind)}</span>
-            <span class="badge badge-method clickable-badge" data-filter-type="method" data-filter-val="${this.escape(item.method)}" title="'${this.escape(item.method)}' 필터링">${this.escape(item.method)}</span>
-            <span class="badge badge-country clickable-badge" data-filter-type="currency" data-filter-val="${this.escape(curr)}" title="'${this.escape(curr)}' 필터링">${this.escape(curr)}</span>
-            ${badgeHtml}
+        <div class="card-main-row">
+          <div class="card-primary-info">
+            <div class="card-title-line">
+              <span class="card-memo">${this.escape(titleText)}</span>
+              ${badgeHtml}
+            </div>
+            <div class="card-meta-line">
+              <span class="card-date">${this.escape(shortDate)}</span>
+              <span class="badge badge-kind clickable-badge" data-filter-type="kind" data-filter-val="${this.escape(item.kind)}" title="'${this.escape(item.kind)}' 필터링">${this.escape(item.kind)}</span>
+              <span class="badge badge-method clickable-badge" data-filter-type="method" data-filter-val="${this.escape(item.method)}" title="'${this.escape(item.method)}' 필터링">${this.escape(item.method)}</span>
+              <span class="badge badge-owner clickable-badge" data-filter-type="owner" data-filter-val="${this.escape(item.owner)}" title="'${this.escape(item.owner)}' 필터링">${this.escape(item.owner)}</span>
+              <span class="badge badge-country clickable-badge" data-filter-type="currency" data-filter-val="${this.escape(curr)}" title="'${this.escape(curr)}' 필터링">${this.escape(curr)}</span>
+            </div>
           </div>
-          <div class="card-price">${formatCurrency(item.price, curr)}</div>
-        </div>
-        <div class="card-body">
-          <div class="card-date">${this.escape(item.date)}</div>
-          ${displayMemo ? `<div class="card-memo">${this.escape(displayMemo)}</div>` : ''}
-        </div>
-        <div class="card-footer">
-          <div class="row-actions">
-            <button type="button" class="btn-action btn-delete" data-action="delete" data-id="${item.id}" title="삭제">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-              </svg>
-            </button>
-            <button type="button" class="btn-action btn-edit" data-action="edit" data-id="${item.id}" title="수정">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-              </svg>
-            </button>
+          <div class="card-right-col">
+            <div class="card-price">${formatCurrency(item.price, curr)}</div>
+            <div class="row-actions">
+              <button type="button" class="btn-action btn-edit" data-action="edit" data-id="${item.id}" title="수정" aria-label="수정">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+              </button>
+              <button type="button" class="btn-action btn-delete" data-action="delete" data-id="${item.id}" title="삭제" aria-label="삭제">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </div>
           </div>
         </div>
       </div>

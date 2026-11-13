@@ -166,6 +166,28 @@
   background: #fafafa;
 }
 
+/* Mobile-only sub-containers remain invisible/transparent to layout on desktop (> 768px) */
+.mobile-sheet-header,
+.mobile-sheet-footer,
+.mobile-chip-picker,
+.mobile-date-shortcuts,
+.mobile-sort-section {
+  display: none;
+}
+
+.add-price-eval-badge {
+  display: none !important;
+}
+
+.search-form .mobile-sheet-body,
+.search-fields-row {
+  display: contents;
+}
+
+.expense-form .field-label-row {
+  display: none;
+}
+
 .expense-form .field-cell {
   padding: 0.6rem 0.4rem;
   display: flex;
@@ -402,74 +424,379 @@
 
 @media (max-width: 768px) {
   .controls-section {
-    position: relative;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
     top: auto;
-    max-height: 0;
+    z-index: 220;
+    background: var(--color-card-bg);
+    border-radius: 20px 20px 0 0;
+    max-height: 90vh;
+    max-height: 90dvh;
     overflow: hidden;
-    opacity: 0;
-    box-shadow: none;
+    box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.22);
     border-bottom: none;
-    transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s ease;
+    transform: translateY(105%);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease;
   }
 
   .controls-section.mobile-expanded {
-    max-height: 1000px;
-    overflow: visible;
+    transform: translateY(0);
     opacity: 1;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
-    border-bottom: 1px solid var(--color-border);
+    pointer-events: auto;
+    max-height: 90dvh;
   }
 
-  .btn-mobile-hide-drawer {
-    display: inline-flex !important;
+  .add-form-shell,
+  .search-container,
+  .expense-form.search-form {
+    display: flex;
+    flex-direction: column;
+    max-height: 90vh;
+    max-height: 90dvh;
+    background: var(--color-card-bg);
+  }
+
+  .search-container > .period-navigator-bar,
+  .search-container > .active-chips-bar {
+    display: none !important;
+  }
+
+  .mobile-sheet-header {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.55rem 1rem 0.65rem;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-card-bg);
+    flex-shrink: 0;
+  }
+
+  .sheet-drag-handle {
+    width: 38px;
+    height: 4px;
+    border-radius: 9999px;
+    background: #cbd5e1;
+    margin: 0 auto 0.15rem;
+  }
+
+  .sheet-header-row {
+    display: flex;
     align-items: center;
-    justify-content: center;
-    height: 44px;
-    padding: 0 1.1rem;
-    border-radius: 8px;
-    border: 1px solid var(--color-border);
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .sheet-title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--color-text-main);
+  }
+
+  .btn-sheet-close {
+    width: 34px;
+    height: 34px;
+    border: none;
+    border-radius: 9999px;
     background: #f1f5f9;
     color: var(--color-text-muted);
-    font-size: 0.9rem;
-    font-weight: 700;
+    font-size: 1.35rem;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
-    transition: all 0.2s;
-    white-space: nowrap;
   }
 
-  .btn-mobile-hide-drawer:active {
-    background: #e2e8f0;
+  .mobile-sheet-body {
+    display: block;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .search-form .mobile-sheet-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    padding: 0.9rem 1rem;
+  }
+
+  .mobile-sheet-footer {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.7rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-border);
+    background: var(--color-card-bg);
+    flex-shrink: 0;
+  }
+
+  .btn-sheet-cancel {
+    flex: 0 0 auto;
+    min-width: 84px;
+    height: 46px;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: 0.92rem;
+  }
+
+  .btn-add-submit-mobile,
+  .btn-search-submit-mobile {
+    flex: 1;
+    height: 46px;
+    border: none;
+    border-radius: 12px;
+    color: #ffffff;
+    font-size: 0.96rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.15s, opacity 0.15s;
+  }
+
+  .btn-add-submit-mobile {
+    background: var(--color-add-btn);
+  }
+
+  .btn-add-submit-mobile:active {
+    background: var(--color-add-hover);
+  }
+
+  .btn-search-submit-mobile {
+    background: var(--color-search-btn);
+  }
+
+  .btn-search-submit-mobile:active {
+    background: var(--color-search-hover);
+  }
+
+  #btn-add,
+  #btn-hide-add-drawer,
+  #btn-search,
+  #btn-hide-search-drawer,
+  .search-form .col-actions {
+    display: none !important;
   }
 
   .expense-form {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0.75rem;
-    padding: 1rem;
+    border-bottom: none;
     background: var(--color-card-bg);
+  }
+
+  .expense-form.add-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.85rem;
+    padding: 0.95rem 1rem;
+  }
+
+  .search-fields-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.8rem;
   }
 
   .expense-form .field-cell {
     padding: 0;
     min-width: unset;
+    position: relative;
   }
 
   .expense-form .field-label {
-    display: block; /* Visible label on mobile */
+    display: block;
+    margin-bottom: 0.3rem;
   }
 
-  .col-memo {
-    grid-column: span 2;
-  }
-
-  .col-actions {
-    grid-column: span 2;
-    margin-top: 0.4rem;
+  .expense-form .field-label-row {
     display: flex;
-    gap: 0.6rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    margin-bottom: 0.3rem;
   }
 
-  .search-actions,
+  .expense-form .field-label-row .field-label {
+    margin-bottom: 0;
+  }
+
+  /* Unified mobile inputs (16px font-size prevents iOS Safari auto-zoom) */
+  .expense-form select,
+  .expense-form input[type="text"],
+  .expense-form input[type="date"],
+  .installment-field input {
+    font-size: 1rem;
+    min-height: 46px;
+    padding: 0.55rem 0.8rem;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 11px;
+    background: #f8fafc;
+    color: var(--color-text-main);
+    box-shadow: none;
+  }
+
+  .add-form input[type="text"]:focus,
+  .add-form select:focus,
+  .add-form input[type="date"]:focus {
+    border-color: var(--color-add-btn);
+    background: #ffffff;
+  }
+
+  .search-form input[type="text"]:focus {
+    border-color: var(--color-search-btn);
+    background: #ffffff;
+  }
+
+  /* Add form mobile field priority: Amount -> Memo -> Category -> Method -> Owner -> Date -> Currency -> Installment */
+  .add-form .col-price   { grid-column: span 2; order: 1; }
+  .add-form .col-memo    { grid-column: span 2; order: 2; }
+  .add-form .col-kind    { grid-column: span 2; order: 3; }
+  .add-form .col-method  { grid-column: span 2; order: 4; }
+  .add-form .col-owner   { grid-column: span 2; order: 5; }
+  .add-form .col-date    { grid-column: span 2; order: 6; }
+  .add-form .col-country { grid-column: span 2; order: 7; }
+  .add-form .col-actions { grid-column: span 2; order: 8; margin-top: 0; }
+
+  .add-form #add-price {
+    font-size: 1.12rem;
+    font-weight: 700;
+    min-height: 50px;
+  }
+
+  .add-price-eval-badge {
+    padding: 0.16rem 0.52rem;
+    border-radius: 9999px;
+    background: rgba(2, 132, 199, 0.12);
+    color: #0284c7;
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    font-weight: 700;
+  }
+
+  .mobile-date-shortcuts {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .btn-date-quick {
+    padding: 0.2rem 0.6rem;
+    border-radius: 9999px;
+    border: 1px solid #cbd5e1;
+    background: #f1f5f9;
+    color: var(--color-text-main);
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .btn-date-quick:active {
+    transform: scale(0.95);
+  }
+
+  /* Hide native <select> visually on mobile when replaced by tap chips (keeps HTML5 validation) */
+  .field-cell.mobile-has-chips select {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .mobile-chip-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.42rem;
+    margin-top: 0.15rem;
+  }
+
+  .mobile-filter-chips {
+    margin-top: 0.4rem;
+  }
+
+  .mobile-option-chip {
+    min-height: 36px;
+    padding: 0.34rem 0.82rem;
+    border-radius: 9999px;
+    border: 1.5px solid #e2e8f0;
+    background: #f8fafc;
+    color: var(--color-text-main);
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+
+  .mobile-option-chip:active {
+    transform: scale(0.96);
+  }
+
+  .add-form .mobile-option-chip.active {
+    background: var(--color-add-btn);
+    border-color: var(--color-add-btn);
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(2, 132, 199, 0.25);
+  }
+
+  .search-form .mobile-option-chip.active {
+    background: var(--color-search-btn);
+    border-color: var(--color-search-btn);
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(225, 29, 72, 0.22);
+  }
+
+  /* Search sheet fields & sort controls */
+  .mobile-sort-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .mobile-sort-pills {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+
+  .mobile-sort-pill {
+    min-height: 38px;
+    padding: 0.35rem 0.65rem;
+    border-radius: 10px;
+    border: 1.5px solid #e2e8f0;
+    background: #f8fafc;
+    color: var(--color-text-main);
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .mobile-sort-pill.active {
+    background: var(--color-search-btn);
+    border-color: var(--color-search-btn);
+    color: #ffffff;
+  }
+
+  .search-fields-row .col-memo,
+  .search-fields-row .col-kind,
+  .search-fields-row .col-method,
+  .search-fields-row .col-owner,
+  .search-fields-row .col-country {
+    grid-column: span 2;
+  }
+
   .add-actions-group {
     width: 100%;
     display: flex;
@@ -478,8 +805,10 @@
   }
 
   .btn-installment-toggle {
-    height: 44px;
+    width: 100%;
+    height: 42px;
     padding: 0 0.85rem;
+    border-radius: 11px;
   }
 
   .installment-panel {
@@ -497,25 +826,6 @@
   .installment-monthly-field {
     min-width: unset;
     width: 100%;
-  }
-
-  .btn-search-trigger,
-  .btn-add-trigger {
-    flex: 1;
-    width: 100%;
-    height: 44px;
-    border-radius: 8px;
-    font-weight: 700;
-  }
-
-  .btn-search-trigger::after {
-    content: " 검색 실행";
-    margin-left: 0.5rem;
-  }
-
-  .btn-add-trigger::after {
-    content: " 항목 추가";
-    margin-left: 0.5rem;
   }
 }
 
@@ -634,6 +944,68 @@
 
 [data-theme="dark"] .btn-mobile-hide-drawer:active {
   background: #334155;
+}
+
+[data-theme="dark"] .mobile-sheet-header,
+[data-theme="dark"] .mobile-sheet-footer,
+[data-theme="dark"] .add-form-shell {
+  background: #0f172a;
+  border-color: #1e293b;
+}
+
+@media (max-width: 768px) {
+  [data-theme="dark"] .controls-section {
+    background: #0f172a;
+    border-color: #1e293b;
+  }
+
+  [data-theme="dark"] .expense-form select,
+  [data-theme="dark"] .expense-form input[type="text"],
+  [data-theme="dark"] .expense-form input[type="date"],
+  [data-theme="dark"] .installment-field input {
+    background: #080d19 !important;
+    border-color: #334155;
+    color: #ffffff !important;
+  }
+}
+
+[data-theme="dark"] .sheet-drag-handle {
+  background: #475569;
+}
+
+[data-theme="dark"] .sheet-title {
+  color: #f8fafc;
+}
+
+[data-theme="dark"] .btn-sheet-close {
+  background: #1e293b;
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .btn-date-quick,
+[data-theme="dark"] .mobile-option-chip,
+[data-theme="dark"] .mobile-sort-pill {
+  background: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+[data-theme="dark"] .add-form .mobile-option-chip.active {
+  background: #0284c7;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .search-form .mobile-option-chip.active,
+[data-theme="dark"] .mobile-sort-pill.active {
+  background: #f43f5e;
+  border-color: #f43f5e;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .add-price-eval-badge {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
 }
 
 [data-theme="dark"] .btn-installment-toggle {
@@ -846,5 +1218,67 @@
     background: rgba(239, 68, 68, 0.16);
     border-color: rgba(239, 68, 68, 0.5);
     color: #fca5a5;
+  }
+
+  :root:not([data-theme="light"]) .mobile-sheet-header,
+  :root:not([data-theme="light"]) .mobile-sheet-footer,
+  :root:not([data-theme="light"]) .add-form-shell {
+    background: #0f172a;
+    border-color: #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .sheet-drag-handle {
+    background: #475569;
+  }
+
+  :root:not([data-theme="light"]) .sheet-title {
+    color: #f8fafc;
+  }
+
+  :root:not([data-theme="light"]) .btn-sheet-close {
+    background: #1e293b;
+    color: #cbd5e1;
+  }
+
+  :root:not([data-theme="light"]) .btn-date-quick,
+  :root:not([data-theme="light"]) .mobile-option-chip,
+  :root:not([data-theme="light"]) .mobile-sort-pill {
+    background: #1e293b;
+    border-color: #334155;
+    color: #e2e8f0;
+  }
+
+  :root:not([data-theme="light"]) .add-form .mobile-option-chip.active {
+    background: #0284c7;
+    border-color: #38bdf8;
+    color: #ffffff;
+  }
+
+  :root:not([data-theme="light"]) .search-form .mobile-option-chip.active,
+  :root:not([data-theme="light"]) .mobile-sort-pill.active {
+    background: #f43f5e;
+    border-color: #f43f5e;
+    color: #ffffff;
+  }
+
+  :root:not([data-theme="light"]) .add-price-eval-badge {
+    background: rgba(56, 189, 248, 0.16);
+    color: #7dd3fc;
+  }
+}
+
+@media (prefers-color-scheme: dark) and (max-width: 768px) {
+  :root:not([data-theme="light"]) .controls-section {
+    background: #0f172a;
+    border-color: #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .expense-form select,
+  :root:not([data-theme="light"]) .expense-form input[type="text"],
+  :root:not([data-theme="light"]) .expense-form input[type="date"],
+  :root:not([data-theme="light"]) .installment-field input {
+    background: #080d19 !important;
+    border-color: #334155;
+    color: #ffffff !important;
   }
 }

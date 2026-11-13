@@ -28,6 +28,8 @@ class ExpenseStore {
       editItem: null,
       isOptionsOpen: false,
       isMobileFormOpen: false,
+      mobileActiveSheet: 'none', // 'none' | 'add' | 'search' | 'stats'
+      sort: { field: null, order: 'desc' },
       isSummaryHidden: savedSummaryHidden,
       isLoading: false,
       loadingProgress: { loaded: 0, total: 0, percent: 0, message: '' },
@@ -184,11 +186,21 @@ class ExpenseStore {
   }
 
   toggleStats() {
-    this.setState({ isStatsOpen: !this.state.isStatsOpen });
+    this.setStatsOpen(!this.state.isStatsOpen);
   }
 
   setStatsOpen(isOpen) {
-    this.setState({ isStatsOpen: Boolean(isOpen) });
+    const open = Boolean(isOpen);
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+    if (isMobile) {
+      this.setState({
+        isStatsOpen: open,
+        isMobileFormOpen: open ? false : this.state.isMobileFormOpen,
+        mobileActiveSheet: open ? 'stats' : (this.state.isMobileFormOpen ? (this.state.mode === 'add' ? 'add' : 'search') : 'none')
+      });
+    } else {
+      this.setState({ isStatsOpen: open });
+    }
   }
 
   openEditModal(item) {
@@ -208,11 +220,67 @@ class ExpenseStore {
   }
 
   setMobileFormOpen(isOpen) {
-    this.setState({ isMobileFormOpen: Boolean(isOpen) });
+    const open = Boolean(isOpen);
+    const nextSheet = open ? (this.state.mode === 'add' ? 'add' : 'search') : (this.state.isStatsOpen ? 'stats' : 'none');
+    const partial = {
+      isMobileFormOpen: open,
+      mobileActiveSheet: nextSheet
+    };
+    if (open && typeof window !== 'undefined' && window.innerWidth <= 768) {
+      partial.isStatsOpen = false;
+    }
+    this.setState(partial);
   }
 
   toggleMobileForm() {
-    this.setState({ isMobileFormOpen: !this.state.isMobileFormOpen });
+    this.setMobileFormOpen(!this.state.isMobileFormOpen);
+  }
+
+  openMobileSheet(sheet) {
+    if (sheet === 'add') {
+      this.setState({
+        mode: 'add',
+        isMobileFormOpen: true,
+        isStatsOpen: false,
+        mobileActiveSheet: 'add'
+      });
+    } else if (sheet === 'search') {
+      this.setState({
+        mode: 'search',
+        isMobileFormOpen: true,
+        isStatsOpen: false,
+        mobileActiveSheet: 'search'
+      });
+    } else if (sheet === 'stats') {
+      this.setState({
+        isStatsOpen: true,
+        isMobileFormOpen: false,
+        mobileActiveSheet: 'stats'
+      });
+    } else {
+      this.closeMobileSheets();
+    }
+  }
+
+  closeMobileSheets() {
+    const partial = {
+      isMobileFormOpen: false,
+      isStatsOpen: false,
+      mobileActiveSheet: 'none'
+    };
+    if (this.state.mode === 'add') {
+      partial.mode = 'search';
+    }
+    this.setState(partial);
+  }
+
+  setSort(field, order = 'desc') {
+    this.setState({
+      sort: {
+        field: field || null,
+        order: order === 'asc' ? 'asc' : 'desc'
+      }
+    });
   }
 
   toggleSummaryHidden() {

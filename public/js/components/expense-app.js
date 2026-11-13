@@ -53,22 +53,6 @@ export class ExpenseApp extends HTMLElement {
             <span class="brand-title">ExpenseTracker</span>
             <span class="realtime-status-dot connecting" id="realtime-dot-mobile" title="실시간 동기화 연결 중..."></span>
           </div>
-          <div class="mobile-mode-switcher">
-            <button type="button" class="btn-mode-tab active" data-mode="search">
-              <svg class="mode-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="7"></circle>
-                <line x1="16.5" y1="16.5" x2="22" y2="22"></line>
-              </svg>
-              <span>검색</span>
-            </button>
-            <button type="button" class="btn-mode-tab" data-mode="add">
-              <svg class="mode-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="12" y1="5" x2="12" y2="19"></line>
-                <line x1="5" y1="12" x2="19" y2="12"></line>
-              </svg>
-              <span>추가</span>
-            </button>
-          </div>
           <div class="mobile-header-tools">
             <button type="button" class="theme-pill-switch theme-pill-switch-mobile is-dark" id="theme-toggle-switch-mobile" role="switch" aria-checked="true" aria-label="다크/라이트 모드 전환" title="라이트 모드 [Alt+L]">
               <span class="switch-track">
@@ -77,8 +61,7 @@ export class ExpenseApp extends HTMLElement {
                 <span class="switch-icon switch-moon" aria-hidden="true">🌙</span>
               </span>
             </button>
-            <button type="button" class="btn-header-action" id="btn-toggle-stats-mobile" title="지출 통계">📊</button>
-            <button type="button" class="btn-header-action" id="btn-open-options-mobile" title="옵션 설정">⚙️</button>
+            <button type="button" class="btn-header-action" id="btn-open-options-mobile" title="옵션 설정" aria-label="옵션 설정">⚙️</button>
           </div>
         </header>
 
@@ -128,7 +111,37 @@ export class ExpenseApp extends HTMLElement {
             <!-- Loading Progress Bar -->
             <loading-progress-bar id="loading-progress-bar"></loading-progress-bar>
 
-            <!-- Mobile Toggle Bar for Input Window (< 768px) -->
+            <!-- Always-Visible Mobile Context Strip (Month, Period, Sort, Summary, Active Chips) -->
+            <div class="mobile-context-strip" id="mobile-context-strip">
+              <div class="mobile-context-top">
+                <div class="mobile-month-nav">
+                  <button type="button" class="btn-month-nav" id="mobile-prev-month" title="이전 달" aria-label="이전 달">◀</button>
+                  <span class="mobile-month-label" id="mobile-month-label"></span>
+                  <button type="button" class="btn-month-nav" id="mobile-next-month" title="다음 달" aria-label="다음 달">▶</button>
+                </div>
+                <div class="mobile-summary-pill" id="mobile-summary-pill">
+                  <span class="mobile-summary-count" id="mobile-summary-count">0건</span>
+                  <span class="mobile-summary-sep">·</span>
+                  <span class="mobile-summary-amount" id="mobile-summary-amount">0</span>
+                </div>
+              </div>
+              <div class="mobile-context-controls">
+                <div class="mobile-period-pills">
+                  <button type="button" class="btn-mobile-period-pill active" data-period="this-month">이번 달</button>
+                  <button type="button" class="btn-mobile-period-pill" data-period="last-month">지난 달</button>
+                  <button type="button" class="btn-mobile-period-pill" data-period="all">전체</button>
+                </div>
+                <button type="button" class="btn-mobile-sort" id="btn-mobile-sort" title="정렬 순서 변경">
+                  <span id="mobile-sort-label">↕ 최신순</span>
+                </button>
+              </div>
+              <div class="mobile-active-chips-bar" id="mobile-active-chips-bar" style="display: none;"></div>
+            </div>
+
+            <!-- Mobile Bottom Sheet Backdrop -->
+            <div class="mobile-sheet-backdrop" id="mobile-sheet-backdrop"></div>
+
+            <!-- Mobile Toggle Bar (Kept hidden on mobile in favor of bottom dock) -->
             <div class="mobile-toggle-bar" id="mobile-toggle-bar">
               <button type="button" class="btn-mobile-toggle" id="btn-toggle-mobile-form">
                 <span class="btn-toggle-icon" id="mobile-toggle-icon">🔍</span>
@@ -137,7 +150,7 @@ export class ExpenseApp extends HTMLElement {
               </button>
             </div>
 
-            <!-- Search & Add Control Strip -->
+            <!-- Search & Add Control Strip (Inline on Desktop, Bottom Sheet on Mobile) -->
             <section class="controls-section">
               <div class="mode-container mode-search" id="search-section">
                 <expense-search id="expense-search"></expense-search>
@@ -154,6 +167,48 @@ export class ExpenseApp extends HTMLElement {
             <section class="list-section">
               <expense-list id="expense-list"></expense-list>
             </section>
+
+            <!-- Mobile Thumb-Zone Bottom Navigation Dock (< 768px) -->
+            <nav class="mobile-bottom-dock" id="mobile-bottom-dock" aria-label="모바일 탐색">
+              <button type="button" class="dock-item active" id="dock-btn-list" data-dock="list">
+                <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="8" y1="6" x2="21" y2="6"></line>
+                  <line x1="8" y1="12" x2="21" y2="12"></line>
+                  <line x1="8" y1="18" x2="21" y2="18"></line>
+                  <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                  <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                  <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                </svg>
+                <span class="dock-label">내역</span>
+              </button>
+              <button type="button" class="dock-item" id="dock-btn-filter" data-dock="filter">
+                <span class="dock-icon-wrap">
+                  <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+                  </svg>
+                  <span class="dock-badge" id="dock-filter-badge" style="display: none;">0</span>
+                </span>
+                <span class="dock-label">필터</span>
+              </button>
+              <button type="button" class="dock-item dock-item-primary" id="dock-btn-add" data-dock="add" aria-label="새 지출 추가">
+                <span class="dock-add-pill">
+                  <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                  <span>추가</span>
+                </span>
+              </button>
+              <button type="button" class="dock-item" id="btn-toggle-stats-mobile" data-dock="stats">
+                <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="18" y1="20" x2="18" y2="10"></line>
+                  <line x1="12" y1="20" x2="12" y2="4"></line>
+                  <line x1="6" y1="20" x2="6" y2="14"></line>
+                </svg>
+                <span class="dock-label">통계</span>
+              </button>
+            </nav>
 
             <!-- Sticky Bottom Summary Bar -->
             <footer class="bottom-bar mode-search" id="bottom-bar">
@@ -234,6 +289,9 @@ export class ExpenseApp extends HTMLElement {
       window.removeEventListener('dragleave', this._onDragLeave);
       window.removeEventListener('drop', this._onDrop);
     }
+    if (this._mobileMql && this._onViewportChange) {
+      this._mobileMql.removeEventListener?.('change', this._onViewportChange);
+    }
     this._unsubs.forEach(unsub => unsub());
     this._unsubs = [];
   }
@@ -274,8 +332,10 @@ export class ExpenseApp extends HTMLElement {
           revealBtn.innerHTML = isAdd ? '💰 입력 금액 보기 ▲' : '💰 지출 합계 보기 ▲';
         }
 
-        // Trigger Mode Toast
-        this.querySelector('#mode-toast')?.show(mode);
+        // Trigger Mode Toast on desktop only (mobile uses bottom sheet transitions)
+        if (typeof window === 'undefined' || window.innerWidth > 768) {
+          this.querySelector('#mode-toast')?.show(mode);
+        }
 
         this.updateMobileToggleBar();
         this.updateSummaryBar();
@@ -297,6 +357,27 @@ export class ExpenseApp extends HTMLElement {
           controls.classList.toggle('mobile-expanded', Boolean(isOpen));
         }
         this.updateMobileToggleBar();
+      })
+    );
+
+    // Mobile bottom sheet & dock state
+    this._unsubs.push(
+      store.subscribe('mobileActiveSheet', (sheet) => {
+        this.updateMobileDock(sheet);
+      })
+    );
+
+    // Sync sort indicator in mobile context strip
+    this._unsubs.push(
+      store.subscribe('sort', (sortState) => {
+        this.updateMobileSortLabel(sortState);
+      })
+    );
+
+    // Sync mobile context strip whenever filters update
+    this._unsubs.push(
+      store.subscribe('filters', () => {
+        this.updateMobileContextStrip();
       })
     );
 
@@ -389,7 +470,92 @@ export class ExpenseApp extends HTMLElement {
       store.toggleStats();
     };
     this.querySelector('#btn-toggle-stats-desktop').addEventListener('click', toggleStats);
-    this.querySelector('#btn-toggle-stats-mobile').addEventListener('click', toggleStats);
+    this.querySelector('#btn-toggle-stats-mobile')?.addEventListener('click', () => {
+      const { mobileActiveSheet } = store.getState();
+      if (mobileActiveSheet === 'stats') {
+        store.closeMobileSheets();
+      } else {
+        store.openMobileSheet('stats');
+      }
+    });
+
+    // Mobile Bottom Navigation Dock
+    this.querySelector('#dock-btn-list')?.addEventListener('click', () => {
+      const { mobileActiveSheet } = store.getState();
+      if (mobileActiveSheet !== 'none') {
+        store.closeMobileSheets();
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+
+    this.querySelector('#dock-btn-filter')?.addEventListener('click', () => {
+      const { mobileActiveSheet } = store.getState();
+      if (mobileActiveSheet === 'search') {
+        store.closeMobileSheets();
+      } else {
+        store.openMobileSheet('search');
+      }
+    });
+
+    this.querySelector('#dock-btn-add')?.addEventListener('click', () => {
+      const { mobileActiveSheet } = store.getState();
+      if (mobileActiveSheet === 'add') {
+        store.closeMobileSheets();
+      } else {
+        store.openMobileSheet('add');
+      }
+    });
+
+    // Mobile Sheet Backdrop dismiss
+    this.querySelector('#mobile-sheet-backdrop')?.addEventListener('click', () => {
+      store.closeMobileSheets();
+    });
+
+    // Mobile Always-Visible Context Strip Controls
+    this.querySelector('#mobile-prev-month')?.addEventListener('click', () => {
+      this.querySelector('#expense-search')?.navigateMonth(-1);
+      this.updateMobileContextStrip();
+    });
+    this.querySelector('#mobile-next-month')?.addEventListener('click', () => {
+      this.querySelector('#expense-search')?.navigateMonth(1);
+      this.updateMobileContextStrip();
+    });
+    this.querySelectorAll('.btn-mobile-period-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const period = btn.dataset.period;
+        if (period) {
+          this.querySelector('#expense-search')?.applyPeriod(period);
+          this.updateMobileContextStrip();
+        }
+      });
+    });
+    this.querySelector('#btn-mobile-sort')?.addEventListener('click', () => {
+      this.cycleMobileSort();
+    });
+    this.querySelector('#mobile-active-chips-bar')?.addEventListener('click', (e) => {
+      const chipClose = e.target.closest('.btn-chip-remove');
+      if (chipClose && chipClose.dataset.type) {
+        this.querySelector('#expense-search')?.clearFilter(chipClose.dataset.type);
+        this.updateMobileContextStrip();
+        return;
+      }
+      if (e.target.closest('#btn-mobile-clear-all-chips')) {
+        this.querySelector('#expense-search')?.resetFilters();
+        this.updateMobileContextStrip();
+      }
+    });
+
+    // Reset mobile sheet state when resizing back to desktop
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      this._mobileMql = window.matchMedia('(max-width: 768px)');
+      this._onViewportChange = (e) => {
+        if (!e.matches && store.getState().mobileActiveSheet !== 'none') {
+          store.setState({ isMobileFormOpen: false, mobileActiveSheet: 'none' });
+        }
+      };
+      this._mobileMql.addEventListener?.('change', this._onViewportChange);
+    }
 
     // Bottom Summary Bar Hide & Reveal Triggers
     this.querySelector('#btn-hide-summary')?.addEventListener('click', (e) => {
@@ -427,6 +593,10 @@ export class ExpenseApp extends HTMLElement {
       this.querySelector('#expense-search')?.applyPeriod('all');
     });
 
+    this.addEventListener('search-state-changed', () => {
+      this.updateMobileContextStrip();
+    });
+
     // Progressive pagination events
     this.addEventListener('load-more-items', () => this.handleLoadMore());
     this.addEventListener('load-all-items', () => this.handleLoadAll());
@@ -454,10 +624,13 @@ export class ExpenseApp extends HTMLElement {
       const { type, value } = e.detail;
       const searchEl = this.querySelector('#expense-search');
       if (searchEl) {
-        if (store.getState().mode !== 'search') {
+        if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+          store.closeMobileSheets();
+        } else if (store.getState().mode !== 'search') {
           store.setMode('search');
         }
         searchEl.setFilter(type, value);
+        this.updateMobileContextStrip();
       }
     });
 
@@ -609,7 +782,7 @@ export class ExpenseApp extends HTMLElement {
       return;
     }
 
-    // 11. Escape -> Close Modals, Collapse Mobile Drawer, or Reset search filters
+    // 11. Escape -> Close Modals, Collapse Mobile Drawer/Sheet, or Reset search filters
     if (e.key === 'Escape') {
       if (isOptionsOpen) {
         store.closeOptionsModal();
@@ -618,8 +791,8 @@ export class ExpenseApp extends HTMLElement {
       if (editItem) {
         return; // Handled by expense-modal.js
       }
-      if (store.getState().isMobileFormOpen) {
-        store.setMobileFormOpen(false);
+      if (store.getState().mobileActiveSheet !== 'none' || store.getState().isMobileFormOpen) {
+        store.closeMobileSheets();
         return;
       }
       this.querySelector('#expense-search')?.resetFilters();
@@ -671,19 +844,121 @@ export class ExpenseApp extends HTMLElement {
     }
   }
 
+  updateMobileDock(sheet) {
+    const activeSheet = sheet || store.getState().mobileActiveSheet || 'none';
+    const backdrop = this.querySelector('#mobile-sheet-backdrop');
+    if (backdrop) {
+      backdrop.classList.toggle('active', activeSheet !== 'none');
+    }
+
+    this.querySelector('#dock-btn-list')?.classList.toggle('active', activeSheet === 'none');
+    this.querySelector('#dock-btn-filter')?.classList.toggle('active', activeSheet === 'search');
+    this.querySelector('#dock-btn-add')?.classList.toggle('active', activeSheet === 'add');
+    this.querySelector('#btn-toggle-stats-mobile')?.classList.toggle('active', activeSheet === 'stats');
+  }
+
+  updateMobileContextStrip() {
+    const searchEl = this.querySelector('#expense-search');
+    const monthLabel = this.querySelector('#mobile-month-label');
+    const chipsBar = this.querySelector('#mobile-active-chips-bar');
+    const filterBadge = this.querySelector('#dock-filter-badge');
+
+    if (searchEl && monthLabel) {
+      monthLabel.textContent = searchEl.activePeriod === 'all'
+        ? '전체 기간'
+        : `${searchEl.currentYear}년 ${searchEl.currentMonth}월`;
+    }
+
+    if (searchEl) {
+      this.querySelectorAll('.btn-mobile-period-pill').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.period === searchEl.activePeriod);
+      });
+    }
+
+    if (searchEl && chipsBar) {
+      const chips = typeof searchEl.getActiveChips === 'function' ? searchEl.getActiveChips() : [];
+      const customDateActive = searchEl.activePeriod === 'custom' && searchEl.querySelector('#search-date')?.value.trim();
+      const badgeCount = chips.length + (customDateActive ? 1 : 0);
+
+      if (filterBadge) {
+        if (badgeCount > 0) {
+          filterBadge.textContent = String(badgeCount);
+          filterBadge.style.display = 'inline-flex';
+        } else {
+          filterBadge.style.display = 'none';
+        }
+      }
+
+      if (chips.length === 0) {
+        chipsBar.innerHTML = '';
+        chipsBar.style.display = 'none';
+      } else {
+        chipsBar.style.display = 'flex';
+        chipsBar.innerHTML = `
+          ${chips.map(c => `
+            <span class="active-filter-chip">
+              <span class="chip-label">${c.label}: <strong>${searchEl.escape(c.val)}</strong></span>
+              <button type="button" class="btn-chip-remove" data-type="${c.key}" title="필터 삭제">&times;</button>
+            </span>
+          `).join('')}
+          <button type="button" class="btn-clear-all-chips" id="btn-mobile-clear-all-chips">초기화</button>
+        `;
+      }
+    }
+  }
+
+  updateMobileSortLabel(sortState) {
+    const label = this.querySelector('#mobile-sort-label');
+    if (!label) return;
+    const s = sortState || store.getState().sort || { field: null, order: 'desc' };
+    if (s.field === 'price') {
+      label.textContent = s.order === 'asc' ? '↑ 금액 낮은순' : '↓ 금액 높은순';
+    } else if (s.field === 'date') {
+      label.textContent = s.order === 'asc' ? '↑ 오래된순' : '↓ 최신순';
+    } else {
+      label.textContent = '↕ 최신순';
+    }
+  }
+
+  cycleMobileSort() {
+    const cur = store.getState().sort || { field: null, order: 'desc' };
+    let next = { field: 'date', order: 'asc' };
+    if (!cur.field || (cur.field === 'date' && cur.order === 'desc')) {
+      next = { field: 'date', order: 'asc' };
+    } else if (cur.field === 'date' && cur.order === 'asc') {
+      next = { field: 'price', order: 'desc' };
+    } else if (cur.field === 'price' && cur.order === 'desc') {
+      next = { field: 'price', order: 'asc' };
+    } else {
+      next = { field: 'date', order: 'desc' };
+    }
+    this.handleSortChanged(next);
+  }
+
   updateSummaryBar() {
     const label = this.querySelector('#summary-label');
     const amount = this.querySelector('#summary-amount');
-    if (!label || !amount) return;
+    const mobileCount = this.querySelector('#mobile-summary-count');
+    const mobileAmount = this.querySelector('#mobile-summary-amount');
 
     const { mode, currentPriceInput, items, pagination } = store.getState();
+    const total = pagination?.totalItems || items.length;
+
+    if (mobileCount && mobileAmount) {
+      mobileCount.textContent = total > items.length && items.length > 0
+        ? `${items.length.toLocaleString()}/${total.toLocaleString()}건`
+        : `${total.toLocaleString()}건`;
+      mobileAmount.innerHTML = formatCurrencyTotalsHtml(items);
+    }
+
+    if (!label || !amount) return;
+
     if (mode === 'add') {
       label.textContent = '입력 금액 (Current):';
       const addCurrency = this.querySelector('#expense-add')?.querySelector('#add-currency')?.value ||
                           this.querySelector('#expense-add')?.querySelector('#add-country')?.value;
       amount.textContent = formatCurrency(currentPriceInput, addCurrency);
     } else {
-      const total = pagination?.totalItems || items.length;
       if (total > items.length && items.length > 0) {
         label.innerHTML = `지출 합계 <span class="summary-page-note">(${items.length.toLocaleString()} / ${total.toLocaleString()}건)</span>:`;
         amount.innerHTML = formatCurrencyTotalsHtml(items);
@@ -796,6 +1071,7 @@ export class ExpenseApp extends HTMLElement {
         const initialFilters = searchEl.getFilters();
         store.setFilters(initialFilters);
         searchEl.renderActiveChips();
+        this.updateMobileContextStrip();
         await this.reloadItems(initialFilters);
       } else {
         await this.reloadItems();
@@ -974,6 +1250,7 @@ export class ExpenseApp extends HTMLElement {
     } else {
       this._currentSort = '-date,-id';
     }
+    store.setSort(field, order);
     await this.reloadItems();
   }
 
@@ -985,7 +1262,8 @@ export class ExpenseApp extends HTMLElement {
     try {
       await api.addItem(itemData);
       if (typeof window !== 'undefined' && window.innerWidth <= 768) {
-        store.setMobileFormOpen(false);
+        store.closeMobileSheets();
+        this.querySelector('#mode-toast')?.showMessage('✓ 추가 완료');
       }
       await this.reloadItems();
     } catch (err) {
@@ -997,7 +1275,7 @@ export class ExpenseApp extends HTMLElement {
     try {
       const res = await api.addInstallment(installmentData);
       if (typeof window !== 'undefined' && window.innerWidth <= 768) {
-        store.setMobileFormOpen(false);
+        store.closeMobileSheets();
       }
       await this.reloadItems();
       this.querySelector('#mode-toast')?.showMessage(`💳 할부 ${res.months}건 등록 완료`);

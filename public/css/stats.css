@@ -305,6 +305,125 @@
   padding: 1.5rem;
 }
 
+/* Inline Monthly Budget Editor (Desktop & Mobile) */
+.budget-inline-editor {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--color-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.budget-input-wrap {
+  flex: 1 1 200px;
+}
+
+#budget-amount-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 0.45rem 0.75rem;
+  font-size: 1rem;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--color-text-main);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+#budget-amount-input:focus {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
+}
+
+.budget-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.btn-sm {
+  padding: 0.42rem 0.85rem;
+  font-size: 0.84rem;
+  min-height: 38px;
+  border-radius: 9px;
+  font-weight: 700;
+}
+
+.btn-danger-outline {
+  background: transparent;
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+}
+
+.btn-danger-outline:hover {
+  background: rgba(239, 68, 68, 0.08);
+}
+
+/* ==========================================================================
+   Mobile Stats Bottom Sheet (< 768px)
+   ========================================================================== */
+
+@media (max-width: 768px) {
+  .expense-stats-panel {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 220;
+    pointer-events: none;
+  }
+
+  .expense-stats-panel.open {
+    pointer-events: auto;
+  }
+
+  .stats-card {
+    margin: 0;
+    padding: 0 1rem calc(1.15rem + env(safe-area-inset-bottom));
+    border: none;
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.22);
+    max-height: 86vh;
+    max-height: 86dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .stats-card > .mobile-sheet-header {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    margin: 0 -1rem 0.75rem;
+    padding: 0.55rem 1rem 0.65rem;
+  }
+
+  .stats-header {
+    display: none;
+  }
+
+  .stats-header:has(.stats-total-badge) {
+    display: flex;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.55rem;
+  }
+
+  .stats-header .stats-title,
+  .stats-header .btn-close-stats {
+    display: none;
+  }
+
+  .stats-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+}
+
 /* ==========================================================================
    Dark Mode Overrides
    ========================================================================== */
@@ -395,6 +514,25 @@
   color: #cbd5e1 !important;
 }
 
+[data-theme="dark"] .budget-inline-editor {
+  border-top-color: #1e293b;
+}
+
+[data-theme="dark"] #budget-amount-input {
+  background: #080d19 !important;
+  border-color: #334155;
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .btn-danger-outline {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.5);
+}
+
+[data-theme="dark"] .btn-danger-outline:hover {
+  background: rgba(239, 68, 68, 0.16);
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .stats-card {
     background: #0f172a;
@@ -480,5 +618,24 @@
 
   :root:not([data-theme="light"]) .budget-period-note {
     color: #cbd5e1 !important;
+  }
+
+  :root:not([data-theme="light"]) .budget-inline-editor {
+    border-top-color: #1e293b;
+  }
+
+  :root:not([data-theme="light"]) #budget-amount-input {
+    background: #080d19 !important;
+    border-color: #334155;
+    color: #ffffff !important;
+  }
+
+  :root:not([data-theme="light"]) .btn-danger-outline {
+    color: #f87171;
+    border-color: rgba(248, 113, 113, 0.5);
+  }
+
+  :root:not([data-theme="light"]) .btn-danger-outline:hover {
+    background: rgba(239, 68, 68, 0.16);
   }
 }
