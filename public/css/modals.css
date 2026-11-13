@@ -263,12 +263,6 @@ expense-options.open {
   gap: 1rem;
 }
 
-.migration-desc {
-  font-size: 0.9rem;
-  color: var(--color-text-muted);
-  line-height: 1.5;
-}
-
 .migration-card {
   background: #f8fafc;
   padding: 1rem;

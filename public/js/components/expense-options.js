@@ -50,10 +50,6 @@ export class ExpenseOptions extends HTMLElement {
           <!-- Tab 2: Legacy Migration -->
           <div class="tab-pane" id="pane-migration" style="display: none;">
             <div class="migration-container">
-              <p class="migration-desc">
-                이전 버전의 SQLite 데이터베이스(<code>db.sqlite</code>)를 마우스로 끌어다 놓아 새로운 PocketBase로 지출 내역 및 카테고리를 한 번에 마이그레이션합니다.
-              </p>
-
               <!-- Drag & Drop SQLite DB Migration Card -->
               <div class="migration-card migration-dropzone-card">
                 <div class="migration-dropzone" id="db-dropzone">
