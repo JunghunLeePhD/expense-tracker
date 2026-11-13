@@ -1,4 +1,4 @@
-import { parsePrice, formatCurrency, computeDefaultInstallmentSplit, computeInstallmentSchedule, formatNumberWithCommas, formatInputElementWithCommas } from '../api.js';
+import { parsePrice, formatCurrency, computeDefaultInstallmentSplit, computeInstallmentSchedule, formatNumberWithCommas, formatInputElementWithCommas, getTodayLocalDate } from '../api.js';
 import { store } from '../store.js';
 
 /**
@@ -17,7 +17,7 @@ export class ExpenseAdd extends HTMLElement {
   }
 
   connectedCallback() {
-    const today = new Date().toISOString().split('T')[0];
+    const today = getTodayLocalDate();
 
     this.innerHTML = `
       <form class="add-form-shell" id="add-form">

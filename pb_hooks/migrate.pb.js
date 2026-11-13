@@ -66,7 +66,9 @@ try:
     items = []
     if has_items:
         cols = [c[1] for c in cur.execute("PRAGMA table_info(items)").fetchall()]
-        sel_cols = [c for c in ['currency', 'country', 'date', 'kind', 'method', 'owner', 'price', 'memo'] if c in cols]
+        wanted = ['currency', 'country', 'date', 'kind', 'method', 'owner', 'price', 'memo',
+                  'installment_group', 'installment_index', 'installment_total', 'installment_total_price']
+        sel_cols = [c for c in wanted if c in cols]
         if sel_cols:
             rows = cur.execute(f"SELECT {', '.join(sel_cols)} FROM items").fetchall()
             for r in rows:
@@ -152,7 +154,9 @@ has_opts = 'options' in tables
 items = []
 if has_items:
     cols = [c[1] for c in cur.execute("PRAGMA table_info(items)").fetchall()]
-    sel_cols = [c for c in ['currency', 'country', 'date', 'kind', 'method', 'owner', 'price', 'memo'] if c in cols]
+    wanted = ['currency', 'country', 'date', 'kind', 'method', 'owner', 'price', 'memo',
+              'installment_group', 'installment_index', 'installment_total', 'installment_total_price']
+    sel_cols = [c for c in wanted if c in cols]
     if sel_cols:
         rows = cur.execute(f"SELECT {', '.join(sel_cols)} FROM items").fetchall()
         for r in rows:
@@ -235,8 +239,19 @@ print(json.dumps({'items': items, 'options': options}))
       return String(val)
         .trim()
         .split(/\s+/)
-        .map((v) => Number.parseFloat(v) || 0)
+        .map((v) => Number.parseFloat(v.replace(/,/g, "")) || 0)
         .reduce((acc, v) => acc + v, 0);
+    };
+
+    const localToday = () => {
+      const now = new Date();
+      return (
+        String(now.getFullYear()).padStart(4, "0") +
+        "-" +
+        String(now.getMonth() + 1).padStart(2, "0") +
+        "-" +
+        String(now.getDate()).padStart(2, "0")
+      );
     };
 
     // 3. Migrate Items with duplicate prevention
@@ -266,16 +281,29 @@ print(json.dumps({'items': items, 'options': options}))
       }
 
       const currVal = String(item.currency || item.country || "").trim();
-      const rec = new Record(itemsCollection, {
+      const kindVal = String(item.kind || "").trim();
+      const methodVal = String(item.method || "").trim();
+      const instGroupVal = String(item.installment_group || "").trim();
+
+      const recordData = {
         currency: currVal ? currVal.charAt(0).toUpperCase() + currVal.slice(1) : "",
         country: currVal ? currVal.charAt(0).toUpperCase() + currVal.slice(1) : "",
-        date: dateVal || new Date().toISOString().split("T")[0],
-        kind: item.kind ? item.kind.charAt(0).toUpperCase() + item.kind.slice(1) : "",
-        method: item.method ? item.method.charAt(0).toUpperCase() + item.method.slice(1) : "",
+        date: dateVal || localToday(),
+        kind: kindVal ? kindVal.charAt(0).toUpperCase() + kindVal.slice(1) : "",
+        method: methodVal ? methodVal.charAt(0).toUpperCase() + methodVal.slice(1) : "",
         owner: ownerVal,
         price: priceVal,
         memo: memoVal
-      });
+      };
+
+      if (instGroupVal) {
+        recordData.installment_group = instGroupVal;
+        recordData.installment_index = Number(item.installment_index) || 0;
+        recordData.installment_total = Number(item.installment_total) || 0;
+        recordData.installment_total_price = parseNum(item.installment_total_price);
+      }
+
+      const rec = new Record(itemsCollection, recordData);
 
       $app.save(rec);
       itemsMigrated++;

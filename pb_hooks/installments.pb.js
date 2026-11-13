@@ -64,6 +64,17 @@ routerAdd("POST", "/api/installments", (e) => {
       replaceItemId: rawReplaceItemId
     } = body;
 
+    const localToday = () => {
+      const now = new Date();
+      return (
+        String(now.getFullYear()).padStart(4, "0") +
+        "-" +
+        String(now.getMonth() + 1).padStart(2, "0") +
+        "-" +
+        String(now.getDate()).padStart(2, "0")
+      );
+    };
+
     const replaceItemId = String(rawReplaceItemId || "").trim();
     const nMonths = Number(months);
     const nTotal = parseInstallmentPrice(totalPrice);
@@ -71,7 +82,7 @@ routerAdd("POST", "/api/installments", (e) => {
     const hasExplicitFirst = rawFirstMonthPrice !== undefined && rawFirstMonthPrice !== null && String(rawFirstMonthPrice).trim() !== "";
     const parsedExplicitFirst = hasExplicitFirst ? parseInstallmentPrice(rawFirstMonthPrice) : NaN;
     const currVal = String(currency || country || "").trim();
-    const baseDate = String(date || "").trim() || new Date().toISOString().split("T")[0];
+    const baseDate = String(date || "").trim() || localToday();
     const baseMemo = String(memo || "").trim();
 
     if (!Number.isInteger(nMonths) || nMonths < 2 || nMonths > 120) {

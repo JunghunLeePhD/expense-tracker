@@ -1,5 +1,5 @@
 import { store } from '../store.js';
-import { formatCurrency, formatCurrencyTotals } from '../api.js';
+import { formatCurrency, formatCurrencyTotals, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod } from '../api.js';
 
 /**
  * <expense-stats>
@@ -10,9 +10,30 @@ export class ExpenseStats extends HTMLElement {
   constructor() {
     super();
     this.items = [];
+    this.filters = store.getState().filters || {};
     this.isOpen = false;
     this.monthlyBudget = typeof localStorage !== 'undefined' ? Number(localStorage.getItem('expense_monthly_budget')) || 0 : 0;
+    this.currencyBudgets = this.loadCurrencyBudgets();
+    this.selectedCurrencyKey = null;
     this._unsubs = [];
+  }
+
+  loadCurrencyBudgets() {
+    if (typeof localStorage === 'undefined') return {};
+    try {
+      const raw = localStorage.getItem('expense_currency_budgets');
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  saveCurrencyBudgets() {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem('expense_currency_budgets', JSON.stringify(this.currencyBudgets));
+    } catch (_) {}
   }
 
   connectedCallback() {
@@ -21,6 +42,13 @@ export class ExpenseStats extends HTMLElement {
     this._unsubs.push(
       store.subscribe('items', (items) => {
         this.items = items || [];
+        if (this.isOpen) this.render();
+      })
+    );
+
+    this._unsubs.push(
+      store.subscribe('filters', (filters) => {
+        this.filters = filters || {};
         if (this.isOpen) this.render();
       })
     );
@@ -63,15 +91,40 @@ export class ExpenseStats extends HTMLElement {
     store.setBudget(amount);
   }
 
-  promptSetBudget() {
-    const current = this.monthlyBudget > 0 ? this.monthlyBudget : 2500000;
+  getBudgetForGroup(group, isPrimaryGroup) {
+    if (isPrimaryGroup || !group) {
+      return this.monthlyBudget;
+    }
+    return Number(this.currencyBudgets[group.key]) || 0;
+  }
+
+  setBudgetForGroup(group, isPrimaryGroup, amount) {
+    const num = Number(amount) || 0;
+    if (isPrimaryGroup || !group) {
+      this.setMonthlyBudget(num);
+      return;
+    }
+    if (num > 0) {
+      this.currencyBudgets[group.key] = num;
+    } else {
+      delete this.currencyBudgets[group.key];
+    }
+    this.saveCurrencyBudgets();
+    if (this.isOpen) this.render();
+  }
+
+  promptSetBudget(activeGroup = null, isPrimaryGroup = true) {
+    const current = this.getBudgetForGroup(activeGroup, isPrimaryGroup);
+    const fallbackDefault = (!activeGroup || activeGroup.symbol === '₩' || isPrimaryGroup) ? 2500000 : 1000;
+    const defaultVal = current > 0 ? current : fallbackDefault;
+    const labelSuffix = activeGroup && !isPrimaryGroup ? ` (${activeGroup.label})` : '';
     const input = prompt(
-      '이번 달 목표 예산 금액을 입력하세요:\n(0 또는 취소 시 예산 설정을 해제합니다)',
-      String(current)
+      `이번 달 목표 예산 금액을 입력하세요${labelSuffix}:\n(0 또는 취소 시 예산 설정을 해제합니다)`,
+      String(defaultVal)
     );
     if (input === null) return;
-    const num = Number(input.replace(/[^0-9]/g, '')) || 0;
-    this.setMonthlyBudget(num);
+    const num = Number(input.replace(/[^0-9.]/g, '')) || 0;
+    this.setBudgetForGroup(activeGroup, isPrimaryGroup, num);
   }
 
   toggle() {
@@ -103,38 +156,15 @@ export class ExpenseStats extends HTMLElement {
     return palette[index % palette.length];
   }
 
-  computeBreakdown(key) {
-    const total = this.items.reduce((acc, item) => acc + (Number(item.price) || 0), 0);
-    if (total === 0) return { total: 0, groups: [] };
-
-    const map = new Map();
-    for (const item of this.items) {
-      const name = item[key] || '미지정';
-      const price = Number(item.price) || 0;
-      if (!map.has(name)) {
-        map.set(name, { amount: 0, items: [] });
-      }
-      const entry = map.get(name);
-      entry.amount += price;
-      entry.items.push(item);
-    }
-
-    const groups = Array.from(map.entries())
-      .map(([name, data], index) => {
-        const percent = ((data.amount / total) * 100);
-        return {
-          name,
-          amount: data.amount,
-          items: data.items,
-          formattedAmount: formatCurrencyTotals(data.items),
-          percent: percent.toFixed(1),
-          percentNum: percent,
-          color: this.getColorForIndex(index)
-        };
-      })
-      .sort((a, b) => b.amount - a.amount);
-
-    return { total, groups };
+  computeBreakdown(key, sourceItems = this.items) {
+    const res = computeStatsBreakdown(sourceItems, key);
+    return {
+      total: res.total,
+      groups: res.groups.map((g, index) => ({
+        ...g,
+        color: this.getColorForIndex(index)
+      }))
+    };
   }
 
   render() {
@@ -143,9 +173,9 @@ export class ExpenseStats extends HTMLElement {
       return;
     }
 
-    const totalSpending = this.items.reduce((acc, item) => acc + (Number(item.price) || 0), 0);
+    const allTotalSpending = this.items.reduce((acc, item) => acc + (Number(item.price) || 0), 0);
 
-    if (this.items.length === 0 || totalSpending === 0) {
+    if (this.items.length === 0 || allTotalSpending === 0) {
       this.innerHTML = `
         <div class="stats-card">
           <div class="stats-header">
@@ -159,31 +189,61 @@ export class ExpenseStats extends HTMLElement {
       return;
     }
 
-    const kindBreakdown = this.computeBreakdown('kind');
-    const ownerBreakdown = this.computeBreakdown('owner');
+    const currencyGroups = groupItemsByCurrency(this.items);
+    let activeGroup = currencyGroups.find(g => g.key === this.selectedCurrencyKey);
+    if (!activeGroup) {
+      activeGroup = currencyGroups[0];
+      this.selectedCurrencyKey = activeGroup.key;
+    }
+    const isPrimaryGroup = currencyGroups.length <= 1 || activeGroup.key === currencyGroups[0].key;
 
-    // Budget Calculations
-    const hasBudget = this.monthlyBudget > 0;
-    const budgetPercent = hasBudget ? Math.min(100, (totalSpending / this.monthlyBudget) * 100) : 0;
-    const rawBudgetPercent = hasBudget ? ((totalSpending / this.monthlyBudget) * 100).toFixed(1) : 0;
-    const remainingBudget = this.monthlyBudget - totalSpending;
+    const scopedItems = activeGroup.items;
+    const totalSpending = activeGroup.total;
+    const budgetCurrency = activeGroup.currency;
+    const activeBudget = this.getBudgetForGroup(activeGroup, isPrimaryGroup);
+
+    const kindBreakdown = this.computeBreakdown('kind', scopedItems);
+    const ownerBreakdown = this.computeBreakdown('owner', scopedItems);
+
+    // Budget & Period Calculations
+    const hasBudget = activeBudget > 0;
+    const budgetPercent = hasBudget ? Math.min(100, (totalSpending / activeBudget) * 100) : 0;
+    const rawBudgetPercentNum = hasBudget ? (totalSpending / activeBudget) * 100 : 0;
+    const rawBudgetPercent = hasBudget ? rawBudgetPercentNum.toFixed(1) : '0';
+    const remainingBudget = activeBudget - totalSpending;
     const isOverBudget = remainingBudget < 0;
 
-    const now = new Date();
-    const lastDayOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-    const daysRemaining = Math.max(1, lastDayOfMonth - now.getDate() + 1);
-    const dailyAllowance = remainingBudget > 0 ? Math.round(remainingBudget / daysRemaining) : 0;
-
-    let budgetColor = '#10b981'; // green
-    if (rawBudgetPercent >= 90) {
-      budgetColor = '#ef4444'; // red
-    } else if (rawBudgetPercent >= 75) {
-      budgetColor = '#f59e0b'; // amber
+    const periodInfo = analyzeStatsPeriod(this.filters?.date);
+    let budgetTipHtml = '';
+    if (periodInfo.kind === 'current-month') {
+      if (remainingBudget > 0) {
+        const dailyAllowance = Math.round(remainingBudget / periodInfo.daysRemaining);
+        budgetTipHtml = `남은 ${periodInfo.daysRemaining}일 · 하루 권장: <strong>${formatCurrency(dailyAllowance, budgetCurrency)}</strong>`;
+      } else {
+        const dailyAvg = Math.round(totalSpending / periodInfo.daysElapsed);
+        budgetTipHtml = `예산 소진 · 일평균: <strong>${formatCurrency(dailyAvg, budgetCurrency)}</strong>`;
+      }
+    } else if (periodInfo.kind === 'past-month') {
+      const dailyAvg = Math.round(totalSpending / periodInfo.daysInMonth);
+      budgetTipHtml = `기간 일평균: <strong>${formatCurrency(dailyAvg, budgetCurrency)}</strong> (${periodInfo.daysInMonth}일)`;
+    } else if (periodInfo.kind === 'future-month') {
+      const dailyBudget = Math.round(activeBudget / periodInfo.daysInMonth);
+      budgetTipHtml = `예정 기간 (${periodInfo.daysInMonth}일 · 일 예산: <strong>${formatCurrency(dailyBudget, budgetCurrency)}</strong>)`;
+    } else {
+      const perItemAvg = Math.round(totalSpending / Math.max(1, activeGroup.count));
+      budgetTipHtml = `조회 ${activeGroup.count}건 · 건당 평균: <strong>${formatCurrency(perItemAvg, budgetCurrency)}</strong>`;
     }
 
-    const currencies = new Set(this.items.map(it => it.currency || it.country).filter(Boolean));
-    const commonCurrency = currencies.size === 1 ? Array.from(currencies)[0] : '';
-    const budgetCurrency = commonCurrency || (this.items[0]?.currency || this.items[0]?.country || '');
+    const periodScopeNote = (periodInfo.kind === 'all' || periodInfo.kind === 'custom')
+      ? `<span class="budget-period-note">(월간 예산 대비 조회 기간 합계)</span>`
+      : '';
+
+    let budgetColor = '#10b981'; // green
+    if (rawBudgetPercentNum >= 90) {
+      budgetColor = '#ef4444'; // red
+    } else if (rawBudgetPercentNum >= 75) {
+      budgetColor = '#f59e0b'; // amber
+    }
 
     this.innerHTML = `
       <div class="stats-card">
@@ -195,12 +255,28 @@ export class ExpenseStats extends HTMLElement {
           <button type="button" class="btn-close-stats" id="btn-close-stats" title="닫기">&times;</button>
         </div>
 
+        ${currencyGroups.length > 1 ? `
+          <div class="stats-currency-tabs" role="tablist" aria-label="통화별 분석 선택">
+            ${currencyGroups.map(g => `
+              <button type="button"
+                class="stats-currency-pill ${g.key === activeGroup.key ? 'active' : ''}"
+                data-currency-key="${this.escape(g.key)}"
+                role="tab"
+                aria-selected="${g.key === activeGroup.key ? 'true' : 'false'}">
+                <span class="currency-pill-name">${this.escape(g.label)}</span>
+                <span class="currency-pill-meta">${g.count}건 · ${this.escape(formatCurrency(g.total, g.currency))}</span>
+              </button>
+            `).join('')}
+          </div>
+        ` : ''}
+
         <!-- Monthly Budget Section -->
         <div class="budget-card-section ${hasBudget ? '' : 'budget-empty'}">
           <div class="budget-card-header">
             <div class="budget-header-left">
               <span class="budget-icon">🎯</span>
-              <span class="budget-title">월간 목표 예산</span>
+              <span class="budget-title">월간 목표 예산${currencyGroups.length > 1 ? ` (${this.escape(activeGroup.label)})` : ''}</span>
+              ${periodScopeNote}
               ${hasBudget ? `
                 <span class="budget-status-pill" style="background-color: ${budgetColor}18; color: ${budgetColor}; border-color: ${budgetColor}40;">
                   ${isOverBudget ? `예산 초과 (+${formatCurrency(Math.abs(remainingBudget), budgetCurrency)})` : `잔여 ${formatCurrency(remainingBudget, budgetCurrency)}`}
@@ -219,10 +295,10 @@ export class ExpenseStats extends HTMLElement {
               </div>
               <div class="budget-stats-row">
                 <span class="budget-stat-item">
-                  <strong>${formatCurrency(totalSpending, budgetCurrency)}</strong> / ${formatCurrency(this.monthlyBudget, budgetCurrency)} (${rawBudgetPercent}%)
+                  <strong>${formatCurrency(totalSpending, budgetCurrency)}</strong> / ${formatCurrency(activeBudget, budgetCurrency)} (${rawBudgetPercent}%)
                 </span>
                 <span class="budget-stat-item budget-daily-tip">
-                  남은 ${daysRemaining}일 · 하루 권장: <strong>${formatCurrency(dailyAllowance, budgetCurrency)}</strong>
+                  ${budgetTipHtml}
                 </span>
               </div>
             </div>
@@ -280,7 +356,17 @@ export class ExpenseStats extends HTMLElement {
     `;
 
     this.querySelector('#btn-close-stats')?.addEventListener('click', () => this.toggle());
-    this.querySelector('#btn-edit-budget')?.addEventListener('click', () => this.promptSetBudget());
+    this.querySelector('#btn-edit-budget')?.addEventListener('click', () => this.promptSetBudget(activeGroup, isPrimaryGroup));
+
+    this.querySelectorAll('.stats-currency-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.currencyKey;
+        if (key && key !== this.selectedCurrencyKey) {
+          this.selectedCurrencyKey = key;
+          this.render();
+        }
+      });
+    });
 
     // Interactive filter clicks from stats
     this.querySelectorAll('.stats-legend-item.clickable-filter').forEach(item => {

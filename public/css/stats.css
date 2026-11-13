@@ -62,6 +62,56 @@
 }
 
 /* ==========================================================================
+   Multi-Currency Selector Tabs
+   ========================================================================== */
+
+.stats-currency-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.stats-currency-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 9999px;
+  border: 1px solid var(--color-border);
+  background: #f8fafc;
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.stats-currency-pill:hover {
+  background: #f1f5f9;
+  color: var(--color-text-main);
+  border-color: #94a3b8;
+}
+
+.stats-currency-pill.active {
+  background: #ede9fe;
+  color: #5b21b6;
+  border-color: #8b5cf6;
+  font-weight: 700;
+}
+
+.currency-pill-meta {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  opacity: 0.9;
+}
+
+.budget-period-note {
+  font-size: 0.76rem;
+  color: var(--color-text-muted);
+}
+
+/* ==========================================================================
    Monthly Budget Section
    ========================================================================== */
 
@@ -323,6 +373,28 @@
   background-color: #1e293b;
 }
 
+[data-theme="dark"] .stats-currency-pill {
+  background: #0b1120;
+  color: #cbd5e1 !important;
+  border-color: #1e293b;
+}
+
+[data-theme="dark"] .stats-currency-pill:hover {
+  background: #1e293b;
+  color: #ffffff !important;
+  border-color: #334155;
+}
+
+[data-theme="dark"] .stats-currency-pill.active {
+  background: rgba(139, 92, 246, 0.28);
+  color: #ffffff !important;
+  border-color: rgba(167, 139, 250, 0.75);
+}
+
+[data-theme="dark"] .budget-period-note {
+  color: #cbd5e1 !important;
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .stats-card {
     background: #0f172a;
@@ -386,5 +458,27 @@
 
   :root:not([data-theme="light"]) .clickable-filter:hover {
     background-color: #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .stats-currency-pill {
+    background: #0b1120;
+    color: #cbd5e1 !important;
+    border-color: #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .stats-currency-pill:hover {
+    background: #1e293b;
+    color: #ffffff !important;
+    border-color: #334155;
+  }
+
+  :root:not([data-theme="light"]) .stats-currency-pill.active {
+    background: rgba(139, 92, 246, 0.28);
+    color: #ffffff !important;
+    border-color: rgba(167, 139, 250, 0.75);
+  }
+
+  :root:not([data-theme="light"]) .budget-period-note {
+    color: #cbd5e1 !important;
   }
 }

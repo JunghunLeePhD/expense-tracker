@@ -184,6 +184,16 @@ export function computeInstallmentSchedule({ totalPrice, firstMonthPrice, monthl
 }
 
 /**
+ * Return today's date in the user's local timezone as "YYYY-MM-DD"
+ */
+export function getTodayLocalDate(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
  * Return date range string for the current month: "YYYY-MM-01 YYYY-MM-lastDay"
  */
 export function getCurrentMonthRange() {
@@ -420,6 +430,141 @@ export function formatCurrencyTotalsHtml(items = [], separator = ' · ') {
 }
 
 /**
+ * Group items by normalized currency identity (matching computeCurrencyTotals).
+ * Sorted by item count descending, then total amount descending.
+ */
+export function groupItemsByCurrency(items = []) {
+  if (!Array.isArray(items) || items.length === 0) return [];
+
+  const map = new Map();
+  for (const item of items) {
+    const rawCurr = String(item.currency || item.country || '').trim();
+    const symbol = getCurrencySymbol(rawCurr);
+    const key = symbol ? `sym:${symbol}` : (rawCurr ? `raw:${rawCurr.toLowerCase()}` : '__none__');
+    const price = Number(item.price) || 0;
+
+    if (!map.has(key)) {
+      const label = rawCurr
+        ? (symbol && rawCurr !== symbol ? `${symbol} ${rawCurr}` : rawCurr)
+        : '미지정';
+      map.set(key, { key, currency: rawCurr, symbol, label, items: [], total: 0, count: 0 });
+    }
+    const group = map.get(key);
+    group.items.push(item);
+    group.total += price;
+    group.count += 1;
+    if (!group.currency && rawCurr) {
+      group.currency = rawCurr;
+      group.label = symbol && rawCurr !== symbol ? `${symbol} ${rawCurr}` : rawCurr;
+    }
+  }
+
+  return Array.from(map.values()).sort((a, b) => (b.count - a.count) || (b.total - a.total));
+}
+
+/**
+ * Compute category or owner breakdown strictly within a single-currency item list.
+ */
+export function computeStatsBreakdown(items = [], key = 'kind') {
+  const total = items.reduce((acc, item) => acc + (Number(item.price) || 0), 0);
+  if (total === 0) return { total: 0, groups: [] };
+
+  const map = new Map();
+  for (const item of items) {
+    const name = item[key] || '미지정';
+    const price = Number(item.price) || 0;
+    if (!map.has(name)) {
+      map.set(name, { amount: 0, items: [] });
+    }
+    const entry = map.get(name);
+    entry.amount += price;
+    entry.items.push(item);
+  }
+
+  const groups = Array.from(map.entries())
+    .map(([name, data]) => {
+      const percent = (data.amount / total) * 100;
+      return {
+        name,
+        amount: data.amount,
+        items: data.items,
+        formattedAmount: formatCurrencyTotals(data.items),
+        percent: percent.toFixed(1),
+        percentNum: percent
+      };
+    })
+    .sort((a, b) => b.amount - a.amount);
+
+  return { total, groups };
+}
+
+/**
+ * Classify active date filter relative to local today for period-aware stats.
+ */
+export function analyzeStatsPeriod(dateFilter = '', now = new Date()) {
+  const trimmed = String(dateFilter || '').trim();
+  if (!trimmed) {
+    return { kind: 'all', daysInMonth: 0, daysElapsed: 0, daysRemaining: 0 };
+  }
+
+  const parts = trimmed.split(/\s+/);
+  if (parts.length === 2) {
+    const startMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(parts[0]);
+    const endMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(parts[1]);
+    if (startMatch && endMatch) {
+      const sy = Number(startMatch[1]);
+      const sm = Number(startMatch[2]);
+      const sd = Number(startMatch[3]);
+      const ey = Number(endMatch[1]);
+      const em = Number(endMatch[2]);
+      const ed = Number(endMatch[3]);
+      const lastDay = new Date(sy, sm, 0).getDate();
+      if (sy === ey && sm === em && sd === 1 && ed === lastDay) {
+        const curY = now.getFullYear();
+        const curM = now.getMonth() + 1;
+        if (sy === curY && sm === curM) {
+          const daysElapsed = Math.max(1, now.getDate());
+          const daysRemaining = Math.max(1, lastDay - now.getDate() + 1);
+          return { kind: 'current-month', year: sy, month: sm, daysInMonth: lastDay, daysElapsed, daysRemaining };
+        }
+        if (sy < curY || (sy === curY && sm < curM)) {
+          return { kind: 'past-month', year: sy, month: sm, daysInMonth: lastDay, daysElapsed: lastDay, daysRemaining: 0 };
+        }
+        return { kind: 'future-month', year: sy, month: sm, daysInMonth: lastDay, daysElapsed: 0, daysRemaining: lastDay };
+      }
+    }
+  }
+
+  return { kind: 'custom', daysInMonth: 0, daysElapsed: 0, daysRemaining: 0 };
+}
+
+/**
+ * Build UTF-8 BOM CSV string including installment metadata columns.
+ */
+export function buildCsvContent(items = []) {
+  const headers = ['날짜', '통화', '분류', '결제수단', '소유자', '금액', '메모', '할부그룹', '할부회차', '할부개월', '할부총액'];
+  const rows = items.map(item => {
+    const hasInstallment = Boolean(item.installment_group);
+    return [
+      item.date || '',
+      `"${String(item.currency || item.country || '').replace(/"/g, '""')}"`,
+      `"${String(item.kind || '').replace(/"/g, '""')}"`,
+      `"${String(item.method || '').replace(/"/g, '""')}"`,
+      `"${String(item.owner || '').replace(/"/g, '""')}"`,
+      Number(item.price) || 0,
+      `"${String(item.memo || '').replace(/"/g, '""')}"`,
+      `"${hasInstallment ? String(item.installment_group).replace(/"/g, '""') : ''}"`,
+      hasInstallment && item.installment_index ? Number(item.installment_index) : '',
+      hasInstallment && item.installment_total ? Number(item.installment_total) : '',
+      hasInstallment && item.installment_total_price ? Number(item.installment_total_price) : ''
+    ];
+  });
+
+  const csvRows = [headers.join(','), ...rows.map(r => r.join(','))];
+  return '\uFEFF' + csvRows.join('\r\n');
+}
+
+/**
  * Export items to CSV with UTF-8 BOM for Excel compatibility
  */
 export function exportToCsv(items, filename = 'expenses.csv') {
@@ -428,19 +573,7 @@ export function exportToCsv(items, filename = 'expenses.csv') {
     return;
   }
 
-  const headers = ['날짜', '통화', '분류', '결제수단', '소유자', '금액', '메모'];
-  const rows = items.map(item => [
-    item.date || '',
-    `"${String(item.currency || item.country || '').replace(/"/g, '""')}"`,
-    `"${String(item.kind || '').replace(/"/g, '""')}"`,
-    `"${String(item.method || '').replace(/"/g, '""')}"`,
-    `"${String(item.owner || '').replace(/"/g, '""')}"`,
-    Number(item.price) || 0,
-    `"${String(item.memo || '').replace(/"/g, '""')}"`
-  ]);
-
-  const csvRows = [headers.join(','), ...rows.map(r => r.join(','))];
-  const csvContent = '\uFEFF' + csvRows.join('\r\n');
+  const csvContent = buildCsvContent(items);
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -450,6 +583,16 @@ export function exportToCsv(items, filename = 'expenses.csv') {
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+/**
+ * Return all matching items for CSV export, fetching remaining pages when truncated.
+ */
+export async function fetchAllItemsForExport(filters = {}, currentItems = [], pagination = {}, onProgress = null) {
+  if (pagination?.hasMore) {
+    return await api.getItems(filters, onProgress);
+  }
+  return Array.isArray(currentItems) ? currentItems : [];
 }
 
 
@@ -641,7 +784,7 @@ export const api = {
     const payload = {
       currency: currencyVal,
       country: currencyVal,
-      date: item.date || new Date().toISOString().split('T')[0],
+      date: item.date || getTodayLocalDate(),
       kind: item.kind || '',
       method: item.method || '',
       owner: item.owner || '',
@@ -699,7 +842,7 @@ export const api = {
     const payload = {
       currency: currencyVal,
       country: currencyVal,
-      date: data.date || new Date().toISOString().split('T')[0],
+      date: data.date || getTodayLocalDate(),
       kind: data.kind || '',
       method: data.method || '',
       owner: data.owner || '',

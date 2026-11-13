@@ -1,4 +1,4 @@
-import { api, parsePrice, exportToCsv, exportDb } from '../api.js';
+import { api, parsePrice, exportDb, getTodayLocalDate } from '../api.js';
 import { store } from '../store.js';
 
 /**
@@ -250,8 +250,7 @@ export class ExpenseOptions extends HTMLElement {
       exportDb();
     });
     this.querySelector('#btn-export-csv-modal')?.addEventListener('click', () => {
-      const nowStr = new Date().toISOString().split('T')[0];
-      exportToCsv(store.getState().items, `expenses_${nowStr}.csv`);
+      this.dispatchEvent(new CustomEvent('export-csv', { bubbles: true, composed: true }));
     });
 
     // Clear Expenses and Reset Data triggers
@@ -597,7 +596,11 @@ export class ExpenseOptions extends HTMLElement {
     };
 
     const header = parseRow(lines[0]).map(h => h.replace(/^\uFEFF/, '').toLowerCase());
-    const findIndex = (keys) => header.findIndex(h => keys.some(k => h.includes(k)));
+    const findIndex = (keys) => {
+      const exact = header.findIndex(h => keys.some(k => h === k));
+      if (exact >= 0) return exact;
+      return header.findIndex(h => keys.some(k => h.includes(k)));
+    };
 
     const dateIdx = findIndex(['날짜', 'date']);
     const currIdx = findIndex(['통화', 'currency', '국가', 'country']);
@@ -606,6 +609,10 @@ export class ExpenseOptions extends HTMLElement {
     const ownerIdx = findIndex(['소유자', 'owner', 'user']);
     const priceIdx = findIndex(['금액', 'price', 'amount']);
     const memoIdx = findIndex(['메모', 'memo', 'note', 'description']);
+    const instGroupIdx = findIndex(['할부그룹', 'installment_group']);
+    const instIndexIdx = findIndex(['할부회차', 'installment_index']);
+    const instTotalIdx = findIndex(['할부개월', '할부총개월', 'installment_total']);
+    const instTotalPriceIdx = findIndex(['할부총액', 'installment_total_price']);
 
     const items = [];
     for (let i = 1; i < lines.length; i++) {
@@ -615,9 +622,11 @@ export class ExpenseOptions extends HTMLElement {
       const rawPrice = priceIdx >= 0 ? row[priceIdx] : '0';
       const price = parsePrice(rawPrice);
       const curr = currIdx >= 0 ? row[currIdx] : '';
+      const rawDate = dateIdx >= 0 ? row[dateIdx] : '';
+      const instGroup = instGroupIdx >= 0 ? (row[instGroupIdx] || '').trim() : '';
 
-      items.push({
-        date: dateIdx >= 0 ? row[dateIdx] : new Date().toISOString().split('T')[0],
+      const item = {
+        date: rawDate || getTodayLocalDate(),
         currency: curr,
         country: curr,
         kind: kindIdx >= 0 ? row[kindIdx] : '',
@@ -625,7 +634,16 @@ export class ExpenseOptions extends HTMLElement {
         owner: ownerIdx >= 0 ? row[ownerIdx] : '',
         price,
         memo: memoIdx >= 0 ? row[memoIdx] : ''
-      });
+      };
+
+      if (instGroup) {
+        item.installment_group = instGroup;
+        item.installment_index = instIndexIdx >= 0 ? (Number(row[instIndexIdx]) || 0) : 0;
+        item.installment_total = instTotalIdx >= 0 ? (Number(row[instTotalIdx]) || 0) : 0;
+        item.installment_total_price = instTotalPriceIdx >= 0 ? parsePrice(row[instTotalPriceIdx]) : 0;
+      }
+
+      items.push(item);
     }
 
     return items;

@@ -1,4 +1,4 @@
-import { api, exportToCsv, exportDb, formatCurrency, formatCurrencyTotalsHtml } from '../api.js';
+import { api, exportToCsv, exportDb, formatCurrency, formatCurrencyTotalsHtml, getTodayLocalDate, fetchAllItemsForExport } from '../api.js';
 import { store } from '../store.js';
 import './mode-toast.js';
 import './loading-progress-bar.js';
@@ -427,6 +427,7 @@ export class ExpenseApp extends HTMLElement {
     this.addEventListener('load-more-items', () => this.handleLoadMore());
     this.addEventListener('load-all-items', () => this.handleLoadAll());
     this.addEventListener('sort-changed', (e) => this.handleSortChanged(e.detail));
+    this.addEventListener('export-csv', () => this.exportCsv());
 
     // Handle Data Reset & Factory Initialization
     this.addEventListener('data-reset', async (e) => {
@@ -511,9 +512,30 @@ export class ExpenseApp extends HTMLElement {
     window.addEventListener('keydown', this._onKeyDown);
   }
 
-  exportCsv() {
-    const nowStr = new Date().toISOString().split('T')[0];
-    exportToCsv(store.getState().items, `expenses_${nowStr}.csv`);
+  async exportCsv() {
+    if (this._isExportingCsv) return;
+    this._isExportingCsv = true;
+    const { filters, items, pagination } = store.getState();
+    try {
+      const allItems = await fetchAllItemsForExport(filters, items, pagination, (prog) => {
+        store.setLoadingProgress({
+          loaded: prog.loaded,
+          total: prog.total,
+          percent: prog.percent,
+          message: `CSV 내보내기 데이터 불러오는 중... ${prog.loaded.toLocaleString()} / ${prog.total.toLocaleString()} (${prog.percent}%)`
+        });
+      });
+      if (pagination?.hasMore) {
+        store.setLoading(false);
+      }
+      exportToCsv(allItems, `expenses_${getTodayLocalDate()}.csv`);
+    } catch (err) {
+      console.error('Failed to export CSV:', err);
+      store.setLoading(false);
+      alert(`CSV 내보내기 실패: ${err.message}`);
+    } finally {
+      this._isExportingCsv = false;
+    }
   }
 
   exportDb() {

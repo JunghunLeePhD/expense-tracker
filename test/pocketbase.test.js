@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
-import { api, parsePrice, formatCurrency, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, parsePrice, formatCurrency, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const TEST_PORT = 8099;
@@ -1068,6 +1068,131 @@ conn.close()
     assert.ok(modalCompText.includes('formatInputElementWithCommas'), 'expense-modal.js wires formatInputElementWithCommas');
     assert.ok(searchCompText.includes('formatInputElementWithCommas'), 'expense-search.js wires formatInputElementWithCommas');
     console.log('✓ Price input real-time comma formatting & cursor preservation verified');
+
+    // 25. Local Timezone Date Helper Verification (Issue 1 - UTC Date Drift)
+    assert.equal(getTodayLocalDate(new Date(2026, 10, 13, 0, 15, 0)), '2026-11-13', 'Midnight local date stays on 2026-11-13 regardless of UTC offset');
+    assert.equal(getTodayLocalDate(new Date(2026, 0, 5, 8, 59, 59)), '2026-01-05', 'Morning local date pads month and day with leading zeros');
+    const filesToCheckUtc = [
+      'public/js/api.js',
+      'public/js/components/expense-add.js',
+      'public/js/components/expense-app.js',
+      'public/js/components/expense-options.js',
+      'pb_hooks/migrate.pb.js',
+      'pb_hooks/installments.pb.js'
+    ];
+    for (const relPath of filesToCheckUtc) {
+      const content = fs.readFileSync(path.resolve(relPath), 'utf8');
+      assert.ok(!content.includes("toISOString().split('T')[0]") && !content.includes('toISOString().split("T")[0]'), `${relPath} does not use UTC toISOString().split`);
+    }
+    console.log('✓ Local timezone date helper & zero UTC date drift verified');
+
+    // 26. Multi-Currency & Period-Aware Stats Helpers Verification
+    const statsMixedItems = [
+      { currency: 'Korea', kind: 'Food', owner: 'Dad', price: 30000 },
+      { currency: 'KRW', kind: 'Transport', owner: 'Mom', price: 20000 },
+      { currency: 'Korea', kind: 'Food', owner: 'Dad', price: 50000 },
+      { currency: 'USA', kind: 'Shopping', owner: 'Dad', price: 100 }
+    ];
+    const currencyGroups = groupItemsByCurrency(statsMixedItems);
+    assert.equal(currencyGroups.length, 2, 'Grouped into 2 normalized currencies (KRW and USD)');
+    assert.equal(currencyGroups[0].symbol, '₩', 'Dominant currency (3 items) is selected first');
+    assert.equal(currencyGroups[0].total, 100000, 'KRW group sums only KRW items (100,000)');
+    assert.equal(currencyGroups[1].symbol, '$', 'Secondary currency is USD');
+    assert.equal(currencyGroups[1].total, 100, 'USD group sums only USD items (100)');
+
+    const krwKindBreakdown = computeStatsBreakdown(currencyGroups[0].items, 'kind');
+    assert.equal(krwKindBreakdown.total, 100000, 'KRW breakdown total excludes USD');
+    assert.equal(krwKindBreakdown.groups[0].name, 'Food', 'Food is top KRW category');
+    assert.equal(krwKindBreakdown.groups[0].percent, '80.0', 'Food is 80.0% of KRW spending (80,000 / 100,000)');
+    assert.equal(krwKindBreakdown.groups[1].percent, '20.0', 'Transport is 20.0% of KRW spending');
+
+    const refNow = new Date(2026, 10, 13, 12, 0, 0); // 2026-11-13
+    const curPeriod = analyzeStatsPeriod('2026-11-01 2026-11-30', refNow);
+    assert.equal(curPeriod.kind, 'current-month');
+    assert.equal(curPeriod.daysRemaining, 18, 'Nov 13 to Nov 30 inclusive = 18 remaining days');
+    const pastPeriod = analyzeStatsPeriod('2026-10-01 2026-10-31', refNow);
+    assert.equal(pastPeriod.kind, 'past-month');
+    assert.equal(pastPeriod.daysRemaining, 0, 'Past month has 0 remaining days');
+    assert.equal(pastPeriod.daysInMonth, 31, 'October has 31 days');
+    const futurePeriod = analyzeStatsPeriod('2026-12-01 2026-12-31', refNow);
+    assert.equal(futurePeriod.kind, 'future-month');
+    const allPeriod = analyzeStatsPeriod('', refNow);
+    assert.equal(allPeriod.kind, 'all');
+    console.log('✓ Multi-currency stats isolation & period-aware analytics verified');
+
+    // 27. Backup & Migration Round-Trip Fidelity (Comma Prices, Installments in .db & .csv)
+    const commaMigRes = await fetch(`${baseUrl}/api/migrate-legacy`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        items: [
+          { currency: 'Korea', date: '2026-11-02', kind: 'Food', method: 'Card', owner: 'Dad', price: '12,000', memo: 'CommaPriceOnlyTest' },
+          { currency: 'Korea', date: '2026-11-03', kind: 'Food', method: 'Card', owner: 'Mom', price: '1,000 2,500', memo: 'CommaSpaceSumTest' }
+        ],
+        options: []
+      })
+    });
+    assert.equal(commaMigRes.status, 200, 'Comma price migration returned 200');
+    const commaMigData = await commaMigRes.json();
+    assert.equal(commaMigData.itemsMigrated, 2, 'Migrated 2 comma-formatted price items');
+
+    const commaCheck1 = await api.getItems({ memo: 'CommaPriceOnlyTest' });
+    assert.equal(commaCheck1[0]?.price, 12000, 'Comma string "12,000" parsed as 12000 (not 12)');
+    const commaCheck2 = await api.getItems({ memo: 'CommaSpaceSumTest' });
+    assert.equal(commaCheck2[0]?.price, 3500, 'Comma space string "1,000 2,500" parsed as 3500');
+
+    // Installment .db export -> delete -> .db re-import round-trip
+    const rtInst = await api.addInstallment({
+      currency: 'Korea', date: '2026-11-04', kind: 'Shopping', method: 'Card', owner: 'Dad',
+      totalPrice: 90000, firstMonthPrice: 30000, monthlyPrice: 30000, months: 3, memo: '백업왕복테스트DB'
+    });
+    assert.equal(rtInst.items.length, 3, 'Created 3-month installment for DB backup round-trip');
+
+    const rtDbRes = await fetch(`${baseUrl}/api/export-db`);
+    assert.equal(rtDbRes.status, 200, 'Exported DB snapshot for round-trip test');
+    const rtDbBuf = Buffer.from(await rtDbRes.arrayBuffer());
+
+    await api.deleteInstallment({ groupId: rtInst.groupId, scope: 'all' });
+    const afterDelCheck = await api.getItems({ memo: '백업왕복테스트DB' });
+    assert.equal(afterDelCheck.length, 0, 'Installment items deleted prior to DB restore');
+
+    const rtForm = new FormData();
+    rtForm.append('file', new Blob([rtDbBuf]), 'backup_roundtrip.db');
+    const rtImportRes = await fetch(`${baseUrl}/api/migrate-legacy`, { method: 'POST', body: rtForm });
+    assert.equal(rtImportRes.status, 200, 'DB backup re-import returned 200');
+    const rtImportData = await rtImportRes.json();
+    assert.ok(rtImportData.itemsMigrated >= 3, 'Restored all 3 installment items from .db backup');
+
+    const restoredInst = await api.getItems({ memo: '백업왕복테스트DB' });
+    assert.equal(restoredInst.length, 3, 'All 3 installment items exist after .db restore');
+    assert.ok(restoredInst.every(i => i.installment_group === rtInst.groupId), 'installment_group preserved after .db restore');
+    assert.deepEqual(restoredInst.map(i => i.installment_index).sort((a, b) => a - b), [1, 2, 3], 'installment_index preserved');
+    assert.ok(restoredInst.every(i => i.installment_total === 3 && i.installment_total_price === 90000), 'installment_total and installment_total_price preserved');
+
+    // CSV buildCsvContent preserves installment columns
+    const csvOut = buildCsvContent([
+      ...restoredInst,
+      { date: '2026-11-05', currency: 'Korea', kind: 'Food', method: 'Card', owner: 'Dad', price: 15000, memo: '일반 지출' }
+    ]);
+    assert.ok(csvOut.includes('할부그룹,할부회차,할부개월,할부총액'), 'CSV header includes installment metadata columns');
+    assert.ok(csvOut.includes(`"${rtInst.groupId}",3,3,90000`) || csvOut.includes(`"${rtInst.groupId}",1,3,90000`), 'CSV row includes installment metadata values');
+    const optCompText = fs.readFileSync(path.resolve('public/js/components/expense-options.js'), 'utf8');
+    assert.ok(optCompText.includes('installment_group') && optCompText.includes('installment_total_price'), 'expense-options.js parseCsv restores installment metadata');
+    console.log('✓ Backup & migration round-trip fidelity (comma prices, DB & CSV installments) verified');
+
+    // 28. Full-Dataset CSV Export Pagination Helper Verification
+    const partialItems = [restoredInst[0]];
+    const noMoreResult = await fetchAllItemsForExport({ memo: '백업왕복테스트DB' }, partialItems, { hasMore: false });
+    assert.equal(noMoreResult.length, 1, 'When hasMore is false, returns loaded items directly');
+    const hasMoreResult = await fetchAllItemsForExport({ memo: '백업왕복테스트DB' }, partialItems, { hasMore: true });
+    assert.equal(hasMoreResult.length, 3, 'When hasMore is true, fetches all matching items across pages');
+    console.log('✓ Full-dataset CSV export pagination helper verified');
+
+    // Cleanup round-trip test items
+    await api.deleteInstallment({ groupId: rtInst.groupId, scope: 'all' });
+    for (const it of [...commaCheck1, ...commaCheck2]) {
+      await api.deleteItem(it.id);
+    }
 
     // Cleanup SSE connection
     sseReq.destroy();
