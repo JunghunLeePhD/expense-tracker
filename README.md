@@ -126,12 +126,7 @@ If you place your previous `db.sqlite` file in the project's `./data/` folder:
 
 ---
 
-### Method 2: In-App Server-Path Migration (NAS 로컬 경로 직접 실행)
-NAS 콘솔을 열지 않고 웹 UI의 **⚙️ 설정 ➔ 📦 마이그레이션 ➔ '서버 로컬 파일 경로로 직접 가져오기'** 접이식 메뉴에서 서버 내부 경로(예: `./data/db.sqlite`)를 지정하고 **가져오기 실행** 버튼을 누를 수도 있습니다.
-
----
-
-### Method 3: Command Line Migration (CLI)
+### Method 2: Command Line Migration (CLI)
 For NAS administrators who prefer running migrations via terminal:
 ```bash
 # Migrate from default ./data/db.sqlite
