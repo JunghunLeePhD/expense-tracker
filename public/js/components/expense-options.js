@@ -94,21 +94,6 @@ export class ExpenseOptions extends HTMLElement {
                 <div id="dropzone-migration-status" class="migration-status"></div>
               </div>
 
-              <!-- Secondary Option: Server-Path Migration (collapsible) -->
-              <details class="migration-advanced-details">
-                <summary class="migration-advanced-summary">⚙️ 서버 로컬 파일 경로로 직접 가져오기 (NAS 관리자용)</summary>
-                <div class="migration-card migration-card-secondary">
-                  <p class="migration-card-subtitle">
-                    NAS 또는 서버 디스크의 <code>./data/db.sqlite</code> 경로에서 직접 지출 내역을 가져옵니다.
-                  </p>
-                  <div class="migration-input-row">
-                    <input type="text" id="legacy-db-path" value="./data/db.sqlite" placeholder="서버 SQLite 파일 경로" />
-                    <button type="button" class="btn btn-secondary" id="btn-run-sqlite-migration">가져오기 실행</button>
-                  </div>
-                  <div id="sqlite-migration-status" class="migration-status"></div>
-                </div>
-              </details>
-
               <!-- Data Export & Backup Section -->
               <div class="migration-card export-card" style="margin-top: 1.25rem;">
                 <h4 style="margin: 0 0 0.5rem 0; font-size: 0.95rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem;">
@@ -242,9 +227,6 @@ export class ExpenseOptions extends HTMLElement {
 
     // Setup Drag & Drop Zone for SQLite DB
     this.setupDropzone();
-
-    // Run Server SQLite Migration
-    this.querySelector('#btn-run-sqlite-migration')?.addEventListener('click', () => this.handleSqliteMigration());
 
     // Export DB and CSV from modal
     this.querySelector('#btn-export-db-modal')?.addEventListener('click', () => {
@@ -481,42 +463,6 @@ export class ExpenseOptions extends HTMLElement {
     Object.entries(panes).forEach(([key, pane]) => {
       if (pane) pane.style.display = tabName === key ? 'block' : 'none';
     });
-  }
-
-  async handleSqliteMigration() {
-    const pathInput = this.querySelector('#legacy-db-path');
-    const statusDiv = this.querySelector('#sqlite-migration-status');
-    const btn = this.querySelector('#btn-run-sqlite-migration');
-    const dbPath = pathInput ? pathInput.value.trim() : './data/db.sqlite';
-
-    if (!dbPath) {
-      alert('SQLite 파일 경로를 입력해 주세요.');
-      return;
-    }
-
-    btn.disabled = true;
-    statusDiv.className = 'migration-status info';
-    statusDiv.textContent = '마이그레이션 실행 중... 잠시만 기다려 주세요.';
-
-    try {
-      const result = await api.migrateFromLegacyDb(dbPath);
-      statusDiv.className = 'migration-status success';
-      statusDiv.innerHTML = `
-        <div style="margin-top: 0.25rem;">
-          <div>✓ 마이그레이션 성공! 지출 내역 ${result.itemsMigrated || 0}건, 옵션 ${result.optionsMigrated || 0}건을 성공적으로 가져왔습니다.</div>
-          <button type="button" class="btn btn-secondary btn-sm" data-action="close" style="margin-top: 0.5rem; width: 100%;">
-            👉 마이그레이션된 전체 내역 확인하기 (창 닫기)
-          </button>
-        </div>
-      `;
-      // Dispatch event to refresh app data
-      this.dispatchEvent(new CustomEvent('migration-completed', { bubbles: true, composed: true }));
-    } catch (err) {
-      statusDiv.className = 'migration-status error';
-      statusDiv.textContent = `❌ 오류: ${err.message}`;
-    } finally {
-      btn.disabled = false;
-    }
   }
 
   async handleCsvMigration() {
