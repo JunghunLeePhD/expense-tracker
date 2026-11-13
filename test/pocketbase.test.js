@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
-import { api, parsePrice, formatCurrency, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, buildFilterClauses, parsePrice, formatCurrency, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const TEST_PORT = 8099;
@@ -1343,6 +1343,109 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(appInst.shouldSkipRealtimeOptionReload(1120, 300), true, 'Skips SSE option echo within 300ms of local reload');
     assert.equal(appInst.shouldSkipRealtimeOptionReload(1350, 300), false, 'Allows SSE option reload after 300ms window');
     console.log('✓ SSE duplicate reload suppression in ExpenseApp verified');
+
+    // 31. Filtering Accuracy Verification (Space & Hyphen Categories, Comma OR, Escaping, Safari IME Guard)
+    // 31.1 Pure unit assertions for buildFilterClauses
+    assert.deepEqual(
+      buildFilterClauses({ kind: '집 - 주거' }),
+      ["kind ~ '집 - 주거'"],
+      'buildFilterClauses keeps space-and-hyphen kind intact without splitting into OR tokens'
+    );
+    assert.deepEqual(
+      buildFilterClauses({ kind: '집 - 주거, 빵 - 케이크' }),
+      ["(kind ~ '집 - 주거' || kind ~ '빵 - 케이크')"],
+      'buildFilterClauses splits categorical filters on commas for explicit OR'
+    );
+    assert.deepEqual(
+      buildFilterClauses({ kind: ' , , ' }),
+      [],
+      'buildFilterClauses ignores empty comma-only input'
+    );
+    assert.deepEqual(
+      buildFilterClauses({ currency: 'Hong Kong' }),
+      ["(currency ~ 'Hong Kong' || country ~ 'Hong Kong')"],
+      'buildFilterClauses preserves spaces in currency/country filter'
+    );
+    assert.deepEqual(
+      buildFilterClauses({ method: '카드 - 현대' }),
+      ["method ~ '카드 - 현대'"],
+      'buildFilterClauses preserves spaces and hyphens in method filter'
+    );
+    assert.deepEqual(
+      buildFilterClauses({ memo: '점심, 저녁 - 김밥' }),
+      ["memo ~ '점심, 저녁 - 김밥'"],
+      'buildFilterClauses preserves spaces, hyphens, and commas as single phrase in memo filter'
+    );
+    assert.deepEqual(
+      buildFilterClauses({ kind: "A\\B 'C'" }),
+      ["kind ~ 'A\\\\B \\'C\\''"],
+      'buildFilterClauses escapes backslashes and single quotes safely'
+    );
+    console.log('✓ buildFilterClauses unit assertions verified');
+
+    // 31.2 Live PocketBase end-to-end filtering assertions
+    const filterSeedItems = [
+      { currency: 'KRW', date: '2026-11-13', kind: '집 - 주거', method: '카드 - 현대', owner: 'Family', price: 500000, memo: '월세 - 11월' },
+      { currency: 'KRW', date: '2026-11-13', kind: '빵 - 케이크', method: '카드 - 신한', owner: 'Mom', price: 32000, memo: '생일 - 케이크' },
+      { currency: 'KRW', date: '2026-11-13', kind: '집 - 관리비', method: '카드 - 현대', owner: 'Dad', price: 120000, memo: '관리비 - 11월' },
+      { currency: 'KRW', date: '2026-11-13', kind: '주거 - 대출', method: '계좌 - 우리', owner: 'Family', price: 800000, memo: '이자 - 납부' }
+    ];
+    const createdFilterItems = [];
+    for (const item of filterSeedItems) {
+      createdFilterItems.push(await api.addItem(item));
+    }
+
+    try {
+      const kindExactPhraseRes = await api.getItemsPage({ kind: '집 - 주거' }, 1, 100);
+      assert.deepEqual(
+        kindExactPhraseRes.items.map(i => i.kind),
+        ['집 - 주거'],
+        "Filtering kind='집 - 주거' returns only '집 - 주거' and excludes '빵 - 케이크', '집 - 관리비', and '주거 - 대출'"
+      );
+
+      const kindPartialRes = await api.getItemsPage({ kind: '집' }, 1, 100);
+      assert.deepEqual(
+        kindPartialRes.items.map(i => i.kind).sort(),
+        ['집 - 관리비', '집 - 주거'].sort(),
+        "Partial kind='집' filter still matches all '집 - ...' categories"
+      );
+
+      const kindCommaOrRes = await api.getItemsPage({ kind: '집 - 주거, 빵 - 케이크' }, 1, 100);
+      assert.deepEqual(
+        kindCommaOrRes.items.map(i => i.kind).sort(),
+        ['빵 - 케이크', '집 - 주거'].sort(),
+        "Comma-separated OR kind='집 - 주거, 빵 - 케이크' returns both without '집 - 관리비' or '주거 - 대출'"
+      );
+
+      const methodPhraseRes = await api.getItemsPage({ method: '카드 - 신한' }, 1, 100);
+      assert.deepEqual(
+        methodPhraseRes.items.map(i => i.kind),
+        ['빵 - 케이크'],
+        "Filtering method='카드 - 신한' excludes '카드 - 현대' and '계좌 - 우리'"
+      );
+
+      const memoPhraseRes = await api.getItemsPage({ memo: '월세 - 11월' }, 1, 100);
+      assert.deepEqual(
+        memoPhraseRes.items.map(i => i.kind),
+        ['집 - 주거'],
+        "Filtering memo='월세 - 11월' excludes '관리비 - 11월' and other hyphenated memos"
+      );
+
+      // 31.3 Verify Safari IME composition guard on keydown Enter handlers
+      assert.ok(
+        searchCompText.includes('e.isComposing || e.keyCode === 229'),
+        'expense-search.js guards Enter keydown during active IME composition'
+      );
+      assert.ok(
+        appCompSource.includes('e.isComposing || e.keyCode === 229'),
+        'expense-app.js guards global keydown shortcuts during active IME composition'
+      );
+      console.log('✓ End-to-end category/method/memo filtering accuracy & Safari IME guard verified');
+    } finally {
+      for (const created of createdFilterItems) {
+        await api.deleteItem(created.id);
+      }
+    }
 
     // Cleanup SSE connection
     sseReq.destroy();

@@ -609,53 +609,65 @@ export function exportDb() {
   document.body.removeChild(link);
 }
 
+function escapeFilterValue(value) {
+  return String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
+function splitFilterOrTerms(rawValue) {
+  return String(rawValue || '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+function buildFieldLikeClause(fields, rawValue, { allowCommaOr = true } = {}) {
+  const trimmed = String(rawValue || '').trim();
+  if (!trimmed) return null;
+
+  const terms = allowCommaOr ? splitFilterOrTerms(trimmed) : [trimmed];
+  if (terms.length === 0) return null;
+
+  const termClauses = terms.map((term) => {
+    const escaped = escapeFilterValue(term);
+    if (fields.length === 1) {
+      return `${fields[0]} ~ '${escaped}'`;
+    }
+    return `(${fields.map((f) => `${f} ~ '${escaped}'`).join(' || ')})`;
+  });
+
+  return termClauses.length === 1 ? termClauses[0] : `(${termClauses.join(' || ')})`;
+}
+
+/**
+ * Build PocketBase filter clauses from search filters.
+ * Categorical fields keep spaces/hyphens intact and allow comma-separated OR terms.
+ */
 export function buildFilterClauses(filters = {}) {
   const filterClauses = [];
 
-  // Currency / Country (supports two space-separated words)
   const currencyFilter = filters.currency || filters.country;
-  if (currencyFilter && currencyFilter.trim()) {
-    const parts = currencyFilter.trim().split(/\s+/);
-    const orClauses = parts.map(p => {
-      const escaped = p.replace(/'/g, "\\'");
-      return `(currency ~ '${escaped}' || country ~ '${escaped}')`;
-    });
-    filterClauses.push(`(${orClauses.join(' || ')})`);
-  }
+  const textFieldConfigs = [
+    { fields: ['currency', 'country'], value: currencyFilter, allowCommaOr: true },
+    { fields: ['kind'], value: filters.kind, allowCommaOr: true },
+    { fields: ['method'], value: filters.method, allowCommaOr: true },
+    { fields: ['owner'], value: filters.owner, allowCommaOr: true },
+    { fields: ['memo'], value: filters.memo, allowCommaOr: false }
+  ];
 
-  // Kind (supports two space-separated words)
-  if (filters.kind && filters.kind.trim()) {
-    const parts = filters.kind.trim().split(/\s+/);
-    const orClauses = parts.map(p => `kind ~ '${p.replace(/'/g, "\\'")}'`);
-    filterClauses.push(`(${orClauses.join(' || ')})`);
-  }
-
-  // Method (supports two space-separated words)
-  if (filters.method && filters.method.trim()) {
-    const parts = filters.method.trim().split(/\s+/);
-    const orClauses = parts.map(p => `method ~ '${p.replace(/'/g, "\\'")}'`);
-    filterClauses.push(`(${orClauses.join(' || ')})`);
-  }
-
-  // Owner
-  if (filters.owner && filters.owner.trim()) {
-    filterClauses.push(`owner ~ '${filters.owner.trim().replace(/'/g, "\\'")}'`);
-  }
-
-  // Memo (supports two space-separated words)
-  if (filters.memo && filters.memo.trim()) {
-    const parts = filters.memo.trim().split(/\s+/);
-    const orClauses = parts.map(p => `memo ~ '${p.replace(/'/g, "\\'")}'`);
-    filterClauses.push(`(${orClauses.join(' || ')})`);
+  for (const { fields, value, allowCommaOr } of textFieldConfigs) {
+    const clause = buildFieldLikeClause(fields, value, { allowCommaOr });
+    if (clause) {
+      filterClauses.push(clause);
+    }
   }
 
   // Date range
   if (filters.date && filters.date.trim()) {
     const dateParts = filters.date.trim().split(/\s+/);
     if (dateParts.length === 1) {
-      filterClauses.push(`date >= '${dateParts[0]}'`);
+      filterClauses.push(`date >= '${escapeFilterValue(dateParts[0])}'`);
     } else if (dateParts.length >= 2) {
-      filterClauses.push(`date >= '${dateParts[0]}' && date <= '${dateParts[1]}'`);
+      filterClauses.push(`date >= '${escapeFilterValue(dateParts[0])}' && date <= '${escapeFilterValue(dateParts[1])}'`);
     }
   }
 

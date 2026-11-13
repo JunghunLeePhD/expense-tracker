@@ -202,8 +202,9 @@ export class ExpenseSearch extends HTMLElement {
       });
     });
 
-    // Enter key triggers search on any text input
+    // Enter key triggers search on any text input (skip during Korean/CJK IME composition in Safari)
     this.addEventListener('keydown', (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Enter') {
         e.preventDefault();
         this.triggerSearch();

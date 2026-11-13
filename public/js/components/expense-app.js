@@ -726,6 +726,7 @@ export class ExpenseApp extends HTMLElement {
   }
 
   handleGlobalKeyDown(e) {
+    if (e.isComposing || e.keyCode === 229) return;
     const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName);
     const { mode, editItem, isOptionsOpen } = store.getState();
 
