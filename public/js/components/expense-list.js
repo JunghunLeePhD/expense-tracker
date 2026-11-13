@@ -13,6 +13,10 @@ export class ExpenseList extends HTMLElement {
     this.sortField = null; // 'date' | 'price' | null
     this.sortOrder = 'desc'; // 'asc' | 'desc'
     this._unsubs = [];
+    this._mobileMql = typeof window !== 'undefined' && window.matchMedia
+      ? window.matchMedia('(max-width: 768px)')
+      : null;
+    this._onViewportChange = null;
   }
 
   connectedCallback() {
@@ -197,6 +201,19 @@ export class ExpenseList extends HTMLElement {
       })
     );
 
+    if (this._mobileMql) {
+      this._onViewportChange = () => {
+        if (this.items.length > 0) {
+          this.render();
+        }
+      };
+      if (this._mobileMql.addEventListener) {
+        this._mobileMql.addEventListener('change', this._onViewportChange);
+      } else if (this._mobileMql.addListener) {
+        this._mobileMql.addListener(this._onViewportChange);
+      }
+    }
+
     this.setupObserver();
   }
 
@@ -205,12 +222,30 @@ export class ExpenseList extends HTMLElement {
       this._observer.disconnect();
       this._observer = null;
     }
+    if (this._mobileMql && this._onViewportChange) {
+      if (this._mobileMql.removeEventListener) {
+        this._mobileMql.removeEventListener('change', this._onViewportChange);
+      } else if (this._mobileMql.removeListener) {
+        this._mobileMql.removeListener(this._onViewportChange);
+      }
+      this._onViewportChange = null;
+    }
     if (this._onKeyDown) {
       window.removeEventListener('keydown', this._onKeyDown, true);
       this._onKeyDown = null;
     }
     this._unsubs.forEach(unsub => unsub());
     this._unsubs = [];
+  }
+
+  isMobileViewport() {
+    if (this._mobileMql) {
+      return this._mobileMql.matches;
+    }
+    if (typeof window !== 'undefined') {
+      return window.innerWidth <= 768;
+    }
+    return false;
   }
 
   setupObserver() {
@@ -416,11 +451,13 @@ export class ExpenseList extends HTMLElement {
     const mobileContainer = this.querySelector('#mobile-cards');
     if (!desktopTbody || !mobileContainer || !newItems || newItems.length === 0) return;
 
-    const desktopHtml = newItems.map(item => this.renderDesktopRow(item)).join('');
-    const mobileHtml = newItems.map(item => this.renderMobileCard(item)).join('');
-
-    desktopTbody.insertAdjacentHTML('beforeend', desktopHtml);
-    mobileContainer.insertAdjacentHTML('beforeend', mobileHtml);
+    if (this.isMobileViewport()) {
+      const mobileHtml = newItems.map(item => this.renderMobileCard(item)).join('');
+      mobileContainer.insertAdjacentHTML('beforeend', mobileHtml);
+    } else {
+      const desktopHtml = newItems.map(item => this.renderDesktopRow(item)).join('');
+      desktopTbody.insertAdjacentHTML('beforeend', desktopHtml);
+    }
   }
 
   renderDesktopRow(item) {
@@ -607,11 +644,13 @@ export class ExpenseList extends HTMLElement {
 
     emptyState.style.display = 'none';
 
-    // 1. Render Desktop Rows
-    desktopTbody.innerHTML = this.items.map(item => this.renderDesktopRow(item)).join('');
-
-    // 2. Render Mobile Cards
-    mobileContainer.innerHTML = this.items.map(item => this.renderMobileCard(item)).join('');
+    if (this.isMobileViewport()) {
+      desktopTbody.innerHTML = '';
+      mobileContainer.innerHTML = this.items.map(item => this.renderMobileCard(item)).join('');
+    } else {
+      mobileContainer.innerHTML = '';
+      desktopTbody.innerHTML = this.items.map(item => this.renderDesktopRow(item)).join('');
+    }
 
     this.renderSentinel();
   }

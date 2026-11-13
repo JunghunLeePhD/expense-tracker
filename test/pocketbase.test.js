@@ -1211,6 +1211,139 @@ conn.close()
       await api.deleteItem(it.id);
     }
 
+    // 30. Issue 2 Verification: SQLite Indexes, Transactional Migration, Viewport-Selective DOM & SSE Deduplication
+    // 30.1 Verify SQLite indexes exist in live DB
+    const exportForIdxRes = await fetch(`${baseUrl}/api/export-db`);
+    assert.equal(exportForIdxRes.status, 200, 'Exported DB snapshot for index inspection');
+    const exportForIdxBuf = Buffer.from(await exportForIdxRes.arrayBuffer());
+    const indexCheckDbPath = '/tmp/pb_index_check.db';
+    fs.writeFileSync(indexCheckDbPath, exportForIdxBuf);
+    try {
+      const idxJson = execSync(`python3 -c "
+import sqlite3, json
+conn = sqlite3.connect('${indexCheckDbPath}')
+items_idx = [r[1] for r in conn.execute('PRAGMA index_list(items)').fetchall()]
+options_idx = [r[1] for r in conn.execute('PRAGMA index_list(options)').fetchall()]
+conn.close()
+print(json.dumps({'items': items_idx, 'options': options_idx}))
+"`).toString();
+      const idxLists = JSON.parse(idxJson);
+      for (const expectedIdx of ['idx_items_date', 'idx_items_installment_group', 'idx_items_kind', 'idx_items_owner']) {
+        assert.ok(idxLists.items.includes(expectedIdx), `SQLite items table has index ${expectedIdx}`);
+      }
+      assert.ok(idxLists.options.includes('idx_options_cat_opt'), 'SQLite options table has composite index idx_options_cat_opt');
+      console.log('✓ SQLite indexes verified on live PocketBase database (items & options)');
+    } finally {
+      if (fs.existsSync(indexCheckDbPath)) fs.rmSync(indexCheckDbPath);
+    }
+
+    // 30.2 Verify transactional batch migration in pb_hooks/migrate.pb.js
+    const migrateHookText = fs.readFileSync(path.resolve('pb_hooks/migrate.pb.js'), 'utf8');
+    assert.ok(migrateHookText.includes('$app.runInTransaction((txApp)'), 'migrate.pb.js runs batch migration inside $app.runInTransaction');
+    assert.ok(migrateHookText.includes('txApp.save(rec)'), 'migrate.pb.js uses txApp.save inside transaction');
+    assert.ok(migrateHookText.includes('seenOptionKeys'), 'migrate.pb.js deduplicates harvested options in memory');
+
+    const batchItems = Array.from({ length: 20 }, (_, i) => ({
+      date: `2026-11-${String((i % 28) + 1).padStart(2, '0')}`,
+      currency: 'Korea',
+      kind: 'BatchTxKind',
+      method: 'Card',
+      owner: 'Dad',
+      price: 1000 + i,
+      memo: `BatchTxItem_${i}`
+    }));
+    const batchRes = await fetch(`${baseUrl}/api/migrate-legacy`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: batchItems })
+    });
+    assert.equal(batchRes.status, 200, 'Batch transactional migration returned 200');
+    const batchData = await batchRes.json();
+    assert.equal(batchData.itemsMigrated, 20, 'All 20 batch items migrated atomically');
+
+    const batchVerify = await api.getItems({ memo: 'BatchTxItem_' });
+    assert.equal(batchVerify.length, 20, 'All 20 batch items retrievable after transaction');
+    for (const it of batchVerify) {
+      await api.deleteItem(it.id);
+    }
+    const batchOptRes = await fetch(`${baseUrl}/api/collections/options/records?filter=${encodeURIComponent("option='BatchTxKind'")}`);
+    const batchOptData = await batchOptRes.json();
+    assert.equal(batchOptData.items.length, 1, 'Repeated harvested option inserted exactly once');
+    await api.deleteOption(batchOptData.items[0].id);
+    console.log('✓ Atomic transactional batch migration & option deduplication verified');
+
+    // 30.3 Verify viewport-selective DOM rendering in ExpenseList & SSE deduplication in ExpenseApp
+    if (typeof globalThis.HTMLElement === 'undefined') {
+      globalThis.HTMLElement = class {
+        constructor() {}
+        querySelector() { return null; }
+        querySelectorAll() { return []; }
+        addEventListener() {}
+        dispatchEvent() {}
+      };
+    }
+    if (typeof globalThis.customElements === 'undefined') {
+      globalThis.customElements = { define() {} };
+    }
+
+    const { ExpenseList } = await import('../public/js/components/expense-list.js');
+    const { ExpenseApp } = await import('../public/js/components/expense-app.js');
+
+    const listInst = new ExpenseList();
+    const mockDesktopTbody = { innerHTML: '', insertAdjacentHTML(_pos, html) { this.innerHTML += html; } };
+    const mockMobileCards = { innerHTML: '', insertAdjacentHTML(_pos, html) { this.innerHTML += html; } };
+    const mockEmptyState = { style: { display: '' }, innerHTML: '' };
+    const mockSentinel = { style: { display: '' }, innerHTML: '' };
+    listInst.querySelector = (sel) => {
+      if (sel === '#desktop-tbody') return mockDesktopTbody;
+      if (sel === '#mobile-cards') return mockMobileCards;
+      if (sel === '#empty-state') return mockEmptyState;
+      if (sel === '#scroll-sentinel') return mockSentinel;
+      return null;
+    };
+
+    const sampleRenderItems = [
+      { id: 'r1', currency: 'Korea', date: '2026-11-10', kind: 'Food', method: 'Card', owner: 'Dad', price: 12000, memo: 'Lunch' },
+      { id: 'r2', currency: 'Korea', date: '2026-11-11', kind: 'Living', method: 'Cash', owner: 'Mom', price: 5000, memo: 'Coffee' }
+    ];
+    const extraRenderItems = [
+      { id: 'r3', currency: 'Korea', date: '2026-11-12', kind: 'Transport', method: 'Card', owner: 'Dad', price: 3000, memo: 'Bus' }
+    ];
+
+    // Desktop viewport: only desktop rows rendered
+    listInst._mobileMql = { matches: false };
+    listInst.setItems(sampleRenderItems);
+    assert.ok(mockDesktopTbody.innerHTML.includes('data-id="r1"'), 'Desktop mode renders table rows');
+    assert.equal(mockMobileCards.innerHTML, '', 'Desktop mode skips rendering mobile cards');
+    listInst.appendRows(extraRenderItems);
+    assert.ok(mockDesktopTbody.innerHTML.includes('data-id="r3"'), 'Desktop appendRows appends table row');
+    assert.equal(mockMobileCards.innerHTML, '', 'Desktop appendRows does not populate mobile cards');
+
+    // Mobile viewport: only mobile cards rendered
+    listInst._mobileMql = { matches: true };
+    listInst.setItems(sampleRenderItems);
+    assert.ok(mockMobileCards.innerHTML.includes('data-id="r1"'), 'Mobile mode renders expense cards');
+    assert.equal(mockDesktopTbody.innerHTML, '', 'Mobile mode skips rendering desktop table rows');
+    listInst.appendRows(extraRenderItems);
+    assert.ok(mockMobileCards.innerHTML.includes('data-id="r3"'), 'Mobile appendRows appends expense card');
+    assert.equal(mockDesktopTbody.innerHTML, '', 'Mobile appendRows does not populate desktop table');
+    console.log('✓ Viewport-selective DOM rendering in ExpenseList verified');
+
+    // SSE deduplication in ExpenseApp
+    const appInst = new ExpenseApp();
+    appInst._loadAbortController = null;
+    appInst._lastLocalItemReloadAt = 1000;
+    assert.equal(appInst.shouldSkipRealtimeItemReload(1150, 300), true, 'Skips SSE echo within 300ms of local item reload');
+    assert.equal(appInst.shouldSkipRealtimeItemReload(1350, 300), false, 'Allows SSE reload after 300ms window');
+    appInst._loadAbortController = new AbortController();
+    assert.equal(appInst.shouldSkipRealtimeItemReload(2000, 300), true, 'Skips SSE echo while local reload is in-flight');
+    appInst._loadAbortController = null;
+
+    appInst._lastLocalOptionReloadAt = 1000;
+    assert.equal(appInst.shouldSkipRealtimeOptionReload(1120, 300), true, 'Skips SSE option echo within 300ms of local reload');
+    assert.equal(appInst.shouldSkipRealtimeOptionReload(1350, 300), false, 'Allows SSE option reload after 300ms window');
+    console.log('✓ SSE duplicate reload suppression in ExpenseApp verified');
+
     // Cleanup SSE connection
     sseReq.destroy();
     console.log('✓ Multi-Device Real-Time SSE Synchronization verified (create, update, delete, options)');

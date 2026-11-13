@@ -227,11 +227,9 @@ print(json.dumps({'items': items, 'options': options}))
       }
     }
 
-    const itemsCollection = $app.findCollectionByNameOrId("items");
-    const optionsCollection = $app.findCollectionByNameOrId("options");
-
     let itemsMigrated = 0;
     let skippedDuplicates = 0;
+    let optionsMigrated = 0;
 
     const parseNum = (val) => {
       if (typeof val === "number") return val;
@@ -254,62 +252,6 @@ print(json.dumps({'items': items, 'options': options}))
       );
     };
 
-    // 3. Migrate Items with duplicate prevention
-    for (const item of itemsToImport) {
-      const dateVal = String(item.date || "").trim();
-      const priceVal = parseNum(item.price);
-      const ownerVal = String(item.owner || "").trim();
-      const memoVal = String(item.memo || "").trim();
-
-      // Check if duplicate exists
-      const existing = arrayOf(new DynamicModel({ id: "" }));
-      $app.db()
-        .newQuery(
-          "SELECT id FROM items WHERE date = {:date} AND price = {:price} AND owner = {:owner} AND memo = {:memo}"
-        )
-        .bind({
-          date: dateVal,
-          price: priceVal,
-          owner: ownerVal,
-          memo: memoVal
-        })
-        .all(existing);
-
-      if (existing.length > 0) {
-        skippedDuplicates++;
-        continue;
-      }
-
-      const currVal = String(item.currency || item.country || "").trim();
-      const kindVal = String(item.kind || "").trim();
-      const methodVal = String(item.method || "").trim();
-      const instGroupVal = String(item.installment_group || "").trim();
-
-      const recordData = {
-        currency: currVal ? currVal.charAt(0).toUpperCase() + currVal.slice(1) : "",
-        country: currVal ? currVal.charAt(0).toUpperCase() + currVal.slice(1) : "",
-        date: dateVal || localToday(),
-        kind: kindVal ? kindVal.charAt(0).toUpperCase() + kindVal.slice(1) : "",
-        method: methodVal ? methodVal.charAt(0).toUpperCase() + methodVal.slice(1) : "",
-        owner: ownerVal,
-        price: priceVal,
-        memo: memoVal
-      };
-
-      if (instGroupVal) {
-        recordData.installment_group = instGroupVal;
-        recordData.installment_index = Number(item.installment_index) || 0;
-        recordData.installment_total = Number(item.installment_total) || 0;
-        recordData.installment_total_price = parseNum(item.installment_total_price);
-      }
-
-      const rec = new Record(itemsCollection, recordData);
-
-      $app.save(rec);
-      itemsMigrated++;
-    }
-
-    // 4. If the migrant brings options, remove the initial seed/default options
     const DEFAULT_SEED_OPTIONS = [
       { category: "Currency", option: "Korea" },
       { category: "Currency", option: "USA" },
@@ -338,46 +280,111 @@ print(json.dumps({'items': items, 'options': options}))
       { category: "Owner", option: "Child" }
     ];
 
-    if (optionsToImport && optionsToImport.length > 0) {
-      for (const defOpt of DEFAULT_SEED_OPTIONS) {
-        $app.db()
+    $app.runInTransaction((txApp) => {
+      const itemsCollection = txApp.findCollectionByNameOrId("items");
+      const optionsCollection = txApp.findCollectionByNameOrId("options");
+
+      // 3. Migrate Items with duplicate prevention
+      for (const item of itemsToImport) {
+        const dateVal = String(item.date || "").trim();
+        const priceVal = parseNum(item.price);
+        const ownerVal = String(item.owner || "").trim();
+        const memoVal = String(item.memo || "").trim();
+
+        // Check if duplicate exists
+        const existing = arrayOf(new DynamicModel({ id: "" }));
+        txApp.db()
           .newQuery(
-            "DELETE FROM options WHERE LOWER(category) = LOWER({:cat}) AND LOWER(option) = LOWER({:opt})"
+            "SELECT id FROM items WHERE date = {:date} AND price = {:price} AND owner = {:owner} AND memo = {:memo}"
           )
-          .bind({ cat: defOpt.category, opt: defOpt.option })
-          .execute();
+          .bind({
+            date: dateVal,
+            price: priceVal,
+            owner: ownerVal,
+            memo: memoVal
+          })
+          .all(existing);
+
+        if (existing.length > 0) {
+          skippedDuplicates++;
+          continue;
+        }
+
+        const currVal = String(item.currency || item.country || "").trim();
+        const kindVal = String(item.kind || "").trim();
+        const methodVal = String(item.method || "").trim();
+        const instGroupVal = String(item.installment_group || "").trim();
+
+        const recordData = {
+          currency: currVal ? currVal.charAt(0).toUpperCase() + currVal.slice(1) : "",
+          country: currVal ? currVal.charAt(0).toUpperCase() + currVal.slice(1) : "",
+          date: dateVal || localToday(),
+          kind: kindVal ? kindVal.charAt(0).toUpperCase() + kindVal.slice(1) : "",
+          method: methodVal ? methodVal.charAt(0).toUpperCase() + methodVal.slice(1) : "",
+          owner: ownerVal,
+          price: priceVal,
+          memo: memoVal
+        };
+
+        if (instGroupVal) {
+          recordData.installment_group = instGroupVal;
+          recordData.installment_index = Number(item.installment_index) || 0;
+          recordData.installment_total = Number(item.installment_total) || 0;
+          recordData.installment_total_price = parseNum(item.installment_total_price);
+        }
+
+        const rec = new Record(itemsCollection, recordData);
+        txApp.save(rec);
+        itemsMigrated++;
       }
-    }
 
-    // 5. Migrate Options with normalization and duplicate check
-    let optionsMigrated = 0;
-    for (const opt of optionsToImport) {
-      if (!opt.category || !opt.option) continue;
-
-      let rawCat = String(opt.category).trim();
-      if (rawCat.toLowerCase() === 'country') {
-        rawCat = 'Currency';
+      // 4. If the migrant brings options, remove the initial seed/default options
+      if (optionsToImport && optionsToImport.length > 0) {
+        for (const defOpt of DEFAULT_SEED_OPTIONS) {
+          txApp.db()
+            .newQuery(
+              "DELETE FROM options WHERE LOWER(category) = LOWER({:cat}) AND LOWER(option) = LOWER({:opt})"
+            )
+            .bind({ cat: defOpt.category, opt: defOpt.option })
+            .execute();
+        }
       }
-      const category = rawCat.charAt(0).toUpperCase() + rawCat.slice(1).toLowerCase();
-      const option = String(opt.option).trim();
 
-      const existingOpt = arrayOf(new DynamicModel({ id: "" }));
-      $app.db()
-        .newQuery(
-          "SELECT id FROM options WHERE LOWER(category) = LOWER({:cat}) AND LOWER(option) = LOWER({:opt})"
-        )
-        .bind({ cat: category, opt: option })
-        .all(existingOpt);
+      // 5. Migrate Options with in-memory deduplication, normalization, and DB duplicate check
+      const seenOptionKeys = new Set();
+      for (const opt of optionsToImport) {
+        if (!opt.category || !opt.option) continue;
 
-      if (existingOpt.length === 0) {
-        const rec = new Record(optionsCollection, {
-          category,
-          option
-        });
-        $app.save(rec);
-        optionsMigrated++;
+        let rawCat = String(opt.category).trim();
+        if (rawCat.toLowerCase() === 'country') {
+          rawCat = 'Currency';
+        }
+        const category = rawCat.charAt(0).toUpperCase() + rawCat.slice(1).toLowerCase();
+        const option = String(opt.option).trim();
+        if (!category || !option) continue;
+
+        const optKey = `${category.toLowerCase()}::${option.toLowerCase()}`;
+        if (seenOptionKeys.has(optKey)) continue;
+        seenOptionKeys.add(optKey);
+
+        const existingOpt = arrayOf(new DynamicModel({ id: "" }));
+        txApp.db()
+          .newQuery(
+            "SELECT id FROM options WHERE LOWER(category) = LOWER({:cat}) AND LOWER(option) = LOWER({:opt})"
+          )
+          .bind({ cat: category, opt: option })
+          .all(existingOpt);
+
+        if (existingOpt.length === 0) {
+          const rec = new Record(optionsCollection, {
+            category,
+            option
+          });
+          txApp.save(rec);
+          optionsMigrated++;
+        }
       }
-    }
+    });
 
     return e.json(200, {
       success: true,

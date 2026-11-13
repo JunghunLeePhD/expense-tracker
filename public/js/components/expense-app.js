@@ -22,6 +22,8 @@ export class ExpenseApp extends HTMLElement {
     this._currentSort = '-date,-id';
     this._realtimeItemDebounceTimer = null;
     this._realtimeOptionDebounceTimer = null;
+    this._lastLocalItemReloadAt = 0;
+    this._lastLocalOptionReloadAt = 0;
   }
 
   async connectedCallback() {
@@ -184,11 +186,13 @@ export class ExpenseApp extends HTMLElement {
           if (event.record.collectionName === 'options') {
             if (this._realtimeOptionDebounceTimer) clearTimeout(this._realtimeOptionDebounceTimer);
             this._realtimeOptionDebounceTimer = setTimeout(() => {
+              if (this.shouldSkipRealtimeOptionReload()) return;
               this.reloadOptions();
             }, 120);
           } else {
             if (this._realtimeItemDebounceTimer) clearTimeout(this._realtimeItemDebounceTimer);
             this._realtimeItemDebounceTimer = setTimeout(() => {
+              if (this.shouldSkipRealtimeItemReload()) return;
               this.silentReloadItems();
             }, 120);
           }
@@ -801,10 +805,20 @@ export class ExpenseApp extends HTMLElement {
     }
   }
 
+  shouldSkipRealtimeItemReload(now = Date.now(), windowMs = 300) {
+    return Boolean(this._loadAbortController) || (now - this._lastLocalItemReloadAt < windowMs);
+  }
+
+  shouldSkipRealtimeOptionReload(now = Date.now(), windowMs = 300) {
+    return now - this._lastLocalOptionReloadAt < windowMs;
+  }
+
   async reloadOptions() {
+    this._lastLocalOptionReloadAt = Date.now();
     try {
       const options = await api.getOptions();
       store.setOptions(options);
+      this._lastLocalOptionReloadAt = Date.now();
     } catch (err) {
       console.error('Failed to reload options:', err);
     }
@@ -816,6 +830,7 @@ export class ExpenseApp extends HTMLElement {
     }
     const controller = new AbortController();
     this._loadAbortController = controller;
+    this._lastLocalItemReloadAt = Date.now();
 
     try {
       store.setLoading(true, { loaded: 0, total: 0, percent: 0, message: '데이터를 불러오는 중입니다...' });
@@ -833,6 +848,7 @@ export class ExpenseApp extends HTMLElement {
           hasMore: result.page < result.totalPages,
           isLoadingMore: false
         });
+        this._lastLocalItemReloadAt = Date.now();
 
         const total = result.totalItems;
         const msg = total > 1000
