@@ -139,6 +139,8 @@
 .budget-header-left {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
   gap: 0.5rem;
 }
 
@@ -271,7 +273,9 @@
 .legend-label {
   font-weight: 600;
   color: var(--color-text-main);
-  min-width: 75px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .legend-amount {
@@ -279,6 +283,8 @@
   font-weight: 700;
   color: var(--color-text-main);
   margin-left: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .legend-percent {
@@ -286,6 +292,8 @@
   font-size: 0.8rem;
   min-width: 48px;
   text-align: right;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .clickable-filter {
@@ -318,10 +326,16 @@
 
 .budget-input-wrap {
   flex: 1 1 200px;
+  min-width: 0;
 }
 
 #budget-amount-input {
+  -webkit-appearance: none;
+  appearance: none;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   min-height: 42px;
   padding: 0.45rem 0.75rem;
   font-size: 1rem;
@@ -392,6 +406,8 @@
     max-height: 86vh;
     max-height: 86dvh;
     overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
   }
 
