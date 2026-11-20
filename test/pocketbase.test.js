@@ -3,10 +3,13 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
+import { fileURLToPath } from 'node:url';
 import { api, buildFilterClauses, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TEST_PORT = 8099;
+const MOCK_GEMINI_PORT = 18998;
 const TEST_DIR = path.resolve('/tmp/pb_e2e_data');
 
 if (fs.existsSync(TEST_DIR)) {
@@ -15,16 +18,81 @@ if (fs.existsSync(TEST_DIR)) {
 
 console.log('--- Starting PocketBase Go Backend & Web Components Integration Tests ---');
 
-const pbProcess = spawn('/workspace/bin/pocketbase', [
+let lastGeminiRequest = null;
+const mockGeminiServer = http.createServer((req, res) => {
+  const chunks = [];
+  req.on('data', (c) => chunks.push(c));
+  req.on('end', () => {
+    const rawBody = Buffer.concat(chunks).toString('utf8');
+    let parsed = null;
+    try {
+      parsed = JSON.parse(rawBody);
+    } catch (_) {}
+    lastGeminiRequest = {
+      method: req.method,
+      url: req.url,
+      headers: req.headers,
+      body: parsed
+    };
+    const parts = parsed?.contents?.[0]?.parts || [];
+    const hasInlineData = parts.some((p) => Boolean(p?.inline_data?.data));
+    const responseJson = {
+      candidates: [
+        {
+          content: {
+            parts: [
+              { thought: true, text: 'Internal thinking process should be ignored.' },
+              {
+                text: JSON.stringify(
+                  hasInlineData
+                    ? {
+                        date: '2026.11.18',
+                        currency: 'KRW',
+                        kind: '식비',
+                        method: '신용카드',
+                        owner: 'Dad',
+                        price: '24,500원',
+                        memo: '스타벅스 영수증',
+                        installment_months: 1
+                      }
+                    : {
+                        date: '2026-11-19',
+                        currency: 'KRW',
+                        kind: '쇼핑',
+                        method: '카드',
+                        owner: 'Mom',
+                        price: 120000,
+                        memo: '가전 할부 결제',
+                        installment_months: 3
+                      }
+                )
+              }
+            ]
+          }
+        }
+      ]
+    };
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(responseJson));
+  });
+});
+
+await new Promise((resolve) => mockGeminiServer.listen(MOCK_GEMINI_PORT, '127.0.0.1', resolve));
+
+const pbProcess = spawn(path.join(ROOT_DIR, 'bin/pocketbase'), [
   'serve',
   '--dev',
   `--http=127.0.0.1:${TEST_PORT}`,
   `--dir=${TEST_DIR}`,
-  '--migrationsDir=/workspace/pb_migrations',
-  '--hooksDir=/workspace/pb_hooks',
-  '--publicDir=/workspace/public'
+  `--migrationsDir=${path.join(ROOT_DIR, 'pb_migrations')}`,
+  `--hooksDir=${path.join(ROOT_DIR, 'pb_hooks')}`,
+  `--publicDir=${path.join(ROOT_DIR, 'public')}`
 ], {
-  stdio: 'pipe'
+  stdio: 'pipe',
+  env: {
+    ...process.env,
+    GEMINI_API_BASE_URL: `http://127.0.0.1:${MOCK_GEMINI_PORT}`
+  }
 });
 
 pbProcess.stdout.on('data', (d) => process.stdout.write(`[PocketBase stdout] ${d}`));
@@ -1525,12 +1593,128 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.ok(!appCompSource.includes('복사됨'), 'expense-app.js omits 복사됨 text from copied toast');
     console.log('✓ Click-to-copy price formatting, clipboard fallback, and UI wiring verified');
 
+    // 33. Issue 12: Gemini AI Settings, Receipt Image & Text Analysis, and DB Persistence
+    const rawSettingsRes = await fetch(`${baseUrl}/api/collections/ai_settings/records`);
+    assert.equal(rawSettingsRes.status, 403, 'Raw ai_settings collection endpoint is blocked for non-superusers');
+
+    const initAiSettings = await api.getAiSettings();
+    assert.equal(initAiSettings.hasApiKey, false, 'Initial Gemini API key is empty');
+    assert.equal(initAiSettings.model, 'gemini-2.5-flash', 'Default Gemini model is gemini-2.5-flash');
+    assert.ok(initAiSettings.prompt && initAiSettings.defaultPrompt, 'Default prompt is populated');
+
+    // Analyze without API key returns 400 API_KEY_MISSING
+    const missingKeyForm = new FormData();
+    missingKeyForm.append('inputType', 'text');
+    missingKeyForm.append('text', '스타벅스 5500원');
+    const missingKeyRes = await fetch(`${baseUrl}/api/ai/analyze`, { method: 'POST', body: missingKeyForm });
+    assert.equal(missingKeyRes.status, 400, 'Analyze fails with 400 when API key is missing');
+    const missingKeyJson = await missingKeyRes.json();
+    assert.equal(missingKeyJson.code, 'API_KEY_MISSING', 'Missing key returns API_KEY_MISSING code');
+
+    // Save API key + model + prompt, verify masking and partial-update preservation
+    const savedAiSettings = await api.saveAiSettings({
+      apiKey: 'AIzaTestSecretKey9876',
+      model: 'gemini-2.5-flash',
+      prompt: 'custom prompt'
+    });
+    assert.equal(savedAiSettings.hasApiKey, true, 'API key saved');
+    assert.ok(savedAiSettings.apiKeyMasked.startsWith('AIza') && savedAiSettings.apiKeyMasked.endsWith('9876'), 'API key is masked');
+    assert.ok(!JSON.stringify(savedAiSettings).includes('AIzaTestSecretKey9876'), 'Raw API key is never returned');
+
+    const preservedKeySettings = await api.saveAiSettings({ model: 'gemini-2.5-pro' });
+    assert.equal(preservedKeySettings.hasApiKey, true, 'Partial settings update preserves existing API key');
+    assert.equal(preservedKeySettings.model, 'gemini-2.5-pro', 'Model updated to gemini-2.5-pro');
+
+    // Analyze uploaded receipt PNG image (server reads bytes & encodes base64)
+    const pngBytes = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64'
+    );
+    const imgForm = new FormData();
+    imgForm.append('inputType', 'image');
+    imgForm.append('file', new Blob([pngBytes], { type: 'image/png' }), 'receipt.png');
+    const imgAnalyzeRes = await fetch(`${baseUrl}/api/ai/analyze`, { method: 'POST', body: imgForm });
+    assert.equal(imgAnalyzeRes.status, 200, 'Image analysis returned 200');
+    const imgResult = await imgAnalyzeRes.json();
+
+    assert.equal(lastGeminiRequest.headers['x-goog-api-key'], 'AIzaTestSecretKey9876', 'Sent stored API key to Gemini');
+    assert.ok(lastGeminiRequest.url.includes('/v1beta/models/gemini-2.5-pro:generateContent'), 'Targeted configured Gemini model');
+    assert.ok(lastGeminiRequest.body.contents[0].parts.some(p => p.inline_data?.mime_type === 'image/png'), 'Sent inline_data image part');
+    assert.equal(imgResult.extracted.date, '2026-11-18');
+    assert.equal(imgResult.extracted.currency, 'Korea');
+    assert.equal(imgResult.extracted.kind, 'Food');
+    assert.equal(imgResult.extracted.method, 'Card');
+    assert.equal(imgResult.extracted.owner, 'Dad');
+    assert.equal(imgResult.extracted.price, 24500);
+    assert.equal(imgResult.extracted.memo, '스타벅스 영수증');
+    assert.equal(imgResult.extracted.installment_months, 1);
+    assert.ok(imgResult.aiInputId && imgResult.fileUrl, 'Image analysis returned aiInputId and fileUrl');
+
+    const storedImgFileRes = await fetch(`${baseUrl}${imgResult.fileUrl}`);
+    assert.equal(storedImgFileRes.status, 200, 'Stored receipt image is downloadable from PocketBase files API');
+    const imgInputRecord = await api.getAiInput(imgResult.aiInputId);
+    assert.equal(imgInputRecord.input_type, 'image');
+    assert.equal(imgInputRecord.status, 'analyzed');
+
+    // Analyze uploaded .txt file
+    const txtForm = new FormData();
+    txtForm.append('inputType', 'text');
+    txtForm.append('file', new Blob(['[카드결제] 120,000원 3개월 할부'], { type: 'text/plain' }), 'statement.txt');
+    const txtAnalyzeRes = await fetch(`${baseUrl}/api/ai/analyze`, { method: 'POST', body: txtForm });
+    assert.equal(txtAnalyzeRes.status, 200, 'Text file analysis returned 200');
+    const txtResult = await txtAnalyzeRes.json();
+    assert.equal(txtResult.extracted.installment_months, 3);
+    assert.equal(txtResult.extracted.price, 120000);
+    const txtInputRecord = await api.getAiInput(txtResult.aiInputId);
+    assert.equal(txtInputRecord.input_type, 'text');
+    assert.ok(txtInputRecord.source_text.includes('120,000원'), 'Text content persisted in ai_inputs');
+
+    // Final user approval -> create item & installment linked to ai_inputs
+    const approvedItem = await api.addItem({
+      currency: imgResult.extracted.currency,
+      date: imgResult.extracted.date,
+      kind: imgResult.extracted.kind,
+      method: imgResult.extracted.method,
+      owner: imgResult.extracted.owner,
+      price: imgResult.extracted.price,
+      memo: imgResult.extracted.memo,
+      ai_input: imgResult.aiInputId,
+      ai_source_type: 'image'
+    });
+    assert.equal(approvedItem.ai_input, imgResult.aiInputId, 'Created item links to ai_inputs record');
+    const savedImgInputRecord = await api.getAiInput(imgResult.aiInputId);
+    assert.equal(savedImgInputRecord.status, 'saved', 'Linked ai_inputs status updated to saved on item creation');
+
+    const approvedInst = await api.addInstallment({
+      currency: txtResult.extracted.currency,
+      date: txtResult.extracted.date,
+      kind: txtResult.extracted.kind,
+      method: txtResult.extracted.method,
+      owner: txtResult.extracted.owner,
+      totalPrice: 120000,
+      monthlyPrice: 40000,
+      months: 3,
+      memo: txtResult.extracted.memo,
+      ai_input: txtResult.aiInputId,
+      ai_source_type: 'text'
+    });
+    assert.ok(approvedInst.items.every(i => i.ai_input === txtResult.aiInputId), 'Installment items link to ai_inputs record');
+    const savedTxtInputRecord = await api.getAiInput(txtResult.aiInputId);
+    assert.equal(savedTxtInputRecord.status, 'saved', 'Linked ai_inputs status updated to saved on installment creation');
+
+    await api.deleteItem(approvedItem.id);
+    await api.deleteInstallment({ groupId: approvedInst.groupId, scope: 'all' });
+    const clearedKeySettings = await api.saveAiSettings({ clearApiKey: true });
+    assert.equal(clearedKeySettings.hasApiKey, false, 'clearApiKey clears stored Gemini API key');
+    console.log('✓ Gemini AI settings, image/text analysis, and DB persistence verified');
+
     // Cleanup SSE connection
     sseReq.destroy();
     console.log('✓ Multi-Device Real-Time SSE Synchronization verified (create, update, delete, options)');
 
     console.log('\n--- All PocketBase Integration Tests Passed! ---\n');
   } finally {
+    mockGeminiServer.close();
     pbProcess.kill('SIGTERM');
     await wait(500);
     if (fs.existsSync(TEST_DIR)) {

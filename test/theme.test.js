@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { store } from '../public/js/store.js';
+
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 console.log('--- Starting Dark / Light Mode Feature Automated Tests ---');
 
@@ -57,7 +60,7 @@ console.log('✓ Store theme methods verified successfully');
 
 // 7. Verify Static Files & Components
 console.log('7. Verifying HTML, CSS, Components & Service Worker...');
-const publicDir = path.resolve('/workspace/public');
+const publicDir = path.join(ROOT_DIR, 'public');
 
 // 7.1 index.html
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
@@ -87,10 +90,15 @@ const expenseOptionsJs = fs.readFileSync(path.join(publicDir, 'js/components/exp
 assert.ok(!expenseOptionsJs.includes('data-tab="appearance"'), 'expense-options does not have appearance tab button');
 assert.ok(!expenseOptionsJs.includes('id="pane-appearance"'), 'expense-options does not have appearance tab pane');
 assert.ok(expenseOptionsJs.includes('data-tab="categories"'), 'expense-options has categories tab button');
+assert.ok(expenseOptionsJs.includes('data-tab="ai"'), 'expense-options has ai settings tab button');
+assert.ok(expenseOptionsJs.includes('id="pane-ai"'), 'expense-options has pane-ai tab pane');
+assert.ok(expenseOptionsJs.includes('ai-api-key-input'), 'expense-options has Gemini API key input');
+assert.ok(expenseOptionsJs.includes('ai-model-select'), 'expense-options has Gemini model select');
+assert.ok(expenseOptionsJs.includes('ai-prompt-input'), 'expense-options has Gemini prompt textarea');
 assert.ok(expenseOptionsJs.includes('data-tab="migration"'), 'expense-options has migration tab button');
 assert.ok(expenseOptionsJs.includes('data-tab="reset"'), 'expense-options has reset tab button');
 assert.ok(expenseOptionsJs.includes('id="pane-reset"'), 'expense-options has pane-reset tab pane');
-console.log('✓ expense-options tabs verified (categories, migration & reset)');
+console.log('✓ expense-options tabs verified (categories, ai, migration & reset)');
 
 // 7.4 mode-toast.js
 const modeToastJs = fs.readFileSync(path.join(publicDir, 'js/components/mode-toast.js'), 'utf-8');
@@ -108,7 +116,7 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
 assert.ok(swJs.includes('expense-tracker-v2.9.0'), 'sw.js cache name updated to v2.9.0');
-const pkgJson = JSON.parse(fs.readFileSync(path.resolve('/workspace/package.json'), 'utf-8'));
+const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
 assert.equal(pkgJson.version, '2.9.0', 'package.json version is 2.9.0');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
@@ -227,5 +235,49 @@ assert.ok(expenseListJs.includes('data-action="copy-price"'), 'expense-list.js r
 assert.ok(expenseListJs.includes('formatCopyablePrice'), 'expense-list.js formats copyable plain numeric prices');
 assert.ok(expenseAppJs.includes('price-copied'), 'expense-app.js listens for price-copied events');
 console.log('✓ Click-to-copy price UI and dark mode styling verified');
+
+// 12. Gemini AI Receipt/Text Input UI, Store & Theme Coverage
+console.log('12. Verifying Gemini AI input modal, add-form integration & CSS theme coverage...');
+assert.equal(store.getState().isAiModalOpen, false, 'initial isAiModalOpen is false');
+store.openAiModal();
+assert.equal(store.getState().isAiModalOpen, true, 'openAiModal sets isAiModalOpen to true');
+store.closeAiModal();
+assert.equal(store.getState().isAiModalOpen, false, 'closeAiModal sets isAiModalOpen to false');
+
+const expenseAiModalJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-ai-modal.js'), 'utf-8');
+assert.ok(expenseAiModalJs.includes('data-ai-tab="image"'), 'expense-ai-modal has default image tab');
+assert.ok(expenseAiModalJs.includes('data-ai-tab="text"'), 'expense-ai-modal has text input tab');
+assert.ok(expenseAiModalJs.includes('ai-image-dropzone'), 'expense-ai-modal has image drag & drop zone');
+assert.ok(expenseAiModalJs.includes('ai-text-file-input'), 'expense-ai-modal supports text file upload');
+assert.ok(expenseAiModalJs.includes('ai-text-input'), 'expense-ai-modal has text textarea input');
+assert.ok(expenseAiModalJs.includes('btn-ai-submit'), 'expense-ai-modal has submit button');
+assert.ok(expenseAiModalJs.includes('data-action="close"'), 'expense-ai-modal has close button');
+
+assert.ok(expenseAddJs.includes('btn-open-ai-input'), 'expense-add has AI input trigger button');
+assert.ok(expenseAddJs.includes('applyAiResult'), 'expense-add implements applyAiResult');
+assert.ok(expenseAddJs.includes('ai-prefill-banner'), 'expense-add renders AI prefill confirmation banner');
+
+assert.ok(expenseAppJs.includes('./expense-ai-modal.js'), 'expense-app imports expense-ai-modal.js');
+assert.ok(expenseAppJs.includes('<expense-ai-modal'), 'expense-app mounts <expense-ai-modal>');
+assert.ok(expenseAppJs.includes('ai-analysis-completed'), 'expense-app handles ai-analysis-completed event');
+assert.ok(expenseAppJs.includes('isAiModalOpen'), 'expense-app tracks isAiModalOpen overlay lock');
+
+assert.ok(expenseListJs.includes('badge-ai'), 'expense-list renders AI source badge');
+assert.ok(expenseModalJs.includes('modal-ai-source'), 'expense-modal displays AI source preview');
+
+assert.ok(modalsCss.includes('expense-ai-modal.open'), 'modals.css defines expense-ai-modal.open');
+assert.ok(modalsCss.includes('.ai-textarea'), 'modals.css defines .ai-textarea');
+assert.ok(modalsCss.includes('[data-theme="dark"] .modal-ai-source'), 'modals.css defines dark mode .modal-ai-source');
+assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .modal-ai-source'), 'modals.css defines prefers-color-scheme dark .modal-ai-source');
+
+assert.ok(formsCss.includes('.btn-ai-input-trigger'), 'forms.css defines .btn-ai-input-trigger');
+assert.ok(formsCss.includes('.ai-prefill-banner'), 'forms.css defines .ai-prefill-banner');
+assert.ok(formsCss.includes('[data-theme="dark"] .btn-ai-input-trigger'), 'forms.css defines dark mode .btn-ai-input-trigger');
+assert.ok(formsCss.includes(':root:not([data-theme="light"]) .btn-ai-input-trigger'), 'forms.css defines prefers-color-scheme dark .btn-ai-input-trigger');
+
+assert.ok(tableCss.includes('.badge-ai'), 'table.css defines .badge-ai');
+assert.ok(tableCss.includes('[data-theme="dark"] .badge-ai'), 'table.css defines dark mode .badge-ai');
+assert.ok(tableCss.includes(':root:not([data-theme="light"]) .badge-ai'), 'table.css defines prefers-color-scheme dark .badge-ai');
+console.log('✓ Gemini AI UI, store & theme coverage verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');
