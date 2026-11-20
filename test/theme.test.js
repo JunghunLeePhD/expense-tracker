@@ -63,7 +63,7 @@ const publicDir = path.resolve('/workspace/public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(indexHtml.includes('localStorage.getItem(\'expense_theme\') || \'dark\''), 'index.html defaults to dark mode');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets default data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=2.8.2'), 'index.html references app.css v=2.8.2');
+assert.ok(indexHtml.includes('app.css?v=2.9.0'), 'index.html references app.css v=2.9.0');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js
@@ -107,9 +107,9 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v2.8.2'), 'sw.js cache name updated to v2.8.2');
+assert.ok(swJs.includes('expense-tracker-v2.9.0'), 'sw.js cache name updated to v2.9.0');
 const pkgJson = JSON.parse(fs.readFileSync(path.resolve('/workspace/package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '2.8.2', 'package.json version is 2.8.2');
+assert.equal(pkgJson.version, '2.9.0', 'package.json version is 2.9.0');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
 // 8. Dark Mode Contrast, Pure White Text & All-Dark Backgrounds

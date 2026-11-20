@@ -1,6 +1,6 @@
 {
   "name": "expense-tracker",
-  "version": "2.8.2",
+  "version": "2.9.0",
   "description": "Ultra-fast family expense tracker with Vanilla Web Components and PocketBase (Go + SQLite)",
   "type": "module",
   "scripts": {
