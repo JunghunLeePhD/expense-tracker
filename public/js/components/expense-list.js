@@ -529,6 +529,12 @@ export class ExpenseList extends HTMLElement {
     }));
   }
 
+  getAiBadgeHtml(item) {
+    if (!item || !item.ai_input) return '';
+    const title = item.ai_source_type === 'text' ? 'AI 텍스트 입력 원본 첨부됨' : 'AI 이미지 입력 원본 첨부됨';
+    return `<span class="badge badge-ai" title="${this.escape(title)}">✨ AI</span>`;
+  }
+
   getInstallmentViewInfo(item, curr) {
     const isInstallment = Boolean(item.installment_group && Number(item.installment_total) > 1);
     if (!isInstallment) {
@@ -629,6 +635,7 @@ export class ExpenseList extends HTMLElement {
   renderDesktopRow(item) {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
+    const aiBadgeHtml = this.getAiBadgeHtml(item);
     return `
       <tr class="item-row" data-id="${item.id}">
         <td class="col-currency col-country">
@@ -653,7 +660,7 @@ export class ExpenseList extends HTMLElement {
           </span>
         </td>
         <td class="col-price">${this.renderCopyPriceButton(item, curr)}</td>
-        <td class="col-memo" title="${this.escape(item.memo)}">${badgeHtml}${displayMemo ? `<span class="memo-text">${this.escape(displayMemo)}</span>` : ''}</td>
+        <td class="col-memo" title="${this.escape(item.memo)}">${aiBadgeHtml}${badgeHtml}${displayMemo ? `<span class="memo-text">${this.escape(displayMemo)}</span>` : ''}</td>
         <td class="col-actions">
           <div class="row-actions">
             <button type="button" class="btn-action btn-delete" data-action="delete" data-id="${item.id}" title="삭제">
@@ -675,6 +682,7 @@ export class ExpenseList extends HTMLElement {
   renderMobileCard(item) {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
+    const aiBadgeHtml = this.getAiBadgeHtml(item);
     const titleText = displayMemo || item.kind || '지출';
     const shortDate = item.date && item.date.length >= 10 ? item.date.slice(2) : (item.date || '');
     return `
@@ -683,7 +691,7 @@ export class ExpenseList extends HTMLElement {
           <div class="card-primary-info">
             <div class="card-title-line">
               <span class="card-memo">${this.escape(titleText)}</span>
-              ${badgeHtml}
+              ${aiBadgeHtml}${badgeHtml}
             </div>
             <div class="card-meta-line">
               <span class="card-date">${this.escape(shortDate)}</span>

@@ -22,6 +22,7 @@ export class ExpenseOptions extends HTMLElement {
         <div class="modal-header">
           <div class="modal-tabs">
             <button type="button" class="btn-modal-tab active" data-tab="categories">⚙️ 카테고리 관리</button>
+            <button type="button" class="btn-modal-tab" data-tab="ai">✨ AI 설정</button>
             <button type="button" class="btn-modal-tab" data-tab="migration">📦 마이그레이션 & 백업</button>
             <button type="button" class="btn-modal-tab btn-modal-tab-danger" data-tab="reset">⚠️ 초기화</button>
           </div>
@@ -47,7 +48,73 @@ export class ExpenseOptions extends HTMLElement {
             </div>
           </div>
 
-          <!-- Tab 2: Legacy Migration -->
+          <!-- Tab 2: Gemini AI Settings -->
+          <div class="tab-pane" id="pane-ai" style="display: none;">
+            <div class="migration-container">
+              <div class="migration-card">
+                <div class="ai-settings-header">
+                  <h4 class="migration-card-title" style="margin: 0; display: flex; align-items: center; gap: 0.45rem;">
+                    <span>🤖</span> Gemini AI 설정
+                  </h4>
+                  <span class="ai-key-status-badge is-unset" id="ai-key-status-badge">미설정</span>
+                </div>
+                <p class="migration-card-subtitle">
+                  영수증 이미지 및 결제 텍스트 분석에 사용할 Gemini API Key, 모델, 프롬프트를 설정합니다.
+                </p>
+
+                <form id="ai-settings-form" class="ai-settings-form">
+                  <div class="form-group">
+                    <label for="ai-api-key-input">Gemini API Key</label>
+                    <div class="ai-key-input-row">
+                      <input
+                        type="password"
+                        id="ai-api-key-input"
+                        autocomplete="off"
+                        placeholder="AIza... 형식의 Gemini API Key 입력"
+                      />
+                      <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-ai-key-vis" title="API Key 보기/숨기기">👁️</button>
+                      <button type="button" class="btn btn-danger btn-sm" id="btn-clear-ai-key" style="display: none;" title="저장된 API Key 삭제">삭제</button>
+                    </div>
+                    <div class="ai-settings-hint" id="ai-key-masked-hint">
+                      API Key를 입력한 뒤 저장하세요.
+                    </div>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="ai-model-select">모델 선택 (Model)</label>
+                    <select id="ai-model-select"></select>
+                    <input
+                      type="text"
+                      id="ai-model-custom"
+                      placeholder="예: gemini-2.5-flash"
+                      style="display: none; margin-top: 0.45rem;"
+                    />
+                  </div>
+
+                  <div class="form-group">
+                    <label for="ai-prompt-input">분석 프롬프트 (Prompt)</label>
+                    <textarea
+                      id="ai-prompt-input"
+                      class="ai-textarea ai-prompt-textarea"
+                      rows="7"
+                      placeholder="Gemini AI 분석 프롬프트"
+                    ></textarea>
+                    <div class="ai-settings-hint">
+                      등록된 통화·분류·결제수단·소유자 목록과 오늘 날짜는 분석 요청 시 자동으로 함께 전달됩니다.
+                    </div>
+                  </div>
+
+                  <div class="ai-settings-actions">
+                    <button type="button" class="btn btn-secondary" id="btn-ai-settings-reset-default">기본값 복원</button>
+                    <button type="submit" class="btn btn-primary" id="btn-ai-settings-save">💾 설정 저장</button>
+                  </div>
+                  <div id="ai-settings-status" class="migration-status"></div>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 3: Legacy Migration -->
           <div class="tab-pane" id="pane-migration" style="display: none;">
             <div class="migration-container">
               <!-- Drag & Drop SQLite DB Migration Card -->
@@ -239,6 +306,29 @@ export class ExpenseOptions extends HTMLElement {
     // Clear Expenses and Reset Data triggers
     this.querySelector('#btn-clear-expenses')?.addEventListener('click', () => this.handleClearExpenses());
     this.querySelector('#btn-reset-all-data')?.addEventListener('click', () => this.handleResetAllData());
+
+    // Gemini AI Settings triggers
+    this.querySelector('#ai-settings-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.handleSaveAiSettings();
+    });
+    this.querySelector('#ai-model-select')?.addEventListener('change', () => {
+      this.syncAiModelCustomInput();
+    });
+    this.querySelector('#btn-toggle-ai-key-vis')?.addEventListener('click', () => {
+      const input = this.querySelector('#ai-api-key-input');
+      const btn = this.querySelector('#btn-toggle-ai-key-vis');
+      if (!input) return;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      if (btn) btn.textContent = show ? '🙈' : '👁️';
+    });
+    this.querySelector('#btn-clear-ai-key')?.addEventListener('click', () => {
+      this.handleClearAiKey();
+    });
+    this.querySelector('#btn-ai-settings-reset-default')?.addEventListener('click', () => {
+      this.handleResetAiDefaults();
+    });
   }
 
   setupDropzone() {
@@ -457,12 +547,190 @@ export class ExpenseOptions extends HTMLElement {
 
     const panes = {
       categories: this.querySelector('#pane-categories'),
+      ai: this.querySelector('#pane-ai'),
       migration: this.querySelector('#pane-migration'),
       reset: this.querySelector('#pane-reset')
     };
     Object.entries(panes).forEach(([key, pane]) => {
       if (pane) pane.style.display = tabName === key ? 'block' : 'none';
     });
+
+    if (tabName === 'ai') {
+      this.loadAiSettings();
+    }
+  }
+
+  async loadAiSettings() {
+    const statusEl = this.querySelector('#ai-settings-status');
+    try {
+      const data = await api.getAiSettings();
+      this._aiDefaults = {
+        defaultModel: data.defaultModel || 'gemini-2.5-flash',
+        defaultPrompt: data.defaultPrompt || '',
+        availableModels: Array.isArray(data.availableModels) ? data.availableModels : []
+      };
+      this.populateAiModelSelect(this._aiDefaults.availableModels, data.model);
+      const promptInput = this.querySelector('#ai-prompt-input');
+      if (promptInput) {
+        promptInput.value = data.prompt || this._aiDefaults.defaultPrompt;
+      }
+      this.updateAiKeyStatusUi(data);
+      if (statusEl && statusEl.classList.contains('error')) {
+        statusEl.className = 'migration-status';
+        statusEl.textContent = '';
+      }
+    } catch (err) {
+      if (statusEl) {
+        statusEl.className = 'migration-status error';
+        statusEl.textContent = `❌ AI 설정 불러오기 실패: ${err.message}`;
+      }
+    }
+  }
+
+  populateAiModelSelect(models, currentModel) {
+    const select = this.querySelector('#ai-model-select');
+    const customInput = this.querySelector('#ai-model-custom');
+    if (!select) return;
+
+    const list = Array.isArray(models) && models.length > 0
+      ? models
+      : [{ id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (기본값)' }];
+
+    select.innerHTML = [
+      ...list.map(m => `<option value="${this.escape(m.id)}">${this.escape(m.label || m.id)}</option>`),
+      '<option value="__custom__">직접 입력...</option>'
+    ].join('');
+
+    const target = String(currentModel || '').trim() || list[0].id;
+    const isListed = list.some(m => m.id === target);
+    if (isListed) {
+      select.value = target;
+      if (customInput) customInput.value = '';
+    } else {
+      select.value = '__custom__';
+      if (customInput) customInput.value = target;
+    }
+    this.syncAiModelCustomInput();
+  }
+
+  syncAiModelCustomInput() {
+    const select = this.querySelector('#ai-model-select');
+    const customInput = this.querySelector('#ai-model-custom');
+    if (!select || !customInput) return;
+    const isCustom = select.value === '__custom__';
+    customInput.style.display = isCustom ? 'block' : 'none';
+    customInput.required = isCustom;
+  }
+
+  updateAiKeyStatusUi(data) {
+    const badge = this.querySelector('#ai-key-status-badge');
+    const hint = this.querySelector('#ai-key-masked-hint');
+    const clearBtn = this.querySelector('#btn-clear-ai-key');
+    const keyInput = this.querySelector('#ai-api-key-input');
+
+    const hasKey = Boolean(data?.hasApiKey);
+    if (badge) {
+      badge.textContent = hasKey ? '저장됨' : '미설정';
+      badge.classList.toggle('is-set', hasKey);
+      badge.classList.toggle('is-unset', !hasKey);
+    }
+    if (clearBtn) {
+      clearBtn.style.display = hasKey ? 'inline-flex' : 'none';
+    }
+    if (hint) {
+      hint.textContent = hasKey
+        ? `현재 저장된 키: ${data.apiKeyMasked} (변경할 때만 새로 입력하세요)`
+        : 'API Key를 입력한 뒤 저장하세요.';
+    }
+    if (keyInput) {
+      keyInput.value = '';
+      keyInput.placeholder = hasKey ? '새 API Key 입력 시 기존 키 교체' : 'AIza... 형식의 Gemini API Key 입력';
+    }
+  }
+
+  async handleSaveAiSettings() {
+    const statusEl = this.querySelector('#ai-settings-status');
+    const saveBtn = this.querySelector('#btn-ai-settings-save');
+    const keyInput = this.querySelector('#ai-api-key-input');
+    const select = this.querySelector('#ai-model-select');
+    const customInput = this.querySelector('#ai-model-custom');
+    const promptInput = this.querySelector('#ai-prompt-input');
+
+    const rawKey = keyInput?.value?.trim() || '';
+    const model = select?.value === '__custom__'
+      ? (customInput?.value?.trim() || '')
+      : (select?.value || '');
+    const prompt = promptInput?.value || '';
+
+    if (select?.value === '__custom__' && !model) {
+      if (statusEl) {
+        statusEl.className = 'migration-status error';
+        statusEl.textContent = '❌ 사용할 Gemini 모델 이름을 입력해 주세요.';
+      }
+      customInput?.focus();
+      return;
+    }
+
+    if (saveBtn) saveBtn.disabled = true;
+    if (statusEl) {
+      statusEl.className = 'migration-status info';
+      statusEl.textContent = 'AI 설정을 저장하는 중...';
+    }
+
+    try {
+      const payload = { model, prompt };
+      if (rawKey) {
+        payload.apiKey = rawKey;
+      }
+      const res = await api.saveAiSettings(payload);
+      this.updateAiKeyStatusUi(res);
+      if (promptInput && res.prompt) {
+        promptInput.value = res.prompt;
+      }
+      if (statusEl) {
+        statusEl.className = 'migration-status success';
+        statusEl.textContent = `✓ ${res.message || 'AI 설정이 저장되었습니다.'}`;
+      }
+    } catch (err) {
+      if (statusEl) {
+        statusEl.className = 'migration-status error';
+        statusEl.textContent = `❌ 저장 실패: ${err.message}`;
+      }
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
+    }
+  }
+
+  async handleClearAiKey() {
+    if (!confirm('저장된 Gemini API Key를 삭제하시겠습니까?')) return;
+    const statusEl = this.querySelector('#ai-settings-status');
+    try {
+      const res = await api.saveAiSettings({ clearApiKey: true });
+      this.updateAiKeyStatusUi(res);
+      if (statusEl) {
+        statusEl.className = 'migration-status success';
+        statusEl.textContent = '✓ 저장된 Gemini API Key가 삭제되었습니다.';
+      }
+    } catch (err) {
+      if (statusEl) {
+        statusEl.className = 'migration-status error';
+        statusEl.textContent = `❌ 키 삭제 실패: ${err.message}`;
+      }
+    }
+  }
+
+  handleResetAiDefaults() {
+    const defaults = this._aiDefaults || { defaultModel: 'gemini-2.5-flash', defaultPrompt: '', availableModels: [] };
+    this.populateAiModelSelect(defaults.availableModels, defaults.defaultModel);
+    const promptInput = this.querySelector('#ai-prompt-input');
+    if (promptInput && defaults.defaultPrompt) {
+      promptInput.value = defaults.defaultPrompt;
+    }
+    const statusEl = this.querySelector('#ai-settings-status');
+    if (statusEl) {
+      statusEl.className = 'migration-status info';
+      statusEl.textContent = '기본 모델 및 프롬프트로 채워졌습니다. 적용하려면 [설정 저장]을 누르세요.';
+    }
   }
 
   async handleCsvMigration() {
@@ -733,8 +1001,13 @@ export class ExpenseOptions extends HTMLElement {
       .replace(/'/g, '&#039;');
   }
 
-  open(syncStore = true) {
+  open(syncStore = true, initialTab = null) {
     this.renderOptionsList();
+    if (initialTab) {
+      this.switchTab(initialTab);
+    } else if (this.activeTab === 'ai') {
+      this.loadAiSettings();
+    }
     this.classList.add('open');
     if (syncStore && !store.getState().isOptionsOpen) {
       store.openOptionsModal();

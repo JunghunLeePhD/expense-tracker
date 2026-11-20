@@ -13,6 +13,7 @@ export class ExpenseAdd extends HTMLElement {
     this.existingItems = [];
     this.isSubmitting = false;
     this.isInstallment = false;
+    this.pendingAiInput = null;
     this._unsubs = [];
   }
 
@@ -25,10 +26,17 @@ export class ExpenseAdd extends HTMLElement {
           <div class="sheet-drag-handle" aria-hidden="true"></div>
           <div class="sheet-header-row">
             <h3 class="sheet-title">💳 새 지출 추가</h3>
-            <button type="button" class="btn-sheet-close" id="btn-close-add-sheet" aria-label="닫기">&times;</button>
+            <div class="sheet-header-actions">
+              <button type="button" class="btn-ai-input-mobile-quick" id="btn-open-ai-input-mobile" title="AI 이미지/텍스트 입력">✨ AI입력</button>
+              <button type="button" class="btn-sheet-close" id="btn-close-add-sheet" aria-label="닫기">&times;</button>
+            </div>
           </div>
         </div>
         <div class="mobile-sheet-body">
+          <div class="ai-prefill-banner" id="ai-prefill-banner" style="display: none;">
+            <span class="ai-prefill-info" id="ai-prefill-info"></span>
+            <button type="button" class="btn-clear-ai-prefill" id="btn-clear-ai-prefill">첨부 해제</button>
+          </div>
           <div class="expense-form add-form">
             <div class="field-cell col-currency col-country">
               <label class="field-label" for="add-currency">통화</label>
@@ -73,6 +81,9 @@ export class ExpenseAdd extends HTMLElement {
             </div>
             <div class="field-cell col-actions">
               <div class="add-actions-group">
+                <button type="button" class="btn-ai-input-trigger" id="btn-open-ai-input" title="영수증 이미지·텍스트로 AI 자동 입력">
+                  ✨ AI입력
+                </button>
                 <button type="button" class="btn-installment-toggle" id="btn-toggle-installment" aria-pressed="false" title="할부 입력 모드 전환">
                   💳 할부
                 </button>
@@ -182,6 +193,15 @@ export class ExpenseAdd extends HTMLElement {
 
     this.querySelector('#btn-toggle-installment')?.addEventListener('click', () => {
       this.setInstallmentMode(!this.isInstallment);
+    });
+
+    const openAiModal = () => {
+      this.dispatchEvent(new CustomEvent('open-ai-modal', { bubbles: true, composed: true }));
+    };
+    this.querySelector('#btn-open-ai-input')?.addEventListener('click', openAiModal);
+    this.querySelector('#btn-open-ai-input-mobile')?.addEventListener('click', openAiModal);
+    this.querySelector('#btn-clear-ai-prefill')?.addEventListener('click', () => {
+      this.clearPendingAiInput();
     });
 
     const priceInput = this.querySelector('#add-price');
@@ -532,6 +552,112 @@ export class ExpenseAdd extends HTMLElement {
     return parsePrice(str);
   }
 
+  selectOptionValue(selectEl, rawVal) {
+    if (!selectEl || !rawVal) return false;
+    const target = String(rawVal).trim();
+    if (!target) return false;
+    const options = Array.from(selectEl.options || []);
+    const exact = options.find((opt) => opt.value === target);
+    if (exact) {
+      selectEl.value = exact.value;
+      this.syncChipPickerSelection(selectEl.id);
+      return true;
+    }
+    const lower = target.toLowerCase();
+    const ci = options.find((opt) => opt.value.toLowerCase() === lower);
+    if (ci) {
+      selectEl.value = ci.value;
+      this.syncChipPickerSelection(selectEl.id);
+      return true;
+    }
+    return false;
+  }
+
+  applyAiResult(result) {
+    if (!result || !result.extracted) return;
+    const ext = result.extracted;
+
+    this.pendingAiInput = {
+      id: result.aiInputId || '',
+      inputType: result.inputType || 'image',
+      filename: result.filename || '',
+      fileUrl: result.fileUrl || '',
+      sourceText: result.sourceText || ''
+    };
+
+    const currSelect = this.querySelector('#add-currency') || this.querySelector('#add-country');
+    if (ext.currency) {
+      this.selectOptionValue(currSelect, ext.currency);
+    }
+    if (ext.kind) {
+      this.selectOptionValue(this.querySelector('#add-kind'), ext.kind);
+    }
+    if (ext.method) {
+      this.selectOptionValue(this.querySelector('#add-method'), ext.method);
+    }
+    if (ext.owner) {
+      this.selectOptionValue(this.querySelector('#add-owner'), ext.owner);
+    }
+
+    const dateEl = this.querySelector('#add-date');
+    if (dateEl && ext.date && /^\d{4}-\d{2}-\d{2}$/.test(ext.date)) {
+      dateEl.value = ext.date;
+      this.syncDateQuickButtons();
+    }
+
+    const priceEl = this.querySelector('#add-price');
+    const numericPrice = Number(ext.price) || 0;
+    if (priceEl) {
+      priceEl.value = numericPrice > 0 ? formatNumberWithCommas(numericPrice) : '';
+      store.setCurrentPriceInput(numericPrice);
+      this.updatePriceEvalBadge(numericPrice);
+      this.dispatchEvent(new CustomEvent('price-input-changed', {
+        bubbles: true,
+        composed: true,
+        detail: { currentPrice: numericPrice }
+      }));
+    }
+
+    const memoEl = this.querySelector('#add-memo');
+    if (memoEl && ext.memo !== undefined) {
+      memoEl.value = String(ext.memo || '');
+    }
+
+    const instMonths = Number(ext.installment_months) || 1;
+    if (instMonths >= 2 && instMonths <= 120) {
+      this.setInstallmentMode(true);
+      const monthsInput = this.querySelector('#add-installment-months');
+      if (monthsInput) {
+        monthsInput.value = String(instMonths);
+      }
+      this.autofillEvenMonthly();
+    } else {
+      this.setInstallmentMode(false);
+    }
+
+    const banner = this.querySelector('#ai-prefill-banner');
+    const infoEl = this.querySelector('#ai-prefill-info');
+    if (banner && infoEl) {
+      const sourceLabel = this.pendingAiInput.inputType === 'image'
+        ? `🖼️ ${this.pendingAiInput.filename || '이미지'}`
+        : `📄 ${this.pendingAiInput.filename || '텍스트'}`;
+      infoEl.textContent = `✨ AI 분석 결과 입력됨 (${sourceLabel}) — 내용을 확인·수정한 뒤 추가하세요.`;
+      banner.style.display = 'flex';
+    }
+
+    if (typeof window === 'undefined' || window.innerWidth > 768) {
+      priceEl?.focus();
+    }
+  }
+
+  clearPendingAiInput() {
+    this.pendingAiInput = null;
+    const banner = this.querySelector('#ai-prefill-banner');
+    const infoEl = this.querySelector('#ai-prefill-info');
+    if (infoEl) infoEl.textContent = '';
+    if (banner) banner.style.display = 'none';
+  }
+
   async submitItem() {
     if (this.isSubmitting) return;
 
@@ -604,6 +730,9 @@ export class ExpenseAdd extends HTMLElement {
       this.setSubmittingState(true);
 
       try {
+        const aiMeta = this.pendingAiInput?.id
+          ? { ai_input: this.pendingAiInput.id, ai_source_type: this.pendingAiInput.inputType }
+          : {};
         this.dispatchEvent(new CustomEvent('add-installment', {
           bubbles: true,
           composed: true,
@@ -618,9 +747,11 @@ export class ExpenseAdd extends HTMLElement {
             firstMonthPrice: res.firstMonthPrice,
             monthlyPrice: res.monthlyPrice,
             months: res.months,
-            memo
+            memo,
+            ...aiMeta
           }
         }));
+        this.clearPendingAiInput();
 
         priceInput.value = '';
         if (memoInput) memoInput.value = '';
@@ -676,6 +807,9 @@ export class ExpenseAdd extends HTMLElement {
     this.setSubmittingState(true);
 
     try {
+      const aiMeta = this.pendingAiInput?.id
+        ? { ai_input: this.pendingAiInput.id, ai_source_type: this.pendingAiInput.inputType }
+        : {};
       this.dispatchEvent(new CustomEvent('add-item', {
         bubbles: true,
         composed: true,
@@ -687,9 +821,11 @@ export class ExpenseAdd extends HTMLElement {
           method,
           owner,
           price,
-          memo
+          memo,
+          ...aiMeta
         }
       }));
+      this.clearPendingAiInput();
 
       // Reset inputs for next quick entry
       priceInput.value = '';

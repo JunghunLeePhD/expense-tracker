@@ -4,6 +4,7 @@ import './mode-toast.js';
 import './loading-progress-bar.js';
 import './expense-modal.js';
 import './expense-options.js';
+import './expense-ai-modal.js';
 import './expense-search.js';
 import './expense-add.js';
 import './expense-list.js';
@@ -46,6 +47,9 @@ export class ExpenseApp extends HTMLElement {
 
         <!-- Category Options Modal -->
         <expense-options id="expense-options"></expense-options>
+
+        <!-- Gemini AI Input Modal -->
+        <expense-ai-modal id="expense-ai-modal"></expense-ai-modal>
 
         <!-- Mobile Header Navigation (visible on iPad/iPhone) -->
         <header class="mobile-header">
@@ -389,6 +393,12 @@ export class ExpenseApp extends HTMLElement {
       })
     );
 
+    this._unsubs.push(
+      store.subscribe('isAiModalOpen', () => {
+        this.syncMobileOverlayLock();
+      })
+    );
+
     // Sync sort indicator in mobile context strip
     this._unsubs.push(
       store.subscribe('sort', (sortState) => {
@@ -601,6 +611,23 @@ export class ExpenseApp extends HTMLElement {
     this.addEventListener('add-option', (e) => this.handleAddOption(e.detail));
     this.addEventListener('delete-option', (e) => this.handleDeleteOption(e.detail.id));
     this.addEventListener('price-input-changed', () => this.updateSummaryBar());
+    this.addEventListener('open-ai-modal', () => {
+      store.openAiModal();
+    });
+    this.addEventListener('open-ai-settings', () => {
+      store.closeAiModal();
+      store.openOptionsModal();
+      this.querySelector('#expense-options')?.switchTab('ai');
+    });
+    this.addEventListener('ai-analysis-completed', (e) => {
+      if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+        store.openMobileSheet('add');
+      } else if (store.getState().mode !== 'add') {
+        store.setMode('add');
+      }
+      this.querySelector('#expense-add')?.applyAiResult(e.detail);
+      this.querySelector('#mode-toast')?.showMessage('✨ AI 분석 완료 — 확인 후 추가하세요');
+    });
     this.addEventListener('price-copied', (e) => {
       const modeToast = this.querySelector('#mode-toast');
       if (!modeToast) return;
@@ -675,6 +702,7 @@ export class ExpenseApp extends HTMLElement {
     const dropOverlay = this.querySelector('#global-drop-overlay');
 
     this._onDragEnter = (e) => {
+      if (store.getState().isAiModalOpen) return;
       if (e.dataTransfer && e.dataTransfer.types && Array.from(e.dataTransfer.types).includes('Files')) {
         dragCounter++;
         if (dropOverlay) dropOverlay.style.display = 'flex';
@@ -682,6 +710,7 @@ export class ExpenseApp extends HTMLElement {
     };
 
     this._onDragOver = (e) => {
+      if (store.getState().isAiModalOpen) return;
       e.preventDefault();
       if (e.dataTransfer) {
         e.dataTransfer.dropEffect = 'copy';
@@ -689,6 +718,7 @@ export class ExpenseApp extends HTMLElement {
     };
 
     this._onDragLeave = (e) => {
+      if (store.getState().isAiModalOpen) return;
       dragCounter--;
       if (dragCounter <= 0) {
         dragCounter = 0;
@@ -697,6 +727,7 @@ export class ExpenseApp extends HTMLElement {
     };
 
     this._onDrop = (e) => {
+      if (store.getState().isAiModalOpen) return;
       e.preventDefault();
       dragCounter = 0;
       if (dropOverlay) dropOverlay.style.display = 'none';
@@ -760,7 +791,15 @@ export class ExpenseApp extends HTMLElement {
   handleGlobalKeyDown(e) {
     if (e.isComposing || e.keyCode === 229) return;
     const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName);
-    const { mode, editItem, isOptionsOpen } = store.getState();
+    const { mode, editItem, isOptionsOpen, isAiModalOpen } = store.getState();
+
+    if (e.key === 'Escape' && isAiModalOpen) {
+      store.closeAiModal();
+      return;
+    }
+    if (isAiModalOpen) {
+      return;
+    }
 
     // 1. Shift + Enter -> Mode toggle (Add <-> Search)
     if (e.shiftKey && e.key === 'Enter') {
@@ -884,7 +923,8 @@ export class ExpenseApp extends HTMLElement {
     const hasOverlay = isMobile && (
       state.mobileActiveSheet !== 'none' ||
       Boolean(state.editItem) ||
-      Boolean(state.isOptionsOpen)
+      Boolean(state.isOptionsOpen) ||
+      Boolean(state.isAiModalOpen)
     );
     document.documentElement.classList.toggle('mobile-overlay-open', hasOverlay);
     document.body.classList.toggle('mobile-overlay-open', hasOverlay);
