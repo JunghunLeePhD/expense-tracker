@@ -786,6 +786,25 @@ export function buildFilterClauses(filters = {}) {
   return filterClauses;
 }
 
+export function fileToBase64(file) {
+  if (!file || typeof FileReader === 'undefined') return Promise.resolve('');
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const commaIdx = result.indexOf(',');
+      resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+    };
+    reader.onerror = () => reject(reader.error || new Error('파일을 읽을 수 없습니다.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+export function getAiInputFileUrl(record) {
+  if (!record || !record.id || !record.source_file) return '';
+  return `${api.baseUrl}/api/files/ai_inputs/${encodeURIComponent(record.id)}/${encodeURIComponent(record.source_file)}`;
+}
+
 export const api = {
   baseUrl: '',
   // Database Export
@@ -901,7 +920,9 @@ export const api = {
       method: item.method || '',
       owner: item.owner || '',
       price: parsePrice(item.price),
-      memo: item.memo || ''
+      memo: item.memo || '',
+      ...(item.ai_input ? { ai_input: item.ai_input } : {}),
+      ...(item.ai_source_type ? { ai_source_type: item.ai_source_type } : {})
     };
 
     const res = await fetch(`${api.baseUrl}/api/collections/items/records`, {
@@ -926,7 +947,9 @@ export const api = {
       method: item.method || '',
       owner: item.owner || '',
       price: parsePrice(item.price),
-      memo: item.memo || ''
+      memo: item.memo || '',
+      ...(item.ai_input ? { ai_input: item.ai_input } : {}),
+      ...(item.ai_source_type ? { ai_source_type: item.ai_source_type } : {})
     };
 
     const res = await fetch(`${api.baseUrl}/api/collections/items/records/${id}`, {
@@ -963,7 +986,9 @@ export const api = {
       monthlyPrice: data.monthlyPrice,
       months: Number(data.months),
       memo: data.memo || '',
-      ...(data.replaceItemId ? { replaceItemId: data.replaceItemId } : {})
+      ...(data.replaceItemId ? { replaceItemId: data.replaceItemId } : {}),
+      ...(data.ai_input ? { ai_input: data.ai_input } : {}),
+      ...(data.ai_source_type ? { ai_source_type: data.ai_source_type } : {})
     };
 
     const res = await fetch(`${api.baseUrl}/api/installments`, {
@@ -1068,6 +1093,77 @@ export const api = {
       throw new Error(data.error || data.message || `데이터 가져오기 실패: ${res.statusText}`);
     }
     return data;
+  },
+
+  // Gemini AI Settings & Analysis
+  async getAiSettings() {
+    const res = await fetch(`${api.baseUrl}/api/ai/settings`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || data.message || `AI 설정 조회 실패: ${res.statusText}`);
+    }
+    return data;
+  },
+
+  async saveAiSettings({ apiKey, clearApiKey = false, model, prompt } = {}) {
+    const payload = { clearApiKey: Boolean(clearApiKey) };
+    if (apiKey !== undefined) payload.apiKey = apiKey;
+    if (model !== undefined) payload.model = model;
+    if (prompt !== undefined) payload.prompt = prompt;
+
+    const res = await fetch(`${api.baseUrl}/api/ai/settings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || data.message || `AI 설정 저장 실패: ${res.statusText}`);
+    }
+    return data;
+  },
+
+  async analyzeWithAi({ inputType = 'image', file = null, text = '' } = {}) {
+    const formData = new FormData();
+    formData.append('inputType', inputType);
+    if (file) {
+      formData.append('file', file);
+      if (file.type) {
+        formData.append('mimeType', file.type);
+      }
+      if (inputType === 'image' && typeof FileReader !== 'undefined') {
+        try {
+          const base64 = await fileToBase64(file);
+          if (base64) {
+            formData.append('imageBase64', base64);
+          }
+        } catch (_) {}
+      }
+    }
+    if (text) {
+      formData.append('text', text);
+    }
+
+    const res = await fetch(`${api.baseUrl}/api/ai/analyze`, {
+      method: 'POST',
+      body: formData
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data.error || data.message || `AI 분석 실패: ${res.statusText}`);
+      if (data.code) err.code = data.code;
+      throw err;
+    }
+    return data;
+  },
+
+  async getAiInput(id) {
+    if (!id) return null;
+    const res = await fetch(`${api.baseUrl}/api/collections/ai_inputs/records/${encodeURIComponent(id)}`);
+    if (!res.ok) {
+      throw new Error(`Failed to fetch ai_input ${id}: ${res.statusText}`);
+    }
+    return res.json();
   },
 
 

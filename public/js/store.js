@@ -27,6 +27,7 @@ class ExpenseStore {
       isStatsOpen: false,
       editItem: null,
       isOptionsOpen: false,
+      isAiModalOpen: false,
       isMobileFormOpen: false,
       mobileActiveSheet: 'none', // 'none' | 'add' | 'search' | 'stats'
       sort: { field: null, order: 'desc' },
@@ -217,6 +218,14 @@ class ExpenseStore {
 
   closeOptionsModal() {
     this.setState({ isOptionsOpen: false });
+  }
+
+  openAiModal() {
+    this.setState({ isAiModalOpen: true });
+  }
+
+  closeAiModal() {
+    this.setState({ isAiModalOpen: false });
   }
 
   setMobileFormOpen(isOpen) {
