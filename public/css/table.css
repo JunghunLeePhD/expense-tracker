@@ -91,6 +91,79 @@
   padding-right: 1.2rem;
 }
 
+.btn-copy-price {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.3rem;
+  max-width: 100%;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0.18rem 0.4rem;
+  margin: -0.18rem -0.4rem;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  line-height: 1.25;
+  vertical-align: middle;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.btn-copy-price .price-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copy-price-icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  opacity: 0.38;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.copy-price-icon.copy-icon-check {
+  display: none;
+}
+
+.btn-copy-price:hover {
+  background: rgba(30, 115, 233, 0.1);
+  border-color: rgba(30, 115, 233, 0.28);
+}
+
+.btn-copy-price:hover .copy-price-icon,
+.btn-copy-price:focus-visible .copy-price-icon {
+  opacity: 0.9;
+}
+
+.btn-copy-price:active {
+  transform: scale(0.97);
+}
+
+.btn-copy-price:focus-visible {
+  outline: 2px solid var(--color-add-border);
+  outline-offset: 2px;
+}
+
+.btn-copy-price.is-copied {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #059669;
+}
+
+.btn-copy-price.is-copied .copy-icon-default {
+  display: none;
+}
+
+.btn-copy-price.is-copied .copy-icon-check {
+  display: inline-block;
+  opacity: 1;
+}
+
 .expense-table td.col-memo {
   text-align: left;
   padding-left: 0.8rem;
@@ -311,6 +384,13 @@ td.col-memo .badge-installment {
     white-space: nowrap;
   }
 
+  .card-price.btn-copy-price {
+    margin: -0.15rem -0.35rem;
+    padding: 0.2rem 0.35rem;
+    min-height: 30px;
+    gap: 0.25rem;
+  }
+
   .card-right-col .row-actions {
     display: flex;
     align-items: center;
@@ -407,6 +487,21 @@ td.col-memo .badge-installment {
   color: #ffffff !important;
 }
 
+[data-theme="dark"] .btn-copy-price {
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .btn-copy-price:hover {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.38);
+}
+
+[data-theme="dark"] .btn-copy-price.is-copied {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #34d399 !important;
+}
+
 [data-theme="dark"] .card-memo {
   color: #ffffff !important;
 }
@@ -497,6 +592,21 @@ td.col-memo .badge-installment {
 
   :root:not([data-theme="light"]) .card-price {
     color: #ffffff !important;
+  }
+
+  :root:not([data-theme="light"]) .btn-copy-price {
+    color: #ffffff !important;
+  }
+
+  :root:not([data-theme="light"]) .btn-copy-price:hover {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.38);
+  }
+
+  :root:not([data-theme="light"]) .btn-copy-price.is-copied {
+    background: rgba(16, 185, 129, 0.22);
+    border-color: rgba(52, 211, 153, 0.55);
+    color: #34d399 !important;
   }
 
   :root:not([data-theme="light"]) .card-memo {
