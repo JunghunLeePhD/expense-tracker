@@ -153,10 +153,12 @@ export class ExpenseAdd extends HTMLElement {
         const dateEl = this.querySelector('#add-date');
         if (dateEl) {
           dateEl.value = getTodayLocalDate(target);
+          this.syncDateQuickButtons();
           this.updateInstallmentPreview();
         }
       });
     });
+    this.syncDateQuickButtons();
 
     // Mobile quick-tap chip pickers synced with underlying <select>
     this.addEventListener('click', (e) => {
@@ -229,8 +231,13 @@ export class ExpenseAdd extends HTMLElement {
 
     ['#add-date', '#add-memo'].forEach((sel) => {
       this.querySelector(sel)?.addEventListener('input', () => {
+        if (sel === '#add-date') this.syncDateQuickButtons();
         this.updateInstallmentPreview();
       });
+    });
+    this.querySelector('#add-date')?.addEventListener('change', () => {
+      this.syncDateQuickButtons();
+      this.updateInstallmentPreview();
     });
 
     // Keyboard shortcut within form: Cmd/Ctrl + Enter submits
@@ -254,6 +261,20 @@ export class ExpenseAdd extends HTMLElement {
 
   setExistingItems(items) {
     this.existingItems = items || [];
+  }
+
+  syncDateQuickButtons() {
+    const dateEl = this.querySelector('#add-date');
+    if (!dateEl) return;
+    const now = new Date();
+    const todayStr = getTodayLocalDate(now);
+    const yesterdayStr = getTodayLocalDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+    const val = dateEl.value;
+    this.querySelectorAll('.btn-date-quick').forEach(btn => {
+      const offset = Number(btn.dataset.dateOffset) || 0;
+      const match = (offset === 0 && val === todayStr) || (offset === -1 && val === yesterdayStr);
+      btn.classList.toggle('active', match);
+    });
   }
 
   setInstallmentMode(enabled) {
@@ -300,6 +321,9 @@ export class ExpenseAdd extends HTMLElement {
         this.autofillEvenMonthly();
       } else {
         this.updateInstallmentPreview();
+      }
+      if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+        panel?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
       }
       if (priceInput && priceInput.value.trim() && monthsInput && !monthsInput.value) {
         monthsInput.focus();
