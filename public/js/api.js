@@ -362,6 +362,106 @@ export function formatCurrency(amount, currencyOrCountry = '') {
 }
 
 /**
+ * Format price as a plain numeric string for clipboard copying.
+ * Strips currency symbols/units and thousands separators (commas),
+ * preserving only the numeric value (including negative sign and decimals).
+ */
+export function formatCopyablePrice(amount) {
+  let num;
+  if (typeof amount === 'number') {
+    num = Number.isFinite(amount) ? amount : 0;
+  } else if (amount === null || amount === undefined || amount === '') {
+    num = 0;
+  } else {
+    const cleaned = String(amount).trim().replace(/,/g, '');
+    const direct = Number(cleaned);
+    if (Number.isFinite(direct)) {
+      num = direct;
+    } else {
+      const stripped = cleaned.replace(/[^0-9.\-]/g, '');
+      const parsed = Number(stripped);
+      num = Number.isFinite(parsed) ? parsed : 0;
+    }
+  }
+  const normalized = Math.round(num * 1000000) / 1000000;
+  const safeNum = Object.is(normalized, -0) ? 0 : normalized;
+  return safeNum.toLocaleString('en-US', {
+    useGrouping: false,
+    maximumFractionDigits: 6
+  });
+}
+
+/**
+ * Copy plain text to the clipboard with automatic fallback for non-HTTPS
+ * LAN NAS environments (where navigator.clipboard is unavailable) and iOS Safari.
+ * Returns true if the copy succeeded, false otherwise.
+ */
+export async function copyTextToClipboard(text) {
+  const value = String(text ?? '');
+
+  const canUseClipboardApi =
+    typeof navigator !== 'undefined' &&
+    navigator.clipboard &&
+    typeof navigator.clipboard.writeText === 'function' &&
+    (typeof window === 'undefined' || window.isSecureContext !== false);
+
+  if (canUseClipboardApi) {
+    try {
+      await navigator.clipboard.writeText(value);
+      return true;
+    } catch (_) {
+      // Fall through to execCommand fallback
+    }
+  }
+
+  if (typeof document === 'undefined' || !document.body) {
+    return false;
+  }
+
+  const textarea = document.createElement('textarea');
+  textarea.value = value;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.top = '0';
+  textarea.style.left = '-9999px';
+  textarea.style.opacity = '0';
+  textarea.style.fontSize = '16px';
+  textarea.style.pointerEvents = 'none';
+
+  const prevSelection = typeof window !== 'undefined' && window.getSelection
+    ? window.getSelection()
+    : null;
+  const savedRanges = [];
+  if (prevSelection && prevSelection.rangeCount > 0) {
+    for (let i = 0; i < prevSelection.rangeCount; i++) {
+      savedRanges.push(prevSelection.getRangeAt(i));
+    }
+  }
+
+  document.body.appendChild(textarea);
+  let copied = false;
+  try {
+    textarea.focus({ preventScroll: true });
+    textarea.select();
+    textarea.setSelectionRange(0, value.length);
+    copied = typeof document.execCommand === 'function' && document.execCommand('copy');
+  } catch (_) {
+    copied = false;
+  } finally {
+    textarea.blur();
+    document.body.removeChild(textarea);
+    if (prevSelection && savedRanges.length > 0) {
+      try {
+        prevSelection.removeAllRanges();
+        savedRanges.forEach((range) => prevSelection.addRange(range));
+      } catch (_) {}
+    }
+  }
+
+  return Boolean(copied);
+}
+
+/**
  * Calculate total amount of money grouped by currency with its units.
  * Returns an array of objects: [{ currency, symbol, total, formatted }]
  */
