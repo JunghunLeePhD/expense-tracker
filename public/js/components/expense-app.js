@@ -292,6 +292,10 @@ export class ExpenseApp extends HTMLElement {
     if (this._mobileMql && this._onViewportChange) {
       this._mobileMql.removeEventListener?.('change', this._onViewportChange);
     }
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.remove('mobile-overlay-open');
+      document.body.classList.remove('mobile-overlay-open');
+    }
     this._unsubs.forEach(unsub => unsub());
     this._unsubs = [];
   }
@@ -364,6 +368,24 @@ export class ExpenseApp extends HTMLElement {
     this._unsubs.push(
       store.subscribe('mobileActiveSheet', (sheet) => {
         this.updateMobileDock(sheet);
+        if (sheet === 'add' || sheet === 'search') {
+          const bodySel = sheet === 'add' ? '#add-section .mobile-sheet-body' : '#search-section .mobile-sheet-body';
+          const sheetBody = this.querySelector(bodySel);
+          if (sheetBody) sheetBody.scrollTop = 0;
+        }
+        this.syncMobileOverlayLock();
+      })
+    );
+
+    this._unsubs.push(
+      store.subscribe('editItem', () => {
+        this.syncMobileOverlayLock();
+      })
+    );
+
+    this._unsubs.push(
+      store.subscribe('isOptionsOpen', () => {
+        this.syncMobileOverlayLock();
       })
     );
 
@@ -553,6 +575,7 @@ export class ExpenseApp extends HTMLElement {
         if (!e.matches && store.getState().mobileActiveSheet !== 'none') {
           store.setState({ isMobileFormOpen: false, mobileActiveSheet: 'none' });
         }
+        this.syncMobileOverlayLock();
       };
       this._mobileMql.addEventListener?.('change', this._onViewportChange);
     }
@@ -843,6 +866,19 @@ export class ExpenseApp extends HTMLElement {
         chevron.textContent = '▼';
       }
     }
+  }
+
+  syncMobileOverlayLock() {
+    if (typeof document === 'undefined') return;
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const state = store.getState();
+    const hasOverlay = isMobile && (
+      state.mobileActiveSheet !== 'none' ||
+      Boolean(state.editItem) ||
+      Boolean(state.isOptionsOpen)
+    );
+    document.documentElement.classList.toggle('mobile-overlay-open', hasOverlay);
+    document.body.classList.toggle('mobile-overlay-open', hasOverlay);
   }
 
   updateMobileDock(sheet) {

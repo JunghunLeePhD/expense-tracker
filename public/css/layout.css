@@ -306,7 +306,8 @@
   }
 
   .main-content {
-    width: 100vw;
+    width: 100%;
+    max-width: 100%;
   }
 
   .mobile-header {
@@ -315,6 +316,8 @@
     align-items: center;
     padding: 0.45rem 0.9rem;
     padding-top: max(0.45rem, env(safe-area-inset-top));
+    padding-left: max(0.9rem, env(safe-area-inset-left));
+    padding-right: max(0.9rem, env(safe-area-inset-right));
     background: var(--color-card-bg);
     border-bottom: 1px solid var(--color-border);
     position: sticky;
@@ -378,8 +381,8 @@
     background: transparent;
     border: none;
     font-size: 1.2rem;
-    min-width: 36px;
-    min-height: 36px;
+    min-width: 40px;
+    min-height: 40px;
     border-radius: 10px;
     display: inline-flex;
     align-items: center;
@@ -397,6 +400,8 @@
     flex-direction: column;
     gap: 0.45rem;
     padding: 0.6rem 0.85rem;
+    padding-left: max(0.85rem, env(safe-area-inset-left));
+    padding-right: max(0.85rem, env(safe-area-inset-right));
     background: var(--color-card-bg);
     border-bottom: 1px solid var(--color-border);
   }
@@ -420,8 +425,8 @@
   }
 
   .mobile-month-nav .btn-month-nav {
-    min-width: 28px;
-    min-height: 28px;
+    min-width: 32px;
+    min-height: 32px;
     border: none;
     border-radius: 7px;
     background: transparent;
@@ -451,6 +456,8 @@
     align-items: baseline;
     justify-content: flex-end;
     flex-wrap: wrap;
+    min-width: 0;
+    flex: 1 1 auto;
     gap: 0.25rem;
     font-size: 0.78rem;
     color: var(--color-text-muted);
@@ -474,6 +481,8 @@
   .mobile-period-pills {
     display: flex;
     align-items: center;
+    min-width: 0;
+    flex: 1 1 auto;
     gap: 0.35rem;
     overflow-x: auto;
     scrollbar-width: none;
@@ -485,6 +494,9 @@
   }
 
   .btn-mobile-period-pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 34px;
     padding: 0.34rem 0.72rem;
     border-radius: 9999px;
     border: 1px solid #e2e8f0;
@@ -506,6 +518,7 @@
   .btn-mobile-sort {
     display: inline-flex;
     align-items: center;
+    min-height: 34px;
     gap: 0.2rem;
     padding: 0.34rem 0.7rem;
     border-radius: 9999px;
@@ -550,6 +563,7 @@
     z-index: 210;
     opacity: 0;
     pointer-events: none;
+    touch-action: none;
     transition: opacity 0.22s ease;
   }
 
@@ -573,7 +587,7 @@
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     border-top: 1px solid var(--color-border);
-    padding: 0.38rem 0.6rem calc(0.38rem + env(safe-area-inset-bottom));
+    padding: 0.38rem max(0.6rem, env(safe-area-inset-right)) calc(0.38rem + env(safe-area-inset-bottom)) max(0.6rem, env(safe-area-inset-left));
     box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.08);
   }
 
@@ -665,6 +679,30 @@
 
   .dock-item-primary.active .dock-add-pill {
     background: var(--color-add-hover);
+  }
+}
+
+@media (max-width: 400px) {
+  .mobile-header {
+    padding-left: max(0.75rem, env(safe-area-inset-left));
+    padding-right: max(0.75rem, env(safe-area-inset-right));
+  }
+
+  .mobile-context-strip {
+    padding: 0.55rem max(0.75rem, env(safe-area-inset-right)) 0.55rem max(0.75rem, env(safe-area-inset-left));
+  }
+
+  .mobile-month-label {
+    font-size: 0.82rem;
+    padding: 0 0.18rem;
+  }
+
+  .btn-mobile-period-pill {
+    padding: 0.3rem 0.6rem;
+  }
+
+  .btn-mobile-sort {
+    padding: 0.3rem 0.58rem;
   }
 }
 
@@ -1417,6 +1455,9 @@ loading-progress-bar {
   top: 8px;
   left: 50%;
   transform: translateX(-50%);
+  max-width: calc(100vw - 1.5rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
   background: rgba(15, 23, 42, 0.9);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
