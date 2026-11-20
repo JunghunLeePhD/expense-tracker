@@ -601,6 +601,15 @@ export class ExpenseApp extends HTMLElement {
     this.addEventListener('add-option', (e) => this.handleAddOption(e.detail));
     this.addEventListener('delete-option', (e) => this.handleDeleteOption(e.detail.id));
     this.addEventListener('price-input-changed', () => this.updateSummaryBar());
+    this.addEventListener('price-copied', (e) => {
+      const modeToast = this.querySelector('#mode-toast');
+      if (!modeToast) return;
+      if (e.detail?.success) {
+        modeToast.showMessage(`📋 복사됨: ${e.detail.value}`);
+      } else {
+        modeToast.showMessage('⚠️ 복사 실패');
+      }
+    });
     this.addEventListener('migration-completed', async () => {
       await this.reloadOptions();
       const searchEl = this.querySelector('#expense-search');

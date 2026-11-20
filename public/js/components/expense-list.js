@@ -1,5 +1,5 @@
 import { store } from '../store.js';
-import { formatCurrency } from '../api.js';
+import { formatCurrency, formatCopyablePrice, copyTextToClipboard } from '../api.js';
 
 /**
  * <expense-list>
@@ -17,6 +17,7 @@ export class ExpenseList extends HTMLElement {
       ? window.matchMedia('(max-width: 768px)')
       : null;
     this._onViewportChange = null;
+    this._copyFeedbackTimers = new WeakMap();
   }
 
   connectedCallback() {
@@ -184,6 +185,13 @@ export class ExpenseList extends HTMLElement {
         if (item) {
           this.openEditForItem(item);
         }
+        return;
+      }
+
+      // Copy plain numeric price action
+      const copyPriceBtn = e.target.closest('[data-action="copy-price"]');
+      if (copyPriceBtn) {
+        this.handleCopyPrice(copyPriceBtn);
         return;
       }
 
@@ -566,6 +574,58 @@ export class ExpenseList extends HTMLElement {
     }
   }
 
+  renderCopyPriceButton(item, curr, extraClass = '') {
+    const formattedPrice = formatCurrency(item.price, curr);
+    const copyValue = formatCopyablePrice(item.price);
+    const cls = extraClass ? `btn-copy-price ${extraClass}` : 'btn-copy-price';
+    return `
+      <button
+        type="button"
+        class="${cls}"
+        data-action="copy-price"
+        data-id="${this.escape(item.id)}"
+        data-copy-value="${this.escape(copyValue)}"
+        title="클릭하여 숫자 복사 (${this.escape(copyValue)})"
+        aria-label="금액 ${this.escape(copyValue)} 복사"
+      >
+        <span class="price-text">${this.escape(formattedPrice)}</span>
+        <svg class="copy-price-icon copy-icon-default" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2" stroke-width="2"></rect>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        <svg class="copy-price-icon copy-icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+          <polyline points="20 6 9 17 4 12" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></polyline>
+        </svg>
+      </button>
+    `;
+  }
+
+  async handleCopyPrice(buttonEl) {
+    if (!buttonEl) return;
+    const id = buttonEl.dataset.id;
+    const item = this.items.find(i => String(i.id) === String(id));
+    const copyValue = item ? formatCopyablePrice(item.price) : (buttonEl.dataset.copyValue || '');
+    if (copyValue === '') return;
+
+    const success = await copyTextToClipboard(copyValue);
+    if (success) {
+      const existingTimer = this._copyFeedbackTimers.get(buttonEl);
+      if (existingTimer) clearTimeout(existingTimer);
+      buttonEl.classList.add('is-copied');
+      const timer = setTimeout(() => {
+        buttonEl.classList.remove('is-copied');
+        this._copyFeedbackTimers.delete(buttonEl);
+      }, 1100);
+      this._copyFeedbackTimers.set(buttonEl, timer);
+    }
+
+    this.dispatchEvent(new CustomEvent('price-copied', {
+      bubbles: true,
+      composed: true,
+      detail: { value: copyValue, success, item }
+    }));
+  }
+
   renderDesktopRow(item) {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
@@ -592,7 +652,7 @@ export class ExpenseList extends HTMLElement {
             ${this.escape(item.owner)}
           </span>
         </td>
-        <td class="col-price">${formatCurrency(item.price, curr)}</td>
+        <td class="col-price">${this.renderCopyPriceButton(item, curr)}</td>
         <td class="col-memo" title="${this.escape(item.memo)}">${badgeHtml}${displayMemo ? `<span class="memo-text">${this.escape(displayMemo)}</span>` : ''}</td>
         <td class="col-actions">
           <div class="row-actions">
@@ -634,7 +694,7 @@ export class ExpenseList extends HTMLElement {
             </div>
           </div>
           <div class="card-right-col">
-            <div class="card-price">${formatCurrency(item.price, curr)}</div>
+            ${this.renderCopyPriceButton(item, curr, 'card-price')}
             <div class="row-actions">
               <button type="button" class="btn-action btn-edit" data-action="edit" data-id="${item.id}" title="수정" aria-label="수정">
                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
