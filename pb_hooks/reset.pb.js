@@ -23,8 +23,14 @@ routerAdd("POST", "/api/reset-data", (e) => {
       countBefore = countModel.total || 0;
     } catch (_) {}
 
-    // 2. Delete all records from items collection
+    // 2. Delete all records from items collection and associated AI input archives
     $app.db().newQuery("DELETE FROM items").execute();
+    try {
+      const aiInputs = $app.findAllRecords("ai_inputs");
+      for (let i = 0; i < aiInputs.length; i++) {
+        $app.delete(aiInputs[i]);
+      }
+    } catch (_) {}
 
     let optionsReset = false;
 
