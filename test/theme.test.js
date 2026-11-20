@@ -213,4 +213,19 @@ assert.ok(expenseModalJs.includes('window.innerWidth > 768'), 'expense-modal.js 
 assert.ok(expenseAppJs.includes('syncMobileOverlayLock'), 'expense-app.js locks background scroll when mobile sheets or modals open');
 console.log('✓ Mobile Safari date containment, sheet sizing & narrow-screen ergonomics verified');
 
+// 11. Click-to-Copy Price Button & Dark Mode Styling Verification
+console.log('11. Verifying click-to-copy price button & dark mode styling...');
+assert.ok(tableCss.includes('.btn-copy-price'), 'table.css defines .btn-copy-price');
+assert.ok(tableCss.includes('.btn-copy-price.is-copied'), 'table.css defines .btn-copy-price.is-copied feedback style');
+assert.ok(tableCss.includes('[data-theme="dark"] .btn-copy-price'), 'table.css defines dark-mode .btn-copy-price override');
+assert.ok(tableCss.includes('[data-theme="dark"] .btn-copy-price.is-copied'), 'table.css defines dark-mode .is-copied override');
+assert.ok(tableCss.includes(':root:not([data-theme="light"]) .btn-copy-price'), 'table.css defines prefers-color-scheme dark .btn-copy-price override');
+assert.ok(tableCss.includes('.card-price.btn-copy-price'), 'table.css defines mobile .card-price.btn-copy-price layout rules');
+
+const expenseListJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-list.js'), 'utf-8');
+assert.ok(expenseListJs.includes('data-action="copy-price"'), 'expense-list.js renders clickable copy-price action');
+assert.ok(expenseListJs.includes('formatCopyablePrice'), 'expense-list.js formats copyable plain numeric prices');
+assert.ok(expenseAppJs.includes('price-copied'), 'expense-app.js listens for price-copied events');
+console.log('✓ Click-to-copy price UI and dark mode styling verified');
+
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');

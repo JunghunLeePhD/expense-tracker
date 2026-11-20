@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
-import { api, buildFilterClauses, parsePrice, formatCurrency, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, buildFilterClauses, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const TEST_PORT = 8099;
@@ -1446,6 +1446,83 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
         await api.deleteItem(created.id);
       }
     }
+
+    // 32. Click-to-Copy Price Utilities & UI Wiring Verification
+    assert.equal(formatCopyablePrice(15000), '15000', 'Strips thousands separator from integer');
+    assert.equal(formatCopyablePrice(1234567), '1234567', 'Strips thousands separators from large integer');
+    assert.equal(formatCopyablePrice(12.5), '12.5', 'Preserves decimal digits');
+    assert.equal(formatCopyablePrice(1234.56), '1234.56', 'Strips commas while preserving decimals');
+    assert.equal(formatCopyablePrice(30.300000000000004), '30.3', 'Normalizes floating-point noise');
+    assert.equal(formatCopyablePrice(0), '0', 'Formats zero cleanly');
+    assert.equal(formatCopyablePrice(-0), '0', 'Normalizes negative zero to 0');
+    assert.equal(formatCopyablePrice(-4500), '-4500', 'Preserves negative sign without commas');
+    assert.equal(formatCopyablePrice('₩15,000'), '15000', 'Strips currency symbol and commas from string');
+    assert.equal(formatCopyablePrice('$1,234.56'), '1234.56', 'Strips dollar sign and commas from string');
+    assert.equal(formatCopyablePrice('15,000'), '15000', 'Strips commas from numeric string');
+    assert.equal(formatCopyablePrice(null), '0', 'Null falls back to 0');
+    assert.equal(formatCopyablePrice(undefined), '0', 'Undefined falls back to 0');
+
+    // Non-DOM Node runtime safely returns false without throwing
+    assert.equal(await copyTextToClipboard('15000'), false, 'copyTextToClipboard returns false when DOM/Clipboard API are absent');
+
+    // Verify execCommand fallback path via scoped document mock (never mutating globalThis.navigator)
+    const prevDocument = globalThis.document;
+    let appendedEl = null;
+    let removedEl = null;
+    let execCommandCalledWith = null;
+    let copiedTextareaValue = null;
+    try {
+      globalThis.document = {
+        createElement(tag) {
+          assert.equal(tag, 'textarea');
+          return {
+            value: '',
+            style: {},
+            setAttribute() {},
+            focus() {},
+            select() {},
+            setSelectionRange() {},
+            blur() {}
+          };
+        },
+        body: {
+          appendChild(el) {
+            appendedEl = el;
+          },
+          removeChild(el) {
+            removedEl = el;
+          }
+        },
+        execCommand(cmd) {
+          execCommandCalledWith = cmd;
+          copiedTextareaValue = appendedEl?.value;
+          return true;
+        }
+      };
+
+      const fallbackOk = await copyTextToClipboard('15000');
+      assert.equal(fallbackOk, true, 'copyTextToClipboard succeeds via execCommand fallback');
+      assert.equal(execCommandCalledWith, 'copy', 'Invoked document.execCommand("copy")');
+      assert.equal(copiedTextareaValue, '15000', 'Textarea received exact plain numeric text');
+      assert.ok(appendedEl && appendedEl === removedEl, 'Temporary textarea was cleaned up after copy');
+    } finally {
+      if (prevDocument === undefined) {
+        delete globalThis.document;
+      } else {
+        globalThis.document = prevDocument;
+      }
+    }
+
+    assert.ok(listCompText.includes('data-action="copy-price"'), 'expense-list.js adds copy-price action');
+    assert.ok(listCompText.includes('btn-copy-price'), 'expense-list.js uses btn-copy-price button');
+    assert.ok(listCompText.includes('data-copy-value'), 'expense-list.js sets data-copy-value attribute');
+    assert.ok(listCompText.includes('formatCopyablePrice'), 'expense-list.js uses formatCopyablePrice');
+    assert.ok(listCompText.includes('copyTextToClipboard'), 'expense-list.js uses copyTextToClipboard');
+    assert.ok(listCompText.includes('price-copied'), 'expense-list.js dispatches price-copied event');
+    assert.ok(listCompText.includes("renderCopyPriceButton(item, curr, 'card-price')"), 'expense-list.js renders copy button for mobile card price');
+    assert.ok(appCompSource.includes("addEventListener('price-copied'"), 'expense-app.js listens for price-copied');
+    assert.ok(appCompSource.includes('복사됨:'), 'expense-app.js shows copied toast feedback');
+    console.log('✓ Click-to-copy price formatting, clipboard fallback, and UI wiring verified');
 
     // Cleanup SSE connection
     sseReq.destroy();
