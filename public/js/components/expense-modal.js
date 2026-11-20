@@ -220,7 +220,9 @@ export class ExpenseModal extends HTMLElement {
     this.setConvertMode(false);
 
     this.classList.add('open');
-    this.querySelector('#modal-price').focus();
+    if (typeof window === 'undefined' || window.innerWidth > 768) {
+      this.querySelector('#modal-price')?.focus();
+    }
   }
 
   setConvertMode(enabled) {
