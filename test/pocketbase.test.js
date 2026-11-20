@@ -1521,7 +1521,8 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.ok(listCompText.includes('price-copied'), 'expense-list.js dispatches price-copied event');
     assert.ok(listCompText.includes("renderCopyPriceButton(item, curr, 'card-price')"), 'expense-list.js renders copy button for mobile card price');
     assert.ok(appCompSource.includes("addEventListener('price-copied'"), 'expense-app.js listens for price-copied');
-    assert.ok(appCompSource.includes('복사됨:'), 'expense-app.js shows copied toast feedback');
+    assert.ok(appCompSource.includes('`✓ ${e.detail.value}`'), 'expense-app.js shows checkmark copied toast feedback');
+    assert.ok(!appCompSource.includes('복사됨'), 'expense-app.js omits 복사됨 text from copied toast');
     console.log('✓ Click-to-copy price formatting, clipboard fallback, and UI wiring verified');
 
     // Cleanup SSE connection
