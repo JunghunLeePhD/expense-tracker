@@ -63,7 +63,7 @@ const publicDir = path.resolve('/workspace/public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(indexHtml.includes('localStorage.getItem(\'expense_theme\') || \'dark\''), 'index.html defaults to dark mode');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets default data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=2.8.1'), 'index.html references app.css v=2.8.1');
+assert.ok(indexHtml.includes('app.css?v=2.8.2'), 'index.html references app.css v=2.8.2');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js
@@ -107,9 +107,9 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v2.8.1'), 'sw.js cache name updated to v2.8.1');
+assert.ok(swJs.includes('expense-tracker-v2.8.2'), 'sw.js cache name updated to v2.8.2');
 const pkgJson = JSON.parse(fs.readFileSync(path.resolve('/workspace/package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '2.8.1', 'package.json version is 2.8.1');
+assert.equal(pkgJson.version, '2.8.2', 'package.json version is 2.8.2');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
 // 8. Dark Mode Contrast, Pure White Text & All-Dark Backgrounds
@@ -181,5 +181,36 @@ for (const file of cssFiles) {
 }
 console.log('✓ CSS grammar verified: All dark theme rules are standalone and valid');
 console.log('✓ All dark mode tokens, pure white text & dark backgrounds verified');
+
+// 10. iPhone 12 mini (375px) & iOS Safari Mobile UI/UX Containment Verification
+console.log('10. Verifying mobile Safari date input containment & narrow viewport fixes...');
+assert.ok(baseCss.includes('--color-add-hover:'), 'base.css defines --color-add-hover');
+assert.ok(baseCss.includes('--color-search-hover:'), 'base.css defines --color-search-hover');
+assert.ok(baseCss.includes('.mobile-overlay-open'), 'base.css defines mobile-overlay-open scroll-lock rules');
+
+assert.ok(formsCss.includes('-webkit-appearance: none;'), 'forms.css normalizes Safari native input appearance');
+assert.ok(formsCss.includes('min-width: 0;') && formsCss.includes('max-width: 100%;'), 'forms.css constrains form fields and inputs horizontally');
+assert.ok(formsCss.includes('::-webkit-date-and-time-value'), 'forms.css aligns Safari date input inner text');
+assert.ok(formsCss.includes('grid-template-columns: minmax(0, 1fr);'), 'forms.css uses minmax(0, 1fr) mobile grid columns');
+assert.ok(formsCss.includes('.expense-form.search-form') && formsCss.includes('min-height: 0;'), 'forms.css flex-constrains search-form so footer is never clipped');
+assert.ok(formsCss.includes('overflow-x: hidden;'), 'forms.css prevents horizontal overflow inside mobile-sheet-body');
+assert.ok(formsCss.includes('@media (min-width: 769px)'), 'forms.css scopes add-price-eval-badge suppression to desktop only');
+
+assert.ok(modalsCss.includes('grid-template-columns: minmax(0, 1fr);'), 'modals.css uses minmax(0, 1fr) in mobile modal form-grid');
+assert.ok(modalsCss.includes('.modal-dialog input[type="date"]') && modalsCss.includes('::-webkit-date-and-time-value'), 'modals.css constrains Safari date input inside edit modal');
+assert.ok(modalsCss.includes('overflow-x: hidden;'), 'modals.css prevents horizontal overflow on modal-dialog');
+
+assert.ok(!layoutCss.includes('width: 100vw;'), 'layout.css avoids 100vw width on .main-content');
+assert.ok(layoutCss.includes('.loading-progress-pill') && layoutCss.includes('max-width: calc(100vw - 1.5rem);'), 'layout.css bounds loading-progress-pill within narrow viewports');
+
+const expenseAddJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-add.js'), 'utf-8');
+assert.ok(expenseAddJs.includes('syncDateQuickButtons'), 'expense-add.js syncs quick date shortcut active state');
+assert.ok(expenseAddJs.includes('scrollIntoView'), 'expense-add.js scrolls installment panel into view on mobile');
+
+const expenseModalJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-modal.js'), 'utf-8');
+assert.ok(expenseModalJs.includes('window.innerWidth > 768'), 'expense-modal.js avoids auto-focusing price input on mobile');
+
+assert.ok(expenseAppJs.includes('syncMobileOverlayLock'), 'expense-app.js locks background scroll when mobile sheets or modals open');
+console.log('✓ Mobile Safari date containment, sheet sizing & narrow-screen ergonomics verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');
