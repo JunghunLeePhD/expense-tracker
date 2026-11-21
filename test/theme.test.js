@@ -223,6 +223,7 @@ assert.ok(expenseAddJs.includes('add-step2-form'), 'expense-add.js renders dedic
 assert.ok(expenseAddJs.includes('add-step1-footer'), 'expense-add.js renders shared Step 1 footer row across all tabs');
 assert.ok(expenseAddJs.includes('form="add-form"'), 'expense-add.js binds shared footer submit button to #add-form');
 assert.ok(expenseAddJs.includes('installment-switch-pill'), 'expense-add.js uses pill switch UI for installment toggle');
+assert.ok(!expenseAddJs.includes('ai-active-model-hint'), 'expense-add.js omits active AI model hint element');
 
 const expenseModalJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-modal.js'), 'utf-8');
 assert.ok(expenseModalJs.includes('window.innerWidth > 768'), 'expense-modal.js avoids auto-focusing price input on mobile');

@@ -1806,7 +1806,6 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       '#ai-text-file-pill': makeElMock(),
       '#ai-text-input': makeElMock(),
       '#ai-key-warning': makeElMock(),
-      '#ai-active-model-hint': makeElMock(),
       '#ai-analyze-progress': makeElMock(),
       '#ai-modal-status': makeElMock(),
       '#add-header-step1': makeElMock(),
