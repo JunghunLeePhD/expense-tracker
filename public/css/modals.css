@@ -1446,13 +1446,6 @@ expense-add.open .modal-add-dialog {
   line-height: 1.45;
 }
 
-.ai-model-hint {
-  margin-top: 0.65rem;
-  font-size: 0.8rem;
-  color: var(--color-text-muted);
-  text-align: right;
-}
-
 .ai-settings-header {
   display: flex;
   align-items: center;
@@ -2086,7 +2079,6 @@ expense-add.open .modal-add-dialog {
 }
 
 [data-theme="dark"] .ai-field-label,
-[data-theme="dark"] .ai-model-hint,
 [data-theme="dark"] .ai-settings-hint,
 [data-theme="dark"] .modal-ai-source-empty {
   color: #cbd5e1 !important;
@@ -2557,7 +2549,6 @@ expense-add.open .modal-add-dialog {
   }
 
   :root:not([data-theme="light"]) .ai-field-label,
-  :root:not([data-theme="light"]) .ai-model-hint,
   :root:not([data-theme="light"]) .ai-settings-hint,
   :root:not([data-theme="light"]) .modal-ai-source-empty {
     color: #cbd5e1 !important;
