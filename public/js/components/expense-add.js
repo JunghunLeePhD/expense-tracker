@@ -1,134 +1,228 @@
-import { parsePrice, formatCurrency, computeDefaultInstallmentSplit, computeInstallmentSchedule, formatNumberWithCommas, formatInputElementWithCommas, getTodayLocalDate } from '../api.js';
+import {
+  api,
+  parsePrice,
+  formatCurrency,
+  computeDefaultInstallmentSplit,
+  computeInstallmentSchedule,
+  formatNumberWithCommas,
+  formatInputElementWithCommas,
+  getTodayLocalDate
+} from '../api.js';
 import { store } from '../store.js';
 
 /**
  * <expense-add>
- * Single-DOM responsive form for creating new expense items (including multi-month installments).
- * Subscribes to store for options and duplicate checking.
+ * Unified modal dialog for creating new expense items across all devices.
+ * Tabs:
+ *  - manual: Empty-by-default expense form + installment mode (matching Edit dialog)
+ *  - image:  Gemini AI receipt/statement image extraction
+ *  - text:   Gemini AI text/file extraction
  */
 export class ExpenseAdd extends HTMLElement {
   constructor() {
     super();
-    this.options = { countries: [], kinds: [], methods: [], owners: [] };
+    this.options = { countries: [], currencies: [], kinds: [], methods: [], owners: [] };
     this.existingItems = [];
+    this.activeTab = 'manual'; // 'manual' | 'image' | 'text'
     this.isSubmitting = false;
     this.isInstallment = false;
     this.pendingAiInput = null;
+    this.selectedImageFile = null;
+    this.selectedTextFile = null;
+    this.previewObjectUrl = null;
+    this.isAnalyzing = false;
+    this._analyzeToken = 0;
     this._unsubs = [];
   }
 
   connectedCallback() {
-    const today = getTodayLocalDate();
-
     this.innerHTML = `
-      <form class="add-form-shell" id="add-form">
-        <div class="mobile-sheet-header">
-          <div class="sheet-drag-handle" aria-hidden="true"></div>
-          <div class="sheet-header-row">
-            <h3 class="sheet-title">💳 새 지출 추가</h3>
-            <div class="sheet-header-actions">
-              <button type="button" class="btn-ai-input-mobile-quick" id="btn-open-ai-input-mobile" title="AI 이미지/텍스트 입력">✨ AI입력</button>
-              <button type="button" class="btn-sheet-close" id="btn-close-add-sheet" aria-label="닫기">&times;</button>
-            </div>
+      <div class="modal-backdrop" data-action="close"></div>
+      <div class="modal-dialog modal-add-dialog" role="dialog" aria-modal="true" aria-labelledby="add-modal-tabs-label">
+        <div class="modal-header">
+          <div class="modal-tabs" id="add-modal-tabs-label" role="tablist">
+            <button type="button" class="btn-modal-tab active" data-add-tab="manual" role="tab" aria-selected="true">✏️ 직접 입력</button>
+            <button type="button" class="btn-modal-tab" data-add-tab="image" role="tab" aria-selected="false">🖼️ 이미지에서 추출</button>
+            <button type="button" class="btn-modal-tab" data-add-tab="text" role="tab" aria-selected="false">📄 텍스트에서 추출</button>
           </div>
+          <button type="button" class="btn-close" data-action="close" id="btn-add-close-x" aria-label="Close">&times;</button>
         </div>
-        <div class="mobile-sheet-body">
-          <div class="ai-prefill-banner" id="ai-prefill-banner" style="display: none;">
-            <span class="ai-prefill-info" id="ai-prefill-info"></span>
-            <button type="button" class="btn-clear-ai-prefill" id="btn-clear-ai-prefill">첨부 해제</button>
-          </div>
-          <div class="expense-form add-form">
-            <div class="field-cell col-currency col-country">
-              <label class="field-label" for="add-currency">통화</label>
-              <select id="add-currency" required></select>
-              <div class="mobile-chip-picker" id="add-chips-currency" data-select-id="add-currency"></div>
+
+        <!-- Tab 1 (Default): Manual Expense Entry -->
+        <div class="tab-pane active" id="add-pane-manual">
+          <form class="modal-body" id="add-form">
+            <div class="ai-prefill-banner" id="ai-prefill-banner" style="display: none;">
+              <span class="ai-prefill-info" id="ai-prefill-info"></span>
+              <button type="button" class="btn-clear-ai-prefill" id="btn-clear-ai-prefill">첨부 해제</button>
             </div>
-            <div class="field-cell col-date">
-              <div class="field-label-row">
-                <label class="field-label" for="add-date">날짜</label>
-                <div class="mobile-date-shortcuts">
-                  <button type="button" class="btn-date-quick" data-date-offset="0">오늘</button>
-                  <button type="button" class="btn-date-quick" data-date-offset="-1">어제</button>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="add-currency">통화 (Currency)</label>
+                <select id="add-currency" name="currency" required></select>
+              </div>
+
+              <div class="form-group">
+                <div class="add-date-label-row">
+                  <label for="add-date">날짜 (Date)</label>
+                  <div class="add-date-shortcuts">
+                    <button type="button" class="btn-date-quick" data-date-offset="0">오늘</button>
+                    <button type="button" class="btn-date-quick" data-date-offset="-1">어제</button>
+                  </div>
+                </div>
+                <input type="date" id="add-date" name="date" value="" required />
+              </div>
+
+              <div class="form-group">
+                <label for="add-kind">분류 (Kind)</label>
+                <select id="add-kind" name="kind" required></select>
+              </div>
+
+              <div class="form-group">
+                <label for="add-method">결제수단 (Method)</label>
+                <select id="add-method" name="method" required></select>
+              </div>
+
+              <div class="form-group">
+                <label for="add-owner">소유자 (Owner)</label>
+                <select id="add-owner" name="owner" required></select>
+              </div>
+
+              <div class="form-group">
+                <div class="add-price-label-row">
+                  <label for="add-price" id="add-price-label">금액 (Price)</label>
+                  <span class="add-price-eval-badge" id="add-price-eval-badge" style="display: none;"></span>
+                </div>
+                <input type="text" id="add-price" name="price" placeholder="금액 (예: 15,000 또는 10 20)" inputmode="decimal" required />
+              </div>
+
+              <div class="form-group full-width">
+                <label for="add-memo">메모 (Memo)</label>
+                <input type="text" id="add-memo" name="memo" placeholder="메모 입력" />
+              </div>
+            </div>
+
+            <div class="modal-installment-convert">
+              <button type="button" class="btn-installment-toggle" id="btn-toggle-installment" aria-pressed="false" title="할부 입력 모드 전환">💳 할부</button>
+              <div class="installment-panel" id="installment-panel" style="display: none;">
+                <div class="installment-inputs-row">
+                  <div class="installment-field">
+                    <label class="installment-label" for="add-installment-months">개월수 (2~120)</label>
+                    <input type="number" id="add-installment-months" min="2" max="120" step="1" placeholder="예: 3" />
+                  </div>
+                  <div class="installment-field installment-first-field">
+                    <label class="installment-label" for="add-installment-first">첫 달 금액 (1회차)</label>
+                    <input type="text" id="add-installment-first" inputmode="decimal" placeholder="자동 계산 / 수정 가능" />
+                  </div>
+                  <div class="installment-field installment-monthly-field">
+                    <label class="installment-label" for="add-installment-monthly">나머지 달 금액 (2회차~)</label>
+                    <input type="text" id="add-installment-monthly" inputmode="decimal" placeholder="자동 계산 / 수정 가능" />
+                  </div>
+                </div>
+                <div class="installment-preview" id="installment-preview">
+                  총 금액과 개월수를 입력하면 월 평균(내림)으로 자동 계산되며, 첫 달이 나머지 금액을 흡수합니다.
                 </div>
               </div>
-              <input type="date" id="add-date" value="${today}" required />
             </div>
-            <div class="field-cell col-kind">
-              <label class="field-label" for="add-kind">분류</label>
-              <select id="add-kind" required></select>
-              <div class="mobile-chip-picker" id="add-chips-kind" data-select-id="add-kind"></div>
+
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-action="close" id="btn-add-cancel">취소</button>
+              <button type="submit" class="btn btn-primary" id="btn-add">추가</button>
             </div>
-            <div class="field-cell col-method">
-              <label class="field-label" for="add-method">결제수단</label>
-              <select id="add-method" required></select>
-              <div class="mobile-chip-picker" id="add-chips-method" data-select-id="add-method"></div>
-            </div>
-            <div class="field-cell col-owner">
-              <label class="field-label" for="add-owner">소유자</label>
-              <select id="add-owner" required></select>
-              <div class="mobile-chip-picker" id="add-chips-owner" data-select-id="add-owner"></div>
-            </div>
-            <div class="field-cell col-price">
-              <div class="field-label-row">
-                <label class="field-label" id="add-price-label" for="add-price">금액</label>
-                <span class="add-price-eval-badge" id="add-price-eval-badge" style="display: none;"></span>
+          </form>
+        </div>
+
+        <!-- Tabs 2 & 3: Gemini AI Extraction -->
+        <div class="modal-body" id="add-ai-section" style="display: none;">
+          <div class="ai-key-warning" id="ai-key-warning" style="display: none;">
+            <span>⚠️ Gemini API Key가 설정되지 않았습니다. 먼저 설정에서 API Key를 등록해 주세요.</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-go-ai-settings">⚙️ AI 설정 열기</button>
+          </div>
+
+          <!-- Tab 2: Image Drag & Drop Extraction -->
+          <div class="tab-pane" id="add-pane-image" style="display: none;">
+            <div class="migration-dropzone ai-image-dropzone" id="ai-image-dropzone">
+              <input type="file" id="ai-image-input" accept="image/*" class="dropzone-hidden-input" />
+              <div class="dropzone-content" id="ai-image-prompt">
+                <div class="dropzone-icon">🖼️</div>
+                <h4 class="dropzone-title">영수증·카드명세표 이미지를 끌어다 놓으세요</h4>
+                <p class="dropzone-subtitle">
+                  이미지를 드롭하거나 <span class="dropzone-browse-link">파일 선택</span>을 클릭하세요 (붙여넣기 Ctrl+V 지원)
+                </p>
+                <div class="dropzone-badge-list">
+                  <span class="badge-tag">JPG / PNG / WEBP / HEIC</span>
+                </div>
               </div>
-              <input type="text" id="add-price" placeholder="금액 (예: 15,000 또는 10 20)" inputmode="decimal" required />
-            </div>
-            <div class="field-cell col-memo">
-              <label class="field-label" for="add-memo">메모</label>
-              <input type="text" id="add-memo" placeholder="상세 메모" />
-            </div>
-            <div class="field-cell col-actions">
-              <div class="add-actions-group">
-                <button type="button" class="btn-ai-input-trigger" id="btn-open-ai-input" title="영수증 이미지·텍스트로 AI 자동 입력">
-                  ✨ AI입력
-                </button>
-                <button type="button" class="btn-installment-toggle" id="btn-toggle-installment" aria-pressed="false" title="할부 입력 모드 전환">
-                  💳 할부
-                </button>
-                <button type="submit" class="btn-add-trigger" id="btn-add" title="추가 (Cmd+Enter)">
-                  <svg class="icon" viewBox="0 0 64 64" fill="none" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="6" d="M32 48V10M18 24L32 10l14 14" />
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="6" d="M10 46v12h44V46" />
-                  </svg>
-                </button>
-                <button type="button" class="btn-mobile-hide-drawer" id="btn-hide-add-drawer" title="입력창 접기">
-                  ▲ 접기
-                </button>
+
+              <div class="ai-image-preview-wrap" id="ai-image-preview" style="display: none;">
+                <img id="ai-image-preview-thumb" class="ai-image-preview-thumb" alt="선택된 이미지 미리보기" />
+                <div class="dropzone-file-preview">
+                  <div class="preview-file-icon">🖼️</div>
+                  <div class="preview-file-info">
+                    <div class="preview-file-name" id="ai-image-name"></div>
+                    <div class="preview-file-meta">
+                      <span class="preview-file-size" id="ai-image-size"></span>
+                      <span class="preview-file-type">이미지 파일</span>
+                    </div>
+                  </div>
+                  <button type="button" class="btn-remove-preview" id="btn-ai-remove-image" title="이미지 제거">&times;</button>
+                </div>
               </div>
             </div>
           </div>
 
-          <!-- Expandable Installment Panel -->
-          <div class="installment-panel" id="installment-panel" style="display: none;">
-            <div class="installment-inputs-row">
-              <div class="installment-field">
-                <label class="installment-label" for="add-installment-months">개월수 (2~120)</label>
-                <input type="number" id="add-installment-months" min="2" max="120" step="1" placeholder="예: 3" />
+          <!-- Tab 3: Text File / Direct Text Extraction -->
+          <div class="tab-pane" id="add-pane-text" style="display: none;">
+            <div class="migration-dropzone ai-text-dropzone" id="ai-text-dropzone">
+              <input type="file" id="ai-text-file-input" accept=".txt,.csv,.md,.log,.json,.eml,text/*" class="dropzone-hidden-input" />
+              <div class="dropzone-content" id="ai-text-prompt">
+                <div class="dropzone-icon">📄</div>
+                <h4 class="dropzone-title">텍스트 파일을 끌어다 놓으세요</h4>
+                <p class="dropzone-subtitle">
+                  <code>.txt</code>, <code>.csv</code> 파일을 드롭하거나 <span class="dropzone-browse-link">파일 선택</span>을 클릭하세요
+                </p>
               </div>
-              <div class="installment-field installment-first-field">
-                <label class="installment-label" for="add-installment-first">첫 달 금액 (1회차)</label>
-                <input type="text" id="add-installment-first" inputmode="decimal" placeholder="자동 계산 / 수정 가능" />
-              </div>
-              <div class="installment-field installment-monthly-field">
-                <label class="installment-label" for="add-installment-monthly">나머지 달 금액 (2회차~)</label>
-                <input type="text" id="add-installment-monthly" inputmode="decimal" placeholder="자동 계산 / 수정 가능" />
+              <div class="dropzone-file-preview ai-text-file-pill" id="ai-text-file-pill" style="display: none;">
+                <div class="preview-file-icon">📄</div>
+                <div class="preview-file-info">
+                  <div class="preview-file-name" id="ai-text-file-name"></div>
+                  <div class="preview-file-meta">
+                    <span class="preview-file-size" id="ai-text-file-size"></span>
+                    <span class="preview-file-type">텍스트 파일</span>
+                  </div>
+                </div>
+                <button type="button" class="btn-remove-preview" id="btn-ai-remove-text-file" title="파일 제거">&times;</button>
               </div>
             </div>
-            <div class="installment-preview" id="installment-preview">
-              총 금액과 개월수를 입력하면 월 평균(내림)으로 자동 계산되며, 첫 달이 나머지 금액을 흡수합니다.
+
+            <div class="ai-text-input-group">
+              <label class="ai-field-label" for="ai-text-input">또는 결제 문자·명세 내역 직접 입력</label>
+              <textarea
+                id="ai-text-input"
+                class="ai-textarea"
+                rows="6"
+                placeholder="텍스트 파일(.txt)을 업로드하거나 카드 결제 문자·명세서 내용을 직접 붙여넣으세요..."
+              ></textarea>
             </div>
           </div>
+
+          <div class="ai-model-hint" id="ai-active-model-hint"></div>
+
+          <div id="ai-analyze-progress" class="migration-progress" style="display: none;">
+            <div class="progress-bar-fill"></div>
+          </div>
+          <div id="ai-modal-status" class="migration-status"></div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-action="close" id="btn-ai-cancel">취소</button>
+            <button type="button" class="btn btn-primary" id="btn-ai-submit">✨ 이미지에서 추출</button>
+          </div>
         </div>
-        <div class="mobile-sheet-footer">
-          <button type="button" class="btn btn-secondary btn-sheet-cancel" id="btn-cancel-add-mobile">취소</button>
-          <button type="submit" class="btn btn-add-submit-mobile" id="btn-add-mobile">항목 추가하기</button>
-        </div>
-      </form>
+      </div>
     `;
 
-    // Subscribe to store for reactive options & existing items
+    this.bindEvents();
+
     this._unsubs.push(
       store.subscribe('groupedOptions', (grouped) => {
         if (grouped) {
@@ -144,19 +238,96 @@ export class ExpenseAdd extends HTMLElement {
       })
     );
 
+    this._unsubs.push(
+      store.subscribe('isAddModalOpen', (isOpen) => {
+        if (isOpen) {
+          this.open(false);
+        } else {
+          this.close(false);
+        }
+      })
+    );
+  }
+
+  disconnectedCallback() {
+    this.revokePreviewUrl();
+    if (this._onPaste) {
+      window.removeEventListener('paste', this._onPaste);
+      this._onPaste = null;
+    }
+    this._unsubs.forEach((unsub) => unsub());
+    this._unsubs = [];
+  }
+
+  bindDropzone(dropzoneEl, fileInputEl, removeBtnEl, onFile, onRemove) {
+    if (!dropzoneEl || !fileInputEl) return;
+
+    dropzoneEl.addEventListener('click', (e) => {
+      if ((removeBtnEl && e.target.closest(`#${removeBtnEl.id}`)) || this.isAnalyzing) return;
+      fileInputEl.click();
+    });
+
+    fileInputEl.addEventListener('change', () => {
+      if (fileInputEl.files && fileInputEl.files.length > 0) {
+        onFile(fileInputEl.files[0]);
+      }
+    });
+
+    ['dragenter', 'dragover'].forEach((evt) => {
+      dropzoneEl.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzoneEl.classList.add('drag-active');
+      });
+    });
+
+    ['dragleave', 'dragend'].forEach((evt) => {
+      dropzoneEl.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzoneEl.classList.remove('drag-active');
+      });
+    });
+
+    dropzoneEl.addEventListener('drop', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dropzoneEl.classList.remove('drag-active');
+      if (this.isAnalyzing) return;
+      if (e.dataTransfer?.files?.length > 0) {
+        onFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    removeBtnEl?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!this.isAnalyzing) {
+        onRemove();
+      }
+    });
+  }
+
+  bindEvents() {
+    this.addEventListener('click', (e) => {
+      if (e.target.dataset.action === 'close') {
+        this.close();
+        return;
+      }
+
+      const tabBtn = e.target.closest('[data-add-tab]');
+      if (tabBtn && !this.isAnalyzing) {
+        this.switchTab(tabBtn.dataset.addTab);
+      }
+    });
+
     const form = this.querySelector('#add-form');
-    form.addEventListener('submit', (e) => {
+    form?.addEventListener('submit', (e) => {
       e.preventDefault();
       this.submitItem();
     });
 
-    const closeSheet = () => store.closeMobileSheets();
-    this.querySelector('#btn-hide-add-drawer')?.addEventListener('click', closeSheet);
-    this.querySelector('#btn-close-add-sheet')?.addEventListener('click', closeSheet);
-    this.querySelector('#btn-cancel-add-mobile')?.addEventListener('click', closeSheet);
-
-    // Mobile quick date shortcuts (오늘 / 어제)
-    this.querySelectorAll('.btn-date-quick').forEach(btn => {
+    // Quick date shortcuts (오늘 / 어제)
+    this.querySelectorAll('.btn-date-quick').forEach((btn) => {
       btn.addEventListener('click', () => {
         const offset = Number(btn.dataset.dateOffset) || 0;
         const base = new Date();
@@ -169,52 +340,28 @@ export class ExpenseAdd extends HTMLElement {
         }
       });
     });
-    this.syncDateQuickButtons();
-
-    // Mobile quick-tap chip pickers synced with underlying <select>
-    this.addEventListener('click', (e) => {
-      const chipBtn = e.target.closest('.mobile-option-chip');
-      if (!chipBtn) return;
-      const picker = chipBtn.closest('.mobile-chip-picker');
-      const selectId = picker?.dataset.selectId;
-      const selectEl = selectId ? this.querySelector(`#${selectId}`) : null;
-      if (!selectEl) return;
-
-      selectEl.value = chipBtn.dataset.value;
-      this.syncChipPickerSelection(selectId);
-      selectEl.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-
-    ['add-currency', 'add-kind', 'add-method', 'add-owner'].forEach((id) => {
-      this.querySelector(`#${id}`)?.addEventListener('change', () => {
-        this.syncChipPickerSelection(id);
-      });
-    });
 
     this.querySelector('#btn-toggle-installment')?.addEventListener('click', () => {
       this.setInstallmentMode(!this.isInstallment);
     });
 
-    const openAiModal = () => {
-      this.dispatchEvent(new CustomEvent('open-ai-modal', { bubbles: true, composed: true }));
-    };
-    this.querySelector('#btn-open-ai-input')?.addEventListener('click', openAiModal);
-    this.querySelector('#btn-open-ai-input-mobile')?.addEventListener('click', openAiModal);
     this.querySelector('#btn-clear-ai-prefill')?.addEventListener('click', () => {
       this.clearPendingAiInput();
     });
 
+    this.querySelector('#btn-go-ai-settings')?.addEventListener('click', () => {
+      this.dispatchEvent(new CustomEvent('open-ai-settings', { bubbles: true, composed: true }));
+    });
+
+    this.querySelector('#btn-ai-submit')?.addEventListener('click', () => {
+      this.handleAiSubmit();
+    });
+
     const priceInput = this.querySelector('#add-price');
-    priceInput.addEventListener('input', (e) => {
+    priceInput?.addEventListener('input', (e) => {
       formatInputElementWithCommas(e.target);
       const sum = parsePrice(e.target.value);
-      store.setCurrentPriceInput(sum);
       this.updatePriceEvalBadge(sum);
-      this.dispatchEvent(new CustomEvent('price-input-changed', {
-        bubbles: true,
-        composed: true,
-        detail: { currentPrice: sum }
-      }));
       if (this.isInstallment) {
         this.autofillEvenMonthly();
       }
@@ -232,14 +379,10 @@ export class ExpenseAdd extends HTMLElement {
       this.recalculateFirstFromMonthly();
     });
 
-    const currSelect = this.querySelector('#add-currency') || this.querySelector('#add-country');
+    const currSelect = this.querySelector('#add-currency');
     currSelect?.addEventListener('change', () => {
-      this.updatePriceEvalBadge(store.getState().currentPriceInput);
-      this.dispatchEvent(new CustomEvent('price-input-changed', {
-        bubbles: true,
-        composed: true,
-        detail: { currentPrice: store.getState().currentPriceInput }
-      }));
+      const sum = parsePrice(this.querySelector('#add-price')?.value || '');
+      this.updatePriceEvalBadge(sum);
       this.updateInstallmentPreview();
     });
 
@@ -260,18 +403,40 @@ export class ExpenseAdd extends HTMLElement {
       this.updateInstallmentPreview();
     });
 
-    // Keyboard shortcut within form: Cmd/Ctrl + Enter submits
-    this.addEventListener('keydown', (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-        e.preventDefault();
-        this.submitItem();
-      }
-    });
-  }
+    // Image & Text dropzones
+    this.bindDropzone(
+      this.querySelector('#ai-image-dropzone'),
+      this.querySelector('#ai-image-input'),
+      this.querySelector('#btn-ai-remove-image'),
+      (file) => this.handleImageSelected(file),
+      () => this.clearSelectedImage()
+    );
 
-  disconnectedCallback() {
-    this._unsubs.forEach(unsub => unsub());
-    this._unsubs = [];
+    this.bindDropzone(
+      this.querySelector('#ai-text-dropzone'),
+      this.querySelector('#ai-text-file-input'),
+      this.querySelector('#btn-ai-remove-text-file'),
+      (file) => this.handleTextFileSelected(file),
+      () => this.clearSelectedTextFile()
+    );
+
+    // Clipboard paste support while open on image extraction tab
+    this._onPaste = (e) => {
+      if (!this.classList.contains('open') || this.activeTab !== 'image' || this.isAnalyzing) return;
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.kind === 'file' && item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            e.preventDefault();
+            this.handleImageSelected(file);
+            break;
+          }
+        }
+      }
+    };
+    window.addEventListener('paste', this._onPaste);
   }
 
   setOptions(groupedOptions) {
@@ -283,6 +448,135 @@ export class ExpenseAdd extends HTMLElement {
     this.existingItems = items || [];
   }
 
+  renderDropdowns() {
+    const populate = (sel, list) => {
+      const el = this.querySelector(sel);
+      if (!el) return;
+      const items = Array.isArray(list) ? list : [];
+      const prev = el.value;
+      el.innerHTML = [
+        '<option value="">선택하세요</option>',
+        ...items.map((opt) => `<option value="${this.escape(opt)}">${this.escape(opt)}</option>`)
+      ].join('');
+      if (prev && items.includes(prev)) {
+        el.value = prev;
+      } else {
+        el.value = '';
+      }
+    };
+
+    const currList = this.options.currencies || this.options.countries || [];
+    populate('#add-currency', currList);
+    populate('#add-kind', this.options.kinds);
+    populate('#add-method', this.options.methods);
+    populate('#add-owner', this.options.owners);
+  }
+
+  resetForm() {
+    [
+      '#add-currency',
+      '#add-date',
+      '#add-kind',
+      '#add-method',
+      '#add-owner',
+      '#add-price',
+      '#add-memo',
+      '#add-installment-months',
+      '#add-installment-first',
+      '#add-installment-monthly'
+    ].forEach((sel) => {
+      const el = this.querySelector(sel);
+      if (el) el.value = '';
+    });
+
+    this.syncDateQuickButtons();
+    this.updatePriceEvalBadge(0);
+    this.setInstallmentMode(false);
+    this.clearPendingAiInput();
+
+    this.clearSelectedImage();
+    this.clearSelectedTextFile();
+    const textArea = this.querySelector('#ai-text-input');
+    if (textArea) textArea.value = '';
+    const warnEl = this.querySelector('#ai-key-warning');
+    if (warnEl) warnEl.style.display = 'none';
+    this.setStatus('', '');
+    this.setAnalyzingState(false);
+    this.setSubmittingState(false);
+  }
+
+  open(syncStore = true, initialTab = 'manual') {
+    this._analyzeToken++;
+    this.resetForm();
+    this.switchTab(initialTab);
+    this.classList.add('open');
+
+    if (syncStore && !store.getState().isAddModalOpen) {
+      store.openAddModal();
+    }
+
+    if (this.activeTab === 'manual' && (typeof window === 'undefined' || window.innerWidth > 768)) {
+      this.querySelector('#add-price')?.focus?.();
+    }
+  }
+
+  close(syncStore = true) {
+    this._analyzeToken++;
+    this.setAnalyzingState(false);
+    this.setSubmittingState(false);
+    this.classList.remove('open');
+
+    if (syncStore && store.getState().isAddModalOpen) {
+      store.closeAddModal();
+    }
+  }
+
+  switchTab(tabName) {
+    const resolved = tabName === 'image' || tabName === 'text' ? tabName : 'manual';
+    this.activeTab = resolved;
+
+    this.querySelectorAll('[data-add-tab]').forEach((btn) => {
+      const isMatch = btn.dataset.addTab === resolved;
+      btn.classList.toggle('active', isMatch);
+      btn.setAttribute('aria-selected', String(isMatch));
+    });
+
+    const manualPane = this.querySelector('#add-pane-manual');
+    const aiSection = this.querySelector('#add-ai-section');
+    const imgPane = this.querySelector('#add-pane-image');
+    const textPane = this.querySelector('#add-pane-text');
+
+    if (manualPane) {
+      manualPane.classList.toggle('active', resolved === 'manual');
+      manualPane.style.display = resolved === 'manual' ? 'block' : 'none';
+    }
+    if (aiSection) {
+      aiSection.style.display = resolved === 'manual' ? 'none' : 'block';
+    }
+    if (imgPane) {
+      imgPane.classList.toggle('active', resolved === 'image');
+      imgPane.style.display = resolved === 'image' ? 'block' : 'none';
+    }
+    if (textPane) {
+      textPane.classList.toggle('active', resolved === 'text');
+      textPane.style.display = resolved === 'text' ? 'block' : 'none';
+    }
+
+    const aiSubmitBtn = this.querySelector('#btn-ai-submit');
+    if (aiSubmitBtn && !this.isAnalyzing) {
+      aiSubmitBtn.textContent = resolved === 'text' ? '✨ 텍스트에서 추출' : '✨ 이미지에서 추출';
+    }
+
+    this.setStatus('', '');
+
+    if (resolved !== 'manual') {
+      this.refreshSettingsStatus();
+      if (resolved === 'text' && (typeof window === 'undefined' || window.innerWidth > 768)) {
+        setTimeout(() => this.querySelector('#ai-text-input')?.focus?.(), 30);
+      }
+    }
+  }
+
   syncDateQuickButtons() {
     const dateEl = this.querySelector('#add-date');
     if (!dateEl) return;
@@ -290,7 +584,7 @@ export class ExpenseAdd extends HTMLElement {
     const todayStr = getTodayLocalDate(now);
     const yesterdayStr = getTodayLocalDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
     const val = dateEl.value;
-    this.querySelectorAll('.btn-date-quick').forEach(btn => {
+    this.querySelectorAll('.btn-date-quick').forEach((btn) => {
       const offset = Number(btn.dataset.dateOffset) || 0;
       const match = (offset === 0 && val === todayStr) || (offset === -1 && val === yesterdayStr);
       btn.classList.toggle('active', match);
@@ -303,6 +597,7 @@ export class ExpenseAdd extends HTMLElement {
     const panel = this.querySelector('#installment-panel');
     const priceLabel = this.querySelector('#add-price-label');
     const priceInput = this.querySelector('#add-price');
+    const submitBtn = this.querySelector('#btn-add');
     const monthsInput = this.querySelector('#add-installment-months');
     const firstInput = this.querySelector('#add-installment-first');
     const monthlyInput = this.querySelector('#add-installment-monthly');
@@ -315,26 +610,19 @@ export class ExpenseAdd extends HTMLElement {
       panel.style.display = this.isInstallment ? 'block' : 'none';
     }
     if (priceLabel) {
-      priceLabel.textContent = this.isInstallment ? '총 금액' : '금액';
+      priceLabel.textContent = this.isInstallment ? '총 금액 (Total)' : '금액 (Price)';
     }
     if (priceInput) {
       priceInput.placeholder = this.isInstallment
         ? '총 금액 (예: 100,000)'
         : '금액 (예: 15,000 또는 10 20)';
     }
-    if (monthsInput) {
-      monthsInput.required = this.isInstallment;
+    if (submitBtn && !this.isSubmitting) {
+      submitBtn.textContent = this.isInstallment ? '할부 등록' : '추가';
     }
-    if (firstInput) {
-      firstInput.required = this.isInstallment;
-    }
-    if (monthlyInput) {
-      monthlyInput.required = this.isInstallment;
-    }
-    const mobileSubmitBtn = this.querySelector('#btn-add-mobile');
-    if (mobileSubmitBtn) {
-      mobileSubmitBtn.textContent = this.isInstallment ? '할부 등록하기' : '항목 추가하기';
-    }
+    if (monthsInput) monthsInput.required = this.isInstallment;
+    if (firstInput) firstInput.required = this.isInstallment;
+    if (monthlyInput) monthlyInput.required = this.isInstallment;
 
     if (this.isInstallment) {
       if ((!firstInput?.value && !monthlyInput?.value) && priceInput?.value.trim() && monthsInput?.value.trim()) {
@@ -422,7 +710,7 @@ export class ExpenseAdd extends HTMLElement {
     const previewEl = this.querySelector('#installment-preview');
     if (!previewEl) return;
 
-    const currency = this.querySelector('#add-currency')?.value || this.querySelector('#add-country')?.value || '';
+    const currency = this.querySelector('#add-currency')?.value || '';
     const totalRaw = this.querySelector('#add-price')?.value.trim() || '';
     const monthsRaw = this.querySelector('#add-installment-months')?.value.trim() || '';
     const firstRaw = this.querySelector('#add-installment-first')?.value.trim() || '';
@@ -483,7 +771,7 @@ export class ExpenseAdd extends HTMLElement {
     if (!badge) return;
     const numeric = Number(sum) || 0;
     if (numeric > 0) {
-      const curr = this.querySelector('#add-currency')?.value || this.querySelector('#add-country')?.value || '';
+      const curr = this.querySelector('#add-currency')?.value || '';
       badge.textContent = `= ${formatCurrency(numeric, curr)}`;
       badge.style.display = 'inline-flex';
     } else {
@@ -492,60 +780,17 @@ export class ExpenseAdd extends HTMLElement {
     }
   }
 
-  syncChipPickerSelection(selectId) {
-    const selectEl = this.querySelector(`#${selectId}`);
-    const picker = this.querySelector(`.mobile-chip-picker[data-select-id="${selectId}"]`);
-    if (!selectEl || !picker) return;
-    const val = selectEl.value;
-    picker.querySelectorAll('.mobile-option-chip').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.value === val);
-    });
-  }
-
   setSubmittingState(submitting) {
-    this.isSubmitting = submitting;
-    [this.querySelector('#btn-add'), this.querySelector('#btn-add-mobile')].forEach(btn => {
-      if (!btn) return;
-      btn.disabled = submitting;
-      btn.classList.toggle('loading', submitting);
-    });
-  }
-
-  renderDropdowns() {
-    const populate = (sel, list, pickerSel) => {
-      const el = this.querySelector(sel);
-      if (!el || !list || list.length === 0) return;
-      const prev = el.value;
-      el.innerHTML = list.map(opt => `<option value="${this.escape(opt)}">${this.escape(opt)}</option>`).join('');
-      if (prev && list.includes(prev)) {
-        el.value = prev;
-      }
-
-      if (pickerSel) {
-        const picker = this.querySelector(pickerSel);
-        const fieldCell = el.closest('.field-cell');
-        if (picker && fieldCell) {
-          const useChips = list.length > 0 && list.length <= 16;
-          fieldCell.classList.toggle('mobile-has-chips', useChips);
-          if (useChips) {
-            picker.innerHTML = list.map(opt => `
-              <button type="button" class="mobile-option-chip ${opt === el.value ? 'active' : ''}" data-value="${this.escape(opt)}">
-                ${this.escape(opt)}
-              </button>
-            `).join('');
-          } else {
-            picker.innerHTML = '';
-          }
-        }
-      }
-    };
-
-    const currList = this.options.currencies || this.options.countries || [];
-    populate('#add-currency', currList, '#add-chips-currency');
-    populate('#add-country', currList);
-    populate('#add-kind', this.options.kinds, '#add-chips-kind');
-    populate('#add-method', this.options.methods, '#add-chips-method');
-    populate('#add-owner', this.options.owners, '#add-chips-owner');
+    this.isSubmitting = Boolean(submitting);
+    const submitBtn = this.querySelector('#btn-add');
+    if (!submitBtn) return;
+    submitBtn.disabled = this.isSubmitting;
+    submitBtn.classList.toggle('loading', this.isSubmitting);
+    if (this.isSubmitting) {
+      submitBtn.textContent = '등록 중...';
+    } else {
+      submitBtn.textContent = this.isInstallment ? '할부 등록' : '추가';
+    }
   }
 
   calculatePriceSum(str) {
@@ -560,14 +805,12 @@ export class ExpenseAdd extends HTMLElement {
     const exact = options.find((opt) => opt.value === target);
     if (exact) {
       selectEl.value = exact.value;
-      this.syncChipPickerSelection(selectEl.id);
       return true;
     }
     const lower = target.toLowerCase();
     const ci = options.find((opt) => opt.value.toLowerCase() === lower);
     if (ci) {
       selectEl.value = ci.value;
-      this.syncChipPickerSelection(selectEl.id);
       return true;
     }
     return false;
@@ -585,7 +828,7 @@ export class ExpenseAdd extends HTMLElement {
       sourceText: result.sourceText || ''
     };
 
-    const currSelect = this.querySelector('#add-currency') || this.querySelector('#add-country');
+    const currSelect = this.querySelector('#add-currency');
     if (ext.currency) {
       this.selectOptionValue(currSelect, ext.currency);
     }
@@ -609,13 +852,7 @@ export class ExpenseAdd extends HTMLElement {
     const numericPrice = Number(ext.price) || 0;
     if (priceEl) {
       priceEl.value = numericPrice > 0 ? formatNumberWithCommas(numericPrice) : '';
-      store.setCurrentPriceInput(numericPrice);
       this.updatePriceEvalBadge(numericPrice);
-      this.dispatchEvent(new CustomEvent('price-input-changed', {
-        bubbles: true,
-        composed: true,
-        detail: { currentPrice: numericPrice }
-      }));
     }
 
     const memoEl = this.querySelector('#add-memo');
@@ -645,8 +882,10 @@ export class ExpenseAdd extends HTMLElement {
       banner.style.display = 'flex';
     }
 
+    this.switchTab('manual');
+
     if (typeof window === 'undefined' || window.innerWidth > 768) {
-      priceEl?.focus();
+      priceEl?.focus?.();
     }
   }
 
@@ -658,10 +897,218 @@ export class ExpenseAdd extends HTMLElement {
     if (banner) banner.style.display = 'none';
   }
 
+  handleImageSelected(file) {
+    if (!file) return;
+    const isImageType = (file.type && file.type.startsWith('image/')) ||
+      /\.(png|jpe?g|webp|gif|heic|heif|bmp)$/i.test(file.name || '');
+    if (!isImageType) {
+      this.setStatus('error', '이미지 파일(JPG, PNG, WEBP, GIF, HEIC)만 선택할 수 있습니다.');
+      return;
+    }
+
+    this.revokePreviewUrl();
+    this.selectedImageFile = file;
+
+    const prompt = this.querySelector('#ai-image-prompt');
+    const preview = this.querySelector('#ai-image-preview');
+    const thumb = this.querySelector('#ai-image-preview-thumb');
+    const nameEl = this.querySelector('#ai-image-name');
+    const sizeEl = this.querySelector('#ai-image-size');
+
+    if (prompt) prompt.style.display = 'none';
+    if (preview) preview.style.display = 'flex';
+    if (nameEl) nameEl.textContent = file.name || 'clipboard-image.png';
+    if (sizeEl) sizeEl.textContent = this.formatSize(file.size);
+
+    if (thumb && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+      this.previewObjectUrl = URL.createObjectURL(file);
+      thumb.src = this.previewObjectUrl;
+    }
+
+    this.setStatus('', '');
+  }
+
+  clearSelectedImage() {
+    this.revokePreviewUrl();
+    this.selectedImageFile = null;
+    const imgInput = this.querySelector('#ai-image-input');
+    if (imgInput) imgInput.value = '';
+
+    const prompt = this.querySelector('#ai-image-prompt');
+    const preview = this.querySelector('#ai-image-preview');
+    const thumb = this.querySelector('#ai-image-preview-thumb');
+    if (thumb) thumb.removeAttribute('src');
+    if (prompt) prompt.style.display = 'block';
+    if (preview) preview.style.display = 'none';
+  }
+
+  async handleTextFileSelected(file) {
+    if (!file) return;
+    this.selectedTextFile = file;
+
+    const prompt = this.querySelector('#ai-text-prompt');
+    const pill = this.querySelector('#ai-text-file-pill');
+    const nameEl = this.querySelector('#ai-text-file-name');
+    const sizeEl = this.querySelector('#ai-text-file-size');
+    const textarea = this.querySelector('#ai-text-input');
+
+    if (prompt) prompt.style.display = 'none';
+    if (pill) pill.style.display = 'flex';
+    if (nameEl) nameEl.textContent = file.name;
+    if (sizeEl) sizeEl.textContent = this.formatSize(file.size);
+
+    try {
+      const content = await file.text();
+      if (textarea) {
+        textarea.value = content;
+      }
+      this.setStatus('', '');
+    } catch (err) {
+      this.setStatus('error', `텍스트 파일을 읽지 못했습니다: ${err.message}`);
+    }
+  }
+
+  clearSelectedTextFile() {
+    this.selectedTextFile = null;
+    const textFileInput = this.querySelector('#ai-text-file-input');
+    if (textFileInput) textFileInput.value = '';
+
+    const prompt = this.querySelector('#ai-text-prompt');
+    const pill = this.querySelector('#ai-text-file-pill');
+    if (prompt) prompt.style.display = 'block';
+    if (pill) pill.style.display = 'none';
+  }
+
+  revokePreviewUrl() {
+    if (this.previewObjectUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+      try { URL.revokeObjectURL(this.previewObjectUrl); } catch (_) {}
+      this.previewObjectUrl = null;
+    }
+  }
+
+  formatSize(bytes) {
+    if (!bytes || bytes === 0) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
+  }
+
+  setStatus(type, msg) {
+    const statusEl = this.querySelector('#ai-modal-status');
+    if (!statusEl) return;
+    statusEl.className = type ? `migration-status ${type}` : 'migration-status';
+    statusEl.textContent = msg || '';
+  }
+
+  setAnalyzingState(analyzing) {
+    this.isAnalyzing = Boolean(analyzing);
+    const submitBtn = this.querySelector('#btn-ai-submit');
+    const progressEl = this.querySelector('#ai-analyze-progress');
+    if (submitBtn) {
+      submitBtn.disabled = this.isAnalyzing;
+      submitBtn.textContent = this.isAnalyzing
+        ? '분석 중...'
+        : (this.activeTab === 'text' ? '✨ 텍스트에서 추출' : '✨ 이미지에서 추출');
+    }
+    if (progressEl) {
+      progressEl.style.display = this.isAnalyzing ? 'block' : 'none';
+    }
+  }
+
+  async refreshSettingsStatus() {
+    const warnEl = this.querySelector('#ai-key-warning');
+    const hintEl = this.querySelector('#ai-active-model-hint');
+    try {
+      const settings = await api.getAiSettings();
+      if (warnEl) {
+        warnEl.style.display = settings.hasApiKey ? 'none' : 'flex';
+      }
+      if (hintEl) {
+        hintEl.textContent = `사용 모델: ${settings.model}`;
+      }
+    } catch (_) {
+      if (warnEl) warnEl.style.display = 'none';
+      if (hintEl) hintEl.textContent = '';
+    }
+  }
+
+  async handleAiSubmit() {
+    if (this.isAnalyzing || this.activeTab === 'manual') return;
+
+    const inputType = this.activeTab === 'text' ? 'text' : 'image';
+    let file = null;
+    let text = '';
+
+    if (inputType === 'image') {
+      if (!this.selectedImageFile) {
+        this.setStatus('error', '분석할 영수증 또는 명세표 이미지를 선택해 주세요.');
+        return;
+      }
+      file = this.selectedImageFile;
+    } else {
+      text = this.querySelector('#ai-text-input')?.value?.trim() || '';
+      file = this.selectedTextFile;
+      if (!text && !file) {
+        this.setStatus('error', '텍스트 파일을 업로드하거나 결제 내역 텍스트를 입력해 주세요.');
+        this.querySelector('#ai-text-input')?.focus();
+        return;
+      }
+    }
+
+    const token = ++this._analyzeToken;
+    this.setAnalyzingState(true);
+    this.setStatus('info', 'Gemini AI로 지출 내역을 분석하고 있습니다...');
+
+    try {
+      const result = await api.analyzeWithAi({ inputType, file, text });
+      if (token !== this._analyzeToken || !this.classList.contains('open')) {
+        return;
+      }
+
+      this.clearSelectedImage();
+      this.clearSelectedTextFile();
+      const textArea = this.querySelector('#ai-text-input');
+      if (textArea) textArea.value = '';
+      this.setStatus('', '');
+
+      this.applyAiResult(result);
+
+      this.dispatchEvent(new CustomEvent('ai-analysis-completed', {
+        bubbles: true,
+        composed: true,
+        detail: result
+      }));
+    } catch (err) {
+      if (token !== this._analyzeToken) return;
+      this.setStatus('error', `❌ ${err.message}`);
+      if (err.code === 'API_KEY_MISSING') {
+        const warnEl = this.querySelector('#ai-key-warning');
+        if (warnEl) warnEl.style.display = 'flex';
+      }
+    } finally {
+      if (token === this._analyzeToken) {
+        this.setAnalyzingState(false);
+      }
+    }
+  }
+
+  submitCurrentTab() {
+    if (this.activeTab === 'manual') {
+      return this.submitItem();
+    }
+    return this.handleAiSubmit();
+  }
+
   async submitItem() {
     if (this.isSubmitting) return;
 
-    const currency = this.querySelector('#add-currency')?.value || this.querySelector('#add-country')?.value || '';
+    const form = this.querySelector('#add-form');
+    if (form && typeof form.reportValidity === 'function' && !form.reportValidity()) {
+      return;
+    }
+
+    const currency = this.querySelector('#add-currency')?.value || '';
     const country = currency;
     const date = this.querySelector('#add-date')?.value || '';
     const kind = this.querySelector('#add-kind')?.value || '';
@@ -677,8 +1124,17 @@ export class ExpenseAdd extends HTMLElement {
     const price = priceInput.value.trim();
     const memo = memoInput ? memoInput.value.trim() : '';
 
-    if (!price) {
-      priceInput.focus();
+    const firstEmpty = [
+      ['#add-currency', currency],
+      ['#add-date', date],
+      ['#add-kind', kind],
+      ['#add-method', method],
+      ['#add-owner', owner],
+      ['#add-price', price]
+    ].find(([, val]) => !val);
+
+    if (firstEmpty) {
+      this.querySelector(firstEmpty[0])?.focus?.();
       return;
     }
 
@@ -711,7 +1167,7 @@ export class ExpenseAdd extends HTMLElement {
 
       if (this.existingItems && this.existingItems.length > 0) {
         const firstEntry = res.schedule[0];
-        const duplicateFound = this.existingItems.find(i =>
+        const duplicateFound = this.existingItems.find((i) =>
           i.date === firstEntry.date &&
           Number(i.price) === firstEntry.price &&
           i.memo === firstEntry.memo
@@ -728,56 +1184,27 @@ export class ExpenseAdd extends HTMLElement {
       }
 
       this.setSubmittingState(true);
-
-      try {
-        const aiMeta = this.pendingAiInput?.id
-          ? { ai_input: this.pendingAiInput.id, ai_source_type: this.pendingAiInput.inputType }
-          : {};
-        this.dispatchEvent(new CustomEvent('add-installment', {
-          bubbles: true,
-          composed: true,
-          detail: {
-            currency,
-            country,
-            date,
-            kind,
-            method,
-            owner,
-            totalPrice: res.totalPrice,
-            firstMonthPrice: res.firstMonthPrice,
-            monthlyPrice: res.monthlyPrice,
-            months: res.months,
-            memo,
-            ...aiMeta
-          }
-        }));
-        this.clearPendingAiInput();
-
-        priceInput.value = '';
-        if (memoInput) memoInput.value = '';
-        if (monthsInput) monthsInput.value = '';
-        if (firstInput) firstInput.value = '';
-        if (monthlyInput) monthlyInput.value = '';
-        this.setInstallmentMode(false);
-        store.setCurrentPriceInput(0);
-        this.updatePriceEvalBadge(0);
-
-        this.dispatchEvent(new CustomEvent('price-input-changed', {
-          bubbles: true,
-          composed: true,
-          detail: { currentPrice: 0 }
-        }));
-
-        if (typeof window === 'undefined' || window.innerWidth > 768) {
-          priceInput.focus();
-        } else {
-          priceInput.blur();
+      const aiMeta = this.pendingAiInput?.id
+        ? { ai_input: this.pendingAiInput.id, ai_source_type: this.pendingAiInput.inputType }
+        : {};
+      this.dispatchEvent(new CustomEvent('add-installment', {
+        bubbles: true,
+        composed: true,
+        detail: {
+          currency,
+          country,
+          date,
+          kind,
+          method,
+          owner,
+          totalPrice: res.totalPrice,
+          firstMonthPrice: res.firstMonthPrice,
+          monthlyPrice: res.monthlyPrice,
+          months: res.months,
+          memo,
+          ...aiMeta
         }
-      } finally {
-        setTimeout(() => {
-          this.setSubmittingState(false);
-        }, 300);
-      }
+      }));
       return;
     }
 
@@ -785,7 +1212,7 @@ export class ExpenseAdd extends HTMLElement {
 
     // Smart duplicate warning check
     if (this.existingItems && this.existingItems.length > 0) {
-      const duplicateFound = this.existingItems.find(i =>
+      const duplicateFound = this.existingItems.find((i) =>
         i.date === date &&
         Number(i.price) === numericPrice &&
         (memo ? i.memo === memo : (!i.memo && i.kind === kind && i.owner === owner))
@@ -803,52 +1230,25 @@ export class ExpenseAdd extends HTMLElement {
       }
     }
 
-    // Set submitting state with button visual feedback
     this.setSubmittingState(true);
-
-    try {
-      const aiMeta = this.pendingAiInput?.id
-        ? { ai_input: this.pendingAiInput.id, ai_source_type: this.pendingAiInput.inputType }
-        : {};
-      this.dispatchEvent(new CustomEvent('add-item', {
-        bubbles: true,
-        composed: true,
-        detail: {
-          currency,
-          country,
-          date,
-          kind,
-          method,
-          owner,
-          price,
-          memo,
-          ...aiMeta
-        }
-      }));
-      this.clearPendingAiInput();
-
-      // Reset inputs for next quick entry
-      priceInput.value = '';
-      if (memoInput) memoInput.value = '';
-      store.setCurrentPriceInput(0);
-      this.updatePriceEvalBadge(0);
-
-      this.dispatchEvent(new CustomEvent('price-input-changed', {
-        bubbles: true,
-        composed: true,
-        detail: { currentPrice: 0 }
-      }));
-
-      if (typeof window === 'undefined' || window.innerWidth > 768) {
-        priceInput.focus();
-      } else {
-        priceInput.blur();
+    const aiMeta = this.pendingAiInput?.id
+      ? { ai_input: this.pendingAiInput.id, ai_source_type: this.pendingAiInput.inputType }
+      : {};
+    this.dispatchEvent(new CustomEvent('add-item', {
+      bubbles: true,
+      composed: true,
+      detail: {
+        currency,
+        country,
+        date,
+        kind,
+        method,
+        owner,
+        price,
+        memo,
+        ...aiMeta
       }
-    } finally {
-      setTimeout(() => {
-        this.setSubmittingState(false);
-      }, 300);
-    }
+    }));
   }
 }
 
