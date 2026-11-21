@@ -101,14 +101,30 @@ export class ExpenseAdd extends HTMLElement {
               <!-- Categorized Expense Details Grid -->
               <div class="add-meta-grid">
                 <div class="form-group add-meta-field">
-                  <div class="add-date-label-row">
-                    <label for="add-date">📅 날짜</label>
-                    <div class="add-date-shortcuts">
-                      <button type="button" class="btn-date-quick" data-date-offset="0">오늘</button>
-                      <button type="button" class="btn-date-quick" data-date-offset="-1">어제</button>
-                    </div>
+                  <label for="add-date">📅 날짜</label>
+                  <div class="add-date-stepper">
+                    <button
+                      type="button"
+                      class="btn-date-step btn-date-step-prev"
+                      id="btn-date-prev"
+                      data-date-step="-1"
+                      aria-label="이전 날짜 (하루 전)"
+                      title="이전 날짜 (-1일)"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                    </button>
+                    <input type="date" id="add-date" name="date" value="" required />
+                    <button
+                      type="button"
+                      class="btn-date-step btn-date-step-next"
+                      id="btn-date-next"
+                      data-date-step="1"
+                      aria-label="다음 날짜 (하루 후)"
+                      title="다음 날짜 (+1일)"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    </button>
                   </div>
-                  <input type="date" id="add-date" name="date" value="" required />
                 </div>
 
                 <div class="form-group add-meta-field">
@@ -392,18 +408,11 @@ export class ExpenseAdd extends HTMLElement {
       }
     });
 
-    // Quick date shortcuts (오늘 / 어제)
-    this.querySelectorAll('.btn-date-quick').forEach((btn) => {
+    // Previous / Next day stepper arrows flanking #add-date
+    this.querySelectorAll('.btn-date-step').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const offset = Number(btn.dataset.dateOffset) || 0;
-        const base = new Date();
-        const target = new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset);
-        const dateEl = this.querySelector('#add-date');
-        if (dateEl) {
-          dateEl.value = getTodayLocalDate(target);
-          this.syncDateQuickButtons();
-          this.updateInstallmentPreview();
-        }
+        const delta = Number(btn.dataset.dateStep) || 0;
+        this.stepDate(delta);
       });
     });
 
@@ -455,13 +464,8 @@ export class ExpenseAdd extends HTMLElement {
       this.autofillEvenMonthly();
     });
 
-    ['#add-date', '#add-memo'].forEach((sel) => {
-      this.querySelector(sel)?.addEventListener('input', () => {
-        if (sel === '#add-date') this.syncDateQuickButtons();
-      });
-    });
     this.querySelector('#add-date')?.addEventListener('change', () => {
-      this.syncDateQuickButtons();
+      this.updateInstallmentPreview();
     });
 
     // Image & Text dropzones
@@ -553,7 +557,6 @@ export class ExpenseAdd extends HTMLElement {
     this.pendingInstallmentMonths = '';
     this._lastStep2TotalPrice = null;
     this.step = 1;
-    this.syncDateQuickButtons();
     this.updatePriceEvalBadge(0);
     this.setInstallmentMode(false);
     this.clearPendingAiInput();
@@ -716,18 +719,24 @@ export class ExpenseAdd extends HTMLElement {
     }
   }
 
-  syncDateQuickButtons() {
+  stepDate(deltaDays) {
     const dateEl = this.querySelector('#add-date');
     if (!dateEl) return;
-    const now = new Date();
-    const todayStr = getTodayLocalDate(now);
-    const yesterdayStr = getTodayLocalDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
-    const val = dateEl.value;
-    this.querySelectorAll('.btn-date-quick').forEach((btn) => {
-      const offset = Number(btn.dataset.dateOffset) || 0;
-      const match = (offset === 0 && val === todayStr) || (offset === -1 && val === yesterdayStr);
-      btn.classList.toggle('active', match);
-    });
+    const step = Number(deltaDays) || 0;
+    if (!step) return;
+
+    const raw = (dateEl.value || '').trim();
+    let targetDate;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      const [y, m, d] = raw.split('-').map(Number);
+      targetDate = new Date(y, m - 1, d + step);
+    } else {
+      const now = new Date();
+      targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + step);
+    }
+
+    dateEl.value = getTodayLocalDate(targetDate);
+    this.updateInstallmentPreview();
   }
 
   setInstallmentMode(enabled) {
@@ -1004,7 +1013,6 @@ export class ExpenseAdd extends HTMLElement {
     const dateEl = this.querySelector('#add-date');
     if (dateEl && ext.date && /^\d{4}-\d{2}-\d{2}$/.test(ext.date)) {
       dateEl.value = ext.date;
-      this.syncDateQuickButtons();
     }
 
     const priceEl = this.querySelector('#add-price');
