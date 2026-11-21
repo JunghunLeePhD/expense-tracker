@@ -663,8 +663,6 @@
     background: var(--color-search-hover);
   }
 
-  #btn-add,
-  #btn-hide-add-drawer,
   #btn-search,
   #btn-hide-search-drawer,
   .search-form .col-actions {
