@@ -10,8 +10,9 @@ export class ExpenseOptions extends HTMLElement {
   constructor() {
     super();
     this.options = [];
-    this.activeTab = 'categories'; // 'categories' | 'migration' | 'reset'
+    this.activeTab = 'categories'; // 'categories' | 'ai' | 'migration' | 'reset'
     this.selectedFile = null;
+    this.isPromptExpanded = false;
     this._unsubs = [];
   }
 
@@ -85,16 +86,29 @@ export class ExpenseOptions extends HTMLElement {
                     />
                   </div>
 
-                  <div class="form-group">
-                    <label for="ai-prompt-input">분석 프롬프트 (Prompt)</label>
-                    <textarea
-                      id="ai-prompt-input"
-                      class="ai-textarea ai-prompt-textarea"
-                      rows="7"
-                      placeholder="Gemini AI 분석 프롬프트"
-                    ></textarea>
-                    <div class="ai-settings-hint">
-                      등록된 통화·분류·결제수단·소유자 목록과 오늘 날짜는 분석 요청 시 자동으로 함께 전달됩니다.
+                  <div class="form-group ai-prompt-section">
+                    <div class="ai-prompt-toggle-row">
+                      <label for="ai-prompt-input">분석 프롬프트 (Prompt)</label>
+                      <button
+                        type="button"
+                        class="btn btn-secondary btn-sm btn-ai-prompt-toggle"
+                        id="btn-toggle-ai-prompt"
+                        aria-expanded="false"
+                        aria-controls="ai-prompt-details"
+                      >
+                        상세 보기 ▼
+                      </button>
+                    </div>
+                    <div class="ai-prompt-details" id="ai-prompt-details" style="display: none;">
+                      <textarea
+                        id="ai-prompt-input"
+                        class="ai-textarea ai-prompt-textarea"
+                        rows="7"
+                        placeholder="Gemini AI 분석 프롬프트"
+                      ></textarea>
+                      <div class="ai-settings-hint">
+                        등록된 통화·분류·결제수단·소유자 목록과 오늘 날짜는 분석 요청 시 자동으로 함께 전달됩니다.
+                      </div>
                     </div>
                   </div>
 
@@ -323,6 +337,22 @@ export class ExpenseOptions extends HTMLElement {
     this.querySelector('#btn-ai-settings-reset-default')?.addEventListener('click', () => {
       this.handleResetAiDefaults();
     });
+    this.querySelector('#btn-toggle-ai-prompt')?.addEventListener('click', () => {
+      this.setAiPromptExpanded(!this.isPromptExpanded);
+    });
+  }
+
+  setAiPromptExpanded(expanded) {
+    this.isPromptExpanded = Boolean(expanded);
+    const details = this.querySelector('#ai-prompt-details');
+    const toggleBtn = this.querySelector('#btn-toggle-ai-prompt');
+    if (details) {
+      details.style.display = this.isPromptExpanded ? 'flex' : 'none';
+    }
+    if (toggleBtn) {
+      toggleBtn.setAttribute('aria-expanded', String(this.isPromptExpanded));
+      toggleBtn.textContent = this.isPromptExpanded ? '접기 ▲' : '상세 보기 ▼';
+    }
   }
 
   setupDropzone() {

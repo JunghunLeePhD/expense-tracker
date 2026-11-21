@@ -96,6 +96,7 @@ assert.ok(expenseOptionsJs.includes('ai-api-key-input'), 'expense-options has Ge
 assert.ok(expenseOptionsJs.includes('ai-model-select'), 'expense-options has Gemini model select');
 assert.ok(expenseOptionsJs.includes('gemini-3.5-flash-lite'), 'expense-options defaults to gemini-3.5-flash-lite');
 assert.ok(expenseOptionsJs.includes('ai-prompt-input'), 'expense-options has Gemini prompt textarea');
+assert.ok(expenseOptionsJs.includes('btn-toggle-ai-prompt') && expenseOptionsJs.includes('ai-prompt-details'), 'expense-options has collapsible prompt details toggle');
 assert.ok(expenseOptionsJs.includes('data-tab="migration"'), 'expense-options has migration tab button');
 assert.ok(expenseOptionsJs.includes('data-tab="reset"'), 'expense-options has reset tab button');
 assert.ok(expenseOptionsJs.includes('id="pane-reset"'), 'expense-options has pane-reset tab pane');
