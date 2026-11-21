@@ -19,8 +19,8 @@ Designed for family access across **MacBook**, **iPad**, and **iPhone**.
 - **1-Click Excel/CSV Export**: Direct client-side UTF-8 BOM CSV generation formatted for instant opening in Microsoft Excel and Apple Numbers.
 - **PWA Offline Service Worker**: Built-in service worker (`sw.js`) caching assets for instant loading even on spotty Wi-Fi or offline environments.
 - **Adaptive Hybrid Interface & Dark Mode**:
-  - **MacBook / PC**: Desktop table layout with sortable column headers (`<thead>`), live summary bar, and keyboard shortcuts (`Shift+Enter`, `Cmd+Enter`, `Ctrl+Enter`, `Escape`, `Meta+Backspace`).
-  - **iPad / iPhone**: Touch cards with category badges, consistent icon-based edit and delete buttons, numeric keypad inputs, and safe-area support. Features a **collapsible top input drawer** that maximizes screen height for the item list, expanding on demand via header tabs (`➕ 추가`, `🔍 검색`) or toggle button, and auto-collapsing upon receipt submission.
+  - **MacBook / PC**: Desktop table layout with sortable column headers (`<thead>`), live summary bar, unified Add Expense dialog (`추가`) with manual & AI extraction tabs, and keyboard shortcuts (`Shift+Enter`, `Cmd+Enter`, `Ctrl+Enter`, `Escape`, `Meta+Backspace`).
+  - **iPad / iPhone**: Touch cards with category badges, consistent icon-based edit and delete buttons, safe-area support, and the same unified Add Expense dialog (`추가`) alongside bottom-sheet search and analytics drawers.
   - **Dark Mode**: Automatic system-wide dark palette support via `prefers-color-scheme: dark`.
 - **Smart Arithmetic Price Entry**: Enter space-separated calculations (e.g. `12000 4500 3000`) and the app automatically sums them (`19500`) with live feedback.
 - **Dual Experience**:
@@ -186,8 +186,8 @@ ExpenseTracker provides a full suite of desktop productivity shortcuts designed 
 
 | Mac Shortcut | Windows / Linux | Action | Description |
 | :--- | :--- | :--- | :--- |
-| `Shift + Enter` | `Shift + Enter` | **모드 전환 (Mode Toggle)** | Toggle between **Add** mode and **Search** mode |
-| `Cmd + Enter` | `Ctrl + Enter` | **저장 / 검색 (Submit / Search)** | Submit expense item (in Add mode) or execute search query |
+| `Shift + Enter` | `Shift + Enter` | **추가 창 열기/닫기 (Toggle Add Dialog)** | Open or close the unified Add Expense modal dialog |
+| `Cmd + Enter` | `Ctrl + Enter` | **저장 / 검색 (Submit / Search)** | Submit expense item or AI extraction (in Add dialog) or execute search query |
 | `Alt + S` | `Alt + S` | **예산/통계 패널 (Stats & Budget)** | Expand or collapse `<expense-stats>` spending breakdown |
 | `Alt + E` | `Alt + E` | **엑셀 CSV 내보내기 (Export CSV)** | 1-Click instant UTF-8 BOM CSV download |
 | `Alt + D` | `Alt + D` | **SQLite DB 내보내기 (Export DB)** | 1-Click instant standalone SQLite database (.db) download |
@@ -295,7 +295,7 @@ git push origin --delete v2.1.1
 │       ├── store.js         # Reactive unidirectional state store (pub/sub)
 │       └── components/
 │           ├── expense-app.js     # <expense-app> layout shell & hotkey router
-│           ├── expense-add.js     # <expense-add> single-DOM responsive creator
+│           ├── expense-add.js     # <expense-add> unified tabbed add modal (manual + AI image/text)
 │           ├── expense-search.js  # <expense-search> filter & month navigator
 │           ├── expense-list.js    # <expense-list> table (MacBook) & cards (iPhone)
 │           ├── expense-stats.js   # <expense-stats> budget gauge & spending analytics
