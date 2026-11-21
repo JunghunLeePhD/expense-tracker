@@ -1847,7 +1847,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     addInst.switchTab('image');
     assert.equal(addInst.activeTab, 'image', 'switchTab switches to image extraction tab');
     assert.equal(mockEls['#add-pane-manual'].style.display, 'none', 'manual pane hidden on image tab');
-    assert.equal(mockEls['#add-ai-section'].style.display, 'block', 'AI section shown on image tab');
+    assert.equal(mockEls['#add-ai-section'].style.display, 'flex', 'AI section shown on image tab');
     assert.equal(mockEls['#add-pane-image'].style.display, 'block', 'image pane visible on image tab');
 
     addInst.applyAiResult({

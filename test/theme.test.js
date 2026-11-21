@@ -278,6 +278,8 @@ assert.ok(expenseModalJs.includes('modal-ai-source'), 'expense-modal displays AI
 
 assert.ok(modalsCss.includes('expense-add.open'), 'modals.css defines expense-add.open');
 assert.ok(modalsCss.includes('.modal-add-dialog'), 'modals.css defines .modal-add-dialog');
+assert.ok(modalsCss.includes('height: min(590px, 85vh);'), 'modals.css fixes tabbed modal height so dialog does not resize across tabs');
+assert.ok(modalsCss.includes('grid-template-columns: repeat(3, minmax(0, 1fr));'), 'modals.css sizes all add modal tabs equally on desktop');
 assert.ok(modalsCss.includes('.add-date-shortcuts'), 'modals.css defines .add-date-shortcuts');
 assert.ok(modalsCss.includes('.ai-textarea'), 'modals.css defines .ai-textarea');
 assert.ok(modalsCss.includes('[data-theme="dark"] .modal-ai-source'), 'modals.css defines dark mode .modal-ai-source');
