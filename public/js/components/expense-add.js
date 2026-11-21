@@ -12,6 +12,7 @@ import {
 import { store } from '../store.js';
 
 const LATEST_MANUAL_INPUT_STORAGE_KEY = 'expense_latest_manual_input';
+const LATEST_MANUAL_INPUT_TTL_MS = 60 * 60 * 1000; // 1 hour
 
 /**
  * <expense-add>
@@ -549,16 +550,19 @@ export class ExpenseAdd extends HTMLElement {
     populate('#add-method', this.options.methods);
     populate('#add-owner', this.options.owners);
 
-    if (this.classList.contains('open') && this._latestManualInput && !this.pendingAiInput) {
-      [
-        ['#add-currency', 'currency'],
-        ['#add-owner', 'owner']
-      ].forEach(([sel, key]) => {
-        const el = this.querySelector(sel);
-        if (el && !el.value && this._latestManualInput[key]) {
-          this.selectOptionValue(el, this._latestManualInput[key]);
-        }
-      });
+    if (this.classList.contains('open') && !this.pendingAiInput) {
+      const latest = this.loadLatestManualInput();
+      if (latest) {
+        [
+          ['#add-currency', 'currency'],
+          ['#add-owner', 'owner']
+        ].forEach(([sel, key]) => {
+          const el = this.querySelector(sel);
+          if (el && !el.value && latest[key]) {
+            this.selectOptionValue(el, latest[key]);
+          }
+        });
+      }
     }
     this.syncCurrencySymbol();
   }
@@ -599,31 +603,59 @@ export class ExpenseAdd extends HTMLElement {
     this.setSubmittingState(false);
   }
 
-  loadLatestManualInput() {
-    if (typeof localStorage === 'undefined') {
-      return this._latestManualInput || null;
-    }
-    try {
-      const raw = localStorage.getItem(LATEST_MANUAL_INPUT_STORAGE_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object') return null;
-      return {
-        currency: String(parsed.currency || ''),
-        date: String(parsed.date || ''),
-        owner: String(parsed.owner || '')
-      };
-    } catch (_) {
-      return null;
+  clearLatestManualInput() {
+    this._latestManualInput = null;
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.removeItem(LATEST_MANUAL_INPUT_STORAGE_KEY);
+      } catch (_) {}
     }
   }
 
-  saveLatestManualInput(data) {
+  loadLatestManualInput(now = Date.now()) {
+    let parsed = null;
+    if (typeof localStorage !== 'undefined') {
+      try {
+        const raw = localStorage.getItem(LATEST_MANUAL_INPUT_STORAGE_KEY);
+        if (raw) {
+          parsed = JSON.parse(raw);
+        }
+      } catch (_) {
+        parsed = null;
+      }
+    } else {
+      parsed = this._latestManualInput || null;
+    }
+
+    if (!parsed || typeof parsed !== 'object') {
+      return null;
+    }
+
+    const savedAt = Number(parsed.savedAt);
+    const currentNow = Number.isFinite(Number(now)) ? Number(now) : Date.now();
+    if (!Number.isFinite(savedAt) || savedAt <= 0 || (currentNow - savedAt) >= LATEST_MANUAL_INPUT_TTL_MS) {
+      this.clearLatestManualInput();
+      return null;
+    }
+
+    const normalized = {
+      currency: String(parsed.currency || ''),
+      date: String(parsed.date || ''),
+      owner: String(parsed.owner || ''),
+      savedAt
+    };
+    this._latestManualInput = normalized;
+    return normalized;
+  }
+
+  saveLatestManualInput(data, now = Date.now()) {
     if (!data || typeof data !== 'object') return;
+    const savedAt = Number.isFinite(Number(now)) ? Number(now) : Date.now();
     const payload = {
       currency: String(data.currency || '').trim(),
       date: String(data.date || '').trim(),
-      owner: String(data.owner || '').trim()
+      owner: String(data.owner || '').trim(),
+      savedAt
     };
     this._latestManualInput = payload;
     if (typeof localStorage !== 'undefined') {
@@ -633,8 +665,8 @@ export class ExpenseAdd extends HTMLElement {
     }
   }
 
-  applyLatestManualInput() {
-    const latest = this.loadLatestManualInput() || this._latestManualInput;
+  applyLatestManualInput(now = Date.now()) {
+    const latest = this.loadLatestManualInput(now);
     if (!latest) return false;
 
     if (latest.currency) {
