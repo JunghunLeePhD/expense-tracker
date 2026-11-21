@@ -299,6 +299,7 @@ assert.ok(modalsCss.includes('.add-hero-card'), 'modals.css defines hero amount 
 assert.ok(modalsCss.includes('.add-meta-grid'), 'modals.css defines structured metadata grid styling');
 assert.ok(modalsCss.includes('[data-theme="dark"] .add-hero-card'), 'modals.css styles hero card in dark theme');
 assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .add-hero-card'), 'modals.css styles hero card in system dark mode');
+assert.ok(modalsCss.includes('background-repeat: no-repeat !important;'), 'modals.css prevents custom select chevron background-image from tiling under dark-mode background shorthand');
 assert.ok(modalsCss.includes('[data-theme="dark"] .modal-ai-source'), 'modals.css defines dark mode .modal-ai-source');
 assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .modal-ai-source'), 'modals.css defines prefers-color-scheme dark .modal-ai-source');
 assert.ok(modalsCss.includes('[data-theme="dark"] .modal-add-dialog .btn-date-quick'), 'modals.css defines dark mode add dialog quick date buttons');
