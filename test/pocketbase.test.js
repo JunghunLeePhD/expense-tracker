@@ -1603,7 +1603,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(initAiSettings.defaultModel, 'gemini-3.8-flash', 'defaultModel is gemini-3.8-flash');
     assert.ok(initAiSettings.availableModels.some(m => m.id === 'gemini-3.8-flash'), 'Model list includes gemini-3.8-flash');
     assert.ok(initAiSettings.availableModels.some(m => m.id === 'gemini-3.5-flash-lite'), 'Model list includes gemini-3.5-flash-lite');
-    assert.ok(initAiSettings.availableModels.some(m => m.id === 'gemini-4-hydrogen'), 'Model list includes Gemini 4 models');
+    assert.ok(!initAiSettings.availableModels.some(m => m.id.startsWith('gemini-4')), 'Model list excludes Gemini 4 models');
     assert.ok(initAiSettings.prompt && initAiSettings.defaultPrompt, 'Default prompt is populated');
 
     // Analyze without API key returns 400 API_KEY_MISSING
@@ -1628,6 +1628,12 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     const preservedKeySettings = await api.saveAiSettings({ model: 'gemini-3.5-flash-lite' });
     assert.equal(preservedKeySettings.hasApiKey, true, 'Partial settings update preserves existing API key');
     assert.equal(preservedKeySettings.model, 'gemini-3.5-flash-lite', 'Model updated to gemini-3.5-flash-lite');
+
+    // Manual/custom unlisted model entry (e.g. gemini-4-hydrogen) is still accepted
+    const customModelSettings = await api.saveAiSettings({ model: 'gemini-4-hydrogen' });
+    assert.equal(customModelSettings.model, 'gemini-4-hydrogen', 'Manually entered unlisted model is accepted');
+    const restoredListedSettings = await api.saveAiSettings({ model: 'gemini-3.5-flash-lite' });
+    assert.equal(restoredListedSettings.model, 'gemini-3.5-flash-lite');
 
     // Analyze uploaded receipt PNG image (server reads bytes & encodes base64)
     const pngBytes = Buffer.from(
