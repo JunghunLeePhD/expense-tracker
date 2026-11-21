@@ -1995,9 +1995,9 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     addInst.open(false);
     assert.equal(mockEls['#add-currency'].value, 'USD', 'Reopen restores latest manual currency default');
     assert.equal(mockEls['#add-date'].value, '2026-11-19', 'Reopen restores latest manual date default within 1 hour');
+    assert.equal(mockEls['#add-method'].value, 'Card', 'Reopen restores latest manual method default within 1 hour');
     assert.equal(mockEls['#add-owner'].value, 'Dad', 'Reopen restores latest manual owner default');
     assert.equal(mockEls['#add-kind'].value, '', 'Reopen leaves kind empty');
-    assert.equal(mockEls['#add-method'].value, '', 'Reopen leaves method empty');
     assert.equal(mockEls['#add-price'].value, '', 'Reopen leaves price empty');
     assert.equal(mockEls['#add-memo'].value, '', 'Reopen leaves memo empty');
     assert.equal(mockEls['#add-price-currency-symbol'].textContent, '$', 'Reopen restores currency symbol badge from default currency');
@@ -2011,6 +2011,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     addInst.open(false);
     assert.equal(mockEls['#add-currency'].value, '', 'Currency resets to empty after 1-hour expiry');
     assert.equal(mockEls['#add-date'].value, getTodayLocalDate(), 'Date resets to today after 1-hour expiry');
+    assert.equal(mockEls['#add-method'].value, '', 'Method resets to empty after 1-hour expiry');
     assert.equal(mockEls['#add-owner'].value, '', 'Owner resets to empty after 1-hour expiry');
 
     addInst.close(false);

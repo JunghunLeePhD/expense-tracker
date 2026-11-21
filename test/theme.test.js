@@ -283,7 +283,7 @@ assert.ok(expenseAddJs.includes('add-hero-card'), 'expense-add renders hero amou
 assert.ok(expenseAddJs.includes('add-meta-grid'), 'expense-add renders structured metadata grid in manual tab');
 assert.ok(expenseAddJs.includes('add-currency-pill'), 'expense-add places currency dropdown in hero card header pill');
 assert.ok(expenseAddJs.includes('getCurrencySymbol') && expenseAddJs.includes('syncCurrencySymbol'), 'expense-add displays chosen currency symbol alongside amount and options');
-assert.ok(expenseAddJs.includes('LATEST_MANUAL_INPUT_STORAGE_KEY') && expenseAddJs.includes('LATEST_MANUAL_INPUT_TTL_MS') && expenseAddJs.includes('applyLatestManualInput'), 'expense-add remembers currency, date, and owner defaults with a 1-hour TTL');
+assert.ok(expenseAddJs.includes('LATEST_MANUAL_INPUT_STORAGE_KEY') && expenseAddJs.includes('LATEST_MANUAL_INPUT_TTL_MS') && expenseAddJs.includes('applyLatestManualInput') && expenseAddJs.includes('parsed.method'), 'expense-add remembers currency, date, method, and owner defaults with a 1-hour TTL');
 assert.ok(expenseAddJs.includes('dateEl.value = getTodayLocalDate();'), 'expense-add defaults #add-date to local today when initialized');
 
 assert.ok(!expenseAppJs.includes('./expense-ai-modal.js'), 'expense-app no longer imports expense-ai-modal.js');
