@@ -67,13 +67,10 @@ export class ExpenseOptions extends HTMLElement {
                         type="password"
                         id="ai-api-key-input"
                         autocomplete="off"
-                        placeholder="AIza... 형식의 Gemini API Key 입력"
+                        placeholder="Gemini API Key 입력"
                       />
                       <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-ai-key-vis" title="API Key 보기/숨기기">👁️</button>
                       <button type="button" class="btn btn-danger btn-sm" id="btn-clear-ai-key" style="display: none;" title="저장된 API Key 삭제">삭제</button>
-                    </div>
-                    <div class="ai-settings-hint" id="ai-key-masked-hint">
-                      API Key를 입력한 뒤 저장하세요.
                     </div>
                   </div>
 
@@ -621,7 +618,6 @@ export class ExpenseOptions extends HTMLElement {
 
   updateAiKeyStatusUi(data) {
     const badge = this.querySelector('#ai-key-status-badge');
-    const hint = this.querySelector('#ai-key-masked-hint');
     const clearBtn = this.querySelector('#btn-clear-ai-key');
     const keyInput = this.querySelector('#ai-api-key-input');
 
@@ -634,14 +630,11 @@ export class ExpenseOptions extends HTMLElement {
     if (clearBtn) {
       clearBtn.style.display = hasKey ? 'inline-flex' : 'none';
     }
-    if (hint) {
-      hint.textContent = hasKey
-        ? `현재 저장된 키: ${data.apiKeyMasked} (변경할 때만 새로 입력하세요)`
-        : 'API Key를 입력한 뒤 저장하세요.';
-    }
     if (keyInput) {
       keyInput.value = '';
-      keyInput.placeholder = hasKey ? '새 API Key 입력 시 기존 키 교체' : 'AIza... 형식의 Gemini API Key 입력';
+      keyInput.placeholder = hasKey
+        ? `현재 저장된 키: ${data.apiKeyMasked} (변경할 때만 새로 입력하세요)`
+        : 'Gemini API Key 입력';
     }
   }
 
