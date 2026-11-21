@@ -689,7 +689,7 @@ export class ExpenseAdd extends HTMLElement {
     }
     if (imgPane) {
       imgPane.classList.toggle('active', resolved === 'image');
-      imgPane.style.display = resolved === 'image' ? 'block' : 'none';
+      imgPane.style.display = resolved === 'image' ? 'flex' : 'none';
     }
     if (textPane) {
       textPane.classList.toggle('active', resolved === 'text');
