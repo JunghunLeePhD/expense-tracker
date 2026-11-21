@@ -148,15 +148,15 @@ async function run() {
 
     // 2.1 Reactive Store Unit Assertions
     let storeUpdateCount = 0;
-    const unsub = store.subscribe('mode', (mode) => {
+    const unsub = store.subscribe('isAddModalOpen', () => {
       storeUpdateCount++;
     });
-    assert.equal(store.getState().mode, 'search', 'Initial store mode is search');
-    store.setMode('add');
-    assert.equal(store.getState().mode, 'add', 'Store mode toggled to add');
+    assert.equal(store.getState().isAddModalOpen, false, 'Initial store isAddModalOpen is false');
+    store.openAddModal();
+    assert.equal(store.getState().isAddModalOpen, true, 'Store isAddModalOpen opened');
     assert.ok(storeUpdateCount >= 2, 'Subscriber received state notification');
     unsub();
-    store.setMode('search'); // unsubscribed, should not increment
+    store.closeAddModal(); // unsubscribed, should not increment
     assert.equal(storeUpdateCount, 2, 'Unsubscribed listener does not receive updates');
 
     store.setOptions([
@@ -562,10 +562,11 @@ conn.close()
     console.log('✓ Monthly Budget calculation logic verified');
 
     // 14. Desktop Keyboard Shortcuts & Modal State Handlers Verification
-    const initialMode = store.getState().mode;
-    store.toggleMode();
-    assert.equal(store.getState().mode, initialMode === 'add' ? 'search' : 'add', 'Shift+Enter mode toggle verified');
-    store.toggleMode(); // restore
+    const initialAddOpen = store.getState().isAddModalOpen;
+    store.toggleAddModal();
+    assert.equal(store.getState().isAddModalOpen, !initialAddOpen, 'Shift+Enter unified Add dialog toggle verified');
+    store.closeAddModal();
+    assert.equal(store.getState().isAddModalOpen, false, 'Unified Add dialog closes cleanly');
 
     const initialStatsOpen = store.getState().isStatsOpen;
     store.toggleStats();
@@ -1717,6 +1718,171 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     const clearedKeySettings = await api.saveAiSettings({ clearApiKey: true });
     assert.equal(clearedKeySettings.hasApiKey, false, 'clearApiKey clears stored Gemini API key');
     console.log('✓ Gemini AI settings, image/text analysis, and DB persistence verified');
+
+    // 34. Issue 13: Unified Add Dialog Empty Defaults, Tab Switching & AI Result Prefill
+    const { ExpenseAdd } = await import('../public/js/components/expense-add.js');
+    const makeClassList = () => {
+      const set = new Set();
+      return {
+        add: (...cls) => cls.forEach((c) => set.add(c)),
+        remove: (...cls) => cls.forEach((c) => set.delete(c)),
+        toggle: (c, force) => {
+          if (force === undefined) {
+            if (set.has(c)) { set.delete(c); return false; }
+            set.add(c); return true;
+          }
+          if (force) { set.add(c); return true; }
+          set.delete(c); return false;
+        },
+        contains: (c) => set.has(c)
+      };
+    };
+    const makeSelectMock = () => {
+      let html = '';
+      const el = {
+        id: '',
+        value: '',
+        options: [],
+        style: {},
+        classList: makeClassList(),
+        focus() {},
+        set innerHTML(v) {
+          html = String(v || '');
+          this.options = Array.from(html.matchAll(/value="([^"]*)"/g)).map((m) => ({ value: m[1] }));
+        },
+        get innerHTML() { return html; }
+      };
+      return el;
+    };
+    const makeElMock = () => ({
+      value: '',
+      textContent: '',
+      innerHTML: '',
+      placeholder: '',
+      disabled: false,
+      required: false,
+      style: {},
+      classList: makeClassList(),
+      attrs: {},
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      removeAttribute(k) { delete this.attrs[k]; },
+      focus() {},
+      scrollIntoView() {}
+    });
+
+    const addInst = new ExpenseAdd();
+    addInst.classList = makeClassList();
+    const mockEls = {
+      '#add-currency': Object.assign(makeSelectMock(), { id: 'add-currency' }),
+      '#add-date': makeElMock(),
+      '#add-kind': Object.assign(makeSelectMock(), { id: 'add-kind' }),
+      '#add-method': Object.assign(makeSelectMock(), { id: 'add-method' }),
+      '#add-owner': Object.assign(makeSelectMock(), { id: 'add-owner' }),
+      '#add-price': makeElMock(),
+      '#add-memo': makeElMock(),
+      '#add-price-label': makeElMock(),
+      '#add-price-eval-badge': makeElMock(),
+      '#add-installment-months': makeElMock(),
+      '#add-installment-first': makeElMock(),
+      '#add-installment-monthly': makeElMock(),
+      '#installment-panel': makeElMock(),
+      '#installment-preview': makeElMock(),
+      '#btn-toggle-installment': makeElMock(),
+      '#btn-add': makeElMock(),
+      '#add-pane-manual': makeElMock(),
+      '#add-ai-section': makeElMock(),
+      '#add-pane-image': makeElMock(),
+      '#add-pane-text': makeElMock(),
+      '#btn-ai-submit': makeElMock(),
+      '#ai-prefill-banner': makeElMock(),
+      '#ai-prefill-info': makeElMock(),
+      '#ai-image-input': makeElMock(),
+      '#ai-image-prompt': makeElMock(),
+      '#ai-image-preview': makeElMock(),
+      '#ai-image-preview-thumb': makeElMock(),
+      '#ai-text-file-input': makeElMock(),
+      '#ai-text-prompt': makeElMock(),
+      '#ai-text-file-pill': makeElMock(),
+      '#ai-text-input': makeElMock(),
+      '#ai-key-warning': makeElMock(),
+      '#ai-active-model-hint': makeElMock(),
+      '#ai-analyze-progress': makeElMock(),
+      '#ai-modal-status': makeElMock()
+    };
+    const mockTabs = ['manual', 'image', 'text'].map((t) => Object.assign(makeElMock(), { dataset: { addTab: t } }));
+    const mockDateQuickBtns = ['0', '-1'].map((off) => Object.assign(makeElMock(), { dataset: { dateOffset: off } }));
+    addInst.querySelector = (sel) => mockEls[sel] || null;
+    addInst.querySelectorAll = (sel) => {
+      if (sel === '[data-add-tab]') return mockTabs;
+      if (sel === '.btn-date-quick') return mockDateQuickBtns;
+      return [];
+    };
+
+    addInst.setOptions({
+      currencies: ['Korea', 'USD'],
+      kinds: ['Food', 'Shopping'],
+      methods: ['Card', 'Cash'],
+      owners: ['Dad', 'Mom']
+    });
+    assert.equal(mockEls['#add-currency'].options[0].value, '', 'Currency dropdown prepends empty option');
+    assert.equal(mockEls['#add-currency'].value, '', 'Currency starts unselected');
+
+    // Simulate dirty values before opening
+    mockEls['#add-currency'].value = 'USD';
+    mockEls['#add-date'].value = '2026-10-01';
+    mockEls['#add-price'].value = '50,000';
+    mockEls['#add-memo'].value = 'stale';
+    addInst.open(false);
+
+    assert.equal(addInst.classList.contains('open'), true, 'ExpenseAdd.open adds open class');
+    assert.equal(addInst.activeTab, 'manual', 'ExpenseAdd.open defaults to manual tab');
+    assert.equal(mockEls['#add-currency'].value, '', 'open() resets currency to empty');
+    assert.equal(mockEls['#add-date'].value, '', 'open() resets date to empty');
+    assert.equal(mockEls['#add-kind'].value, '', 'open() resets kind to empty');
+    assert.equal(mockEls['#add-method'].value, '', 'open() resets method to empty');
+    assert.equal(mockEls['#add-owner'].value, '', 'open() resets owner to empty');
+    assert.equal(mockEls['#add-price'].value, '', 'open() resets price to empty');
+    assert.equal(mockEls['#add-memo'].value, '', 'open() resets memo to empty');
+
+    addInst.switchTab('image');
+    assert.equal(addInst.activeTab, 'image', 'switchTab switches to image extraction tab');
+    assert.equal(mockEls['#add-pane-manual'].style.display, 'none', 'manual pane hidden on image tab');
+    assert.equal(mockEls['#add-ai-section'].style.display, 'block', 'AI section shown on image tab');
+    assert.equal(mockEls['#add-pane-image'].style.display, 'block', 'image pane visible on image tab');
+
+    addInst.applyAiResult({
+      aiInputId: 'ai_mock_1',
+      inputType: 'text',
+      filename: 'card.txt',
+      extracted: {
+        currency: 'Korea',
+        date: '2026-11-21',
+        kind: 'Shopping',
+        method: 'Card',
+        owner: 'Mom',
+        price: 120000,
+        memo: '가전 할부',
+        installment_months: 3
+      }
+    });
+    assert.equal(addInst.activeTab, 'manual', 'applyAiResult switches back to manual tab');
+    assert.equal(mockEls['#add-currency'].value, 'Korea', 'AI prefill sets currency');
+    assert.equal(mockEls['#add-date'].value, '2026-11-21', 'AI prefill sets date');
+    assert.equal(mockEls['#add-kind'].value, 'Shopping', 'AI prefill sets kind');
+    assert.equal(mockEls['#add-method'].value, 'Card', 'AI prefill sets method');
+    assert.equal(mockEls['#add-owner'].value, 'Mom', 'AI prefill sets owner');
+    assert.equal(mockEls['#add-price'].value, '120,000', 'AI prefill formats price');
+    assert.equal(mockEls['#add-memo'].value, '가전 할부', 'AI prefill sets memo');
+    assert.equal(addInst.isInstallment, true, 'AI prefill enables installment mode when months >= 2');
+    assert.equal(mockEls['#add-installment-months'].value, '3');
+    assert.equal(mockEls['#add-installment-first'].value, '40,000');
+    assert.equal(mockEls['#add-installment-monthly'].value, '40,000');
+    assert.equal(mockEls['#ai-prefill-banner'].style.display, 'flex', 'AI prefill banner shown');
+    assert.equal(addInst.pendingAiInput?.id, 'ai_mock_1', 'Pending AI input ID retained for item linking');
+
+    addInst.close(false);
+    assert.equal(addInst.classList.contains('open'), false, 'ExpenseAdd.close removes open class');
+    console.log('✓ Unified Add dialog empty defaults, tab switching & AI prefill verified');
 
     // Cleanup SSE connection
     sseReq.destroy();

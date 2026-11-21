@@ -66,7 +66,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(indexHtml.includes('localStorage.getItem(\'expense_theme\') || \'dark\''), 'index.html defaults to dark mode');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets default data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=2.10.2'), 'index.html references app.css v=2.10.2');
+assert.ok(indexHtml.includes('app.css?v=2.11.0'), 'index.html references app.css v=2.11.0');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js
@@ -75,14 +75,16 @@ assert.ok(expenseAppJs.includes('theme-toggle-switch-desktop'), 'expense-app has
 assert.ok(expenseAppJs.includes('theme-toggle-switch-mobile'), 'expense-app has mobile top-right header theme toggle switch');
 assert.ok(expenseAppJs.includes('theme-pill-switch'), 'expense-app uses theme-pill-switch class');
 assert.ok(expenseAppJs.includes('app-desktop-header'), 'expense-app has app-desktop-header');
-assert.ok(expenseAppJs.includes('desktop-mode-switcher'), 'expense-app has desktop-mode-switcher');
+assert.ok(expenseAppJs.includes('btn-open-add-desktop'), 'expense-app has btn-open-add-desktop button');
+assert.ok(expenseAppJs.includes('btn-desktop-add'), 'expense-app uses btn-desktop-add class');
+assert.ok(!expenseAppJs.includes('desktop-mode-switcher'), 'expense-app removes desktop-mode-switcher');
 assert.ok(expenseAppJs.includes('btn-toggle-stats-desktop'), 'expense-app has btn-toggle-stats-desktop in topbar');
 assert.ok(expenseAppJs.includes('btn-open-options-desktop'), 'expense-app has btn-open-options-desktop in topbar');
 assert.ok(expenseAppJs.includes('handleThemeToggle'), 'expense-app has handleThemeToggle method');
 assert.ok(expenseAppJs.includes("key === 'l' || e.key === 'L' || e.key === 'ㅣ'"), 'expense-app binds Alt+L keyboard shortcut');
 assert.ok(expenseAppJs.includes("'🌙 다크 모드'") && expenseAppJs.includes("'☀️ 라이트 모드'"), 'expense-app uses concise theme toast message');
 assert.ok(expenseAppJs.includes("'다크 모드 [Alt+L]'") && expenseAppJs.includes("'라이트 모드 [Alt+L]'"), 'expense-app uses concise tooltip text');
-assert.ok(expenseAppJs.includes('mode-tab-icon'), 'expense-app uses vector mode-tab-icon for switcher tabs');
+assert.ok(expenseAppJs.includes('mode-tab-icon'), 'expense-app uses vector mode-tab-icon for add button');
 console.log('✓ expense-app UI elements, event bindings & concise toasts verified');
 
 // 7.3 expense-options.js
@@ -117,10 +119,11 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v2.10.2'), 'sw.js cache name updated to v2.10.2');
-assert.ok(swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js caches expense-ai-modal.js');
+assert.ok(swJs.includes('expense-tracker-v2.11.0'), 'sw.js cache name updated to v2.11.0');
+assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
+assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '2.10.2', 'package.json version is 2.10.2');
+assert.equal(pkgJson.version, '2.11.0', 'package.json version is 2.11.0');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
 // 8. Dark Mode Contrast, Pure White Text & All-Dark Backgrounds
@@ -139,9 +142,8 @@ assert.ok(layoutCss.includes('background-color: #080d19 !important'), 'layout.cs
 assert.ok(layoutCss.includes('border-left: 3px solid #f43f5e'), 'layout.css adds mode-search accent border');
 assert.ok(layoutCss.includes('border-left: 3px solid #38bdf8'), 'layout.css adds mode-add accent border');
 assert.ok(layoutCss.includes('.app-desktop-header') && layoutCss.includes('background: #0f172a'), 'layout.css sets dark app-desktop-header #0f172a');
-assert.ok(layoutCss.includes('.desktop-mode-switcher') && layoutCss.includes('background: #080d19'), 'layout.css sets dark desktop mode switcher #080d19');
-assert.ok(layoutCss.includes('.desktop-mode-tab.active[data-mode="search"]'), 'layout.css has search mode active tab styling');
-assert.ok(layoutCss.includes('.desktop-mode-tab.active[data-mode="add"]'), 'layout.css has add mode active tab styling');
+assert.ok(layoutCss.includes('.btn-desktop-add') && layoutCss.includes('[data-theme="dark"] .btn-desktop-add'), 'layout.css defines light and dark .btn-desktop-add styles');
+assert.ok(layoutCss.includes(':root:not([data-theme="light"]) .btn-desktop-add'), 'layout.css defines prefers-color-scheme dark .btn-desktop-add styles');
 assert.ok(layoutCss.includes('.mode-tab-icon') && layoutCss.includes('stroke: currentColor'), 'layout.css defines .mode-tab-icon with stroke: currentColor');
 assert.ok(layoutCss.includes('.mode-toast') && layoutCss.includes('white-space: nowrap;'), 'layout.css forces mode-toast to stay in one line (white-space: nowrap)');
 assert.ok(layoutCss.includes('.mode-toast') && layoutCss.includes('font-size: clamp(1.3rem, 4vw, 2.25rem);'), 'layout.css resizes mode-toast font size with responsive clamp');
@@ -205,7 +207,7 @@ assert.ok(formsCss.includes('::-webkit-date-and-time-value'), 'forms.css aligns 
 assert.ok(formsCss.includes('grid-template-columns: minmax(0, 1fr);'), 'forms.css uses minmax(0, 1fr) mobile grid columns');
 assert.ok(formsCss.includes('.expense-form.search-form') && formsCss.includes('min-height: 0;'), 'forms.css flex-constrains search-form so footer is never clipped');
 assert.ok(formsCss.includes('overflow-x: hidden;'), 'forms.css prevents horizontal overflow inside mobile-sheet-body');
-assert.ok(formsCss.includes('@media (min-width: 769px)'), 'forms.css scopes add-price-eval-badge suppression to desktop only');
+assert.ok(!formsCss.includes('769px) {\n  .add-price-eval-badge'), 'forms.css does not suppress add-price-eval-badge on desktop');
 
 assert.ok(modalsCss.includes('grid-template-columns: minmax(0, 1fr);'), 'modals.css uses minmax(0, 1fr) in mobile modal form-grid');
 assert.ok(modalsCss.includes('.modal-dialog input[type="date"]') && modalsCss.includes('::-webkit-date-and-time-value'), 'modals.css constrains Safari date input inside edit modal');
@@ -239,48 +241,58 @@ assert.ok(expenseListJs.includes('formatCopyablePrice'), 'expense-list.js format
 assert.ok(expenseAppJs.includes('price-copied'), 'expense-app.js listens for price-copied events');
 console.log('✓ Click-to-copy price UI and dark mode styling verified');
 
-// 12. Gemini AI Receipt/Text Input UI, Store & Theme Coverage
-console.log('12. Verifying Gemini AI input modal, add-form integration & CSS theme coverage...');
-assert.equal(store.getState().isAiModalOpen, false, 'initial isAiModalOpen is false');
-store.openAiModal();
-assert.equal(store.getState().isAiModalOpen, true, 'openAiModal sets isAiModalOpen to true');
-store.closeAiModal();
-assert.equal(store.getState().isAiModalOpen, false, 'closeAiModal sets isAiModalOpen to false');
+// 12. Unified Add Dialog (Manual + AI Extraction Tabs), Store & Theme Coverage
+console.log('12. Verifying unified Add dialog, integrated AI extraction tabs, store & CSS theme coverage...');
+assert.equal(store.getState().isAddModalOpen, false, 'initial isAddModalOpen is false');
+store.openAddModal();
+assert.equal(store.getState().isAddModalOpen, true, 'openAddModal sets isAddModalOpen to true');
+store.toggleAddModal();
+assert.equal(store.getState().isAddModalOpen, false, 'toggleAddModal closes when already open');
+store.openAddModal();
+store.closeAddModal();
+assert.equal(store.getState().isAddModalOpen, false, 'closeAddModal sets isAddModalOpen to false');
 
-const expenseAiModalJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-ai-modal.js'), 'utf-8');
-assert.ok(expenseAiModalJs.includes('data-ai-tab="image"'), 'expense-ai-modal has default image tab');
-assert.ok(expenseAiModalJs.includes('data-ai-tab="text"'), 'expense-ai-modal has text input tab');
-assert.ok(expenseAiModalJs.includes('ai-image-dropzone'), 'expense-ai-modal has image drag & drop zone');
-assert.ok(expenseAiModalJs.includes('ai-text-file-input'), 'expense-ai-modal supports text file upload');
-assert.ok(expenseAiModalJs.includes('ai-text-input'), 'expense-ai-modal has text textarea input');
-assert.ok(expenseAiModalJs.includes('btn-ai-submit'), 'expense-ai-modal has submit button');
-assert.ok(expenseAiModalJs.includes('data-action="close"'), 'expense-ai-modal has close button');
-
-assert.ok(expenseAddJs.includes('btn-open-ai-input'), 'expense-add has AI input trigger button');
+assert.equal(fs.existsSync(path.join(publicDir, 'js/components/expense-ai-modal.js')), false, 'separate expense-ai-modal.js has been removed');
+assert.ok(expenseAddJs.includes('data-add-tab="manual"'), 'expense-add has manual entry tab');
+assert.ok(expenseAddJs.includes('data-add-tab="image"'), 'expense-add has image extraction tab');
+assert.ok(expenseAddJs.includes('data-add-tab="text"'), 'expense-add has text extraction tab');
+assert.ok(expenseAddJs.includes('선택하세요'), 'expense-add starts dropdowns with empty default option');
+assert.ok(expenseAddJs.includes('오늘') && expenseAddJs.includes('어제'), 'expense-add includes quick date shortcut buttons');
+assert.ok(expenseAddJs.includes('ai-image-dropzone'), 'expense-add has image drag & drop zone');
+assert.ok(expenseAddJs.includes('ai-text-file-input'), 'expense-add supports text file upload');
+assert.ok(expenseAddJs.includes('ai-text-input'), 'expense-add has text textarea input');
+assert.ok(expenseAddJs.includes('btn-ai-submit'), 'expense-add has AI extraction submit button');
+assert.ok(expenseAddJs.includes('data-action="close"'), 'expense-add has close button');
 assert.ok(expenseAddJs.includes('applyAiResult'), 'expense-add implements applyAiResult');
 assert.ok(expenseAddJs.includes('ai-prefill-banner'), 'expense-add renders AI prefill confirmation banner');
+assert.ok(expenseAddJs.includes('modal-add-dialog'), 'expense-add uses unified modal-add-dialog');
 
-assert.ok(expenseAppJs.includes('./expense-ai-modal.js'), 'expense-app imports expense-ai-modal.js');
-assert.ok(expenseAppJs.includes('<expense-ai-modal'), 'expense-app mounts <expense-ai-modal>');
+assert.ok(!expenseAppJs.includes('./expense-ai-modal.js'), 'expense-app no longer imports expense-ai-modal.js');
+assert.ok(!expenseAppJs.includes('<expense-ai-modal'), 'expense-app no longer mounts <expense-ai-modal>');
+assert.ok(expenseAppJs.includes('<expense-add'), 'expense-app mounts <expense-add> dialog');
 assert.ok(expenseAppJs.includes('ai-analysis-completed'), 'expense-app handles ai-analysis-completed event');
-assert.ok(expenseAppJs.includes('isAiModalOpen'), 'expense-app tracks isAiModalOpen overlay lock');
+assert.ok(expenseAppJs.includes('isAddModalOpen'), 'expense-app tracks isAddModalOpen overlay lock');
 
 assert.ok(expenseListJs.includes('badge-ai'), 'expense-list renders AI source badge');
 assert.ok(expenseModalJs.includes('modal-ai-source'), 'expense-modal displays AI source preview');
 
-assert.ok(modalsCss.includes('expense-ai-modal.open'), 'modals.css defines expense-ai-modal.open');
+assert.ok(modalsCss.includes('expense-add.open'), 'modals.css defines expense-add.open');
+assert.ok(modalsCss.includes('.modal-add-dialog'), 'modals.css defines .modal-add-dialog');
+assert.ok(modalsCss.includes('.add-date-shortcuts'), 'modals.css defines .add-date-shortcuts');
 assert.ok(modalsCss.includes('.ai-textarea'), 'modals.css defines .ai-textarea');
 assert.ok(modalsCss.includes('[data-theme="dark"] .modal-ai-source'), 'modals.css defines dark mode .modal-ai-source');
 assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .modal-ai-source'), 'modals.css defines prefers-color-scheme dark .modal-ai-source');
+assert.ok(modalsCss.includes('[data-theme="dark"] .modal-add-dialog .btn-date-quick'), 'modals.css defines dark mode add dialog quick date buttons');
+assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .modal-add-dialog .btn-date-quick'), 'modals.css defines prefers-color-scheme dark add dialog quick date buttons');
 
-assert.ok(formsCss.includes('.btn-ai-input-trigger'), 'forms.css defines .btn-ai-input-trigger');
+assert.ok(formsCss.includes('.btn-installment-toggle'), 'forms.css defines .btn-installment-toggle');
 assert.ok(formsCss.includes('.ai-prefill-banner'), 'forms.css defines .ai-prefill-banner');
-assert.ok(formsCss.includes('[data-theme="dark"] .btn-ai-input-trigger'), 'forms.css defines dark mode .btn-ai-input-trigger');
-assert.ok(formsCss.includes(':root:not([data-theme="light"]) .btn-ai-input-trigger'), 'forms.css defines prefers-color-scheme dark .btn-ai-input-trigger');
+assert.ok(formsCss.includes('[data-theme="dark"] .ai-prefill-banner'), 'forms.css defines dark mode .ai-prefill-banner');
+assert.ok(formsCss.includes(':root:not([data-theme="light"]) .ai-prefill-banner'), 'forms.css defines prefers-color-scheme dark .ai-prefill-banner');
 
 assert.ok(tableCss.includes('.badge-ai'), 'table.css defines .badge-ai');
 assert.ok(tableCss.includes('[data-theme="dark"] .badge-ai'), 'table.css defines dark mode .badge-ai');
 assert.ok(tableCss.includes(':root:not([data-theme="light"]) .badge-ai'), 'table.css defines prefers-color-scheme dark .badge-ai');
-console.log('✓ Gemini AI UI, store & theme coverage verified');
+console.log('✓ Unified Add dialog, AI tabs, store & theme coverage verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');
