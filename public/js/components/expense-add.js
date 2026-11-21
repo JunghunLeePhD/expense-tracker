@@ -696,7 +696,7 @@ export class ExpenseAdd extends HTMLElement {
     }
     if (textPane) {
       textPane.classList.toggle('active', resolved === 'text');
-      textPane.style.display = resolved === 'text' ? 'block' : 'none';
+      textPane.style.display = resolved === 'text' ? 'flex' : 'none';
     }
     if (manualSubmitBtn) {
       manualSubmitBtn.style.display = resolved === 'manual' ? '' : 'none';
