@@ -220,7 +220,8 @@ const expenseAddJs = fs.readFileSync(path.join(publicDir, 'js/components/expense
 assert.ok(expenseAddJs.includes('syncDateQuickButtons'), 'expense-add.js syncs quick date shortcut active state');
 assert.ok(expenseAddJs.includes('goToStep'), 'expense-add.js supports switching between step 1 and installment step 2');
 assert.ok(expenseAddJs.includes('add-step2-form'), 'expense-add.js renders dedicated installment step 2 form');
-assert.ok(expenseAddJs.includes('btn-toggle-ai-installment'), 'expense-add.js renders shared installment switch in AI pane');
+assert.ok(expenseAddJs.includes('add-step1-footer'), 'expense-add.js renders shared Step 1 footer row across all tabs');
+assert.ok(expenseAddJs.includes('form="add-form"'), 'expense-add.js binds shared footer submit button to #add-form');
 assert.ok(expenseAddJs.includes('installment-switch-pill'), 'expense-add.js uses pill switch UI for installment toggle');
 
 const expenseModalJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-modal.js'), 'utf-8');
@@ -289,11 +290,11 @@ assert.ok(modalsCss.includes('height: min(590px, 85vh);'), 'modals.css fixes tab
 assert.ok(modalsCss.includes('grid-template-columns: repeat(3, minmax(0, 1fr));'), 'modals.css sizes all add modal tabs equally on desktop');
 assert.ok(modalsCss.includes('.add-date-shortcuts'), 'modals.css defines .add-date-shortcuts');
 assert.ok(modalsCss.includes('.ai-textarea'), 'modals.css defines .ai-textarea');
-assert.ok(modalsCss.includes('.add-installment-switch-row'), 'modals.css defines .add-installment-switch-row');
+assert.ok(modalsCss.includes('.add-step1-footer'), 'modals.css defines .add-step1-footer');
 assert.ok(modalsCss.includes('.installment-switch-pill'), 'modals.css defines .installment-switch-pill');
 assert.ok(modalsCss.includes('.add-step2-summary'), 'modals.css defines .add-step2-summary');
-assert.ok(modalsCss.includes('[data-theme="dark"] .add-installment-switch-row'), 'modals.css styles installment switch in dark theme');
-assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .add-installment-switch-row'), 'modals.css styles installment switch in system dark mode');
+assert.ok(modalsCss.includes('[data-theme="dark"] .modal-add-dialog .installment-switch-control'), 'modals.css styles installment switch in dark theme');
+assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .modal-add-dialog .installment-switch-control'), 'modals.css styles installment switch in system dark mode');
 assert.ok(modalsCss.includes('.add-hero-card'), 'modals.css defines hero amount card styling');
 assert.ok(modalsCss.includes('.add-meta-grid'), 'modals.css defines structured metadata grid styling');
 assert.ok(modalsCss.includes('[data-theme="dark"] .add-hero-card'), 'modals.css styles hero card in dark theme');

@@ -1815,11 +1815,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       '#add-step2-summary': makeElMock(),
       '#btn-add-step2-back': makeElMock(),
       '#btn-add-step2-submit': makeElMock(),
-      '#btn-toggle-ai-installment': makeElMock(),
-      '#add-installment-switch-row': makeElMock(),
-      '#ai-installment-switch-row': makeElMock(),
-      '#add-installment-switch-hint': makeElMock(),
-      '#ai-installment-switch-hint': makeElMock(),
+      '#add-step1-footer': makeElMock(),
       '#add-form': makeElMock()
     };
     const mockTabs = ['manual', 'image', 'text'].map((t) => Object.assign(makeElMock(), { dataset: { addTab: t } }));
@@ -1862,15 +1858,16 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(mockEls['#add-pane-manual'].style.display, 'none', 'manual pane hidden on image tab');
     assert.equal(mockEls['#add-ai-section'].style.display, 'flex', 'AI section shown on image tab');
     assert.equal(mockEls['#add-pane-image'].style.display, 'block', 'image pane visible on image tab');
+    assert.equal(mockEls['#add-step1-footer'].style.display, 'flex', 'shared Step 1 footer remains visible on image tab');
+    assert.equal(mockEls['#btn-add'].style.display, 'none', 'manual submit button hidden on image tab');
+    assert.equal(mockEls['#btn-ai-submit'].style.display, '', 'AI extract button shown on image tab');
 
-    // Test shared installment switch sync across manual and AI tabs
+    // Test tab-independent footer installment switch across AI and manual tabs
     addInst.switchTab('text');
+    assert.equal(mockEls['#add-step1-footer'].style.display, 'flex', 'shared Step 1 footer remains visible on text tab');
     addInst.setInstallmentMode(true);
     assert.equal(addInst.isInstallment, true, 'setInstallmentMode(true) turns installment ON');
-    assert.equal(mockEls['#btn-toggle-installment'].classList.contains('active'), true, 'Manual installment switch synced ON');
-    assert.equal(mockEls['#btn-toggle-ai-installment'].classList.contains('active'), true, 'AI installment switch synced ON');
-    assert.equal(mockEls['#add-installment-switch-row'].classList.contains('is-active'), true, 'Manual installment card row highlighted ON');
-    assert.equal(mockEls['#ai-installment-switch-row'].classList.contains('is-active'), true, 'AI installment card row highlighted ON');
+    assert.equal(mockEls['#btn-toggle-installment'].classList.contains('active'), true, 'Shared footer installment switch turned ON');
     assert.equal(mockEls['#btn-add'].classList.contains('is-next-step'), true, 'Primary CTA gets next-step styling when installment is ON');
     assert.equal(mockEls['#btn-add'].textContent, '다음 →', 'Step 1 submit button updates to Next when installment is ON');
 
@@ -1892,14 +1889,15 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     });
     assert.equal(addInst.activeTab, 'manual', 'applyAiResult switches back to manual tab');
     assert.equal(addInst.step, 1, 'applyAiResult stays on Step 1 after switching to manual tab');
-    assert.equal(addInst.isInstallment, true, 'Manual installment ON state preserved when AI detects months < 2');
+    assert.equal(addInst.isInstallment, true, 'Shared footer installment ON state preserved when AI detects months < 2');
+    assert.equal(mockEls['#btn-add'].style.display, '', 'manual submit button restored on manual tab');
+    assert.equal(mockEls['#btn-ai-submit'].style.display, 'none', 'AI extract button hidden on manual tab');
 
     // Turn installment OFF, then let AI detection with months >= 2 auto-enable it
     addInst.setInstallmentMode(false);
     assert.equal(mockEls['#btn-add'].textContent, '추가', 'Step 1 submit button returns to Add when installment is OFF');
     assert.equal(mockEls['#btn-add'].classList.contains('is-next-step'), false, 'Primary CTA removes next-step styling when installment is OFF');
-    assert.equal(mockEls['#btn-toggle-ai-installment'].classList.contains('active'), false, 'AI installment switch synced OFF');
-    assert.equal(mockEls['#add-installment-switch-row'].classList.contains('is-active'), false, 'Manual installment card row removes highlight OFF');
+    assert.equal(mockEls['#btn-toggle-installment'].classList.contains('active'), false, 'Shared footer installment switch turned OFF');
 
     addInst.switchTab('image');
     addInst.applyAiResult({
@@ -1935,6 +1933,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     addInst.submitItem();
     assert.equal(addInst.step, 2, 'submitItem advances to Step 2 when installment is ON');
     assert.equal(mockEls['#add-header-step1'].style.display, 'none', 'Step 1 header hidden in Step 2');
+    assert.equal(mockEls['#add-step1-footer'].style.display, 'none', 'Step 1 shared footer hidden in Step 2');
     assert.equal(mockEls['#add-header-step2'].style.display, 'flex', 'Step 2 header shown in Step 2');
     assert.equal(mockEls['#add-step2-form'].style.display, 'flex', 'Step 2 installment form shown');
     assert.equal(mockEls['#add-installment-first'].value, '40,000');
@@ -1943,6 +1942,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     // Back button / goToStep(1) returns cleanly to Step 1
     addInst.goToStep(1);
     assert.equal(addInst.step, 1, 'goToStep(1) returns cleanly to Step 1');
+    assert.equal(mockEls['#add-step1-footer'].style.display, 'flex', 'Step 1 shared footer restored when returning to Step 1');
     assert.equal(mockEls['#add-step2-form'].style.display, 'none', 'Step 2 form hidden when back on Step 1');
 
     // Submitting Step 1 with installment OFF dispatches add-item directly
