@@ -1995,13 +1995,13 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     addInst.open(false);
     assert.equal(mockEls['#add-currency'].value, 'USD', 'Reopen restores latest manual currency default');
     assert.equal(mockEls['#add-date'].value, '2026-11-21', 'Reopen restores latest manual date default');
-    assert.equal(mockEls['#add-kind'].value, 'Food', 'Reopen restores latest manual kind default');
-    assert.equal(mockEls['#add-method'].value, 'Card', 'Reopen restores latest manual method default');
     assert.equal(mockEls['#add-owner'].value, 'Dad', 'Reopen restores latest manual owner default');
-    assert.equal(mockEls['#add-price'].value, '19.50', 'Reopen restores latest manual price default');
-    assert.equal(mockEls['#add-memo'].value, 'Morning Coffee', 'Reopen restores latest manual memo default');
+    assert.equal(mockEls['#add-kind'].value, '', 'Reopen leaves kind empty');
+    assert.equal(mockEls['#add-method'].value, '', 'Reopen leaves method empty');
+    assert.equal(mockEls['#add-price'].value, '', 'Reopen leaves price empty');
+    assert.equal(mockEls['#add-memo'].value, '', 'Reopen leaves memo empty');
     assert.equal(mockEls['#add-price-currency-symbol'].textContent, '$', 'Reopen restores currency symbol badge from default currency');
-    assert.equal(mockEls['#add-price-eval-badge'].style.display, 'inline-flex', 'Reopen restores price eval badge from default price');
+    assert.equal(mockEls['#add-price-eval-badge'].style.display, 'none', 'Price eval badge stays hidden when price starts empty');
 
     addInst.close(false);
     console.log('✓ Unified Add dialog empty defaults, latest manual memory, shared installment switch, two-step flow & AI prefill verified');
