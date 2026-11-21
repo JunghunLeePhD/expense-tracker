@@ -1782,6 +1782,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       '#add-price': makeElMock(),
       '#add-memo': makeElMock(),
       '#add-price-label': makeElMock(),
+      '#add-price-currency-symbol': makeElMock(),
       '#add-price-eval-badge': makeElMock(),
       '#add-installment-months': makeElMock(),
       '#add-installment-first': makeElMock(),
@@ -1848,6 +1849,11 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     });
     assert.equal(mockEls['#add-currency'].options[0].value, '', 'Currency dropdown prepends empty option');
     assert.equal(mockEls['#add-currency'].value, '', 'Currency starts unselected');
+    assert.ok(mockEls['#add-currency'].innerHTML.includes('₩ Korea') && mockEls['#add-currency'].innerHTML.includes('$ USD'), 'Currency options include symbol alongside name');
+    mockEls['#add-currency'].value = 'USD';
+    addInst.syncCurrencySymbol();
+    assert.equal(mockEls['#add-price-currency-symbol'].textContent, '$', 'syncCurrencySymbol renders chosen currency symbol');
+    assert.equal(mockEls['#add-price-currency-symbol'].style.display, 'inline-flex');
 
     // Simulate dirty values before opening
     mockEls['#add-currency'].value = 'USD';
@@ -1937,6 +1943,8 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(mockEls['#add-method'].value, 'Card', 'AI prefill sets method');
     assert.equal(mockEls['#add-owner'].value, 'Mom', 'AI prefill sets owner');
     assert.equal(mockEls['#add-price'].value, '120,000', 'AI prefill formats price');
+    assert.equal(mockEls['#add-price-currency-symbol'].textContent, '₩', 'AI prefill updates visible currency symbol');
+    assert.equal(mockEls['#add-price-currency-symbol'].style.display, 'inline-flex', 'Currency symbol badge shown when currency is set');
     assert.equal(mockEls['#add-memo'].value, '가전 할부', 'AI prefill sets memo');
     assert.equal(addInst.isInstallment, true, 'AI prefill enables installment mode when months >= 2');
     assert.equal(mockEls['#add-installment-months'].value, '3');

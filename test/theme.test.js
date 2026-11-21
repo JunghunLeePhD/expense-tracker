@@ -280,6 +280,7 @@ assert.ok(expenseAddJs.includes('setInstallmentMode'), 'expense-add provides set
 assert.ok(expenseAddJs.includes('add-hero-card'), 'expense-add renders hero amount & currency card in manual tab');
 assert.ok(expenseAddJs.includes('add-meta-grid'), 'expense-add renders structured metadata grid in manual tab');
 assert.ok(expenseAddJs.includes('add-currency-pill'), 'expense-add places currency dropdown in hero card header pill');
+assert.ok(expenseAddJs.includes('getCurrencySymbol') && expenseAddJs.includes('syncCurrencySymbol'), 'expense-add displays chosen currency symbol alongside amount and options');
 
 assert.ok(!expenseAppJs.includes('./expense-ai-modal.js'), 'expense-app no longer imports expense-ai-modal.js');
 assert.ok(!expenseAppJs.includes('<expense-ai-modal'), 'expense-app no longer mounts <expense-ai-modal>');
@@ -305,6 +306,9 @@ assert.ok(modalsCss.includes('.add-step2-summary'), 'modals.css defines .add-ste
 assert.ok(modalsCss.includes('[data-theme="dark"] .modal-add-dialog .installment-switch-control'), 'modals.css styles installment switch in dark theme');
 assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .modal-add-dialog .installment-switch-control'), 'modals.css styles installment switch in system dark mode');
 assert.ok(modalsCss.includes('.add-hero-card'), 'modals.css defines hero amount card styling');
+assert.ok(modalsCss.includes('.add-price-currency-symbol'), 'modals.css styles chosen currency symbol badge inside amount input row');
+assert.ok(modalsCss.includes('[data-theme="dark"] .add-price-currency-symbol'), 'modals.css styles currency symbol badge in dark theme');
+assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .add-price-currency-symbol'), 'modals.css styles currency symbol badge in system dark mode');
 assert.ok(modalsCss.includes('.add-meta-grid'), 'modals.css defines structured metadata grid styling');
 assert.ok(modalsCss.includes('[data-theme="dark"] .add-hero-card'), 'modals.css styles hero card in dark theme');
 assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .add-hero-card'), 'modals.css styles hero card in system dark mode');
