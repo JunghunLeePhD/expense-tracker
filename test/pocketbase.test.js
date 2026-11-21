@@ -1976,7 +1976,35 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
 
     addInst.close(false);
     assert.equal(addInst.classList.contains('open'), false, 'ExpenseAdd.close removes open class');
-    console.log('✓ Unified Add dialog empty defaults, shared installment switch, two-step flow & AI prefill verified');
+
+    // Verify latest manual input data memory preserves manual defaults on reopen (and AI input does not overwrite)
+    addInst.open(false);
+    assert.equal(mockEls['#add-currency'].value, '', 'AI-linked submission did not overwrite latest manual memory');
+
+    mockEls['#add-currency'].value = 'USD';
+    mockEls['#add-date'].value = '2026-11-21';
+    mockEls['#add-kind'].value = 'Food';
+    mockEls['#add-method'].value = 'Card';
+    mockEls['#add-owner'].value = 'Dad';
+    mockEls['#add-price'].value = '19.50';
+    mockEls['#add-memo'].value = 'Morning Coffee';
+    addInst.setInstallmentMode(false);
+    addInst.submitItem();
+
+    addInst.close(false);
+    addInst.open(false);
+    assert.equal(mockEls['#add-currency'].value, 'USD', 'Reopen restores latest manual currency default');
+    assert.equal(mockEls['#add-date'].value, '2026-11-21', 'Reopen restores latest manual date default');
+    assert.equal(mockEls['#add-kind'].value, 'Food', 'Reopen restores latest manual kind default');
+    assert.equal(mockEls['#add-method'].value, 'Card', 'Reopen restores latest manual method default');
+    assert.equal(mockEls['#add-owner'].value, 'Dad', 'Reopen restores latest manual owner default');
+    assert.equal(mockEls['#add-price'].value, '19.50', 'Reopen restores latest manual price default');
+    assert.equal(mockEls['#add-memo'].value, 'Morning Coffee', 'Reopen restores latest manual memo default');
+    assert.equal(mockEls['#add-price-currency-symbol'].textContent, '$', 'Reopen restores currency symbol badge from default currency');
+    assert.equal(mockEls['#add-price-eval-badge'].style.display, 'inline-flex', 'Reopen restores price eval badge from default price');
+
+    addInst.close(false);
+    console.log('✓ Unified Add dialog empty defaults, latest manual memory, shared installment switch, two-step flow & AI prefill verified');
 
     // Cleanup SSE connection
     sseReq.destroy();

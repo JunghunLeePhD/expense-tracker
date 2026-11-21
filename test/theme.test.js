@@ -283,6 +283,7 @@ assert.ok(expenseAddJs.includes('add-hero-card'), 'expense-add renders hero amou
 assert.ok(expenseAddJs.includes('add-meta-grid'), 'expense-add renders structured metadata grid in manual tab');
 assert.ok(expenseAddJs.includes('add-currency-pill'), 'expense-add places currency dropdown in hero card header pill');
 assert.ok(expenseAddJs.includes('getCurrencySymbol') && expenseAddJs.includes('syncCurrencySymbol'), 'expense-add displays chosen currency symbol alongside amount and options');
+assert.ok(expenseAddJs.includes('LATEST_MANUAL_INPUT_STORAGE_KEY') && expenseAddJs.includes('applyLatestManualInput'), 'expense-add remembers and restores latest manual input defaults');
 
 assert.ok(!expenseAppJs.includes('./expense-ai-modal.js'), 'expense-app no longer imports expense-ai-modal.js');
 assert.ok(!expenseAppJs.includes('<expense-ai-modal'), 'expense-app no longer mounts <expense-ai-modal>');
