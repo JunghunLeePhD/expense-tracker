@@ -1,12 +1,11 @@
-import { api, exportToCsv, exportDb, formatCurrency, formatCurrencyTotalsHtml, getTodayLocalDate, fetchAllItemsForExport } from '../api.js';
+import { api, exportToCsv, exportDb, formatCurrencyTotalsHtml, getTodayLocalDate, fetchAllItemsForExport } from '../api.js';
 import { store } from '../store.js';
 import './mode-toast.js';
 import './loading-progress-bar.js';
 import './expense-modal.js';
 import './expense-options.js';
-import './expense-ai-modal.js';
-import './expense-search.js';
 import './expense-add.js';
+import './expense-search.js';
 import './expense-list.js';
 import './expense-stats.js';
 
@@ -48,8 +47,8 @@ export class ExpenseApp extends HTMLElement {
         <!-- Category Options Modal -->
         <expense-options id="expense-options"></expense-options>
 
-        <!-- Gemini AI Input Modal -->
-        <expense-ai-modal id="expense-ai-modal"></expense-ai-modal>
+        <!-- Unified Add Expense Modal (Manual + AI Extraction Tabs) -->
+        <expense-add id="expense-add"></expense-add>
 
         <!-- Mobile Header Navigation (visible on iPad/iPhone) -->
         <header class="mobile-header">
@@ -74,7 +73,7 @@ export class ExpenseApp extends HTMLElement {
           <!-- Main Content Area -->
           <main class="main-content">
             <!-- Desktop Top Header Bar (> 768px) -->
-            <header class="app-desktop-header mode-search" id="app-desktop-header">
+            <header class="app-desktop-header" id="app-desktop-header">
               <div class="desktop-header-left">
                 <div class="desktop-header-brand">
                   <span class="desktop-brand-title">ExpenseTracker</span>
@@ -82,15 +81,8 @@ export class ExpenseApp extends HTMLElement {
                 </div>
               </div>
 
-              <div class="desktop-mode-switcher" id="desktop-mode-switcher">
-                <button type="button" class="btn-mode-tab desktop-mode-tab active" data-mode="search" title="검색 및 필터 모드 [Shift+Enter]">
-                  <svg class="mode-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <circle cx="11" cy="11" r="7"></circle>
-                    <line x1="16.5" y1="16.5" x2="22" y2="22"></line>
-                  </svg>
-                  <span>검색</span>
-                </button>
-                <button type="button" class="btn-mode-tab desktop-mode-tab" data-mode="add" title="새 지출 추가 모드 [Shift+Enter]">
+              <div class="desktop-header-center">
+                <button type="button" class="btn-desktop-add" id="btn-open-add-desktop" title="새 지출 추가 [Shift+Enter]">
                   <svg class="mode-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <line x1="12" y1="5" x2="12" y2="19"></line>
                     <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -145,22 +137,10 @@ export class ExpenseApp extends HTMLElement {
             <!-- Mobile Bottom Sheet Backdrop -->
             <div class="mobile-sheet-backdrop" id="mobile-sheet-backdrop"></div>
 
-            <!-- Mobile Toggle Bar (Kept hidden on mobile in favor of bottom dock) -->
-            <div class="mobile-toggle-bar" id="mobile-toggle-bar">
-              <button type="button" class="btn-mobile-toggle" id="btn-toggle-mobile-form">
-                <span class="btn-toggle-icon" id="mobile-toggle-icon">🔍</span>
-                <span class="btn-toggle-label" id="mobile-toggle-label">검색 필터 열기 (Search & Filter)</span>
-                <span class="btn-toggle-chevron" id="mobile-toggle-chevron">▼</span>
-              </button>
-            </div>
-
-            <!-- Search & Add Control Strip (Inline on Desktop, Bottom Sheet on Mobile) -->
+            <!-- Search Control Strip (Inline on Desktop, Bottom Sheet on Mobile) -->
             <section class="controls-section">
               <div class="mode-container mode-search" id="search-section">
                 <expense-search id="expense-search"></expense-search>
-              </div>
-              <div class="mode-container mode-add hide" id="add-section">
-                <expense-add id="expense-add"></expense-add>
               </div>
             </section>
 
@@ -305,51 +285,6 @@ export class ExpenseApp extends HTMLElement {
   }
 
   subscribeStore() {
-    // Mode changes
-    this._unsubs.push(
-      store.subscribe('mode', (mode) => {
-        const isAdd = mode === 'add';
-
-        // Toggle sections
-        this.querySelector('#search-section')?.classList.toggle('hide', isAdd);
-        this.querySelector('#add-section')?.classList.toggle('hide', !isAdd);
-
-        // Header & Sidebar mode styling
-        const desktopHeader = this.querySelector('#app-desktop-header');
-        if (desktopHeader) {
-          desktopHeader.classList.toggle('mode-search', !isAdd);
-          desktopHeader.classList.toggle('mode-add', isAdd);
-        }
-
-        // Header tabs (desktop & mobile)
-        this.querySelectorAll('.btn-mode-tab').forEach(btn => {
-          btn.classList.toggle('active', btn.dataset.mode === mode);
-        });
-
-        // Bottom bar styling
-        const bottomBar = this.querySelector('#bottom-bar');
-        if (bottomBar) {
-          bottomBar.classList.toggle('mode-search', !isAdd);
-          bottomBar.classList.toggle('mode-add', isAdd);
-        }
-
-        const revealBtn = this.querySelector('#btn-reveal-summary');
-        if (revealBtn) {
-          revealBtn.classList.toggle('mode-search', !isAdd);
-          revealBtn.classList.toggle('mode-add', isAdd);
-          revealBtn.innerHTML = isAdd ? '💰 입력 금액 보기 ▲' : '💰 지출 합계 보기 ▲';
-        }
-
-        // Trigger Mode Toast on desktop only (mobile uses bottom sheet transitions)
-        if (typeof window === 'undefined' || window.innerWidth > 768) {
-          this.querySelector('#mode-toast')?.show(mode);
-        }
-
-        this.updateMobileToggleBar();
-        this.updateSummaryBar();
-      })
-    );
-
     // Summary bar visibility state
     this._unsubs.push(
       store.subscribe('isSummaryHidden', (isHidden) => {
@@ -357,14 +292,13 @@ export class ExpenseApp extends HTMLElement {
       })
     );
 
-    // Mobile form drawer open/closed state
+    // Mobile search drawer open/closed state
     this._unsubs.push(
       store.subscribe('isMobileFormOpen', (isOpen) => {
         const controls = this.querySelector('.controls-section');
         if (controls) {
           controls.classList.toggle('mobile-expanded', Boolean(isOpen));
         }
-        this.updateMobileToggleBar();
       })
     );
 
@@ -372,9 +306,8 @@ export class ExpenseApp extends HTMLElement {
     this._unsubs.push(
       store.subscribe('mobileActiveSheet', (sheet) => {
         this.updateMobileDock(sheet);
-        if (sheet === 'add' || sheet === 'search') {
-          const bodySel = sheet === 'add' ? '#add-section .mobile-sheet-body' : '#search-section .mobile-sheet-body';
-          const sheetBody = this.querySelector(bodySel);
+        if (sheet === 'search') {
+          const sheetBody = this.querySelector('#search-section .mobile-sheet-body');
           if (sheetBody) sheetBody.scrollTop = 0;
         }
         this.syncMobileOverlayLock();
@@ -394,7 +327,11 @@ export class ExpenseApp extends HTMLElement {
     );
 
     this._unsubs.push(
-      store.subscribe('isAiModalOpen', () => {
+      store.subscribe('isAddModalOpen', (isOpen) => {
+        const open = Boolean(isOpen);
+        this.querySelector('#btn-open-add-desktop')?.classList.toggle('active', open);
+        this.querySelector('#dock-btn-add')?.classList.toggle('active', open);
+        this.updateMobileDock(store.getState().mobileActiveSheet);
         this.syncMobileOverlayLock();
       })
     );
@@ -415,7 +352,6 @@ export class ExpenseApp extends HTMLElement {
 
     // Summary amount updates
     const onSummaryChange = () => this.updateSummaryBar();
-    this._unsubs.push(store.subscribe('currentPriceInput', onSummaryChange));
     this._unsubs.push(store.subscribe('items', onSummaryChange));
     this._unsubs.push(store.subscribe('pagination', onSummaryChange));
 
@@ -466,25 +402,10 @@ export class ExpenseApp extends HTMLElement {
     this.querySelector('#theme-toggle-switch-desktop')?.addEventListener('click', toggleTheme);
     this.querySelector('#theme-toggle-switch-mobile')?.addEventListener('click', toggleTheme);
 
-    // Mode toggling via Header Tabs (desktop & mobile)
-    this.querySelectorAll('.btn-mode-tab').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const targetMode = btn.dataset.mode;
-        const { mode, isMobileFormOpen } = store.getState();
-        if (targetMode === mode) {
-          // If already on this mode, toggle open/collapse
-          store.setMobileFormOpen(!isMobileFormOpen);
-        } else {
-          // Switch mode and expand drawer
-          store.setMode(targetMode);
-          store.setMobileFormOpen(true);
-        }
-      });
-    });
-
-    // Mobile Input Toggle Bar
-    this.querySelector('#btn-toggle-mobile-form')?.addEventListener('click', () => {
-      store.toggleMobileForm();
+    // Unified Add Expense Modal trigger (Desktop header)
+    this.querySelector('#btn-open-add-desktop')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      store.openAddModal();
     });
 
     // Options Modal triggers
@@ -513,10 +434,13 @@ export class ExpenseApp extends HTMLElement {
 
     // Mobile Bottom Navigation Dock
     this.querySelector('#dock-btn-list')?.addEventListener('click', () => {
-      const { mobileActiveSheet } = store.getState();
+      const { mobileActiveSheet, isAddModalOpen } = store.getState();
+      if (isAddModalOpen) {
+        store.closeAddModal();
+      }
       if (mobileActiveSheet !== 'none') {
         store.closeMobileSheets();
-      } else {
+      } else if (!isAddModalOpen) {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     });
@@ -531,12 +455,7 @@ export class ExpenseApp extends HTMLElement {
     });
 
     this.querySelector('#dock-btn-add')?.addEventListener('click', () => {
-      const { mobileActiveSheet } = store.getState();
-      if (mobileActiveSheet === 'add') {
-        store.closeMobileSheets();
-      } else {
-        store.openMobileSheet('add');
-      }
+      store.toggleAddModal();
     });
 
     // Mobile Sheet Backdrop dismiss
@@ -610,22 +529,12 @@ export class ExpenseApp extends HTMLElement {
     this.addEventListener('delete-installment', (e) => this.handleDeleteInstallment(e.detail));
     this.addEventListener('add-option', (e) => this.handleAddOption(e.detail));
     this.addEventListener('delete-option', (e) => this.handleDeleteOption(e.detail.id));
-    this.addEventListener('price-input-changed', () => this.updateSummaryBar());
-    this.addEventListener('open-ai-modal', () => {
-      store.openAiModal();
-    });
     this.addEventListener('open-ai-settings', () => {
-      store.closeAiModal();
+      store.closeAddModal();
       store.openOptionsModal();
       this.querySelector('#expense-options')?.switchTab('ai');
     });
-    this.addEventListener('ai-analysis-completed', (e) => {
-      if (typeof window !== 'undefined' && window.innerWidth <= 768) {
-        store.openMobileSheet('add');
-      } else if (store.getState().mode !== 'add') {
-        store.setMode('add');
-      }
-      this.querySelector('#expense-add')?.applyAiResult(e.detail);
+    this.addEventListener('ai-analysis-completed', () => {
       this.querySelector('#mode-toast')?.showMessage('✨ AI 분석 완료 — 확인 후 추가하세요');
     });
     this.addEventListener('price-copied', (e) => {
@@ -685,8 +594,6 @@ export class ExpenseApp extends HTMLElement {
       if (searchEl) {
         if (typeof window !== 'undefined' && window.innerWidth <= 768) {
           store.closeMobileSheets();
-        } else if (store.getState().mode !== 'search') {
-          store.setMode('search');
         }
         searchEl.setFilter(type, value);
         this.updateMobileContextStrip();
@@ -702,7 +609,7 @@ export class ExpenseApp extends HTMLElement {
     const dropOverlay = this.querySelector('#global-drop-overlay');
 
     this._onDragEnter = (e) => {
-      if (store.getState().isAiModalOpen) return;
+      if (store.getState().isAddModalOpen) return;
       if (e.dataTransfer && e.dataTransfer.types && Array.from(e.dataTransfer.types).includes('Files')) {
         dragCounter++;
         if (dropOverlay) dropOverlay.style.display = 'flex';
@@ -710,7 +617,7 @@ export class ExpenseApp extends HTMLElement {
     };
 
     this._onDragOver = (e) => {
-      if (store.getState().isAiModalOpen) return;
+      if (store.getState().isAddModalOpen) return;
       e.preventDefault();
       if (e.dataTransfer) {
         e.dataTransfer.dropEffect = 'copy';
@@ -718,7 +625,7 @@ export class ExpenseApp extends HTMLElement {
     };
 
     this._onDragLeave = (e) => {
-      if (store.getState().isAiModalOpen) return;
+      if (store.getState().isAddModalOpen) return;
       dragCounter--;
       if (dragCounter <= 0) {
         dragCounter = 0;
@@ -727,7 +634,7 @@ export class ExpenseApp extends HTMLElement {
     };
 
     this._onDrop = (e) => {
-      if (store.getState().isAiModalOpen) return;
+      if (store.getState().isAddModalOpen) return;
       e.preventDefault();
       dragCounter = 0;
       if (dropOverlay) dropOverlay.style.display = 'none';
@@ -791,31 +698,37 @@ export class ExpenseApp extends HTMLElement {
   handleGlobalKeyDown(e) {
     if (e.isComposing || e.keyCode === 229) return;
     const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName);
-    const { mode, editItem, isOptionsOpen, isAiModalOpen } = store.getState();
+    const { editItem, isOptionsOpen, isAddModalOpen } = store.getState();
 
-    if (e.key === 'Escape' && isAiModalOpen) {
-      store.closeAiModal();
-      return;
-    }
-    if (isAiModalOpen) {
-      return;
-    }
-
-    // 1. Shift + Enter -> Mode toggle (Add <-> Search)
-    if (e.shiftKey && e.key === 'Enter') {
-      e.preventDefault();
-      store.toggleMode();
-      return;
-    }
-
-    // 2. Ctrl/Cmd + Enter -> Submit Item (in Add mode) OR Search (in Search mode)
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-      e.preventDefault();
-      if (mode === 'add') {
-        this.querySelector('#expense-add')?.submitItem();
-      } else {
-        this.querySelector('#expense-search')?.triggerSearch();
+    if (isAddModalOpen) {
+      if (e.key === 'Escape') {
+        store.closeAddModal();
+        return;
       }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        this.querySelector('#expense-add')?.submitCurrentTab();
+        return;
+      }
+      if (e.shiftKey && e.key === 'Enter' && e.target?.tagName !== 'TEXTAREA') {
+        e.preventDefault();
+        store.closeAddModal();
+        return;
+      }
+      return;
+    }
+
+    // 1. Shift + Enter -> Open unified Add Expense modal
+    if (e.shiftKey && e.key === 'Enter' && !editItem && !isOptionsOpen) {
+      e.preventDefault();
+      store.openAddModal();
+      return;
+    }
+
+    // 2. Ctrl/Cmd + Enter -> Execute search query
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !editItem && !isOptionsOpen) {
+      e.preventDefault();
+      this.querySelector('#expense-search')?.triggerSearch();
       return;
     }
 
@@ -879,43 +792,6 @@ export class ExpenseApp extends HTMLElement {
     }
   }
 
-  updateMobileToggleBar() {
-    const bar = this.querySelector('#btn-toggle-mobile-form');
-    const icon = this.querySelector('#mobile-toggle-icon');
-    const label = this.querySelector('#mobile-toggle-label');
-    const chevron = this.querySelector('#mobile-toggle-chevron');
-    if (!bar || !icon || !label || !chevron) return;
-
-    const { mode, isMobileFormOpen } = store.getState();
-    const isAdd = mode === 'add';
-
-    bar.classList.toggle('mode-add', isAdd);
-    bar.classList.toggle('mode-search', !isAdd);
-    bar.classList.toggle('is-open', Boolean(isMobileFormOpen));
-
-    this.querySelectorAll('.btn-mode-tab').forEach(btn => {
-      const matches = btn.dataset.mode === mode;
-      btn.classList.toggle('active', matches);
-      btn.classList.toggle('drawer-open', matches && Boolean(isMobileFormOpen));
-    });
-
-    if (isMobileFormOpen) {
-      icon.textContent = '▲';
-      label.textContent = isAdd ? '지출 입력창 접기 (Hide)' : '검색 필터 접기 (Hide)';
-      chevron.textContent = '▲';
-    } else {
-      if (isAdd) {
-        icon.textContent = '➕';
-        label.textContent = '새 지출 입력창 열기 (Add Expense)';
-        chevron.textContent = '▼';
-      } else {
-        icon.textContent = '🔍';
-        label.textContent = '검색 필터 열기 (Search & Filter)';
-        chevron.textContent = '▼';
-      }
-    }
-  }
-
   syncMobileOverlayLock() {
     if (typeof document === 'undefined') return;
     const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
@@ -924,7 +800,7 @@ export class ExpenseApp extends HTMLElement {
       state.mobileActiveSheet !== 'none' ||
       Boolean(state.editItem) ||
       Boolean(state.isOptionsOpen) ||
-      Boolean(state.isAiModalOpen)
+      Boolean(state.isAddModalOpen)
     );
     document.documentElement.classList.toggle('mobile-overlay-open', hasOverlay);
     document.body.classList.toggle('mobile-overlay-open', hasOverlay);
@@ -932,14 +808,15 @@ export class ExpenseApp extends HTMLElement {
 
   updateMobileDock(sheet) {
     const activeSheet = sheet || store.getState().mobileActiveSheet || 'none';
+    const isAddOpen = Boolean(store.getState().isAddModalOpen);
     const backdrop = this.querySelector('#mobile-sheet-backdrop');
     if (backdrop) {
       backdrop.classList.toggle('active', activeSheet !== 'none');
     }
 
-    this.querySelector('#dock-btn-list')?.classList.toggle('active', activeSheet === 'none');
+    this.querySelector('#dock-btn-list')?.classList.toggle('active', activeSheet === 'none' && !isAddOpen);
     this.querySelector('#dock-btn-filter')?.classList.toggle('active', activeSheet === 'search');
-    this.querySelector('#dock-btn-add')?.classList.toggle('active', activeSheet === 'add');
+    this.querySelector('#dock-btn-add')?.classList.toggle('active', isAddOpen);
     this.querySelector('#btn-toggle-stats-mobile')?.classList.toggle('active', activeSheet === 'stats');
   }
 
@@ -1027,7 +904,7 @@ export class ExpenseApp extends HTMLElement {
     const mobileCount = this.querySelector('#mobile-summary-count');
     const mobileAmount = this.querySelector('#mobile-summary-amount');
 
-    const { mode, currentPriceInput, items, pagination } = store.getState();
+    const { items, pagination } = store.getState();
     const total = pagination?.totalItems || items.length;
 
     if (mobileCount && mobileAmount) {
@@ -1039,19 +916,12 @@ export class ExpenseApp extends HTMLElement {
 
     if (!label || !amount) return;
 
-    if (mode === 'add') {
-      label.textContent = '입력 금액 (Current):';
-      const addCurrency = this.querySelector('#expense-add')?.querySelector('#add-currency')?.value ||
-                          this.querySelector('#expense-add')?.querySelector('#add-country')?.value;
-      amount.textContent = formatCurrency(currentPriceInput, addCurrency);
+    if (total > items.length && items.length > 0) {
+      label.innerHTML = `지출 합계 <span class="summary-page-note">(${items.length.toLocaleString()} / ${total.toLocaleString()}건)</span>:`;
+      amount.innerHTML = formatCurrencyTotalsHtml(items);
     } else {
-      if (total > items.length && items.length > 0) {
-        label.innerHTML = `지출 합계 <span class="summary-page-note">(${items.length.toLocaleString()} / ${total.toLocaleString()}건)</span>:`;
-        amount.innerHTML = formatCurrencyTotalsHtml(items);
-      } else {
-        label.textContent = total > 0 ? `지출 합계 (${total.toLocaleString()}건):` : '지출 합계 (Total):';
-        amount.innerHTML = formatCurrencyTotalsHtml(items);
-      }
+      label.textContent = total > 0 ? `지출 합계 (${total.toLocaleString()}건):` : '지출 합계 (Total):';
+      amount.innerHTML = formatCurrencyTotalsHtml(items);
     }
   }
 
@@ -1345,28 +1215,30 @@ export class ExpenseApp extends HTMLElement {
   }
 
   async handleAddItem(itemData) {
+    const addEl = this.querySelector('#expense-add');
     try {
       await api.addItem(itemData);
-      if (typeof window !== 'undefined' && window.innerWidth <= 768) {
-        store.closeMobileSheets();
-        this.querySelector('#mode-toast')?.showMessage('✓ 추가 완료');
-      }
+      store.closeAddModal();
       await this.reloadItems();
+      this.querySelector('#mode-toast')?.showMessage('✓ 추가 완료');
     } catch (err) {
       alert(`항목 추가 실패: ${err.message}`);
+    } finally {
+      addEl?.setSubmittingState(false);
     }
   }
 
   async handleAddInstallment(installmentData) {
+    const addEl = this.querySelector('#expense-add');
     try {
       const res = await api.addInstallment(installmentData);
-      if (typeof window !== 'undefined' && window.innerWidth <= 768) {
-        store.closeMobileSheets();
-      }
+      store.closeAddModal();
       await this.reloadItems();
       this.querySelector('#mode-toast')?.showMessage(`💳 할부 ${res.months}건 등록 완료`);
     } catch (err) {
       alert(`할부 등록 실패: ${err.message}`);
+    } finally {
+      addEl?.setSubmittingState(false);
     }
   }
 
