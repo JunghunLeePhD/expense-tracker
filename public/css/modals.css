@@ -740,7 +740,8 @@ expense-add.open {
 
 .modal-add-dialog #add-pane-manual,
 .modal-add-dialog #add-form,
-.modal-add-dialog #add-ai-section {
+.modal-add-dialog #add-ai-section,
+.modal-add-dialog #add-step2-form {
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
@@ -773,11 +774,143 @@ expense-add.open {
 
 .modal-add-dialog .ai-image-dropzone {
   flex: 1 1 auto;
-  min-height: 260px;
+  min-height: 215px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   justify-content: center;
+}
+
+.add-installment-switch-row {
+  margin-top: 0.9rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.installment-switch-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  height: 36px;
+  padding: 0.35rem 0.7rem;
+  border-radius: 9999px;
+}
+
+.installment-switch-pill {
+  position: relative;
+  display: inline-block;
+  width: 36px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #cbd5e1;
+  transition: background-color 0.2s ease;
+  flex-shrink: 0;
+}
+
+.installment-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.2s ease;
+}
+
+.installment-switch-control.active .installment-switch-pill {
+  background: rgba(255, 255, 255, 0.38);
+}
+
+.installment-switch-control.active .installment-switch-thumb {
+  transform: translateX(16px);
+}
+
+.installment-switch-hint {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  flex: 1;
+  min-width: 180px;
+  line-height: 1.35;
+}
+
+.add-step2-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.add-step-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.55rem;
+  border-radius: 9999px;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: 0.76rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.add-step2-summary {
+  background: #f8fafc;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+  margin-bottom: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.add-step2-summary-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.add-step2-summary-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.add-step2-summary-price {
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--color-text-main);
+}
+
+.add-step2-summary-meta {
+  font-size: 0.84rem;
+  color: var(--color-text-muted);
+}
+
+.add-step2-summary-memo {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--color-text-main);
+}
+
+.add-step2-panel {
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+}
+
+.add-step2-footer {
+  justify-content: space-between;
 }
 
 .add-date-label-row,
@@ -1581,6 +1714,41 @@ expense-add.open {
   color: #e0e7ff !important;
 }
 
+[data-theme="dark"] .add-installment-switch-row,
+[data-theme="dark"] .add-step2-summary {
+  background: #0b1120;
+  border-color: #1e293b;
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .installment-switch-hint,
+[data-theme="dark"] .add-step2-summary-label,
+[data-theme="dark"] .add-step2-summary-meta {
+  color: #cbd5e1 !important;
+}
+
+[data-theme="dark"] .add-step2-summary-price,
+[data-theme="dark"] .add-step2-summary-memo {
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .installment-switch-pill {
+  background: #334155;
+}
+
+[data-theme="dark"] .installment-switch-control.active .installment-switch-pill {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+[data-theme="dark"] .add-step-badge {
+  background: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc !important;
+}
+
+[data-theme="dark"] .add-step2-panel {
+  border-color: #1e293b;
+}
+
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .modal-dialog {
@@ -1844,6 +2012,41 @@ expense-add.open {
     background: rgba(99, 102, 241, 0.18);
     border-color: rgba(129, 140, 248, 0.45);
     color: #e0e7ff !important;
+  }
+
+  :root:not([data-theme="light"]) .add-installment-switch-row,
+  :root:not([data-theme="light"]) .add-step2-summary {
+    background: #0b1120;
+    border-color: #1e293b;
+    color: #ffffff !important;
+  }
+
+  :root:not([data-theme="light"]) .installment-switch-hint,
+  :root:not([data-theme="light"]) .add-step2-summary-label,
+  :root:not([data-theme="light"]) .add-step2-summary-meta {
+    color: #cbd5e1 !important;
+  }
+
+  :root:not([data-theme="light"]) .add-step2-summary-price,
+  :root:not([data-theme="light"]) .add-step2-summary-memo {
+    color: #ffffff !important;
+  }
+
+  :root:not([data-theme="light"]) .installment-switch-pill {
+    background: #334155;
+  }
+
+  :root:not([data-theme="light"]) .installment-switch-control.active .installment-switch-pill {
+    background: rgba(255, 255, 255, 0.35);
+  }
+
+  :root:not([data-theme="light"]) .add-step-badge {
+    background: rgba(56, 189, 248, 0.2);
+    color: #7dd3fc !important;
+  }
+
+  :root:not([data-theme="light"]) .add-step2-panel {
+    border-color: #1e293b;
   }
 
 }
