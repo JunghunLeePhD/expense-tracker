@@ -19,17 +19,15 @@ class ExpenseStore {
       filters: {
         date: getCurrentMonthRange()
       },
-      mode: 'search', // 'search' | 'add'
       monthlyBudget: savedBudget,
-      currentPriceInput: 0,
       isOnline: typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
       realtimeStatus: 'connecting', // 'connected' | 'connecting' | 'disconnected'
       isStatsOpen: false,
       editItem: null,
       isOptionsOpen: false,
-      isAiModalOpen: false,
+      isAddModalOpen: false,
       isMobileFormOpen: false,
-      mobileActiveSheet: 'none', // 'none' | 'add' | 'search' | 'stats'
+      mobileActiveSheet: 'none', // 'none' | 'search' | 'stats'
       sort: { field: null, order: 'desc' },
       isSummaryHidden: savedSummaryHidden,
       isLoading: false,
@@ -150,14 +148,6 @@ class ExpenseStore {
     this.setState({ options: list, groupedOptions: grouped });
   }
 
-  setMode(mode) {
-    this.setState({ mode: mode === 'add' ? 'add' : 'search' });
-  }
-
-  toggleMode() {
-    this.setMode(this.state.mode === 'search' ? 'add' : 'search');
-  }
-
   setBudget(amount) {
     const num = Number(amount) || 0;
     if (typeof localStorage !== 'undefined') {
@@ -172,10 +162,6 @@ class ExpenseStore {
 
   setFilters(filters) {
     this.setState({ filters: filters || {} });
-  }
-
-  setCurrentPriceInput(price) {
-    this.setState({ currentPriceInput: Number(price) || 0 });
   }
 
   setIsOnline(isOnline) {
@@ -196,8 +182,9 @@ class ExpenseStore {
     if (isMobile) {
       this.setState({
         isStatsOpen: open,
+        isAddModalOpen: open ? false : this.state.isAddModalOpen,
         isMobileFormOpen: open ? false : this.state.isMobileFormOpen,
-        mobileActiveSheet: open ? 'stats' : (this.state.isMobileFormOpen ? (this.state.mode === 'add' ? 'add' : 'search') : 'none')
+        mobileActiveSheet: open ? 'stats' : (this.state.isMobileFormOpen ? 'search' : 'none')
       });
     } else {
       this.setState({ isStatsOpen: open });
@@ -220,23 +207,42 @@ class ExpenseStore {
     this.setState({ isOptionsOpen: false });
   }
 
-  openAiModal() {
-    this.setState({ isAiModalOpen: true });
+  openAddModal() {
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+    if (isMobile) {
+      this.setState({
+        isAddModalOpen: true,
+        isMobileFormOpen: false,
+        isStatsOpen: false,
+        mobileActiveSheet: 'none'
+      });
+    } else {
+      this.setState({ isAddModalOpen: true });
+    }
   }
 
-  closeAiModal() {
-    this.setState({ isAiModalOpen: false });
+  closeAddModal() {
+    this.setState({ isAddModalOpen: false });
+  }
+
+  toggleAddModal() {
+    if (this.state.isAddModalOpen) {
+      this.closeAddModal();
+    } else {
+      this.openAddModal();
+    }
   }
 
   setMobileFormOpen(isOpen) {
     const open = Boolean(isOpen);
-    const nextSheet = open ? (this.state.mode === 'add' ? 'add' : 'search') : (this.state.isStatsOpen ? 'stats' : 'none');
+    const nextSheet = open ? 'search' : (this.state.isStatsOpen ? 'stats' : 'none');
     const partial = {
       isMobileFormOpen: open,
       mobileActiveSheet: nextSheet
     };
     if (open && typeof window !== 'undefined' && window.innerWidth <= 768) {
       partial.isStatsOpen = false;
+      partial.isAddModalOpen = false;
     }
     this.setState(partial);
   }
@@ -246,24 +252,18 @@ class ExpenseStore {
   }
 
   openMobileSheet(sheet) {
-    if (sheet === 'add') {
+    if (sheet === 'search') {
       this.setState({
-        mode: 'add',
         isMobileFormOpen: true,
         isStatsOpen: false,
-        mobileActiveSheet: 'add'
-      });
-    } else if (sheet === 'search') {
-      this.setState({
-        mode: 'search',
-        isMobileFormOpen: true,
-        isStatsOpen: false,
+        isAddModalOpen: false,
         mobileActiveSheet: 'search'
       });
     } else if (sheet === 'stats') {
       this.setState({
         isStatsOpen: true,
         isMobileFormOpen: false,
+        isAddModalOpen: false,
         mobileActiveSheet: 'stats'
       });
     } else {
@@ -272,15 +272,11 @@ class ExpenseStore {
   }
 
   closeMobileSheets() {
-    const partial = {
+    this.setState({
       isMobileFormOpen: false,
       isStatsOpen: false,
       mobileActiveSheet: 'none'
-    };
-    if (this.state.mode === 'add') {
-      partial.mode = 'search';
-    }
-    this.setState(partial);
+    });
   }
 
   setSort(field, order = 'desc') {
