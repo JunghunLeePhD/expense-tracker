@@ -1475,10 +1475,19 @@ expense-add.open .modal-add-dialog {
   margin: 0;
 }
 
+.modal-add-dialog #add-pane-text {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .ai-text-input-group {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .ai-field-label {
@@ -1500,6 +1509,12 @@ expense-add.open .modal-add-dialog {
   font-family: inherit;
   font-size: 0.95rem;
   line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-wrap: break-word;
+  word-break: break-word;
+  overflow-x: hidden;
+  overflow-y: auto;
   resize: vertical;
   outline: none;
 }
