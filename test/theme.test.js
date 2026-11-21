@@ -314,6 +314,7 @@ assert.ok(modalsCss.includes('[data-theme="dark"] .modal-add-dialog .add-date-st
 assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .modal-add-dialog .add-date-stepper'), 'modals.css defines prefers-color-scheme dark add dialog date stepper');
 
 assert.ok(formsCss.includes('.btn-installment-toggle'), 'forms.css defines .btn-installment-toggle');
+assert.ok(!formsCss.includes('#btn-add'), 'forms.css does not hide unified dialog #btn-add on mobile screens');
 assert.ok(formsCss.includes('.ai-prefill-banner'), 'forms.css defines .ai-prefill-banner');
 assert.ok(formsCss.includes('[data-theme="dark"] .ai-prefill-banner'), 'forms.css defines dark mode .ai-prefill-banner');
 assert.ok(formsCss.includes(':root:not([data-theme="light"]) .ai-prefill-banner'), 'forms.css defines prefers-color-scheme dark .ai-prefill-banner');
