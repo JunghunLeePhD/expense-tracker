@@ -4,13 +4,13 @@
 
 expense-modal,
 expense-options,
-expense-ai-modal {
+expense-add {
   display: none;
 }
 
 expense-modal.open,
 expense-options.open,
-expense-ai-modal.open {
+expense-add.open {
   display: block;
 }
 
@@ -695,11 +695,71 @@ expense-ai-modal.open {
 }
 
 /* ==========================================================================
-   Gemini AI Input Modal, AI Settings Tab & Edit Modal Source Preview
+   Unified Add Expense Modal (Manual + Gemini AI Extraction Tabs) & Source Preview
    ========================================================================== */
 
+.modal-add-dialog,
 .modal-ai-input {
   max-width: 580px;
+}
+
+.add-date-label-row,
+.add-price-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.add-date-shortcuts {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.modal-add-dialog .btn-date-quick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  padding: 0.16rem 0.58rem;
+  border-radius: 9999px;
+  border: 1px solid #cbd5e1;
+  background: #f1f5f9;
+  color: var(--color-text-main);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.modal-add-dialog .btn-date-quick:hover {
+  background: #e2e8f0;
+}
+
+.modal-add-dialog .btn-date-quick.active {
+  background: var(--color-add-btn);
+  border-color: var(--color-add-btn);
+  color: #ffffff;
+}
+
+.modal-add-dialog .add-price-eval-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.48rem;
+  border-radius: 9999px;
+  background: rgba(2, 132, 199, 0.12);
+  color: #0284c7;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.modal-add-dialog .ai-prefill-banner {
+  border-radius: 10px;
+  border: 1px solid #c7d2fe;
+  margin-bottom: 0.9rem;
 }
 
 .ai-key-warning {
@@ -1061,6 +1121,12 @@ expense-ai-modal.open {
     flex: 1;
     min-height: 44px;
   }
+
+  .modal-add-dialog .btn-date-quick {
+    min-height: 30px;
+    padding: 0.25rem 0.68rem;
+    font-size: 0.75rem;
+  }
 }
 
 @media (max-width: 480px) {
@@ -1400,6 +1466,33 @@ expense-ai-modal.open {
   color: #ffffff !important;
 }
 
+[data-theme="dark"] .modal-add-dialog .btn-date-quick {
+  background: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+[data-theme="dark"] .modal-add-dialog .btn-date-quick:hover {
+  background: #334155;
+}
+
+[data-theme="dark"] .modal-add-dialog .btn-date-quick.active {
+  background: #0284c7;
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .modal-add-dialog .add-price-eval-badge {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+}
+
+[data-theme="dark"] .modal-add-dialog .ai-prefill-banner {
+  background: rgba(99, 102, 241, 0.18);
+  border-color: rgba(129, 140, 248, 0.45);
+  color: #e0e7ff !important;
+}
+
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .modal-dialog {
@@ -1636,6 +1729,33 @@ expense-ai-modal.open {
     background: #080d19;
     border-color: #1e293b;
     color: #ffffff !important;
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog .btn-date-quick {
+    background: #1e293b;
+    border-color: #334155;
+    color: #e2e8f0;
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog .btn-date-quick:hover {
+    background: #334155;
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog .btn-date-quick.active {
+    background: #0284c7;
+    border-color: #38bdf8;
+    color: #ffffff;
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog .add-price-eval-badge {
+    background: rgba(56, 189, 248, 0.16);
+    color: #7dd3fc;
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog .ai-prefill-banner {
+    background: rgba(99, 102, 241, 0.18);
+    border-color: rgba(129, 140, 248, 0.45);
+    color: #e0e7ff !important;
   }
 
 }

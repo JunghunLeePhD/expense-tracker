@@ -175,12 +175,6 @@
   display: none;
 }
 
-@media (min-width: 769px) {
-  .add-price-eval-badge {
-    display: none !important;
-  }
-}
-
 .search-form .mobile-sheet-body,
 .search-fields-row {
   display: contents;
