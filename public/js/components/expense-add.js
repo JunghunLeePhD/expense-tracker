@@ -2,6 +2,7 @@ import {
   api,
   parsePrice,
   formatCurrency,
+  getCurrencySymbol,
   computeDefaultInstallmentSplit,
   computeInstallmentSchedule,
   formatNumberWithCommas,
@@ -85,6 +86,7 @@ export class ExpenseAdd extends HTMLElement {
                   </div>
                 </div>
                 <div class="add-hero-amount-wrap">
+                  <span class="add-price-currency-symbol" id="add-price-currency-symbol" style="display: none;" aria-hidden="true"></span>
                   <input
                     type="text"
                     id="add-price"
@@ -456,6 +458,7 @@ export class ExpenseAdd extends HTMLElement {
 
     const currSelect = this.querySelector('#add-currency');
     currSelect?.addEventListener('change', () => {
+      this.syncCurrencySymbol();
       const sum = parsePrice(this.querySelector('#add-price')?.value || '');
       this.updatePriceEvalBadge(sum);
     });
@@ -515,14 +518,14 @@ export class ExpenseAdd extends HTMLElement {
   }
 
   renderDropdowns() {
-    const populate = (sel, list) => {
+    const populate = (sel, list, formatLabel = (v) => v) => {
       const el = this.querySelector(sel);
       if (!el) return;
       const items = Array.isArray(list) ? list : [];
       const prev = el.value;
       el.innerHTML = [
         '<option value="">선택하세요</option>',
-        ...items.map((opt) => `<option value="${this.escape(opt)}">${this.escape(opt)}</option>`)
+        ...items.map((opt) => `<option value="${this.escape(opt)}">${this.escape(formatLabel(opt))}</option>`)
       ].join('');
       if (prev && items.includes(prev)) {
         el.value = prev;
@@ -532,10 +535,17 @@ export class ExpenseAdd extends HTMLElement {
     };
 
     const currList = this.options.currencies || this.options.countries || [];
-    populate('#add-currency', currList);
+    populate('#add-currency', currList, (opt) => {
+      const sym = getCurrencySymbol(opt).trim();
+      if (sym && sym.toLowerCase() !== String(opt).trim().toLowerCase()) {
+        return `${sym} ${opt}`;
+      }
+      return opt;
+    });
     populate('#add-kind', this.options.kinds);
     populate('#add-method', this.options.methods);
     populate('#add-owner', this.options.owners);
+    this.syncCurrencySymbol();
   }
 
   resetForm() {
@@ -558,6 +568,7 @@ export class ExpenseAdd extends HTMLElement {
     this.pendingInstallmentMonths = '';
     this._lastStep2TotalPrice = null;
     this.step = 1;
+    this.syncCurrencySymbol();
     this.updatePriceEvalBadge(0);
     this.setInstallmentMode(false);
     this.clearPendingAiInput();
@@ -962,6 +973,20 @@ export class ExpenseAdd extends HTMLElement {
     }
   }
 
+  syncCurrencySymbol() {
+    const symbolEl = this.querySelector('#add-price-currency-symbol');
+    if (!symbolEl) return;
+    const curr = this.querySelector('#add-currency')?.value || '';
+    const sym = getCurrencySymbol(curr).trim();
+    if (sym) {
+      symbolEl.textContent = sym;
+      symbolEl.style.display = 'inline-flex';
+    } else {
+      symbolEl.textContent = '';
+      symbolEl.style.display = 'none';
+    }
+  }
+
   calculatePriceSum(str) {
     return parsePrice(str);
   }
@@ -1001,6 +1026,7 @@ export class ExpenseAdd extends HTMLElement {
     if (ext.currency) {
       this.selectOptionValue(currSelect, ext.currency);
     }
+    this.syncCurrencySymbol();
     if (ext.kind) {
       this.selectOptionValue(this.querySelector('#add-kind'), ext.kind);
     }
