@@ -552,8 +552,6 @@ export class ExpenseAdd extends HTMLElement {
     if (this.classList.contains('open') && this._latestManualInput && !this.pendingAiInput) {
       [
         ['#add-currency', 'currency'],
-        ['#add-kind', 'kind'],
-        ['#add-method', 'method'],
         ['#add-owner', 'owner']
       ].forEach(([sel, key]) => {
         const el = this.querySelector(sel);
@@ -613,11 +611,7 @@ export class ExpenseAdd extends HTMLElement {
       return {
         currency: String(parsed.currency || ''),
         date: String(parsed.date || ''),
-        kind: String(parsed.kind || ''),
-        method: String(parsed.method || ''),
-        owner: String(parsed.owner || ''),
-        price: String(parsed.price || ''),
-        memo: String(parsed.memo || '')
+        owner: String(parsed.owner || '')
       };
     } catch (_) {
       return null;
@@ -629,11 +623,7 @@ export class ExpenseAdd extends HTMLElement {
     const payload = {
       currency: String(data.currency || '').trim(),
       date: String(data.date || '').trim(),
-      kind: String(data.kind || '').trim(),
-      method: String(data.method || '').trim(),
-      owner: String(data.owner || '').trim(),
-      price: String(data.price || '').trim(),
-      memo: String(data.memo || '').trim()
+      owner: String(data.owner || '').trim()
     };
     this._latestManualInput = payload;
     if (typeof localStorage !== 'undefined') {
@@ -650,12 +640,6 @@ export class ExpenseAdd extends HTMLElement {
     if (latest.currency) {
       this.selectOptionValue(this.querySelector('#add-currency'), latest.currency);
     }
-    if (latest.kind) {
-      this.selectOptionValue(this.querySelector('#add-kind'), latest.kind);
-    }
-    if (latest.method) {
-      this.selectOptionValue(this.querySelector('#add-method'), latest.method);
-    }
     if (latest.owner) {
       this.selectOptionValue(this.querySelector('#add-owner'), latest.owner);
     }
@@ -665,18 +649,7 @@ export class ExpenseAdd extends HTMLElement {
       dateEl.value = latest.date;
     }
 
-    const priceEl = this.querySelector('#add-price');
-    if (priceEl && latest.price) {
-      priceEl.value = formatNumberWithCommas(latest.price);
-    }
-
-    const memoEl = this.querySelector('#add-memo');
-    if (memoEl && latest.memo) {
-      memoEl.value = latest.memo;
-    }
-
     this.syncCurrencySymbol();
-    this.updatePriceEvalBadge(parsePrice(priceEl?.value || ''));
     return true;
   }
 
@@ -693,11 +666,7 @@ export class ExpenseAdd extends HTMLElement {
     }
 
     if (this.activeTab === 'manual' && (typeof window === 'undefined' || window.innerWidth > 768)) {
-      const priceEl = this.querySelector('#add-price');
-      priceEl?.focus?.();
-      if (priceEl?.value) {
-        priceEl?.select?.();
-      }
+      this.querySelector('#add-price')?.focus?.();
     }
   }
 
