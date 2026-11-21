@@ -13,10 +13,12 @@ import { store } from '../store.js';
 /**
  * <expense-add>
  * Unified modal dialog for creating new expense items across all devices.
- * Tabs:
- *  - manual: Empty-by-default expense form + installment mode (matching Edit dialog)
- *  - image:  Gemini AI receipt/statement image extraction
- *  - text:   Gemini AI text/file extraction
+ * Step 1 tabs:
+ *  - manual: Empty-by-default expense form + shared installment switch
+ *  - image:  Gemini AI receipt/statement image extraction + shared installment switch
+ *  - text:   Gemini AI text/file extraction + shared installment switch
+ * Step 2 (when installment switch is ON):
+ *  - Dedicated installment configuration view inside the same fixed-size dialog
  */
 export class ExpenseAdd extends HTMLElement {
   constructor() {
@@ -24,9 +26,12 @@ export class ExpenseAdd extends HTMLElement {
     this.options = { countries: [], currencies: [], kinds: [], methods: [], owners: [] };
     this.existingItems = [];
     this.activeTab = 'manual'; // 'manual' | 'image' | 'text'
+    this.step = 1; // 1 | 2
     this.isSubmitting = false;
     this.isInstallment = false;
     this.pendingAiInput = null;
+    this.pendingInstallmentMonths = '';
+    this._lastStep2TotalPrice = null;
     this.selectedImageFile = null;
     this.selectedTextFile = null;
     this.previewObjectUrl = null;
@@ -39,7 +44,8 @@ export class ExpenseAdd extends HTMLElement {
     this.innerHTML = `
       <div class="modal-backdrop" data-action="close"></div>
       <div class="modal-dialog modal-add-dialog" role="dialog" aria-modal="true" aria-labelledby="add-modal-tabs-label">
-        <div class="modal-header">
+        <!-- Step 1 Header -->
+        <div class="modal-header" id="add-header-step1">
           <div class="modal-tabs" id="add-modal-tabs-label" role="tablist">
             <button type="button" class="btn-modal-tab active" data-add-tab="manual" role="tab" aria-selected="true">✏️ 직접 입력</button>
             <button type="button" class="btn-modal-tab" data-add-tab="image" role="tab" aria-selected="false">🖼️ 이미지에서 추출</button>
@@ -48,7 +54,16 @@ export class ExpenseAdd extends HTMLElement {
           <button type="button" class="btn-close" data-action="close" id="btn-add-close-x" aria-label="Close">&times;</button>
         </div>
 
-        <!-- Tab 1 (Default): Manual Expense Entry -->
+        <!-- Step 2 Header -->
+        <div class="modal-header" id="add-header-step2" style="display: none;">
+          <div class="add-step2-title-wrap">
+            <span class="add-step-badge">2/2 단계</span>
+            <h3 class="modal-title" id="add-step2-title">💳 할부 상세 설정</h3>
+          </div>
+          <button type="button" class="btn-close" data-action="close" id="btn-add-step2-close-x" aria-label="Close">&times;</button>
+        </div>
+
+        <!-- Step 1, Tab 1 (Default): Manual Expense Entry -->
         <div class="tab-pane active" id="add-pane-manual">
           <form class="modal-body" id="add-form">
             <div class="add-dialog-scroll">
@@ -103,27 +118,22 @@ export class ExpenseAdd extends HTMLElement {
                 </div>
               </div>
 
-              <div class="modal-installment-convert">
-                <button type="button" class="btn-installment-toggle" id="btn-toggle-installment" aria-pressed="false" title="할부 입력 모드 전환">💳 할부</button>
-                <div class="installment-panel" id="installment-panel" style="display: none;">
-                  <div class="installment-inputs-row">
-                    <div class="installment-field">
-                      <label class="installment-label" for="add-installment-months">개월수 (2~120)</label>
-                      <input type="number" id="add-installment-months" min="2" max="120" step="1" placeholder="예: 3" />
-                    </div>
-                    <div class="installment-field installment-first-field">
-                      <label class="installment-label" for="add-installment-first">첫 달 금액 (1회차)</label>
-                      <input type="text" id="add-installment-first" inputmode="decimal" placeholder="자동 계산 / 수정 가능" />
-                    </div>
-                    <div class="installment-field installment-monthly-field">
-                      <label class="installment-label" for="add-installment-monthly">나머지 달 금액 (2회차~)</label>
-                      <input type="text" id="add-installment-monthly" inputmode="decimal" placeholder="자동 계산 / 수정 가능" />
-                    </div>
-                  </div>
-                  <div class="installment-preview" id="installment-preview">
-                    총 금액과 개월수를 입력하면 월 평균(내림)으로 자동 계산되며, 첫 달이 나머지 금액을 흡수합니다.
-                  </div>
-                </div>
+              <div class="add-installment-switch-row">
+                <button
+                  type="button"
+                  class="btn-installment-toggle installment-switch-control"
+                  id="btn-toggle-installment"
+                  role="switch"
+                  aria-checked="false"
+                  aria-pressed="false"
+                  title="할부 결제 (2단계 설정) 전환"
+                >
+                  <span class="installment-switch-label">💳 할부</span>
+                  <span class="installment-switch-pill" aria-hidden="true">
+                    <span class="installment-switch-thumb"></span>
+                  </span>
+                </button>
+                <span class="installment-switch-hint" id="add-installment-switch-hint">켜면 다음 단계에서 할부 개월수와 월별 금액을 설정합니다.</span>
               </div>
             </div>
 
@@ -134,7 +144,7 @@ export class ExpenseAdd extends HTMLElement {
           </form>
         </div>
 
-        <!-- Tabs 2 & 3: Gemini AI Extraction -->
+        <!-- Step 1, Tabs 2 & 3: Gemini AI Extraction -->
         <div class="modal-body" id="add-ai-section" style="display: none;">
           <div class="add-dialog-scroll">
             <div class="ai-key-warning" id="ai-key-warning" style="display: none;">
@@ -209,6 +219,24 @@ export class ExpenseAdd extends HTMLElement {
               </div>
             </div>
 
+            <div class="add-installment-switch-row">
+              <button
+                type="button"
+                class="btn-installment-toggle installment-switch-control"
+                id="btn-toggle-ai-installment"
+                role="switch"
+                aria-checked="false"
+                aria-pressed="false"
+                title="할부 결제 (2단계 설정) 전환"
+              >
+                <span class="installment-switch-label">💳 할부</span>
+                <span class="installment-switch-pill" aria-hidden="true">
+                  <span class="installment-switch-thumb"></span>
+                </span>
+              </button>
+              <span class="installment-switch-hint" id="ai-installment-switch-hint">켜면 추출 후 2단계에서 할부 내역을 설정합니다.</span>
+            </div>
+
             <div class="ai-model-hint" id="ai-active-model-hint"></div>
 
             <div id="ai-analyze-progress" class="migration-progress" style="display: none;">
@@ -222,6 +250,38 @@ export class ExpenseAdd extends HTMLElement {
             <button type="button" class="btn btn-primary" id="btn-ai-submit">✨ 이미지에서 추출</button>
           </div>
         </div>
+
+        <!-- Step 2: Dedicated Installment Configuration View -->
+        <form class="modal-body" id="add-step2-form" style="display: none;">
+          <div class="add-dialog-scroll">
+            <div class="add-step2-summary" id="add-step2-summary"></div>
+
+            <div class="installment-panel add-step2-panel" id="installment-panel">
+              <div class="installment-inputs-row">
+                <div class="installment-field">
+                  <label class="installment-label" for="add-installment-months">개월수 (2~120)</label>
+                  <input type="number" id="add-installment-months" min="2" max="120" step="1" placeholder="예: 3" />
+                </div>
+                <div class="installment-field installment-first-field">
+                  <label class="installment-label" for="add-installment-first">첫 달 금액 (1회차)</label>
+                  <input type="text" id="add-installment-first" inputmode="decimal" placeholder="자동 계산 / 수정 가능" />
+                </div>
+                <div class="installment-field installment-monthly-field">
+                  <label class="installment-label" for="add-installment-monthly">나머지 달 금액 (2회차~)</label>
+                  <input type="text" id="add-installment-monthly" inputmode="decimal" placeholder="자동 계산 / 수정 가능" />
+                </div>
+              </div>
+              <div class="installment-preview" id="installment-preview">
+                개월수를 입력하면 월 평균(내림)으로 자동 계산되며, 첫 달이 나머지 금액을 흡수합니다.
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer add-step2-footer">
+            <button type="button" class="btn btn-secondary" id="btn-add-step2-back">← 이전</button>
+            <button type="submit" class="btn btn-primary" id="btn-add-step2-submit">💳 할부 등록</button>
+          </div>
+        </form>
       </div>
     `;
 
@@ -319,7 +379,7 @@ export class ExpenseAdd extends HTMLElement {
       }
 
       const tabBtn = e.target.closest('[data-add-tab]');
-      if (tabBtn && !this.isAnalyzing) {
+      if (tabBtn && !this.isAnalyzing && !this.isSubmitting) {
         this.switchTab(tabBtn.dataset.addTab);
       }
     });
@@ -328,6 +388,18 @@ export class ExpenseAdd extends HTMLElement {
     form?.addEventListener('submit', (e) => {
       e.preventDefault();
       this.submitItem();
+    });
+
+    const step2Form = this.querySelector('#add-step2-form');
+    step2Form?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.submitInstallment();
+    });
+
+    this.querySelector('#btn-add-step2-back')?.addEventListener('click', () => {
+      if (!this.isSubmitting) {
+        this.goToStep(1);
+      }
     });
 
     // Quick date shortcuts (오늘 / 어제)
@@ -345,9 +417,12 @@ export class ExpenseAdd extends HTMLElement {
       });
     });
 
-    this.querySelector('#btn-toggle-installment')?.addEventListener('click', () => {
+    const toggleInstallment = () => {
+      if (this.isAnalyzing || this.isSubmitting) return;
       this.setInstallmentMode(!this.isInstallment);
-    });
+    };
+    this.querySelector('#btn-toggle-installment')?.addEventListener('click', toggleInstallment);
+    this.querySelector('#btn-toggle-ai-installment')?.addEventListener('click', toggleInstallment);
 
     this.querySelector('#btn-clear-ai-prefill')?.addEventListener('click', () => {
       this.clearPendingAiInput();
@@ -366,9 +441,6 @@ export class ExpenseAdd extends HTMLElement {
       formatInputElementWithCommas(e.target);
       const sum = parsePrice(e.target.value);
       this.updatePriceEvalBadge(sum);
-      if (this.isInstallment) {
-        this.autofillEvenMonthly();
-      }
     });
 
     const firstInput = this.querySelector('#add-installment-first');
@@ -387,24 +459,20 @@ export class ExpenseAdd extends HTMLElement {
     currSelect?.addEventListener('change', () => {
       const sum = parsePrice(this.querySelector('#add-price')?.value || '');
       this.updatePriceEvalBadge(sum);
-      this.updateInstallmentPreview();
     });
 
-    this.querySelector('#add-installment-months')?.addEventListener('input', () => {
-      if (this.isInstallment) {
-        this.autofillEvenMonthly();
-      }
+    this.querySelector('#add-installment-months')?.addEventListener('input', (e) => {
+      this.pendingInstallmentMonths = e.target?.value?.trim() || '';
+      this.autofillEvenMonthly();
     });
 
     ['#add-date', '#add-memo'].forEach((sel) => {
       this.querySelector(sel)?.addEventListener('input', () => {
         if (sel === '#add-date') this.syncDateQuickButtons();
-        this.updateInstallmentPreview();
       });
     });
     this.querySelector('#add-date')?.addEventListener('change', () => {
       this.syncDateQuickButtons();
-      this.updateInstallmentPreview();
     });
 
     // Image & Text dropzones
@@ -424,9 +492,9 @@ export class ExpenseAdd extends HTMLElement {
       () => this.clearSelectedTextFile()
     );
 
-    // Clipboard paste support while open on image extraction tab
+    // Clipboard paste support while open on Step 1 image extraction tab
     this._onPaste = (e) => {
-      if (!this.classList.contains('open') || this.activeTab !== 'image' || this.isAnalyzing) return;
+      if (!this.classList.contains('open') || this.step !== 1 || this.activeTab !== 'image' || this.isAnalyzing) return;
       const items = e.clipboardData?.items;
       if (!items) return;
       for (const item of items) {
@@ -493,6 +561,9 @@ export class ExpenseAdd extends HTMLElement {
       if (el) el.value = '';
     });
 
+    this.pendingInstallmentMonths = '';
+    this._lastStep2TotalPrice = null;
+    this.step = 1;
     this.syncDateQuickButtons();
     this.updatePriceEvalBadge(0);
     this.setInstallmentMode(false);
@@ -512,6 +583,7 @@ export class ExpenseAdd extends HTMLElement {
   open(syncStore = true, initialTab = 'manual') {
     this._analyzeToken++;
     this.resetForm();
+    this.goToStep(1);
     this.switchTab(initialTab);
     this.classList.add('open');
 
@@ -535,9 +607,70 @@ export class ExpenseAdd extends HTMLElement {
     }
   }
 
+  goToStep(targetStep) {
+    const resolvedStep = targetStep === 2 ? 2 : 1;
+    this.step = resolvedStep;
+
+    const header1 = this.querySelector('#add-header-step1');
+    const header2 = this.querySelector('#add-header-step2');
+    const manualPane = this.querySelector('#add-pane-manual');
+    const aiSection = this.querySelector('#add-ai-section');
+    const step2Form = this.querySelector('#add-step2-form');
+    const monthsInput = this.querySelector('#add-installment-months');
+    const firstInput = this.querySelector('#add-installment-first');
+    const monthlyInput = this.querySelector('#add-installment-monthly');
+
+    const isStep2 = resolvedStep === 2;
+    if (header1) header1.style.display = isStep2 ? 'none' : 'flex';
+    if (header2) header2.style.display = isStep2 ? 'flex' : 'none';
+    if (step2Form) step2Form.style.display = isStep2 ? 'flex' : 'none';
+
+    if (monthsInput) monthsInput.required = isStep2;
+    if (firstInput) firstInput.required = isStep2;
+    if (monthlyInput) monthlyInput.required = isStep2;
+
+    if (isStep2) {
+      if (manualPane) manualPane.style.display = 'none';
+      if (aiSection) aiSection.style.display = 'none';
+
+      const step1Data = this.getStep1Data();
+      this.renderStep2Summary(step1Data);
+
+      if (monthsInput && !monthsInput.value.trim() && this.pendingInstallmentMonths) {
+        monthsInput.value = this.pendingInstallmentMonths;
+      }
+
+      const currentTotal = parsePrice(step1Data.price);
+      const totalChanged = this._lastStep2TotalPrice !== null && this._lastStep2TotalPrice !== currentTotal;
+      this._lastStep2TotalPrice = currentTotal;
+
+      if (monthsInput?.value.trim() && (totalChanged || (!firstInput?.value.trim() && !monthlyInput?.value.trim()))) {
+        this.autofillEvenMonthly();
+      } else {
+        this.updateInstallmentPreview();
+      }
+
+      if (typeof window === 'undefined' || window.innerWidth > 768) {
+        monthsInput?.focus?.();
+      }
+    } else {
+      this.switchTab(this.activeTab);
+    }
+  }
+
   switchTab(tabName) {
     const resolved = tabName === 'image' || tabName === 'text' ? tabName : 'manual';
     this.activeTab = resolved;
+
+    if (this.step !== 1) {
+      this.step = 1;
+      const header1 = this.querySelector('#add-header-step1');
+      const header2 = this.querySelector('#add-header-step2');
+      const step2Form = this.querySelector('#add-step2-form');
+      if (header1) header1.style.display = 'flex';
+      if (header2) header2.style.display = 'none';
+      if (step2Form) step2Form.style.display = 'none';
+    }
 
     this.querySelectorAll('[data-add-tab]').forEach((btn) => {
       const isMatch = btn.dataset.addTab === resolved;
@@ -597,21 +730,30 @@ export class ExpenseAdd extends HTMLElement {
 
   setInstallmentMode(enabled) {
     this.isInstallment = Boolean(enabled);
-    const btn = this.querySelector('#btn-toggle-installment');
-    const panel = this.querySelector('#installment-panel');
+    const manualSwitch = this.querySelector('#btn-toggle-installment');
+    const aiSwitch = this.querySelector('#btn-toggle-ai-installment');
+    const manualHint = this.querySelector('#add-installment-switch-hint');
+    const aiHint = this.querySelector('#ai-installment-switch-hint');
     const priceLabel = this.querySelector('#add-price-label');
     const priceInput = this.querySelector('#add-price');
     const submitBtn = this.querySelector('#btn-add');
-    const monthsInput = this.querySelector('#add-installment-months');
-    const firstInput = this.querySelector('#add-installment-first');
-    const monthlyInput = this.querySelector('#add-installment-monthly');
 
-    if (btn) {
+    [manualSwitch, aiSwitch].forEach((btn) => {
+      if (!btn) return;
       btn.classList.toggle('active', this.isInstallment);
       btn.setAttribute('aria-pressed', String(this.isInstallment));
+      btn.setAttribute('aria-checked', String(this.isInstallment));
+    });
+
+    if (manualHint) {
+      manualHint.textContent = this.isInstallment
+        ? '할부 ON · 다음 단계에서 할부 개월수와 월별 금액을 설정합니다.'
+        : '켜면 다음 단계에서 할부 개월수와 월별 금액을 설정합니다.';
     }
-    if (panel) {
-      panel.style.display = this.isInstallment ? 'block' : 'none';
+    if (aiHint) {
+      aiHint.textContent = this.isInstallment
+        ? '할부 ON · 추출 후 확인 화면에서 할부 2단계로 이어집니다.'
+        : '켜면 추출 후 확인 화면에서 할부 2단계로 이어집니다.';
     }
     if (priceLabel) {
       priceLabel.textContent = this.isInstallment ? '총 금액 (Total)' : '금액 (Price)';
@@ -622,25 +764,39 @@ export class ExpenseAdd extends HTMLElement {
         : '금액 (예: 15,000 또는 10 20)';
     }
     if (submitBtn && !this.isSubmitting) {
-      submitBtn.textContent = this.isInstallment ? '할부 등록' : '추가';
+      submitBtn.textContent = this.isInstallment ? '다음 →' : '추가';
     }
-    if (monthsInput) monthsInput.required = this.isInstallment;
-    if (firstInput) firstInput.required = this.isInstallment;
-    if (monthlyInput) monthlyInput.required = this.isInstallment;
+  }
 
-    if (this.isInstallment) {
-      if ((!firstInput?.value && !monthlyInput?.value) && priceInput?.value.trim() && monthsInput?.value.trim()) {
-        this.autofillEvenMonthly();
-      } else {
-        this.updateInstallmentPreview();
-      }
-      if (typeof window !== 'undefined' && window.innerWidth <= 768) {
-        panel?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
-      }
-      if (priceInput && priceInput.value.trim() && monthsInput && !monthsInput.value) {
-        monthsInput.focus();
-      }
-    }
+  getStep1Data() {
+    const currency = this.querySelector('#add-currency')?.value || '';
+    return {
+      currency,
+      country: currency,
+      date: this.querySelector('#add-date')?.value || '',
+      kind: this.querySelector('#add-kind')?.value || '',
+      method: this.querySelector('#add-method')?.value || '',
+      owner: this.querySelector('#add-owner')?.value || '',
+      price: (this.querySelector('#add-price')?.value || '').trim(),
+      memo: (this.querySelector('#add-memo')?.value || '').trim()
+    };
+  }
+
+  renderStep2Summary(data) {
+    const summaryEl = this.querySelector('#add-step2-summary');
+    if (!summaryEl) return;
+    const totalNum = parsePrice(data.price);
+    const metaParts = [data.date, data.kind, data.method, data.owner].filter(Boolean).map((v) => this.escape(v));
+    const memoHtml = data.memo ? `<div class="add-step2-summary-memo">${this.escape(data.memo)}</div>` : '';
+
+    summaryEl.innerHTML = `
+      <div class="add-step2-summary-top">
+        <span class="add-step2-summary-label">총 결제 금액</span>
+        <strong class="add-step2-summary-price">${this.escape(formatCurrency(totalNum, data.currency))}</strong>
+      </div>
+      <div class="add-step2-summary-meta">${metaParts.join(' · ')}</div>
+      ${memoHtml}
+    `;
   }
 
   autofillEvenMonthly() {
@@ -710,7 +866,6 @@ export class ExpenseAdd extends HTMLElement {
   }
 
   updateInstallmentPreview() {
-    if (!this.isInstallment) return;
     const previewEl = this.querySelector('#installment-preview');
     if (!previewEl) return;
 
@@ -724,7 +879,7 @@ export class ExpenseAdd extends HTMLElement {
 
     if (!totalRaw || !monthsRaw || !firstRaw || !monthlyRaw) {
       previewEl.classList.remove('is-error', 'is-valid');
-      previewEl.textContent = '총 금액과 개월수를 입력하면 월 평균(내림)으로 자동 계산되며, 첫 달이 나머지 금액을 흡수합니다.';
+      previewEl.textContent = '개월수를 입력하면 월 평균(내림)으로 자동 계산되며, 첫 달이 나머지 금액을 흡수합니다.';
       return;
     }
 
@@ -787,13 +942,21 @@ export class ExpenseAdd extends HTMLElement {
   setSubmittingState(submitting) {
     this.isSubmitting = Boolean(submitting);
     const submitBtn = this.querySelector('#btn-add');
-    if (!submitBtn) return;
-    submitBtn.disabled = this.isSubmitting;
-    submitBtn.classList.toggle('loading', this.isSubmitting);
-    if (this.isSubmitting) {
-      submitBtn.textContent = '등록 중...';
-    } else {
-      submitBtn.textContent = this.isInstallment ? '할부 등록' : '추가';
+    const step2SubmitBtn = this.querySelector('#btn-add-step2-submit');
+    const step2BackBtn = this.querySelector('#btn-add-step2-back');
+
+    if (submitBtn) {
+      submitBtn.disabled = this.isSubmitting;
+      submitBtn.classList.toggle('loading', this.isSubmitting);
+      submitBtn.textContent = this.isSubmitting ? '등록 중...' : (this.isInstallment ? '다음 →' : '추가');
+    }
+    if (step2SubmitBtn) {
+      step2SubmitBtn.disabled = this.isSubmitting;
+      step2SubmitBtn.classList.toggle('loading', this.isSubmitting);
+      step2SubmitBtn.textContent = this.isSubmitting ? '등록 중...' : '💳 할부 등록';
+    }
+    if (step2BackBtn) {
+      step2BackBtn.disabled = this.isSubmitting;
     }
   }
 
@@ -865,15 +1028,19 @@ export class ExpenseAdd extends HTMLElement {
     }
 
     const instMonths = Number(ext.installment_months) || 1;
+    const monthsInput = this.querySelector('#add-installment-months');
+    const firstInput = this.querySelector('#add-installment-first');
+    const monthlyInput = this.querySelector('#add-installment-monthly');
     if (instMonths >= 2 && instMonths <= 120) {
+      this.pendingInstallmentMonths = String(instMonths);
+      if (monthsInput) monthsInput.value = String(instMonths);
+      if (firstInput) firstInput.value = '';
+      if (monthlyInput) monthlyInput.value = '';
+      this._lastStep2TotalPrice = null;
       this.setInstallmentMode(true);
-      const monthsInput = this.querySelector('#add-installment-months');
-      if (monthsInput) {
-        monthsInput.value = String(instMonths);
-      }
-      this.autofillEvenMonthly();
     } else {
-      this.setInstallmentMode(false);
+      // Preserve explicit user choice if they already turned the installment switch ON
+      this.setInstallmentMode(this.isInstallment);
     }
 
     const banner = this.querySelector('#ai-prefill-banner');
@@ -882,10 +1049,11 @@ export class ExpenseAdd extends HTMLElement {
       const sourceLabel = this.pendingAiInput.inputType === 'image'
         ? `🖼️ ${this.pendingAiInput.filename || '이미지'}`
         : `📄 ${this.pendingAiInput.filename || '텍스트'}`;
-      infoEl.textContent = `✨ AI 분석 결과 입력됨 (${sourceLabel}) — 내용을 확인·수정한 뒤 추가하세요.`;
+      infoEl.textContent = `✨ AI 분석 결과 입력됨 (${sourceLabel}) — 내용을 확인·수정한 뒤 ${this.isInstallment ? '다음으로 진행하세요.' : '추가하세요.'}`;
       banner.style.display = 'flex';
     }
 
+    this.step = 1;
     this.switchTab('manual');
 
     if (typeof window === 'undefined' || window.innerWidth > 768) {
@@ -1038,7 +1206,7 @@ export class ExpenseAdd extends HTMLElement {
   }
 
   async handleAiSubmit() {
-    if (this.isAnalyzing || this.activeTab === 'manual') return;
+    if (this.isAnalyzing || this.step !== 1 || this.activeTab === 'manual') return;
 
     const inputType = this.activeTab === 'text' ? 'text' : 'image';
     let file = null;
@@ -1098,133 +1266,63 @@ export class ExpenseAdd extends HTMLElement {
   }
 
   submitCurrentTab() {
+    if (this.step === 2) {
+      return this.submitInstallment();
+    }
     if (this.activeTab === 'manual') {
       return this.submitItem();
     }
     return this.handleAiSubmit();
   }
 
-  async submitItem() {
-    if (this.isSubmitting) return;
-
+  validateStep1() {
     const form = this.querySelector('#add-form');
     if (form && typeof form.reportValidity === 'function' && !form.reportValidity()) {
-      return;
+      return null;
     }
 
-    const currency = this.querySelector('#add-currency')?.value || '';
-    const country = currency;
-    const date = this.querySelector('#add-date')?.value || '';
-    const kind = this.querySelector('#add-kind')?.value || '';
-    const method = this.querySelector('#add-method')?.value || '';
-    const owner = this.querySelector('#add-owner')?.value || '';
-    const priceInput = this.querySelector('#add-price');
-    const memoInput = this.querySelector('#add-memo');
-    const monthsInput = this.querySelector('#add-installment-months');
-    const firstInput = this.querySelector('#add-installment-first');
-    const monthlyInput = this.querySelector('#add-installment-monthly');
-
-    if (!priceInput) return;
-    const price = priceInput.value.trim();
-    const memo = memoInput ? memoInput.value.trim() : '';
-
+    const data = this.getStep1Data();
     const firstEmpty = [
-      ['#add-currency', currency],
-      ['#add-date', date],
-      ['#add-kind', kind],
-      ['#add-method', method],
-      ['#add-owner', owner],
-      ['#add-price', price]
+      ['#add-currency', data.currency],
+      ['#add-date', data.date],
+      ['#add-kind', data.kind],
+      ['#add-method', data.method],
+      ['#add-owner', data.owner],
+      ['#add-price', data.price]
     ].find(([, val]) => !val);
 
     if (firstEmpty) {
       this.querySelector(firstEmpty[0])?.focus?.();
-      return;
+      return null;
     }
+
+    return data;
+  }
+
+  submitItem() {
+    if (this.isSubmitting) return;
+
+    const data = this.validateStep1();
+    if (!data) return;
 
     if (this.isInstallment) {
-      const monthsVal = monthsInput?.value.trim() || '';
-      const firstVal = firstInput?.value.trim() || '';
-      const monthlyVal = monthlyInput?.value.trim() || '';
-      const res = computeInstallmentSchedule({
-        totalPrice: price,
-        firstMonthPrice: firstVal,
-        monthlyPrice: monthlyVal,
-        months: monthsVal,
-        startDate: date,
-        memo
-      });
-
-      if (!res.valid) {
-        this.updateInstallmentPreview();
-        if (!monthsVal || Number(monthsVal) < 2) {
-          monthsInput?.focus();
-        } else if (!firstVal) {
-          firstInput?.focus();
-        } else if (!monthlyVal) {
-          monthlyInput?.focus();
-        } else {
-          firstInput?.focus();
-        }
-        return;
-      }
-
-      if (this.existingItems && this.existingItems.length > 0) {
-        const firstEntry = res.schedule[0];
-        const duplicateFound = this.existingItems.find((i) =>
-          i.date === firstEntry.date &&
-          Number(i.price) === firstEntry.price &&
-          i.memo === firstEntry.memo
-        );
-        if (duplicateFound) {
-          const confirmMsg = `[할부 중복 등록 확인]\n${firstEntry.date}에 동일한 1회차 할부 내역이 이미 존재합니다:\n` +
-            `- 1회차 금액: ${formatCurrency(firstEntry.price, country)}\n` +
-            `- 메모: ${duplicateFound.memo}\n\n` +
-            `그래도 ${res.months}개월 할부를 추가하시겠습니까?`;
-          if (!confirm(confirmMsg)) {
-            return;
-          }
-        }
-      }
-
-      this.setSubmittingState(true);
-      const aiMeta = this.pendingAiInput?.id
-        ? { ai_input: this.pendingAiInput.id, ai_source_type: this.pendingAiInput.inputType }
-        : {};
-      this.dispatchEvent(new CustomEvent('add-installment', {
-        bubbles: true,
-        composed: true,
-        detail: {
-          currency,
-          country,
-          date,
-          kind,
-          method,
-          owner,
-          totalPrice: res.totalPrice,
-          firstMonthPrice: res.firstMonthPrice,
-          monthlyPrice: res.monthlyPrice,
-          months: res.months,
-          memo,
-          ...aiMeta
-        }
-      }));
+      this.goToStep(2);
       return;
     }
 
-    const numericPrice = parsePrice(price);
+    const numericPrice = parsePrice(data.price);
 
     // Smart duplicate warning check
     if (this.existingItems && this.existingItems.length > 0) {
       const duplicateFound = this.existingItems.find((i) =>
-        i.date === date &&
+        i.date === data.date &&
         Number(i.price) === numericPrice &&
-        (memo ? i.memo === memo : (!i.memo && i.kind === kind && i.owner === owner))
+        (data.memo ? i.memo === data.memo : (!i.memo && i.kind === data.kind && i.owner === data.owner))
       );
 
       if (duplicateFound) {
-        const confirmMsg = `[중복 등록 확인]\n${date}에 동일한 내역이 이미 존재합니다:\n` +
-          `- 금액: ${formatCurrency(numericPrice, country)}\n` +
+        const confirmMsg = `[중복 등록 확인]\n${data.date}에 동일한 내역이 이미 존재합니다:\n` +
+          `- 금액: ${formatCurrency(numericPrice, data.country)}\n` +
           `- 분류: ${duplicateFound.kind}\n` +
           `- 메모: ${duplicateFound.memo || '(없음)'}\n\n` +
           `그래도 중복으로 추가하시겠습니까?`;
@@ -1242,14 +1340,84 @@ export class ExpenseAdd extends HTMLElement {
       bubbles: true,
       composed: true,
       detail: {
-        currency,
-        country,
-        date,
-        kind,
-        method,
-        owner,
-        price,
-        memo,
+        ...data,
+        ...aiMeta
+      }
+    }));
+  }
+
+  submitInstallment() {
+    if (this.isSubmitting) return;
+
+    const data = this.getStep1Data();
+    const monthsInput = this.querySelector('#add-installment-months');
+    const firstInput = this.querySelector('#add-installment-first');
+    const monthlyInput = this.querySelector('#add-installment-monthly');
+
+    const monthsVal = monthsInput?.value.trim() || '';
+    const firstVal = firstInput?.value.trim() || '';
+    const monthlyVal = monthlyInput?.value.trim() || '';
+
+    const res = computeInstallmentSchedule({
+      totalPrice: data.price,
+      firstMonthPrice: firstVal,
+      monthlyPrice: monthlyVal,
+      months: monthsVal,
+      startDate: data.date,
+      memo: data.memo
+    });
+
+    if (!res.valid) {
+      this.updateInstallmentPreview();
+      if (!monthsVal || Number(monthsVal) < 2) {
+        monthsInput?.focus?.();
+      } else if (!firstVal) {
+        firstInput?.focus?.();
+      } else if (!monthlyVal) {
+        monthlyInput?.focus?.();
+      } else {
+        firstInput?.focus?.();
+      }
+      return;
+    }
+
+    if (this.existingItems && this.existingItems.length > 0) {
+      const firstEntry = res.schedule[0];
+      const duplicateFound = this.existingItems.find((i) =>
+        i.date === firstEntry.date &&
+        Number(i.price) === firstEntry.price &&
+        i.memo === firstEntry.memo
+      );
+      if (duplicateFound) {
+        const confirmMsg = `[할부 중복 등록 확인]\n${firstEntry.date}에 동일한 1회차 할부 내역이 이미 존재합니다:\n` +
+          `- 1회차 금액: ${formatCurrency(firstEntry.price, data.country)}\n` +
+          `- 메모: ${duplicateFound.memo}\n\n` +
+          `그래도 ${res.months}개월 할부를 추가하시겠습니까?`;
+        if (!confirm(confirmMsg)) {
+          return;
+        }
+      }
+    }
+
+    this.setSubmittingState(true);
+    const aiMeta = this.pendingAiInput?.id
+      ? { ai_input: this.pendingAiInput.id, ai_source_type: this.pendingAiInput.inputType }
+      : {};
+    this.dispatchEvent(new CustomEvent('add-installment', {
+      bubbles: true,
+      composed: true,
+      detail: {
+        currency: data.currency,
+        country: data.country,
+        date: data.date,
+        kind: data.kind,
+        method: data.method,
+        owner: data.owner,
+        totalPrice: res.totalPrice,
+        firstMonthPrice: res.firstMonthPrice,
+        monthlyPrice: res.monthlyPrice,
+        months: res.months,
+        memo: data.memo,
         ...aiMeta
       }
     }));
