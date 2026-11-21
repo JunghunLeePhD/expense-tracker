@@ -1818,13 +1818,27 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       '#add-form': makeElMock()
     };
     const mockTabs = ['manual', 'image', 'text'].map((t) => Object.assign(makeElMock(), { dataset: { addTab: t } }));
-    const mockDateQuickBtns = ['0', '-1'].map((off) => Object.assign(makeElMock(), { dataset: { dateOffset: off } }));
+    const mockDateStepBtns = ['-1', '1'].map((step) => Object.assign(makeElMock(), { dataset: { dateStep: step } }));
     addInst.querySelector = (sel) => mockEls[sel] || null;
     addInst.querySelectorAll = (sel) => {
       if (sel === '[data-add-tab]') return mockTabs;
-      if (sel === '.btn-date-quick') return mockDateQuickBtns;
+      if (sel === '.btn-date-step') return mockDateStepBtns;
       return [];
     };
+
+    // Test previous/next day stepper helper
+    mockEls['#add-date'].value = '';
+    addInst.stepDate(-1);
+    const nowLocal = new Date();
+    const expectedYesterday = getTodayLocalDate(new Date(nowLocal.getFullYear(), nowLocal.getMonth(), nowLocal.getDate() - 1));
+    assert.equal(mockEls['#add-date'].value, expectedYesterday, 'stepDate(-1) from empty sets yesterday');
+    addInst.stepDate(1);
+    assert.equal(mockEls['#add-date'].value, getTodayLocalDate(nowLocal), 'stepDate(1) advances from yesterday to today');
+    mockEls['#add-date'].value = '2026-11-30';
+    addInst.stepDate(1);
+    assert.equal(mockEls['#add-date'].value, '2026-12-01', 'stepDate(1) rolls across month boundary cleanly');
+    addInst.stepDate(-1);
+    assert.equal(mockEls['#add-date'].value, '2026-11-30', 'stepDate(-1) steps back across month boundary cleanly');
 
     addInst.setOptions({
       currencies: ['Korea', 'USD'],

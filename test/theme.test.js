@@ -217,7 +217,8 @@ assert.ok(!layoutCss.includes('width: 100vw;'), 'layout.css avoids 100vw width o
 assert.ok(layoutCss.includes('.loading-progress-pill') && layoutCss.includes('max-width: calc(100vw - 1.5rem);'), 'layout.css bounds loading-progress-pill within narrow viewports');
 
 const expenseAddJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-add.js'), 'utf-8');
-assert.ok(expenseAddJs.includes('syncDateQuickButtons'), 'expense-add.js syncs quick date shortcut active state');
+assert.ok(expenseAddJs.includes('stepDate'), 'expense-add.js provides stepDate previous/next day stepper logic');
+assert.ok(!expenseAddJs.includes('btn-date-quick'), 'expense-add.js omits legacy today/yesterday quick buttons');
 assert.ok(expenseAddJs.includes('goToStep'), 'expense-add.js supports switching between step 1 and installment step 2');
 assert.ok(expenseAddJs.includes('add-step2-form'), 'expense-add.js renders dedicated installment step 2 form');
 assert.ok(expenseAddJs.includes('add-step1-footer'), 'expense-add.js renders shared Step 1 footer row across all tabs');
@@ -265,7 +266,7 @@ assert.ok(expenseAddJs.includes('data-add-tab="manual"'), 'expense-add has manua
 assert.ok(expenseAddJs.includes('data-add-tab="image"'), 'expense-add has image extraction tab');
 assert.ok(expenseAddJs.includes('data-add-tab="text"'), 'expense-add has text extraction tab');
 assert.ok(expenseAddJs.includes('선택하세요'), 'expense-add starts dropdowns with empty default option');
-assert.ok(expenseAddJs.includes('오늘') && expenseAddJs.includes('어제'), 'expense-add includes quick date shortcut buttons');
+assert.ok(expenseAddJs.includes('btn-date-prev') && expenseAddJs.includes('btn-date-next'), 'expense-add includes previous/next day arrow buttons flanking #add-date');
 assert.ok(expenseAddJs.includes('ai-image-dropzone'), 'expense-add has image drag & drop zone');
 assert.ok(expenseAddJs.includes('ai-text-file-input'), 'expense-add supports text file upload');
 assert.ok(expenseAddJs.includes('ai-text-input'), 'expense-add has text textarea input');
@@ -292,7 +293,8 @@ assert.ok(modalsCss.includes('expense-add.open'), 'modals.css defines expense-ad
 assert.ok(modalsCss.includes('.modal-add-dialog'), 'modals.css defines .modal-add-dialog');
 assert.ok(modalsCss.includes('height: min(590px, 85vh);'), 'modals.css fixes tabbed modal height so dialog does not resize across tabs');
 assert.ok(modalsCss.includes('grid-template-columns: repeat(3, minmax(0, 1fr));'), 'modals.css sizes all add modal tabs equally on desktop');
-assert.ok(modalsCss.includes('.add-date-shortcuts'), 'modals.css defines .add-date-shortcuts');
+assert.ok(modalsCss.includes('.add-date-stepper'), 'modals.css defines .add-date-stepper');
+assert.ok(modalsCss.includes('.btn-date-step'), 'modals.css defines .btn-date-step arrow button styling');
 assert.ok(modalsCss.includes('.ai-textarea'), 'modals.css defines .ai-textarea');
 assert.ok(modalsCss.includes('.add-step1-footer'), 'modals.css defines .add-step1-footer');
 assert.ok(modalsCss.includes('.installment-switch-pill'), 'modals.css defines .installment-switch-pill');
@@ -307,8 +309,8 @@ assert.ok(modalsCss.includes('background-repeat: no-repeat !important;'), 'modal
 assert.ok(modalsCss.includes('.modal-add-dialog .btn-modal-tab .tab-text-extra'), 'modals.css hides redundant infix inside add modal tabs on narrow mobile viewports');
 assert.ok(modalsCss.includes('[data-theme="dark"] .modal-ai-source'), 'modals.css defines dark mode .modal-ai-source');
 assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .modal-ai-source'), 'modals.css defines prefers-color-scheme dark .modal-ai-source');
-assert.ok(modalsCss.includes('[data-theme="dark"] .modal-add-dialog .btn-date-quick'), 'modals.css defines dark mode add dialog quick date buttons');
-assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .modal-add-dialog .btn-date-quick'), 'modals.css defines prefers-color-scheme dark add dialog quick date buttons');
+assert.ok(modalsCss.includes('[data-theme="dark"] .modal-add-dialog .add-date-stepper'), 'modals.css defines dark mode add dialog date stepper');
+assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .modal-add-dialog .add-date-stepper'), 'modals.css defines prefers-color-scheme dark add dialog date stepper');
 
 assert.ok(formsCss.includes('.btn-installment-toggle'), 'forms.css defines .btn-installment-toggle');
 assert.ok(formsCss.includes('.ai-prefill-banner'), 'forms.css defines .ai-prefill-banner');
