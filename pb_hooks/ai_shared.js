@@ -1,12 +1,16 @@
 /// <reference path="../pb_data/types.d.ts" />
 
-const DEFAULT_MODEL = "gemini-2.5-flash";
+const DEFAULT_MODEL = "gemini-3.8-flash";
 
 const AVAILABLE_MODELS = [
-  { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash (추천 · 기본값)" },
-  { id: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash-Lite (경량 · 고속)" },
-  { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro (고정밀)" },
-  { id: "gemini-2.0-flash", label: "Gemini 2.0 Flash" }
+  { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash (추천 · 기본값)" },
+  { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite (초경량 · 고속)" },
+  { id: "gemini-3.1-pro-preview", label: "Gemini 3.1 Pro (Preview · 고정밀)" },
+  { id: "gemini-3-flash-preview", label: "Gemini 3 Flash (Preview)" },
+  { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen (고효율 · 빠른 실행)" },
+  { id: "gemini-4-neon", label: "Gemini 4 Neon (균형형)" },
+  { id: "gemini-4-argon", label: "Gemini 4 Argon (고추론)" },
+  { id: "gemini-4-carbon", label: "Gemini 4 Carbon (최상위 추론)" }
 ];
 
 const DEFAULT_PROMPT = [

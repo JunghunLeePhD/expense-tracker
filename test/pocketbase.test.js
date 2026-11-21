@@ -1599,7 +1599,11 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
 
     const initAiSettings = await api.getAiSettings();
     assert.equal(initAiSettings.hasApiKey, false, 'Initial Gemini API key is empty');
-    assert.equal(initAiSettings.model, 'gemini-2.5-flash', 'Default Gemini model is gemini-2.5-flash');
+    assert.equal(initAiSettings.model, 'gemini-3.8-flash', 'Default Gemini model is gemini-3.8-flash');
+    assert.equal(initAiSettings.defaultModel, 'gemini-3.8-flash', 'defaultModel is gemini-3.8-flash');
+    assert.ok(initAiSettings.availableModels.some(m => m.id === 'gemini-3.8-flash'), 'Model list includes gemini-3.8-flash');
+    assert.ok(initAiSettings.availableModels.some(m => m.id === 'gemini-3.5-flash-lite'), 'Model list includes gemini-3.5-flash-lite');
+    assert.ok(initAiSettings.availableModels.some(m => m.id === 'gemini-4-hydrogen'), 'Model list includes Gemini 4 models');
     assert.ok(initAiSettings.prompt && initAiSettings.defaultPrompt, 'Default prompt is populated');
 
     // Analyze without API key returns 400 API_KEY_MISSING
@@ -1614,16 +1618,16 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     // Save API key + model + prompt, verify masking and partial-update preservation
     const savedAiSettings = await api.saveAiSettings({
       apiKey: 'AIzaTestSecretKey9876',
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.8-flash',
       prompt: 'custom prompt'
     });
     assert.equal(savedAiSettings.hasApiKey, true, 'API key saved');
     assert.ok(savedAiSettings.apiKeyMasked.startsWith('AIza') && savedAiSettings.apiKeyMasked.endsWith('9876'), 'API key is masked');
     assert.ok(!JSON.stringify(savedAiSettings).includes('AIzaTestSecretKey9876'), 'Raw API key is never returned');
 
-    const preservedKeySettings = await api.saveAiSettings({ model: 'gemini-2.5-pro' });
+    const preservedKeySettings = await api.saveAiSettings({ model: 'gemini-3.5-flash-lite' });
     assert.equal(preservedKeySettings.hasApiKey, true, 'Partial settings update preserves existing API key');
-    assert.equal(preservedKeySettings.model, 'gemini-2.5-pro', 'Model updated to gemini-2.5-pro');
+    assert.equal(preservedKeySettings.model, 'gemini-3.5-flash-lite', 'Model updated to gemini-3.5-flash-lite');
 
     // Analyze uploaded receipt PNG image (server reads bytes & encodes base64)
     const pngBytes = Buffer.from(
@@ -1638,7 +1642,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     const imgResult = await imgAnalyzeRes.json();
 
     assert.equal(lastGeminiRequest.headers['x-goog-api-key'], 'AIzaTestSecretKey9876', 'Sent stored API key to Gemini');
-    assert.ok(lastGeminiRequest.url.includes('/v1beta/models/gemini-2.5-pro:generateContent'), 'Targeted configured Gemini model');
+    assert.ok(lastGeminiRequest.url.includes('/v1beta/models/gemini-3.5-flash-lite:generateContent'), 'Targeted configured Gemini model');
     assert.ok(lastGeminiRequest.body.contents[0].parts.some(p => p.inline_data?.mime_type === 'image/png'), 'Sent inline_data image part');
     assert.equal(imgResult.extracted.date, '2026-11-18');
     assert.equal(imgResult.extracted.currency, 'Korea');
