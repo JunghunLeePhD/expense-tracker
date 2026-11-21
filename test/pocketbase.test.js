@@ -1877,6 +1877,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
 
     // Test tab-independent footer installment switch across AI and manual tabs
     addInst.switchTab('text');
+    assert.equal(mockEls['#add-pane-text'].style.display, 'flex', 'text pane visible as flex column on text tab');
     assert.equal(mockEls['#add-step1-footer'].style.display, 'flex', 'shared Step 1 footer remains visible on text tab');
     addInst.setInstallmentMode(true);
     assert.equal(addInst.isInstallment, true, 'setInstallmentMode(true) turns installment ON');

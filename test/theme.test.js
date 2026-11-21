@@ -226,6 +226,7 @@ assert.ok(expenseAddJs.includes('form="add-form"'), 'expense-add.js binds shared
 assert.ok(expenseAddJs.includes('installment-switch-pill'), 'expense-add.js uses pill switch UI for installment toggle');
 assert.ok(!expenseAddJs.includes('ai-active-model-hint'), 'expense-add.js omits active AI model hint element');
 assert.ok(expenseAddJs.includes("imgPane.style.display = resolved === 'image' ? 'flex' : 'none';"), 'expense-add.js keeps image pane flex-stretched to fill dialog height');
+assert.ok(expenseAddJs.includes("textPane.style.display = resolved === 'text' ? 'flex' : 'none';"), 'expense-add.js keeps text pane flex-stretched to fill dialog height');
 assert.ok(expenseAddJs.includes('tab-text-extra'), 'expense-add.js supports responsive condensed tab labels on narrow screens');
 assert.ok(!expenseAddJs.includes('btn-add-close-x'), 'expense-add.js omits redundant header close X button in Step 1');
 
@@ -297,6 +298,7 @@ assert.ok(modalsCss.includes('.add-date-stepper'), 'modals.css defines .add-date
 assert.ok(modalsCss.includes('.btn-date-step'), 'modals.css defines .btn-date-step arrow button styling');
 assert.ok(modalsCss.includes('.ai-textarea'), 'modals.css defines .ai-textarea');
 assert.ok(modalsCss.includes('overflow-x: hidden;') && modalsCss.includes('overflow-wrap: anywhere;'), 'modals.css wraps long text cleanly inside .ai-textarea without horizontal scrollbar');
+assert.ok(modalsCss.includes('.modal-add-dialog #ai-text-input'), 'modals.css expands #ai-text-input to fill remaining text tab height');
 assert.ok(modalsCss.includes('.add-step1-footer'), 'modals.css defines .add-step1-footer');
 assert.ok(modalsCss.includes('.installment-switch-pill'), 'modals.css defines .installment-switch-pill');
 assert.ok(modalsCss.includes('.add-step2-summary'), 'modals.css defines .add-step2-summary');
