@@ -132,35 +132,6 @@ export class ExpenseAdd extends HTMLElement {
                   <input type="text" id="add-memo" name="memo" placeholder="어디서 무엇을 지출했나요? (선택)" />
                 </div>
               </div>
-
-              <!-- Shared Interactive Installment Switch Card -->
-              <div class="add-installment-switch-row" id="add-installment-switch-row">
-                <button
-                  type="button"
-                  class="installment-switch-control"
-                  id="btn-toggle-installment"
-                  role="switch"
-                  aria-checked="false"
-                  aria-pressed="false"
-                  title="할부 결제 (2단계 설정) 전환"
-                >
-                  <span class="installment-switch-main">
-                    <span class="installment-switch-icon" aria-hidden="true">💳</span>
-                    <span class="installment-switch-copy">
-                      <span class="installment-switch-label">할부 결제</span>
-                      <span class="installment-switch-hint" id="add-installment-switch-hint">켜면 다음 단계에서 개월수와 월 납입액을 설정합니다.</span>
-                    </span>
-                  </span>
-                  <span class="installment-switch-pill" aria-hidden="true">
-                    <span class="installment-switch-thumb"></span>
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            <div class="modal-footer">
-              <button type="button" class="btn btn-secondary" data-action="close" id="btn-add-cancel">취소</button>
-              <button type="submit" class="btn btn-primary" id="btn-add">추가</button>
             </div>
           </form>
         </div>
@@ -240,29 +211,6 @@ export class ExpenseAdd extends HTMLElement {
               </div>
             </div>
 
-            <div class="add-installment-switch-row" id="ai-installment-switch-row">
-              <button
-                type="button"
-                class="installment-switch-control"
-                id="btn-toggle-ai-installment"
-                role="switch"
-                aria-checked="false"
-                aria-pressed="false"
-                title="할부 결제 (2단계 설정) 전환"
-              >
-                <span class="installment-switch-main">
-                  <span class="installment-switch-icon" aria-hidden="true">💳</span>
-                  <span class="installment-switch-copy">
-                    <span class="installment-switch-label">할부 결제</span>
-                    <span class="installment-switch-hint" id="ai-installment-switch-hint">켜면 추출 후 2단계에서 할부 내역을 설정합니다.</span>
-                  </span>
-                </span>
-                <span class="installment-switch-pill" aria-hidden="true">
-                  <span class="installment-switch-thumb"></span>
-                </span>
-              </button>
-            </div>
-
             <div class="ai-model-hint" id="ai-active-model-hint"></div>
 
             <div id="ai-analyze-progress" class="migration-progress" style="display: none;">
@@ -270,10 +218,29 @@ export class ExpenseAdd extends HTMLElement {
             </div>
             <div id="ai-modal-status" class="migration-status"></div>
           </div>
+        </div>
 
-          <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" data-action="close" id="btn-ai-cancel">취소</button>
-            <button type="button" class="btn btn-primary" id="btn-ai-submit">✨ 이미지에서 추출</button>
+        <!-- Step 1 Unified Footer (Tab-Independent Installment Switch + Cancel + Submit/Extract) -->
+        <div class="modal-footer add-step1-footer" id="add-step1-footer">
+          <button
+            type="button"
+            class="installment-switch-control"
+            id="btn-toggle-installment"
+            role="switch"
+            aria-checked="false"
+            aria-pressed="false"
+            title="켜면 다음 단계에서 할부 개월수와 월별 금액을 설정합니다."
+          >
+            <span class="installment-switch-pill" aria-hidden="true">
+              <span class="installment-switch-thumb"></span>
+            </span>
+            <span class="installment-switch-label">💳 할부</span>
+          </button>
+
+          <div class="add-footer-actions">
+            <button type="button" class="btn btn-secondary" data-action="close" id="btn-add-cancel">취소</button>
+            <button type="submit" form="add-form" class="btn btn-primary" id="btn-add">추가</button>
+            <button type="button" class="btn btn-primary" id="btn-ai-submit" style="display: none;">✨ 이미지에서 추출</button>
           </div>
         </div>
 
@@ -448,7 +415,6 @@ export class ExpenseAdd extends HTMLElement {
       this.setInstallmentMode(!this.isInstallment);
     };
     this.querySelector('#btn-toggle-installment')?.addEventListener('click', toggleInstallment);
-    this.querySelector('#btn-toggle-ai-installment')?.addEventListener('click', toggleInstallment);
 
     this.querySelector('#btn-clear-ai-prefill')?.addEventListener('click', () => {
       this.clearPendingAiInput();
@@ -641,6 +607,7 @@ export class ExpenseAdd extends HTMLElement {
     const header2 = this.querySelector('#add-header-step2');
     const manualPane = this.querySelector('#add-pane-manual');
     const aiSection = this.querySelector('#add-ai-section');
+    const step1Footer = this.querySelector('#add-step1-footer');
     const step2Form = this.querySelector('#add-step2-form');
     const monthsInput = this.querySelector('#add-installment-months');
     const firstInput = this.querySelector('#add-installment-first');
@@ -649,6 +616,7 @@ export class ExpenseAdd extends HTMLElement {
     const isStep2 = resolvedStep === 2;
     if (header1) header1.style.display = isStep2 ? 'none' : 'flex';
     if (header2) header2.style.display = isStep2 ? 'flex' : 'none';
+    if (step1Footer) step1Footer.style.display = isStep2 ? 'none' : 'flex';
     if (step2Form) step2Form.style.display = isStep2 ? 'flex' : 'none';
 
     if (monthsInput) monthsInput.required = isStep2;
@@ -708,7 +676,12 @@ export class ExpenseAdd extends HTMLElement {
     const aiSection = this.querySelector('#add-ai-section');
     const imgPane = this.querySelector('#add-pane-image');
     const textPane = this.querySelector('#add-pane-text');
+    const step1Footer = this.querySelector('#add-step1-footer');
+    const manualSubmitBtn = this.querySelector('#btn-add');
 
+    if (step1Footer) {
+      step1Footer.style.display = 'flex';
+    }
     if (manualPane) {
       manualPane.classList.toggle('active', resolved === 'manual');
       manualPane.style.display = resolved === 'manual' ? 'flex' : 'none';
@@ -724,10 +697,16 @@ export class ExpenseAdd extends HTMLElement {
       textPane.classList.toggle('active', resolved === 'text');
       textPane.style.display = resolved === 'text' ? 'block' : 'none';
     }
+    if (manualSubmitBtn) {
+      manualSubmitBtn.style.display = resolved === 'manual' ? '' : 'none';
+    }
 
     const aiSubmitBtn = this.querySelector('#btn-ai-submit');
-    if (aiSubmitBtn && !this.isAnalyzing) {
-      aiSubmitBtn.textContent = resolved === 'text' ? '✨ 텍스트에서 추출' : '✨ 이미지에서 추출';
+    if (aiSubmitBtn) {
+      aiSubmitBtn.style.display = resolved === 'manual' ? 'none' : '';
+      if (!this.isAnalyzing) {
+        aiSubmitBtn.textContent = resolved === 'text' ? '✨ 텍스트에서 추출' : '✨ 이미지에서 추출';
+      }
     }
 
     this.setStatus('', '');
@@ -756,37 +735,20 @@ export class ExpenseAdd extends HTMLElement {
 
   setInstallmentMode(enabled) {
     this.isInstallment = Boolean(enabled);
-    const manualSwitch = this.querySelector('#btn-toggle-installment');
-    const aiSwitch = this.querySelector('#btn-toggle-ai-installment');
-    const manualRow = this.querySelector('#add-installment-switch-row');
-    const aiRow = this.querySelector('#ai-installment-switch-row');
-    const manualHint = this.querySelector('#add-installment-switch-hint');
-    const aiHint = this.querySelector('#ai-installment-switch-hint');
+    const installmentSwitch = this.querySelector('#btn-toggle-installment');
     const priceLabel = this.querySelector('#add-price-label');
     const priceInput = this.querySelector('#add-price');
     const submitBtn = this.querySelector('#btn-add');
 
-    [manualSwitch, aiSwitch].forEach((btn) => {
-      if (!btn) return;
-      btn.classList.toggle('active', this.isInstallment);
-      btn.setAttribute('aria-pressed', String(this.isInstallment));
-      btn.setAttribute('aria-checked', String(this.isInstallment));
-    });
-
-    [manualRow, aiRow].forEach((row) => {
-      row?.classList?.toggle('is-active', this.isInstallment);
-    });
-
-    if (manualHint) {
-      manualHint.textContent = this.isInstallment
-        ? '할부 ON · 다음 단계에서 개월수와 월별 금액을 설정합니다.'
-        : '켜면 다음 단계에서 개월수와 월 납입액을 설정합니다.';
+    if (installmentSwitch) {
+      installmentSwitch.classList.toggle('active', this.isInstallment);
+      installmentSwitch.setAttribute('aria-pressed', String(this.isInstallment));
+      installmentSwitch.setAttribute('aria-checked', String(this.isInstallment));
+      installmentSwitch.title = this.isInstallment
+        ? '할부 ON (2단계에서 개월수·월별 금액 설정) · 클릭하여 해제'
+        : '켜면 다음 단계에서 할부 개월수와 월별 금액을 설정합니다.';
     }
-    if (aiHint) {
-      aiHint.textContent = this.isInstallment
-        ? '할부 ON · 추출 후 확인 화면에서 할부 2단계로 이어집니다.'
-        : '켜면 추출 후 확인 화면에서 할부 2단계로 이어집니다.';
-    }
+
     if (priceLabel) {
       priceLabel.textContent = this.isInstallment ? '총 금액 (Total)' : '금액 (Price)';
     }
