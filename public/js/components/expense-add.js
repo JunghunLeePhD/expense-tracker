@@ -51,7 +51,6 @@ export class ExpenseAdd extends HTMLElement {
             <button type="button" class="btn-modal-tab" data-add-tab="image" role="tab" aria-selected="false"><span class="tab-icon" aria-hidden="true">🖼️</span> <span class="tab-text">이미지<span class="tab-text-extra">에서</span> 추출</span></button>
             <button type="button" class="btn-modal-tab" data-add-tab="text" role="tab" aria-selected="false"><span class="tab-icon" aria-hidden="true">📄</span> <span class="tab-text">텍스트<span class="tab-text-extra">에서</span> 추출</span></button>
           </div>
-          <button type="button" class="btn-close" data-action="close" id="btn-add-close-x" aria-label="Close">&times;</button>
         </div>
 
         <!-- Step 2 Header -->
