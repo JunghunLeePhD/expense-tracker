@@ -86,7 +86,7 @@ export class ExpenseOptions extends HTMLElement {
                     <input
                       type="text"
                       id="ai-model-custom"
-                      placeholder="예: gemini-3.8-flash"
+                      placeholder="예: gemini-3.5-flash-lite"
                       style="display: none; margin-top: 0.45rem;"
                     />
                   </div>
@@ -565,7 +565,7 @@ export class ExpenseOptions extends HTMLElement {
     try {
       const data = await api.getAiSettings();
       this._aiDefaults = {
-        defaultModel: data.defaultModel || 'gemini-3.8-flash',
+        defaultModel: data.defaultModel || 'gemini-3.5-flash-lite',
         defaultPrompt: data.defaultPrompt || '',
         availableModels: Array.isArray(data.availableModels) ? data.availableModels : []
       };
@@ -594,7 +594,7 @@ export class ExpenseOptions extends HTMLElement {
 
     const list = Array.isArray(models) && models.length > 0
       ? models
-      : [{ id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (기본값)' }];
+      : [{ id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (기본값)' }];
 
     select.innerHTML = [
       ...list.map(m => `<option value="${this.escape(m.id)}">${this.escape(m.label || m.id)}</option>`),
@@ -720,7 +720,7 @@ export class ExpenseOptions extends HTMLElement {
   }
 
   handleResetAiDefaults() {
-    const defaults = this._aiDefaults || { defaultModel: 'gemini-3.8-flash', defaultPrompt: '', availableModels: [] };
+    const defaults = this._aiDefaults || { defaultModel: 'gemini-3.5-flash-lite', defaultPrompt: '', availableModels: [] };
     this.populateAiModelSelect(defaults.availableModels, defaults.defaultModel);
     const promptInput = this.querySelector('#ai-prompt-input');
     if (promptInput && defaults.defaultPrompt) {

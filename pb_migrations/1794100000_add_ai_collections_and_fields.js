@@ -1,7 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 
 migrate((app) => {
-  const DEFAULT_MODEL = "gemini-3.8-flash";
+  const DEFAULT_MODEL = "gemini-3.5-flash-lite";
   const DEFAULT_PROMPT = [
     "당신은 가계부 영수증 및 카드 명세표 분석 도우미입니다.",
     "제공된 영수증 이미지 또는 결제 텍스트에서 지출 내역을 추출하여 반드시 아래 JSON 형식으로만 응답하세요 (설명이나 마크다운 코드블록 없이 순수 JSON만 출력):",
