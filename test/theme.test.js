@@ -227,7 +227,7 @@ assert.ok(expenseAddJs.includes('installment-switch-pill'), 'expense-add.js uses
 assert.ok(!expenseAddJs.includes('ai-active-model-hint'), 'expense-add.js omits active AI model hint element');
 assert.ok(expenseAddJs.includes("imgPane.style.display = resolved === 'image' ? 'flex' : 'none';"), 'expense-add.js keeps image pane flex-stretched to fill dialog height');
 assert.ok(expenseAddJs.includes("textPane.style.display = resolved === 'text' ? 'flex' : 'none';"), 'expense-add.js keeps text pane flex-stretched to fill dialog height');
-assert.ok(expenseAddJs.includes('tab-text-extra'), 'expense-add.js supports responsive condensed tab labels on narrow screens');
+assert.ok(expenseAddJs.includes('class="tab-icon"') && expenseAddJs.includes('class="tab-text"'), 'expense-add.js wraps modal tab icon and text separately for narrow-screen icon-only mode');
 assert.ok(!expenseAddJs.includes('btn-add-close-x'), 'expense-add.js omits redundant header close X button in Step 1');
 
 const expenseModalJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-modal.js'), 'utf-8');
@@ -309,7 +309,7 @@ assert.ok(modalsCss.includes('.add-meta-grid'), 'modals.css defines structured m
 assert.ok(modalsCss.includes('[data-theme="dark"] .add-hero-card'), 'modals.css styles hero card in dark theme');
 assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .add-hero-card'), 'modals.css styles hero card in system dark mode');
 assert.ok(modalsCss.includes('background-repeat: no-repeat !important;'), 'modals.css prevents custom select chevron background-image from tiling under dark-mode background shorthand');
-assert.ok(modalsCss.includes('.modal-add-dialog .btn-modal-tab .tab-text-extra'), 'modals.css hides redundant infix inside add modal tabs on narrow mobile viewports');
+assert.ok(modalsCss.includes('.modal-add-dialog .btn-modal-tab .tab-text'), 'modals.css hides tab label text inside add modal tabs on narrow mobile viewports (icon-only)');
 assert.ok(modalsCss.includes('[data-theme="dark"] .modal-ai-source'), 'modals.css defines dark mode .modal-ai-source');
 assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .modal-ai-source'), 'modals.css defines prefers-color-scheme dark .modal-ai-source');
 assert.ok(modalsCss.includes('[data-theme="dark"] .modal-add-dialog .add-date-stepper'), 'modals.css defines dark mode add dialog date stepper');
