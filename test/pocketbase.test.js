@@ -1807,7 +1807,17 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       '#ai-key-warning': makeElMock(),
       '#ai-active-model-hint': makeElMock(),
       '#ai-analyze-progress': makeElMock(),
-      '#ai-modal-status': makeElMock()
+      '#ai-modal-status': makeElMock(),
+      '#add-header-step1': makeElMock(),
+      '#add-header-step2': makeElMock(),
+      '#add-step2-form': makeElMock(),
+      '#add-step2-summary': makeElMock(),
+      '#btn-add-step2-back': makeElMock(),
+      '#btn-add-step2-submit': makeElMock(),
+      '#btn-toggle-ai-installment': makeElMock(),
+      '#add-installment-switch-hint': makeElMock(),
+      '#ai-installment-switch-hint': makeElMock(),
+      '#add-form': makeElMock()
     };
     const mockTabs = ['manual', 'image', 'text'].map((t) => Object.assign(makeElMock(), { dataset: { addTab: t } }));
     const mockDateQuickBtns = ['0', '-1'].map((off) => Object.assign(makeElMock(), { dataset: { dateOffset: off } }));
@@ -1850,10 +1860,44 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(mockEls['#add-ai-section'].style.display, 'flex', 'AI section shown on image tab');
     assert.equal(mockEls['#add-pane-image'].style.display, 'block', 'image pane visible on image tab');
 
+    // Test shared installment switch sync across manual and AI tabs
+    addInst.switchTab('text');
+    addInst.setInstallmentMode(true);
+    assert.equal(addInst.isInstallment, true, 'setInstallmentMode(true) turns installment ON');
+    assert.equal(mockEls['#btn-toggle-installment'].classList.contains('active'), true, 'Manual installment switch synced ON');
+    assert.equal(mockEls['#btn-toggle-ai-installment'].classList.contains('active'), true, 'AI installment switch synced ON');
+    assert.equal(mockEls['#btn-add'].textContent, '다음 →', 'Step 1 submit button updates to Next when installment is ON');
+
+    // Manual ON state is preserved when AI detects only 1-month lump sum
+    addInst.applyAiResult({
+      aiInputId: 'ai_mock_keep',
+      inputType: 'text',
+      filename: 'lunch.txt',
+      extracted: {
+        currency: 'Korea',
+        date: '2026-11-21',
+        kind: 'Food',
+        method: 'Card',
+        owner: 'Dad',
+        price: 15000,
+        memo: '점심',
+        installment_months: 1
+      }
+    });
+    assert.equal(addInst.activeTab, 'manual', 'applyAiResult switches back to manual tab');
+    assert.equal(addInst.step, 1, 'applyAiResult stays on Step 1 after switching to manual tab');
+    assert.equal(addInst.isInstallment, true, 'Manual installment ON state preserved when AI detects months < 2');
+
+    // Turn installment OFF, then let AI detection with months >= 2 auto-enable it
+    addInst.setInstallmentMode(false);
+    assert.equal(mockEls['#btn-add'].textContent, '추가', 'Step 1 submit button returns to Add when installment is OFF');
+    assert.equal(mockEls['#btn-toggle-ai-installment'].classList.contains('active'), false, 'AI installment switch synced OFF');
+
+    addInst.switchTab('image');
     addInst.applyAiResult({
       aiInputId: 'ai_mock_1',
-      inputType: 'text',
-      filename: 'card.txt',
+      inputType: 'image',
+      filename: 'receipt.jpg',
       extracted: {
         currency: 'Korea',
         date: '2026-11-21',
@@ -1866,6 +1910,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       }
     });
     assert.equal(addInst.activeTab, 'manual', 'applyAiResult switches back to manual tab');
+    assert.equal(addInst.step, 1, 'applyAiResult lands on Step 1 for review');
     assert.equal(mockEls['#add-currency'].value, 'Korea', 'AI prefill sets currency');
     assert.equal(mockEls['#add-date'].value, '2026-11-21', 'AI prefill sets date');
     assert.equal(mockEls['#add-kind'].value, 'Shopping', 'AI prefill sets kind');
@@ -1875,14 +1920,33 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(mockEls['#add-memo'].value, '가전 할부', 'AI prefill sets memo');
     assert.equal(addInst.isInstallment, true, 'AI prefill enables installment mode when months >= 2');
     assert.equal(mockEls['#add-installment-months'].value, '3');
-    assert.equal(mockEls['#add-installment-first'].value, '40,000');
-    assert.equal(mockEls['#add-installment-monthly'].value, '40,000');
     assert.equal(mockEls['#ai-prefill-banner'].style.display, 'flex', 'AI prefill banner shown');
     assert.equal(addInst.pendingAiInput?.id, 'ai_mock_1', 'Pending AI input ID retained for item linking');
 
+    // Submitting Step 1 with installment ON transitions to Step 2 and computes schedule
+    addInst.submitItem();
+    assert.equal(addInst.step, 2, 'submitItem advances to Step 2 when installment is ON');
+    assert.equal(mockEls['#add-header-step1'].style.display, 'none', 'Step 1 header hidden in Step 2');
+    assert.equal(mockEls['#add-header-step2'].style.display, 'flex', 'Step 2 header shown in Step 2');
+    assert.equal(mockEls['#add-step2-form'].style.display, 'flex', 'Step 2 installment form shown');
+    assert.equal(mockEls['#add-installment-first'].value, '40,000');
+    assert.equal(mockEls['#add-installment-monthly'].value, '40,000');
+
+    // Back button / goToStep(1) returns cleanly to Step 1
+    addInst.goToStep(1);
+    assert.equal(addInst.step, 1, 'goToStep(1) returns cleanly to Step 1');
+    assert.equal(mockEls['#add-step2-form'].style.display, 'none', 'Step 2 form hidden when back on Step 1');
+
+    // Submitting Step 1 with installment OFF dispatches add-item directly
+    const dispatched = [];
+    addInst.dispatchEvent = (evt) => dispatched.push(evt);
+    addInst.setInstallmentMode(false);
+    addInst.submitItem();
+    assert.equal(dispatched.some((e) => e.type === 'add-item'), true, 'submitItem dispatches add-item directly when installment is OFF');
+
     addInst.close(false);
     assert.equal(addInst.classList.contains('open'), false, 'ExpenseAdd.close removes open class');
-    console.log('✓ Unified Add dialog empty defaults, tab switching & AI prefill verified');
+    console.log('✓ Unified Add dialog empty defaults, shared installment switch, two-step flow & AI prefill verified');
 
     // Cleanup SSE connection
     sseReq.destroy();

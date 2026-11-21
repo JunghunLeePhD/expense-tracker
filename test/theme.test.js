@@ -218,7 +218,10 @@ assert.ok(layoutCss.includes('.loading-progress-pill') && layoutCss.includes('ma
 
 const expenseAddJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-add.js'), 'utf-8');
 assert.ok(expenseAddJs.includes('syncDateQuickButtons'), 'expense-add.js syncs quick date shortcut active state');
-assert.ok(expenseAddJs.includes('scrollIntoView'), 'expense-add.js scrolls installment panel into view on mobile');
+assert.ok(expenseAddJs.includes('goToStep'), 'expense-add.js supports switching between step 1 and installment step 2');
+assert.ok(expenseAddJs.includes('add-step2-form'), 'expense-add.js renders dedicated installment step 2 form');
+assert.ok(expenseAddJs.includes('btn-toggle-ai-installment'), 'expense-add.js renders shared installment switch in AI pane');
+assert.ok(expenseAddJs.includes('installment-switch-pill'), 'expense-add.js uses pill switch UI for installment toggle');
 
 const expenseModalJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-modal.js'), 'utf-8');
 assert.ok(expenseModalJs.includes('window.innerWidth > 768'), 'expense-modal.js avoids auto-focusing price input on mobile');
@@ -266,6 +269,7 @@ assert.ok(expenseAddJs.includes('data-action="close"'), 'expense-add has close b
 assert.ok(expenseAddJs.includes('applyAiResult'), 'expense-add implements applyAiResult');
 assert.ok(expenseAddJs.includes('ai-prefill-banner'), 'expense-add renders AI prefill confirmation banner');
 assert.ok(expenseAddJs.includes('modal-add-dialog'), 'expense-add uses unified modal-add-dialog');
+assert.ok(expenseAddJs.includes('setInstallmentMode'), 'expense-add provides setInstallmentMode to sync switches across tabs');
 
 assert.ok(!expenseAppJs.includes('./expense-ai-modal.js'), 'expense-app no longer imports expense-ai-modal.js');
 assert.ok(!expenseAppJs.includes('<expense-ai-modal'), 'expense-app no longer mounts <expense-ai-modal>');
@@ -282,6 +286,11 @@ assert.ok(modalsCss.includes('height: min(590px, 85vh);'), 'modals.css fixes tab
 assert.ok(modalsCss.includes('grid-template-columns: repeat(3, minmax(0, 1fr));'), 'modals.css sizes all add modal tabs equally on desktop');
 assert.ok(modalsCss.includes('.add-date-shortcuts'), 'modals.css defines .add-date-shortcuts');
 assert.ok(modalsCss.includes('.ai-textarea'), 'modals.css defines .ai-textarea');
+assert.ok(modalsCss.includes('.add-installment-switch-row'), 'modals.css defines .add-installment-switch-row');
+assert.ok(modalsCss.includes('.installment-switch-pill'), 'modals.css defines .installment-switch-pill');
+assert.ok(modalsCss.includes('.add-step2-summary'), 'modals.css defines .add-step2-summary');
+assert.ok(modalsCss.includes('[data-theme="dark"] .add-installment-switch-row'), 'modals.css styles installment switch in dark theme');
+assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .add-installment-switch-row'), 'modals.css styles installment switch in system dark mode');
 assert.ok(modalsCss.includes('[data-theme="dark"] .modal-ai-source'), 'modals.css defines dark mode .modal-ai-source');
 assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .modal-ai-source'), 'modals.css defines prefers-color-scheme dark .modal-ai-source');
 assert.ok(modalsCss.includes('[data-theme="dark"] .modal-add-dialog .btn-date-quick'), 'modals.css defines dark mode add dialog quick date buttons');
