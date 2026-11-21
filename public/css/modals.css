@@ -698,6 +698,40 @@ expense-add.open {
    Unified Add Expense Modal (Manual + Gemini AI Extraction Tabs) & Source Preview
    ========================================================================== */
 
+@keyframes addDialogPopIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes addSheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .modal-add-dialog,
 .modal-ai-input {
   max-width: 580px;
@@ -709,9 +743,85 @@ expense-add.open {
   overflow: hidden;
 }
 
+.modal-add-dialog {
+  border-radius: 22px;
+  padding: 1.15rem 1.4rem;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  box-shadow:
+    0 24px 60px -12px rgba(15, 23, 42, 0.28),
+    0 4px 16px -4px rgba(15, 23, 42, 0.08),
+    0 0 0 1px rgba(255, 255, 255, 0.7) inset;
+  background: linear-gradient(180deg, #ffffff 0%, #fcfdff 100%);
+}
+
+expense-add.open .modal-add-dialog {
+  animation: addDialogPopIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 .modal-add-dialog .modal-header,
 .modal-options .modal-header {
   flex-shrink: 0;
+}
+
+.modal-add-dialog .modal-header {
+  padding-bottom: 0.75rem;
+  margin-bottom: 0.85rem;
+  gap: 0.75rem;
+  border-bottom-color: rgba(226, 232, 240, 0.85);
+}
+
+.modal-add-dialog .modal-tabs {
+  background: #f1f5f9;
+  padding: 4px;
+  border-radius: 14px;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  gap: 4px;
+}
+
+.modal-add-dialog .btn-modal-tab {
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 10px;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #64748b;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.modal-add-dialog .btn-modal-tab:hover {
+  background: rgba(255, 255, 255, 0.65);
+  color: #1e293b;
+  border-color: transparent;
+}
+
+.modal-add-dialog .btn-modal-tab.active {
+  background: #ffffff;
+  color: #1d4ed8;
+  border-color: rgba(191, 219, 254, 0.9);
+  box-shadow:
+    0 2px 8px rgba(15, 23, 42, 0.08),
+    0 1px 2px rgba(37, 99, 235, 0.08);
+}
+
+.modal-add-dialog .btn-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  color: #64748b;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  transition: all 0.16s ease;
+}
+
+.modal-add-dialog .btn-close:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+  transform: scale(1.04);
 }
 
 .modal-options .modal-body {
@@ -760,10 +870,243 @@ expense-add.open {
   padding: 2px;
   display: flex;
   flex-direction: column;
+  gap: 0.65rem;
 }
 
 .modal-add-dialog .modal-footer {
   flex-shrink: 0;
+  margin-top: 0.85rem;
+  padding-top: 0.85rem;
+  border-top-color: rgba(226, 232, 240, 0.85);
+}
+
+.modal-add-dialog .modal-footer .btn {
+  border-radius: 11px;
+  padding: 0.56rem 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  transition: transform 0.14s ease, box-shadow 0.18s ease, background 0.18s ease, opacity 0.18s ease;
+}
+
+.modal-add-dialog .modal-footer .btn-secondary {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+}
+
+.modal-add-dialog .modal-footer .btn-secondary:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.modal-add-dialog .modal-footer .btn-primary {
+  background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 14px -2px rgba(37, 99, 235, 0.42);
+}
+
+.modal-add-dialog .modal-footer .btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px -2px rgba(37, 99, 235, 0.52);
+}
+
+.modal-add-dialog .modal-footer .btn-primary.is-next-step {
+  background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%);
+  box-shadow: 0 4px 14px -2px rgba(79, 70, 229, 0.44);
+}
+
+/* Manual Entry Hero Amount Card */
+.add-hero-card {
+  background: linear-gradient(135deg, #f8fbff 0%, #eef5ff 58%, #f4f2ff 100%);
+  border: 1.5px solid #dbeafe;
+  border-radius: 16px;
+  padding: 0.72rem 0.95rem 0.68rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  box-shadow: 0 2px 10px -4px rgba(37, 99, 235, 0.12);
+}
+
+.add-hero-card:focus-within {
+  border-color: #3b82f6;
+  background: linear-gradient(135deg, #ffffff 0%, #eff6ff 62%, #eef2ff 100%);
+  box-shadow:
+    0 10px 24px -8px rgba(37, 99, 235, 0.22),
+    0 0 0 3px rgba(59, 130, 246, 0.14);
+}
+
+.add-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.add-hero-label-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.add-hero-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2563eb, #6366f1);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.16);
+  flex-shrink: 0;
+}
+
+.add-hero-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #1e40af;
+  letter-spacing: 0.01em;
+}
+
+.add-currency-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid #cbd5e1;
+  border-radius: 9999px;
+  padding: 0.14rem 0.2rem 0.14rem 0.55rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.add-currency-pill:focus-within {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+}
+
+.add-currency-cap {
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.add-currency-select {
+  border: none;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.35rem center;
+  background-size: 12px 12px;
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 0.22rem 1.35rem 0.22rem 0.3rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0f172a;
+  font-family: inherit;
+  cursor: pointer;
+  outline: none;
+  min-width: 82px;
+  max-width: 150px;
+}
+
+.add-hero-amount-wrap {
+  display: flex;
+  align-items: center;
+  border-bottom: 1.5px solid rgba(148, 163, 184, 0.28);
+  padding-bottom: 0.12rem;
+  transition: border-color 0.18s ease;
+}
+
+.add-hero-card:focus-within .add-hero-amount-wrap {
+  border-bottom-color: rgba(37, 99, 235, 0.55);
+}
+
+.add-hero-price-input {
+  width: 100%;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.48rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #0f172a;
+  padding: 0.2rem 0.1rem;
+  line-height: 1.25;
+}
+
+.add-hero-price-input::placeholder {
+  font-family: var(--font-family);
+  font-size: 0.92rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: #94a3b8;
+  opacity: 0.95;
+}
+
+/* Structured Metadata Grid */
+.add-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem 0.72rem;
+}
+
+.add-meta-field {
+  gap: 0.28rem;
+}
+
+.add-meta-field label {
+  font-size: 0.77rem;
+  font-weight: 700;
+  color: #475569;
+  letter-spacing: -0.01em;
+}
+
+.add-meta-field input,
+.add-meta-field select {
+  height: 39px;
+  padding: 0.45rem 0.75rem;
+  border-radius: 11px;
+  border: 1.5px solid #e2e8f0;
+  background-color: #f8fafc;
+  color: var(--color-text-main);
+  font-size: 0.92rem;
+  font-weight: 600;
+  outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.add-meta-field select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.65rem center;
+  background-size: 13px 13px;
+  cursor: pointer;
+}
+
+.add-meta-field input:hover,
+.add-meta-field select:hover {
+  border-color: #cbd5e1;
+  background-color: #ffffff;
+}
+
+.add-meta-field input:focus,
+.add-meta-field select:focus {
+  border-color: #3b82f6;
+  background-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
+}
+
+.add-meta-field input::placeholder {
+  color: #94a3b8;
+  font-weight: 500;
 }
 
 .modal-add-dialog #add-pane-image {
@@ -781,65 +1124,126 @@ expense-add.open {
   justify-content: center;
 }
 
+/* Interactive Installment Switch Card */
 .add-installment-switch-row {
-  margin-top: 0.9rem;
-  padding: 0.6rem 0.85rem;
-  border-radius: 10px;
-  border: 1px solid var(--color-border);
-  background: #f8fafc;
+  margin-top: 0.1rem;
+  padding: 0.56rem 0.85rem;
+  border-radius: 14px;
+  border: 1.5px solid #e2e8f0;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.add-installment-switch-row:hover {
+  border-color: #cbd5e1;
+  background: #ffffff;
+}
+
+.add-installment-switch-row.is-active {
+  border-color: #93c5fd;
+  background: linear-gradient(135deg, #eff6ff 0%, #eef2ff 100%);
+  box-shadow: 0 4px 14px -6px rgba(37, 99, 235, 0.25);
+}
+
+.installment-switch-control {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  flex-wrap: wrap;
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font-family: inherit;
+  outline: none;
 }
 
-.installment-switch-control {
-  display: inline-flex;
+.installment-switch-main {
+  display: flex;
   align-items: center;
   gap: 0.65rem;
-  height: 36px;
-  padding: 0.35rem 0.7rem;
-  border-radius: 9999px;
+  min-width: 0;
+  flex: 1;
+}
+
+.installment-switch-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #eef2ff;
+  border: 1px solid #e0e7ff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.add-installment-switch-row.is-active .installment-switch-icon {
+  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+  border-color: transparent;
+  transform: scale(1.03);
+}
+
+.installment-switch-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.installment-switch-label {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.25;
 }
 
 .installment-switch-pill {
   position: relative;
   display: inline-block;
-  width: 36px;
-  height: 20px;
+  width: 42px;
+  height: 24px;
   border-radius: 9999px;
   background: #cbd5e1;
-  transition: background-color 0.2s ease;
+  transition: background 0.2s ease, box-shadow 0.2s ease;
   flex-shrink: 0;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.12);
 }
 
 .installment-switch-thumb {
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: #ffffff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-  transition: transform 0.2s ease;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .installment-switch-control.active .installment-switch-pill {
-  background: rgba(255, 255, 255, 0.38);
+  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
 }
 
 .installment-switch-control.active .installment-switch-thumb {
-  transform: translateX(16px);
+  transform: translateX(18px);
 }
 
 .installment-switch-hint {
-  font-size: 0.8rem;
-  color: var(--color-text-muted);
-  flex: 1;
-  min-width: 180px;
-  line-height: 1.35;
+  font-size: 0.74rem;
+  color: #64748b;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .add-step2-title-wrap {
@@ -852,24 +1256,23 @@ expense-add.open {
 .add-step-badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.18rem 0.55rem;
+  padding: 0.2rem 0.62rem;
   border-radius: 9999px;
-  background: #dbeafe;
+  background: linear-gradient(135deg, #dbeafe 0%, #e0e7ff 100%);
   color: #1d4ed8;
-  font-size: 0.76rem;
+  font-size: 0.75rem;
   font-weight: 800;
   white-space: nowrap;
 }
 
 .add-step2-summary {
-  background: #f8fafc;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  padding: 0.75rem 0.9rem;
-  margin-bottom: 0.9rem;
+  background: linear-gradient(135deg, #f8fbff 0%, #eef5ff 60%, #f4f2ff 100%);
+  border: 1.5px solid #dbeafe;
+  border-radius: 16px;
+  padding: 0.85rem 1rem;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.3rem;
 }
 
 .add-step2-summary-top {
@@ -881,21 +1284,22 @@ expense-add.open {
 }
 
 .add-step2-summary-label {
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: var(--color-text-muted);
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #1e40af;
 }
 
 .add-step2-summary-price {
   font-family: var(--font-mono);
-  font-size: 1.05rem;
+  font-size: 1.2rem;
   font-weight: 800;
   color: var(--color-text-main);
 }
 
 .add-step2-summary-meta {
   font-size: 0.84rem;
-  color: var(--color-text-muted);
+  color: #475569;
+  font-weight: 600;
 }
 
 .add-step2-summary-memo {
@@ -905,8 +1309,14 @@ expense-add.open {
 }
 
 .add-step2-panel {
-  border: 1px solid #bfdbfe;
+  border: 1.5px solid #dbeafe;
+  border-radius: 14px;
+  padding: 0.9rem 1rem;
+}
+
+.add-step2-panel input {
   border-radius: 10px;
+  border: 1.5px solid #dbeafe;
 }
 
 .add-step2-footer {
@@ -925,51 +1335,56 @@ expense-add.open {
 .add-date-shortcuts {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  background: #f1f5f9;
+  padding: 2px;
+  border-radius: 9999px;
+  border: 1px solid #e2e8f0;
+  gap: 2px;
 }
 
 .modal-add-dialog .btn-date-quick {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 26px;
-  padding: 0.16rem 0.58rem;
+  min-height: 20px;
+  padding: 0.08rem 0.52rem;
   border-radius: 9999px;
-  border: 1px solid #cbd5e1;
-  background: #f1f5f9;
-  color: var(--color-text-main);
-  font-size: 0.74rem;
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.71rem;
   font-weight: 700;
   cursor: pointer;
   transition: all 0.14s ease;
 }
 
 .modal-add-dialog .btn-date-quick:hover {
-  background: #e2e8f0;
+  background: rgba(255, 255, 255, 0.8);
+  color: #0f172a;
 }
 
 .modal-add-dialog .btn-date-quick.active {
-  background: var(--color-add-btn);
-  border-color: var(--color-add-btn);
+  background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
   color: #ffffff;
+  box-shadow: 0 1px 4px rgba(37, 99, 235, 0.35);
 }
 
 .modal-add-dialog .add-price-eval-badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.12rem 0.48rem;
+  padding: 0.14rem 0.52rem;
   border-radius: 9999px;
-  background: rgba(2, 132, 199, 0.12);
-  color: #0284c7;
+  background: rgba(37, 99, 235, 0.12);
+  color: #1d4ed8;
   font-family: var(--font-mono);
   font-size: 0.74rem;
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .modal-add-dialog .ai-prefill-banner {
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px solid #c7d2fe;
-  margin-bottom: 0.9rem;
+  margin-bottom: 0.15rem;
 }
 
 .ai-key-warning {
@@ -1237,6 +1652,34 @@ expense-add.open {
     height: 85vh;
     height: 85dvh;
     overflow: hidden;
+  }
+
+  expense-add.open .modal-add-dialog {
+    animation: addSheetSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .modal-add-dialog {
+    border-radius: 22px 22px 0 0;
+    padding: 0.65rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  }
+
+  .modal-add-dialog .add-meta-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.65rem;
+  }
+
+  .modal-add-dialog .add-hero-price-input {
+    font-size: 1.35rem;
+    min-height: 40px;
+  }
+
+  .modal-add-dialog .add-currency-select {
+    min-height: 34px;
+    font-size: 1rem;
+  }
+
+  .modal-add-dialog .installment-switch-hint {
+    white-space: normal;
   }
 
   .modal-add-dialog .ai-image-dropzone {
@@ -1687,24 +2130,164 @@ expense-add.open {
   color: #ffffff !important;
 }
 
-[data-theme="dark"] .modal-add-dialog .btn-date-quick {
+[data-theme="dark"] .modal-add-dialog {
+  background: linear-gradient(180deg, #0f172a 0%, #0b1120 100%);
+  border-color: rgba(56, 189, 248, 0.22);
+  box-shadow:
+    0 24px 60px -12px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+}
+
+[data-theme="dark"] .modal-add-dialog .modal-header {
+  border-bottom-color: #1e293b;
+}
+
+[data-theme="dark"] .modal-add-dialog .modal-footer {
+  border-top-color: #1e293b;
+}
+
+[data-theme="dark"] .modal-add-dialog .modal-tabs {
+  background: #080d19;
+  border-color: #1e293b;
+}
+
+[data-theme="dark"] .modal-add-dialog .btn-modal-tab {
+  background: transparent;
+  border-color: transparent;
+  color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .modal-add-dialog .btn-modal-tab:hover {
+  background: rgba(30, 41, 59, 0.7);
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .modal-add-dialog .btn-modal-tab.active {
+  background: linear-gradient(135deg, #1e293b 0%, #172554 100%);
+  color: #ffffff !important;
+  border-color: rgba(56, 189, 248, 0.55);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme="dark"] .modal-add-dialog .btn-close {
+  background: #1e293b;
+  border-color: #334155;
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .modal-add-dialog .btn-close:hover {
+  background: #334155;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .modal-add-dialog .modal-footer .btn-secondary {
   background: #1e293b;
   border-color: #334155;
   color: #e2e8f0;
 }
 
-[data-theme="dark"] .modal-add-dialog .btn-date-quick:hover {
+[data-theme="dark"] .modal-add-dialog .modal-footer .btn-secondary:hover {
   background: #334155;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .add-hero-card {
+  background: linear-gradient(135deg, #0b1325 0%, #0f1b38 60%, #17153b 100%);
+  border-color: rgba(56, 189, 248, 0.28);
+  box-shadow: 0 4px 18px -6px rgba(0, 0, 0, 0.55);
+}
+
+[data-theme="dark"] .add-hero-card:focus-within {
+  border-color: #38bdf8;
+  box-shadow:
+    0 10px 26px -8px rgba(56, 189, 248, 0.24),
+    0 0 0 3px rgba(56, 189, 248, 0.16);
+}
+
+[data-theme="dark"] .add-hero-label {
+  color: #7dd3fc !important;
+}
+
+[data-theme="dark"] .add-currency-pill {
+  background: rgba(15, 23, 42, 0.85);
+  border-color: #334155;
+}
+
+[data-theme="dark"] .add-currency-cap {
+  color: #94a3b8;
+}
+
+[data-theme="dark"] .modal-add-dialog .add-currency-select {
+  background-color: transparent !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23cbd5e1' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") !important;
+  color: #ffffff !important;
+  border: none !important;
+}
+
+[data-theme="dark"] .add-hero-amount-wrap {
+  border-bottom-color: rgba(148, 163, 184, 0.22);
+}
+
+[data-theme="dark"] .add-hero-card:focus-within .add-hero-amount-wrap {
+  border-bottom-color: rgba(56, 189, 248, 0.65);
+}
+
+[data-theme="dark"] .modal-add-dialog .add-hero-price-input {
+  background: transparent !important;
+  border: none !important;
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .modal-add-dialog input::placeholder {
+  color: #94a3b8 !important;
+  opacity: 0.9 !important;
+}
+
+[data-theme="dark"] .add-meta-field label {
+  color: #cbd5e1 !important;
+}
+
+[data-theme="dark"] .modal-add-dialog .add-meta-field input,
+[data-theme="dark"] .modal-add-dialog .add-meta-field select {
+  background-color: #080d19 !important;
+  border-color: #1e293b;
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .modal-add-dialog .add-meta-field select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%23cbd5e1' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") !important;
+}
+
+[data-theme="dark"] .modal-add-dialog .add-meta-field input:focus,
+[data-theme="dark"] .modal-add-dialog .add-meta-field select:focus {
+  border-color: #38bdf8;
+  background-color: #0b1325 !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+}
+
+[data-theme="dark"] .add-date-shortcuts {
+  background: #080d19;
+  border-color: #1e293b;
+}
+
+[data-theme="dark"] .modal-add-dialog .btn-date-quick {
+  background: transparent;
+  border: none;
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .modal-add-dialog .btn-date-quick:hover {
+  background: #1e293b;
+  color: #ffffff;
 }
 
 [data-theme="dark"] .modal-add-dialog .btn-date-quick.active {
-  background: #0284c7;
-  border-color: #38bdf8;
+  background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
   color: #ffffff;
 }
 
 [data-theme="dark"] .modal-add-dialog .add-price-eval-badge {
-  background: rgba(56, 189, 248, 0.16);
+  background: rgba(56, 189, 248, 0.18);
   color: #7dd3fc;
 }
 
@@ -1714,17 +2297,44 @@ expense-add.open {
   color: #e0e7ff !important;
 }
 
-[data-theme="dark"] .add-installment-switch-row,
-[data-theme="dark"] .add-step2-summary {
-  background: #0b1120;
+[data-theme="dark"] .add-installment-switch-row {
+  background: linear-gradient(180deg, #0b1120 0%, #090e1a 100%);
   border-color: #1e293b;
   color: #ffffff !important;
 }
 
+[data-theme="dark"] .add-installment-switch-row:hover {
+  border-color: #334155;
+}
+
+[data-theme="dark"] .add-installment-switch-row.is-active {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.22) 0%, rgba(79, 70, 229, 0.22) 100%);
+  border-color: rgba(56, 189, 248, 0.55);
+  box-shadow: 0 4px 16px -6px rgba(56, 189, 248, 0.28);
+}
+
+[data-theme="dark"] .installment-switch-icon {
+  background: #1e293b;
+  border-color: #334155;
+}
+
+[data-theme="dark"] .installment-switch-label {
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .add-step2-summary {
+  background: linear-gradient(135deg, #0b1325 0%, #0f1b38 60%, #17153b 100%);
+  border-color: rgba(56, 189, 248, 0.28);
+  color: #ffffff !important;
+}
+
 [data-theme="dark"] .installment-switch-hint,
-[data-theme="dark"] .add-step2-summary-label,
 [data-theme="dark"] .add-step2-summary-meta {
-  color: #cbd5e1 !important;
+  color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .add-step2-summary-label {
+  color: #7dd3fc !important;
 }
 
 [data-theme="dark"] .add-step2-summary-price,
@@ -1737,7 +2347,7 @@ expense-add.open {
 }
 
 [data-theme="dark"] .installment-switch-control.active .installment-switch-pill {
-  background: rgba(255, 255, 255, 0.35);
+  background: linear-gradient(135deg, #0ea5e9 0%, #4f46e5 100%);
 }
 
 [data-theme="dark"] .add-step-badge {
@@ -1987,24 +2597,154 @@ expense-add.open {
     color: #ffffff !important;
   }
 
-  :root:not([data-theme="light"]) .modal-add-dialog .btn-date-quick {
+  :root:not([data-theme="light"]) .modal-add-dialog {
+    background: linear-gradient(180deg, #0f172a 0%, #0b1120 100%);
+    border-color: rgba(56, 189, 248, 0.22);
+    box-shadow:
+      0 24px 60px -12px rgba(0, 0, 0, 0.72),
+      0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog .modal-header {
+    border-bottom-color: #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog .modal-footer {
+    border-top-color: #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog .modal-tabs {
+    background: #080d19;
+    border-color: #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog .btn-modal-tab {
+    background: transparent;
+    border-color: transparent;
+    color: #94a3b8 !important;
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog .btn-modal-tab:hover {
+    background: rgba(30, 41, 59, 0.7);
+    color: #ffffff !important;
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog .btn-modal-tab.active {
+    background: linear-gradient(135deg, #1e293b 0%, #172554 100%);
+    color: #ffffff !important;
+    border-color: rgba(56, 189, 248, 0.55);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog .btn-close {
+    background: #1e293b;
+    border-color: #334155;
+    color: #cbd5e1;
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog .modal-footer .btn-secondary {
     background: #1e293b;
     border-color: #334155;
     color: #e2e8f0;
   }
 
+  :root:not([data-theme="light"]) .add-hero-card {
+    background: linear-gradient(135deg, #0b1325 0%, #0f1b38 60%, #17153b 100%);
+    border-color: rgba(56, 189, 248, 0.28);
+    box-shadow: 0 4px 18px -6px rgba(0, 0, 0, 0.55);
+  }
+
+  :root:not([data-theme="light"]) .add-hero-card:focus-within {
+    border-color: #38bdf8;
+    box-shadow:
+      0 10px 26px -8px rgba(56, 189, 248, 0.24),
+      0 0 0 3px rgba(56, 189, 248, 0.16);
+  }
+
+  :root:not([data-theme="light"]) .add-hero-label {
+    color: #7dd3fc !important;
+  }
+
+  :root:not([data-theme="light"]) .add-currency-pill {
+    background: rgba(15, 23, 42, 0.85);
+    border-color: #334155;
+  }
+
+  :root:not([data-theme="light"]) .add-currency-cap {
+    color: #94a3b8;
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog .add-currency-select {
+    background-color: transparent !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23cbd5e1' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") !important;
+    color: #ffffff !important;
+    border: none !important;
+  }
+
+  :root:not([data-theme="light"]) .add-hero-amount-wrap {
+    border-bottom-color: rgba(148, 163, 184, 0.22);
+  }
+
+  :root:not([data-theme="light"]) .add-hero-card:focus-within .add-hero-amount-wrap {
+    border-bottom-color: rgba(56, 189, 248, 0.65);
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog .add-hero-price-input {
+    background: transparent !important;
+    border: none !important;
+    color: #ffffff !important;
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog input::placeholder {
+    color: #94a3b8 !important;
+    opacity: 0.9 !important;
+  }
+
+  :root:not([data-theme="light"]) .add-meta-field label {
+    color: #cbd5e1 !important;
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog .add-meta-field input,
+  :root:not([data-theme="light"]) .modal-add-dialog .add-meta-field select {
+    background-color: #080d19 !important;
+    border-color: #1e293b;
+    color: #ffffff !important;
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog .add-meta-field select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%23cbd5e1' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") !important;
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog .add-meta-field input:focus,
+  :root:not([data-theme="light"]) .modal-add-dialog .add-meta-field select:focus {
+    border-color: #38bdf8;
+    background-color: #0b1325 !important;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+  }
+
+  :root:not([data-theme="light"]) .add-date-shortcuts {
+    background: #080d19;
+    border-color: #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog .btn-date-quick {
+    background: transparent;
+    border: none;
+    color: #cbd5e1;
+  }
+
   :root:not([data-theme="light"]) .modal-add-dialog .btn-date-quick:hover {
-    background: #334155;
+    background: #1e293b;
+    color: #ffffff;
   }
 
   :root:not([data-theme="light"]) .modal-add-dialog .btn-date-quick.active {
-    background: #0284c7;
-    border-color: #38bdf8;
+    background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
     color: #ffffff;
   }
 
   :root:not([data-theme="light"]) .modal-add-dialog .add-price-eval-badge {
-    background: rgba(56, 189, 248, 0.16);
+    background: rgba(56, 189, 248, 0.18);
     color: #7dd3fc;
   }
 
@@ -2014,17 +2754,40 @@ expense-add.open {
     color: #e0e7ff !important;
   }
 
-  :root:not([data-theme="light"]) .add-installment-switch-row,
-  :root:not([data-theme="light"]) .add-step2-summary {
-    background: #0b1120;
+  :root:not([data-theme="light"]) .add-installment-switch-row {
+    background: linear-gradient(180deg, #0b1120 0%, #090e1a 100%);
     border-color: #1e293b;
     color: #ffffff !important;
   }
 
+  :root:not([data-theme="light"]) .add-installment-switch-row.is-active {
+    background: linear-gradient(135deg, rgba(37, 99, 235, 0.22) 0%, rgba(79, 70, 229, 0.22) 100%);
+    border-color: rgba(56, 189, 248, 0.55);
+    box-shadow: 0 4px 16px -6px rgba(56, 189, 248, 0.28);
+  }
+
+  :root:not([data-theme="light"]) .installment-switch-icon {
+    background: #1e293b;
+    border-color: #334155;
+  }
+
+  :root:not([data-theme="light"]) .installment-switch-label {
+    color: #ffffff !important;
+  }
+
+  :root:not([data-theme="light"]) .add-step2-summary {
+    background: linear-gradient(135deg, #0b1325 0%, #0f1b38 60%, #17153b 100%);
+    border-color: rgba(56, 189, 248, 0.28);
+    color: #ffffff !important;
+  }
+
   :root:not([data-theme="light"]) .installment-switch-hint,
-  :root:not([data-theme="light"]) .add-step2-summary-label,
   :root:not([data-theme="light"]) .add-step2-summary-meta {
-    color: #cbd5e1 !important;
+    color: #94a3b8 !important;
+  }
+
+  :root:not([data-theme="light"]) .add-step2-summary-label {
+    color: #7dd3fc !important;
   }
 
   :root:not([data-theme="light"]) .add-step2-summary-price,
@@ -2037,7 +2800,7 @@ expense-add.open {
   }
 
   :root:not([data-theme="light"]) .installment-switch-control.active .installment-switch-pill {
-    background: rgba(255, 255, 255, 0.35);
+    background: linear-gradient(135deg, #0ea5e9 0%, #4f46e5 100%);
   }
 
   :root:not([data-theme="light"]) .add-step-badge {
