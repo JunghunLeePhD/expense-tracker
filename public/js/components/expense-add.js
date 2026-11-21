@@ -47,9 +47,9 @@ export class ExpenseAdd extends HTMLElement {
         <!-- Step 1 Header -->
         <div class="modal-header" id="add-header-step1">
           <div class="modal-tabs" id="add-modal-tabs-label" role="tablist">
-            <button type="button" class="btn-modal-tab active" data-add-tab="manual" role="tab" aria-selected="true"><span class="tab-icon" aria-hidden="true">✏️</span> <span class="tab-text">직접 입력</span></button>
-            <button type="button" class="btn-modal-tab" data-add-tab="image" role="tab" aria-selected="false"><span class="tab-icon" aria-hidden="true">🖼️</span> <span class="tab-text">이미지<span class="tab-text-extra">에서</span> 추출</span></button>
-            <button type="button" class="btn-modal-tab" data-add-tab="text" role="tab" aria-selected="false"><span class="tab-icon" aria-hidden="true">📄</span> <span class="tab-text">텍스트<span class="tab-text-extra">에서</span> 추출</span></button>
+            <button type="button" class="btn-modal-tab active" data-add-tab="manual" role="tab" aria-selected="true" aria-label="직접 입력" title="직접 입력"><span class="tab-icon" aria-hidden="true">✏️</span><span class="tab-text">직접 입력</span></button>
+            <button type="button" class="btn-modal-tab" data-add-tab="image" role="tab" aria-selected="false" aria-label="이미지에서 추출" title="이미지에서 추출"><span class="tab-icon" aria-hidden="true">🖼️</span><span class="tab-text">이미지에서 추출</span></button>
+            <button type="button" class="btn-modal-tab" data-add-tab="text" role="tab" aria-selected="false" aria-label="텍스트에서 추출" title="텍스트에서 추출"><span class="tab-icon" aria-hidden="true">📄</span><span class="tab-text">텍스트에서 추출</span></button>
           </div>
         </div>
 
