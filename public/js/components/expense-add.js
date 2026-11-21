@@ -11,6 +11,8 @@ import {
 } from '../api.js';
 import { store } from '../store.js';
 
+const LATEST_MANUAL_INPUT_STORAGE_KEY = 'expense_latest_manual_input';
+
 /**
  * <expense-add>
  * Unified modal dialog for creating new expense items across all devices.
@@ -38,6 +40,7 @@ export class ExpenseAdd extends HTMLElement {
     this.previewObjectUrl = null;
     this.isAnalyzing = false;
     this._analyzeToken = 0;
+    this._latestManualInput = this.loadLatestManualInput();
     this._unsubs = [];
   }
 
@@ -545,6 +548,20 @@ export class ExpenseAdd extends HTMLElement {
     populate('#add-kind', this.options.kinds);
     populate('#add-method', this.options.methods);
     populate('#add-owner', this.options.owners);
+
+    if (this.classList.contains('open') && this._latestManualInput && !this.pendingAiInput) {
+      [
+        ['#add-currency', 'currency'],
+        ['#add-kind', 'kind'],
+        ['#add-method', 'method'],
+        ['#add-owner', 'owner']
+      ].forEach(([sel, key]) => {
+        const el = this.querySelector(sel);
+        if (el && !el.value && this._latestManualInput[key]) {
+          this.selectOptionValue(el, this._latestManualInput[key]);
+        }
+      });
+    }
     this.syncCurrencySymbol();
   }
 
@@ -584,9 +601,89 @@ export class ExpenseAdd extends HTMLElement {
     this.setSubmittingState(false);
   }
 
+  loadLatestManualInput() {
+    if (typeof localStorage === 'undefined') {
+      return this._latestManualInput || null;
+    }
+    try {
+      const raw = localStorage.getItem(LATEST_MANUAL_INPUT_STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return null;
+      return {
+        currency: String(parsed.currency || ''),
+        date: String(parsed.date || ''),
+        kind: String(parsed.kind || ''),
+        method: String(parsed.method || ''),
+        owner: String(parsed.owner || ''),
+        price: String(parsed.price || ''),
+        memo: String(parsed.memo || '')
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  saveLatestManualInput(data) {
+    if (!data || typeof data !== 'object') return;
+    const payload = {
+      currency: String(data.currency || '').trim(),
+      date: String(data.date || '').trim(),
+      kind: String(data.kind || '').trim(),
+      method: String(data.method || '').trim(),
+      owner: String(data.owner || '').trim(),
+      price: String(data.price || '').trim(),
+      memo: String(data.memo || '').trim()
+    };
+    this._latestManualInput = payload;
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem(LATEST_MANUAL_INPUT_STORAGE_KEY, JSON.stringify(payload));
+      } catch (_) {}
+    }
+  }
+
+  applyLatestManualInput() {
+    const latest = this.loadLatestManualInput() || this._latestManualInput;
+    if (!latest) return false;
+
+    if (latest.currency) {
+      this.selectOptionValue(this.querySelector('#add-currency'), latest.currency);
+    }
+    if (latest.kind) {
+      this.selectOptionValue(this.querySelector('#add-kind'), latest.kind);
+    }
+    if (latest.method) {
+      this.selectOptionValue(this.querySelector('#add-method'), latest.method);
+    }
+    if (latest.owner) {
+      this.selectOptionValue(this.querySelector('#add-owner'), latest.owner);
+    }
+
+    const dateEl = this.querySelector('#add-date');
+    if (dateEl && latest.date && /^\d{4}-\d{2}-\d{2}$/.test(latest.date)) {
+      dateEl.value = latest.date;
+    }
+
+    const priceEl = this.querySelector('#add-price');
+    if (priceEl && latest.price) {
+      priceEl.value = formatNumberWithCommas(latest.price);
+    }
+
+    const memoEl = this.querySelector('#add-memo');
+    if (memoEl && latest.memo) {
+      memoEl.value = latest.memo;
+    }
+
+    this.syncCurrencySymbol();
+    this.updatePriceEvalBadge(parsePrice(priceEl?.value || ''));
+    return true;
+  }
+
   open(syncStore = true, initialTab = 'manual') {
     this._analyzeToken++;
     this.resetForm();
+    this.applyLatestManualInput();
     this.goToStep(1);
     this.switchTab(initialTab);
     this.classList.add('open');
@@ -596,7 +693,11 @@ export class ExpenseAdd extends HTMLElement {
     }
 
     if (this.activeTab === 'manual' && (typeof window === 'undefined' || window.innerWidth > 768)) {
-      this.querySelector('#add-price')?.focus?.();
+      const priceEl = this.querySelector('#add-price');
+      priceEl?.focus?.();
+      if (priceEl?.value) {
+        priceEl?.select?.();
+      }
     }
   }
 
@@ -1354,6 +1455,9 @@ export class ExpenseAdd extends HTMLElement {
       }
     }
 
+    if (!this.pendingAiInput?.id) {
+      this.saveLatestManualInput(data);
+    }
     this.setSubmittingState(true);
     const aiMeta = this.pendingAiInput?.id
       ? { ai_input: this.pendingAiInput.id, ai_source_type: this.pendingAiInput.inputType }
@@ -1421,6 +1525,9 @@ export class ExpenseAdd extends HTMLElement {
       }
     }
 
+    if (!this.pendingAiInput?.id) {
+      this.saveLatestManualInput(data);
+    }
     this.setSubmittingState(true);
     const aiMeta = this.pendingAiInput?.id
       ? { ai_input: this.pendingAiInput.id, ai_source_type: this.pendingAiInput.inputType }
