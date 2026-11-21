@@ -1326,7 +1326,6 @@ expense-add.open .modal-add-dialog {
   justify-content: space-between;
 }
 
-.add-date-label-row,
 .add-price-label-row {
   display: flex;
   align-items: center;
@@ -1335,41 +1334,80 @@ expense-add.open .modal-add-dialog {
   flex-wrap: wrap;
 }
 
-.add-date-shortcuts {
-  display: inline-flex;
-  align-items: center;
-  background: #f1f5f9;
-  padding: 2px;
-  border-radius: 9999px;
-  border: 1px solid #e2e8f0;
-  gap: 2px;
+.modal-add-dialog .add-date-stepper {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  height: 39px;
+  border-radius: 11px;
+  border: 1.5px solid #e2e8f0;
+  background-color: #f8fafc;
+  overflow: hidden;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 
-.modal-add-dialog .btn-date-quick {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 20px;
-  padding: 0.08rem 0.52rem;
-  border-radius: 9999px;
+.modal-add-dialog .add-date-stepper:hover {
+  border-color: #cbd5e1;
+  background-color: #ffffff;
+}
+
+.modal-add-dialog .add-date-stepper:focus-within {
+  border-color: #3b82f6;
+  background-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
+}
+
+.modal-add-dialog .btn-date-step {
+  width: 32px;
+  flex-shrink: 0;
   border: none;
   background: transparent;
   color: #475569;
-  font-size: 0.71rem;
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
   cursor: pointer;
-  transition: all 0.14s ease;
+  transition: background-color 0.14s ease, color 0.14s ease;
 }
 
-.modal-add-dialog .btn-date-quick:hover {
-  background: rgba(255, 255, 255, 0.8);
-  color: #0f172a;
+.modal-add-dialog .btn-date-step-prev {
+  border-right: 1px solid #e2e8f0;
 }
 
-.modal-add-dialog .btn-date-quick.active {
-  background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
-  color: #ffffff;
-  box-shadow: 0 1px 4px rgba(37, 99, 235, 0.35);
+.modal-add-dialog .btn-date-step-next {
+  border-left: 1px solid #e2e8f0;
+}
+
+.modal-add-dialog .btn-date-step:hover {
+  background: rgba(37, 99, 235, 0.08);
+  color: #2563eb;
+}
+
+.modal-add-dialog .btn-date-step:active {
+  background: rgba(37, 99, 235, 0.16);
+}
+
+.modal-add-dialog .add-meta-field .add-date-stepper input[type="date"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  height: 100%;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0.25rem 0.45rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.modal-add-dialog .add-meta-field .add-date-stepper input[type="date"]:hover,
+.modal-add-dialog .add-meta-field .add-date-stepper input[type="date"]:focus {
+  background: transparent;
+  box-shadow: none;
 }
 
 .modal-add-dialog .add-price-eval-badge {
@@ -1827,10 +1865,24 @@ expense-add.open .modal-add-dialog {
     min-height: 44px;
   }
 
-  .modal-add-dialog .btn-date-quick {
-    min-height: 30px;
-    padding: 0.25rem 0.68rem;
-    font-size: 0.75rem;
+  .modal-add-dialog .add-date-stepper {
+    height: 44px;
+  }
+
+  .modal-add-dialog .btn-date-step {
+    width: 42px;
+  }
+
+  .modal-add-dialog .add-meta-field .add-date-stepper input[type="date"] {
+    height: 100%;
+    min-height: 0;
+    font-size: 1rem;
+    padding: 0.4rem 0.5rem;
+    text-align: center;
+  }
+
+  .modal-add-dialog .add-meta-field .add-date-stepper input[type="date"]::-webkit-date-and-time-value {
+    text-align: center;
   }
 }
 
@@ -2342,25 +2394,35 @@ expense-add.open .modal-add-dialog {
   box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
 }
 
-[data-theme="dark"] .add-date-shortcuts {
-  background: #080d19;
+[data-theme="dark"] .modal-add-dialog .add-date-stepper {
+  background-color: #080d19;
   border-color: #1e293b;
 }
 
-[data-theme="dark"] .modal-add-dialog .btn-date-quick {
-  background: transparent;
-  border: none;
+[data-theme="dark"] .modal-add-dialog .add-date-stepper:hover {
+  border-color: #334155;
+}
+
+[data-theme="dark"] .modal-add-dialog .add-date-stepper:focus-within {
+  border-color: #38bdf8;
+  background-color: #0b1325;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+}
+
+[data-theme="dark"] .modal-add-dialog .btn-date-step {
   color: #cbd5e1;
+  border-color: #1e293b;
 }
 
-[data-theme="dark"] .modal-add-dialog .btn-date-quick:hover {
+[data-theme="dark"] .modal-add-dialog .btn-date-step:hover {
   background: #1e293b;
-  color: #ffffff;
+  color: #38bdf8;
 }
 
-[data-theme="dark"] .modal-add-dialog .btn-date-quick.active {
-  background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
-  color: #ffffff;
+[data-theme="dark"] .modal-add-dialog .add-meta-field .add-date-stepper input[type="date"] {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
 }
 
 [data-theme="dark"] .modal-add-dialog .add-price-eval-badge {
@@ -2797,25 +2859,35 @@ expense-add.open .modal-add-dialog {
     box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
   }
 
-  :root:not([data-theme="light"]) .add-date-shortcuts {
-    background: #080d19;
+  :root:not([data-theme="light"]) .modal-add-dialog .add-date-stepper {
+    background-color: #080d19;
     border-color: #1e293b;
   }
 
-  :root:not([data-theme="light"]) .modal-add-dialog .btn-date-quick {
-    background: transparent;
-    border: none;
+  :root:not([data-theme="light"]) .modal-add-dialog .add-date-stepper:hover {
+    border-color: #334155;
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog .add-date-stepper:focus-within {
+    border-color: #38bdf8;
+    background-color: #0b1325;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog .btn-date-step {
     color: #cbd5e1;
+    border-color: #1e293b;
   }
 
-  :root:not([data-theme="light"]) .modal-add-dialog .btn-date-quick:hover {
+  :root:not([data-theme="light"]) .modal-add-dialog .btn-date-step:hover {
     background: #1e293b;
-    color: #ffffff;
+    color: #38bdf8;
   }
 
-  :root:not([data-theme="light"]) .modal-add-dialog .btn-date-quick.active {
-    background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
-    color: #ffffff;
+  :root:not([data-theme="light"]) .modal-add-dialog .add-meta-field .add-date-stepper input[type="date"] {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
   }
 
   :root:not([data-theme="light"]) .modal-add-dialog .add-price-eval-badge {
