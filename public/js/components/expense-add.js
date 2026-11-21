@@ -66,21 +66,44 @@ export class ExpenseAdd extends HTMLElement {
         <!-- Step 1, Tab 1 (Default): Manual Expense Entry -->
         <div class="tab-pane active" id="add-pane-manual">
           <form class="modal-body" id="add-form">
-            <div class="add-dialog-scroll">
+            <div class="add-dialog-scroll add-manual-scroll">
               <div class="ai-prefill-banner" id="ai-prefill-banner" style="display: none;">
                 <span class="ai-prefill-info" id="ai-prefill-info"></span>
                 <button type="button" class="btn-clear-ai-prefill" id="btn-clear-ai-prefill">첨부 해제</button>
               </div>
 
-              <div class="form-grid">
-                <div class="form-group">
-                  <label for="add-currency">통화 (Currency)</label>
-                  <select id="add-currency" name="currency" required></select>
+              <!-- Hero Amount & Currency Card -->
+              <section class="add-hero-card" aria-label="금액 및 통화 입력">
+                <div class="add-hero-top">
+                  <div class="add-hero-label-wrap">
+                    <span class="add-hero-dot" aria-hidden="true"></span>
+                    <label class="add-hero-label" for="add-price" id="add-price-label">금액 (Price)</label>
+                    <span class="add-price-eval-badge" id="add-price-eval-badge" style="display: none;"></span>
+                  </div>
+                  <div class="add-currency-pill">
+                    <label class="add-currency-cap" for="add-currency">통화</label>
+                    <select id="add-currency" name="currency" class="add-currency-select" aria-label="통화 (Currency)" required></select>
+                  </div>
                 </div>
+                <div class="add-hero-amount-wrap">
+                  <input
+                    type="text"
+                    id="add-price"
+                    name="price"
+                    class="add-hero-price-input"
+                    placeholder="금액 입력 (예: 15,000 또는 10 20)"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    required
+                  />
+                </div>
+              </section>
 
-                <div class="form-group">
+              <!-- Categorized Expense Details Grid -->
+              <div class="add-meta-grid">
+                <div class="form-group add-meta-field">
                   <div class="add-date-label-row">
-                    <label for="add-date">날짜 (Date)</label>
+                    <label for="add-date">📅 날짜</label>
                     <div class="add-date-shortcuts">
                       <button type="button" class="btn-date-quick" data-date-offset="0">오늘</button>
                       <button type="button" class="btn-date-quick" data-date-offset="-1">어제</button>
@@ -89,51 +112,49 @@ export class ExpenseAdd extends HTMLElement {
                   <input type="date" id="add-date" name="date" value="" required />
                 </div>
 
-                <div class="form-group">
-                  <label for="add-kind">분류 (Kind)</label>
+                <div class="form-group add-meta-field">
+                  <label for="add-kind">🏷️ 분류</label>
                   <select id="add-kind" name="kind" required></select>
                 </div>
 
-                <div class="form-group">
-                  <label for="add-method">결제수단 (Method)</label>
+                <div class="form-group add-meta-field">
+                  <label for="add-method">💳 결제수단</label>
                   <select id="add-method" name="method" required></select>
                 </div>
 
-                <div class="form-group">
-                  <label for="add-owner">소유자 (Owner)</label>
+                <div class="form-group add-meta-field">
+                  <label for="add-owner">👤 소유자</label>
                   <select id="add-owner" name="owner" required></select>
                 </div>
 
-                <div class="form-group">
-                  <div class="add-price-label-row">
-                    <label for="add-price" id="add-price-label">금액 (Price)</label>
-                    <span class="add-price-eval-badge" id="add-price-eval-badge" style="display: none;"></span>
-                  </div>
-                  <input type="text" id="add-price" name="price" placeholder="금액 (예: 15,000 또는 10 20)" inputmode="decimal" required />
-                </div>
-
-                <div class="form-group full-width">
-                  <label for="add-memo">메모 (Memo)</label>
-                  <input type="text" id="add-memo" name="memo" placeholder="메모 입력" />
+                <div class="form-group add-meta-field full-width add-memo-field">
+                  <label for="add-memo">📝 메모</label>
+                  <input type="text" id="add-memo" name="memo" placeholder="어디서 무엇을 지출했나요? (선택)" />
                 </div>
               </div>
 
-              <div class="add-installment-switch-row">
+              <!-- Shared Interactive Installment Switch Card -->
+              <div class="add-installment-switch-row" id="add-installment-switch-row">
                 <button
                   type="button"
-                  class="btn-installment-toggle installment-switch-control"
+                  class="installment-switch-control"
                   id="btn-toggle-installment"
                   role="switch"
                   aria-checked="false"
                   aria-pressed="false"
                   title="할부 결제 (2단계 설정) 전환"
                 >
-                  <span class="installment-switch-label">💳 할부</span>
+                  <span class="installment-switch-main">
+                    <span class="installment-switch-icon" aria-hidden="true">💳</span>
+                    <span class="installment-switch-copy">
+                      <span class="installment-switch-label">할부 결제</span>
+                      <span class="installment-switch-hint" id="add-installment-switch-hint">켜면 다음 단계에서 개월수와 월 납입액을 설정합니다.</span>
+                    </span>
+                  </span>
                   <span class="installment-switch-pill" aria-hidden="true">
                     <span class="installment-switch-thumb"></span>
                   </span>
                 </button>
-                <span class="installment-switch-hint" id="add-installment-switch-hint">켜면 다음 단계에서 할부 개월수와 월별 금액을 설정합니다.</span>
               </div>
             </div>
 
@@ -219,22 +240,27 @@ export class ExpenseAdd extends HTMLElement {
               </div>
             </div>
 
-            <div class="add-installment-switch-row">
+            <div class="add-installment-switch-row" id="ai-installment-switch-row">
               <button
                 type="button"
-                class="btn-installment-toggle installment-switch-control"
+                class="installment-switch-control"
                 id="btn-toggle-ai-installment"
                 role="switch"
                 aria-checked="false"
                 aria-pressed="false"
                 title="할부 결제 (2단계 설정) 전환"
               >
-                <span class="installment-switch-label">💳 할부</span>
+                <span class="installment-switch-main">
+                  <span class="installment-switch-icon" aria-hidden="true">💳</span>
+                  <span class="installment-switch-copy">
+                    <span class="installment-switch-label">할부 결제</span>
+                    <span class="installment-switch-hint" id="ai-installment-switch-hint">켜면 추출 후 2단계에서 할부 내역을 설정합니다.</span>
+                  </span>
+                </span>
                 <span class="installment-switch-pill" aria-hidden="true">
                   <span class="installment-switch-thumb"></span>
                 </span>
               </button>
-              <span class="installment-switch-hint" id="ai-installment-switch-hint">켜면 추출 후 2단계에서 할부 내역을 설정합니다.</span>
             </div>
 
             <div class="ai-model-hint" id="ai-active-model-hint"></div>
@@ -732,6 +758,8 @@ export class ExpenseAdd extends HTMLElement {
     this.isInstallment = Boolean(enabled);
     const manualSwitch = this.querySelector('#btn-toggle-installment');
     const aiSwitch = this.querySelector('#btn-toggle-ai-installment');
+    const manualRow = this.querySelector('#add-installment-switch-row');
+    const aiRow = this.querySelector('#ai-installment-switch-row');
     const manualHint = this.querySelector('#add-installment-switch-hint');
     const aiHint = this.querySelector('#ai-installment-switch-hint');
     const priceLabel = this.querySelector('#add-price-label');
@@ -745,10 +773,14 @@ export class ExpenseAdd extends HTMLElement {
       btn.setAttribute('aria-checked', String(this.isInstallment));
     });
 
+    [manualRow, aiRow].forEach((row) => {
+      row?.classList?.toggle('is-active', this.isInstallment);
+    });
+
     if (manualHint) {
       manualHint.textContent = this.isInstallment
-        ? '할부 ON · 다음 단계에서 할부 개월수와 월별 금액을 설정합니다.'
-        : '켜면 다음 단계에서 할부 개월수와 월별 금액을 설정합니다.';
+        ? '할부 ON · 다음 단계에서 개월수와 월별 금액을 설정합니다.'
+        : '켜면 다음 단계에서 개월수와 월 납입액을 설정합니다.';
     }
     if (aiHint) {
       aiHint.textContent = this.isInstallment
@@ -760,10 +792,11 @@ export class ExpenseAdd extends HTMLElement {
     }
     if (priceInput) {
       priceInput.placeholder = this.isInstallment
-        ? '총 금액 (예: 100,000)'
-        : '금액 (예: 15,000 또는 10 20)';
+        ? '총 할부 금액 (예: 100,000)'
+        : '금액 입력 (예: 15,000 또는 10 20)';
     }
     if (submitBtn && !this.isSubmitting) {
+      submitBtn.classList.toggle('is-next-step', this.isInstallment);
       submitBtn.textContent = this.isInstallment ? '다음 →' : '추가';
     }
   }
