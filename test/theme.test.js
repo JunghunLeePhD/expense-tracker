@@ -226,6 +226,7 @@ assert.ok(expenseAddJs.includes('installment-switch-pill'), 'expense-add.js uses
 assert.ok(!expenseAddJs.includes('ai-active-model-hint'), 'expense-add.js omits active AI model hint element');
 assert.ok(expenseAddJs.includes("imgPane.style.display = resolved === 'image' ? 'flex' : 'none';"), 'expense-add.js keeps image pane flex-stretched to fill dialog height');
 assert.ok(expenseAddJs.includes('tab-text-extra'), 'expense-add.js supports responsive condensed tab labels on narrow screens');
+assert.ok(!expenseAddJs.includes('btn-add-close-x'), 'expense-add.js omits redundant header close X button in Step 1');
 
 const expenseModalJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-modal.js'), 'utf-8');
 assert.ok(expenseModalJs.includes('window.innerWidth > 768'), 'expense-modal.js avoids auto-focusing price input on mobile');
