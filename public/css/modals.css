@@ -771,6 +771,10 @@ expense-add.open .modal-add-dialog {
 }
 
 .modal-add-dialog .modal-tabs {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   background: #f1f5f9;
   padding: 4px;
   border-radius: 14px;
@@ -779,6 +783,12 @@ expense-add.open .modal-add-dialog {
 }
 
 .modal-add-dialog .btn-modal-tab {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  text-align: center;
   border: 1px solid transparent;
   background: transparent;
   border-radius: 10px;
@@ -1686,8 +1696,35 @@ expense-add.open .modal-add-dialog {
     white-space: nowrap;
   }
 
+  .modal-add-dialog .modal-header {
+    gap: 0.45rem;
+    padding-bottom: 0.65rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .modal-add-dialog .modal-tabs {
+    overflow-x: visible;
+    padding: 3px;
+    gap: 3px;
+    border-radius: 12px;
+  }
+
+  .modal-add-dialog .btn-modal-tab {
+    flex-shrink: 1;
+    padding: 0.4rem 0.35rem;
+    font-size: 0.78rem;
+    border-radius: 9px;
+  }
+
+  .modal-add-dialog .btn-close {
+    width: 30px;
+    height: 30px;
+    font-size: 1.2rem;
+  }
+
   .modal-add-dialog .ai-image-dropzone {
     min-height: 240px;
+    padding: 1.25rem 0.95rem;
   }
 
   .modal-dialog::before {
@@ -1798,6 +1835,23 @@ expense-add.open .modal-add-dialog {
 }
 
 @media (max-width: 480px) {
+  .modal-add-dialog .btn-modal-tab {
+    flex-direction: column;
+    gap: 0.16rem;
+    padding: 0.35rem 0.2rem;
+    font-size: 0.72rem;
+    line-height: 1.15;
+  }
+
+  .modal-add-dialog .btn-modal-tab .tab-icon {
+    font-size: 0.96rem;
+    line-height: 1;
+  }
+
+  .modal-add-dialog .btn-modal-tab .tab-text-extra {
+    display: none;
+  }
+
   .add-option-form {
     flex-direction: column;
   }
