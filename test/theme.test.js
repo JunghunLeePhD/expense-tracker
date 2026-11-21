@@ -296,6 +296,7 @@ assert.ok(modalsCss.includes('grid-template-columns: repeat(3, minmax(0, 1fr));'
 assert.ok(modalsCss.includes('.add-date-stepper'), 'modals.css defines .add-date-stepper');
 assert.ok(modalsCss.includes('.btn-date-step'), 'modals.css defines .btn-date-step arrow button styling');
 assert.ok(modalsCss.includes('.ai-textarea'), 'modals.css defines .ai-textarea');
+assert.ok(modalsCss.includes('overflow-x: hidden;') && modalsCss.includes('overflow-wrap: anywhere;'), 'modals.css wraps long text cleanly inside .ai-textarea without horizontal scrollbar');
 assert.ok(modalsCss.includes('.add-step1-footer'), 'modals.css defines .add-step1-footer');
 assert.ok(modalsCss.includes('.installment-switch-pill'), 'modals.css defines .installment-switch-pill');
 assert.ok(modalsCss.includes('.add-step2-summary'), 'modals.css defines .add-step2-summary');
