@@ -570,7 +570,6 @@ export class ExpenseAdd extends HTMLElement {
   resetForm() {
     [
       '#add-currency',
-      '#add-date',
       '#add-kind',
       '#add-method',
       '#add-owner',
@@ -583,6 +582,11 @@ export class ExpenseAdd extends HTMLElement {
       const el = this.querySelector(sel);
       if (el) el.value = '';
     });
+
+    const dateEl = this.querySelector('#add-date');
+    if (dateEl) {
+      dateEl.value = getTodayLocalDate();
+    }
 
     this.pendingInstallmentMonths = '';
     this._lastStep2TotalPrice = null;
