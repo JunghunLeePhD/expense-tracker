@@ -2003,6 +2003,16 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(mockEls['#add-price-currency-symbol'].textContent, '$', 'Reopen restores currency symbol badge from default currency');
     assert.equal(mockEls['#add-price-eval-badge'].style.display, 'none', 'Price eval badge stays hidden when price starts empty');
 
+    // Verify 1-hour expiration resets defaults after 60 minutes
+    const baseSavedAt = addInst._latestManualInput?.savedAt;
+    assert.ok(Number.isFinite(baseSavedAt) && baseSavedAt > 0, 'Saved manual memory includes valid savedAt timestamp');
+    assert.equal(addInst.applyLatestManualInput(baseSavedAt + 59 * 60 * 1000), true, 'Memory remains active at 59 minutes');
+    assert.equal(addInst.loadLatestManualInput(baseSavedAt + 60 * 60 * 1000), null, 'Memory expires cleanly at 1 hour');
+    addInst.open(false);
+    assert.equal(mockEls['#add-currency'].value, '', 'Currency resets to empty after 1-hour expiry');
+    assert.equal(mockEls['#add-date'].value, '', 'Date resets to empty after 1-hour expiry');
+    assert.equal(mockEls['#add-owner'].value, '', 'Owner resets to empty after 1-hour expiry');
+
     addInst.close(false);
     console.log('✓ Unified Add dialog empty defaults, latest manual memory, shared installment switch, two-step flow & AI prefill verified');
 
