@@ -814,7 +814,7 @@ export const api = {
   // Item count check
   async getItemCount() {
     try {
-      const res = await fetch(`${api.baseUrl}/api/collections/items/records?perPage=1`);
+      const res = await fetch(`${api.baseUrl}/api/collections/items/records?perPage=1`, { cache: 'no-store' });
       if (!res.ok) return 0;
       const data = await res.json();
       return data.totalItems || 0;
@@ -849,7 +849,8 @@ export const api = {
       params.append('filter', filterClauses.join(' && '));
     }
 
-    const res = await fetch(`${api.baseUrl}/api/collections/items/records?${params.toString()}`, { signal });
+    const fetchOptions = signal ? { signal, cache: 'no-store' } : { cache: 'no-store' };
+    const res = await fetch(`${api.baseUrl}/api/collections/items/records?${params.toString()}`, fetchOptions);
     if (!res.ok) throw new Error(`Failed to fetch items: ${res.statusText}`);
     const data = await res.json();
 
@@ -1018,7 +1019,7 @@ export const api = {
 
   // Options
   async getOptions() {
-    const res = await fetch(`${api.baseUrl}/api/collections/options/records?sort=category,option&perPage=500`);
+    const res = await fetch(`${api.baseUrl}/api/collections/options/records?sort=category,option&perPage=500`, { cache: 'no-store' });
     if (!res.ok) throw new Error(`Failed to fetch options: ${res.statusText}`);
     const data = await res.json();
     return data.items || [];
@@ -1177,7 +1178,26 @@ export const api = {
 
     let eventSource = null;
     let isDisposed = false;
+    let hasConnectedBefore = false;
+    let reconnectTimer = null;
     const subscriptions = ['items/*', 'options/*'];
+
+    const clearReconnectTimer = () => {
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+    };
+
+    const scheduleReconnect = (delayMs = 2000) => {
+      if (isDisposed || reconnectTimer) return;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        if (!isDisposed) {
+          connect();
+        }
+      }, delayMs);
+    };
 
     const handleEventData = (e) => {
       try {
@@ -1190,21 +1210,25 @@ export const api = {
 
     const connect = () => {
       if (isDisposed) return;
+      clearReconnectTimer();
       if (eventSource) {
         try { eventSource.close(); } catch (_) {}
+        eventSource = null;
       }
 
       if (onStatusChange) onStatusChange('connecting');
 
       try {
-        eventSource = new EventSource(`${api.baseUrl}/api/realtime`);
+        const es = new EventSource(`${api.baseUrl}/api/realtime`);
+        eventSource = es;
 
-        eventSource.addEventListener('PB_CONNECT', async (e) => {
-          if (isDisposed) return;
+        es.addEventListener('PB_CONNECT', async (e) => {
+          if (isDisposed || eventSource !== es) return;
           try {
             const { clientId } = JSON.parse(e.data);
             const res = await fetch(`${api.baseUrl}/api/realtime`, {
               method: 'POST',
+              cache: 'no-store',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 clientId,
@@ -1216,52 +1240,73 @@ export const api = {
               throw new Error(`Realtime subscription failed: ${res.statusText}`);
             }
 
+            if (isDisposed || eventSource !== es) return;
+            const isReconnect = hasConnectedBefore;
+            hasConnectedBefore = true;
             console.log('[PocketBase SSE] Realtime multi-device sync connected!');
             if (onStatusChange) onStatusChange('connected');
+            if (isReconnect && onCatchup) {
+              onCatchup();
+            }
           } catch (err) {
-            console.warn('[PocketBase SSE] Subscription setup error:', err);
+            if (isDisposed || eventSource !== es) return;
+            console.warn('[PocketBase SSE] Subscription setup error, retrying...', err);
+            try { es.close(); } catch (_) {}
+            if (eventSource === es) {
+              eventSource = null;
+            }
             if (onStatusChange) onStatusChange('reconnecting');
+            scheduleReconnect();
           }
         });
 
         // Listen for named collection events dispatched by PocketBase
-        eventSource.addEventListener('items/*', handleEventData);
-        eventSource.addEventListener('options/*', handleEventData);
-        eventSource.addEventListener('message', handleEventData);
+        es.addEventListener('items/*', handleEventData);
+        es.addEventListener('options/*', handleEventData);
+        es.addEventListener('message', handleEventData);
 
-        eventSource.onerror = (err) => {
-          if (isDisposed) return;
+        es.onerror = (err) => {
+          if (isDisposed || eventSource !== es) return;
           console.warn('[PocketBase SSE] Connection error, reconnecting...', err);
           if (onStatusChange) onStatusChange('reconnecting');
+          if (es.readyState === EventSource.CLOSED) {
+            eventSource = null;
+            scheduleReconnect();
+          }
         };
       } catch (err) {
         console.warn('[PocketBase SSE] Failed to initialize EventSource:', err);
         if (onStatusChange) onStatusChange('disconnected');
+        scheduleReconnect(3000);
       }
     };
 
     connect();
 
-    // Catch-up synchronization when waking from mobile sleep or reconnecting to network
+    // Catch-up synchronization when waking from mobile sleep, restoring from BFCache, or reconnecting to network
+    const triggerCatchup = () => {
+      if (isDisposed) return;
+      if (!eventSource || eventSource.readyState === EventSource.CLOSED) {
+        connect();
+      }
+      if (onCatchup) {
+        onCatchup();
+      }
+    };
+
     const handleVisibilityChange = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible' && !isDisposed) {
-        if (!eventSource || eventSource.readyState === EventSource.CLOSED) {
-          connect();
-        }
-        if (onCatchup) {
-          onCatchup();
-        }
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        triggerCatchup();
       }
     };
 
     const handleOnline = () => {
-      if (!isDisposed) {
-        if (!eventSource || eventSource.readyState === EventSource.CLOSED) {
-          connect();
-        }
-        if (onCatchup) {
-          onCatchup();
-        }
+      triggerCatchup();
+    };
+
+    const handlePageShow = (e) => {
+      if (e?.persisted || (typeof document !== 'undefined' && document.visibilityState === 'visible')) {
+        triggerCatchup();
       }
     };
 
@@ -1270,10 +1315,12 @@ export const api = {
     }
     if (typeof window !== 'undefined') {
       window.addEventListener('online', handleOnline);
+      window.addEventListener('pageshow', handlePageShow);
     }
 
     return () => {
       isDisposed = true;
+      clearReconnectTimer();
       if (eventSource) {
         try { eventSource.close(); } catch (_) {}
         eventSource = null;
@@ -1283,6 +1330,7 @@ export const api = {
       }
       if (typeof window !== 'undefined') {
         window.removeEventListener('online', handleOnline);
+        window.removeEventListener('pageshow', handlePageShow);
       }
       if (onStatusChange) onStatusChange('disconnected');
     };

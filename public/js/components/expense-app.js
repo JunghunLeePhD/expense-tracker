@@ -19,6 +19,10 @@ export class ExpenseApp extends HTMLElement {
     super();
     this._unsubs = [];
     this._loadAbortController = null;
+    this._silentLoadAbortController = null;
+    this._itemLoadEpoch = 0;
+    this._optionLoadEpoch = 0;
+    this._pendingRealtimeItemReload = false;
     this._currentSort = '-date,-id';
     this._realtimeItemDebounceTimer = null;
     this._realtimeOptionDebounceTimer = null;
@@ -231,7 +235,12 @@ export class ExpenseApp extends HTMLElement {
           } else {
             if (this._realtimeItemDebounceTimer) clearTimeout(this._realtimeItemDebounceTimer);
             this._realtimeItemDebounceTimer = setTimeout(() => {
-              if (this.shouldSkipRealtimeItemReload()) return;
+              if (this.shouldSkipRealtimeItemReload()) {
+                if (this._loadAbortController) {
+                  this._pendingRealtimeItemReload = true;
+                }
+                return;
+              }
               this.silentReloadItems();
             }, 120);
           }
@@ -242,7 +251,11 @@ export class ExpenseApp extends HTMLElement {
       },
       () => {
         // Catch-up refresh on device wake / reconnect
-        this.silentReloadItems();
+        if (this._loadAbortController) {
+          this._pendingRealtimeItemReload = true;
+        } else {
+          this.silentReloadItems();
+        }
         this.reloadOptions();
       }
     );
@@ -260,6 +273,10 @@ export class ExpenseApp extends HTMLElement {
     if (this._loadAbortController) {
       this._loadAbortController.abort();
       this._loadAbortController = null;
+    }
+    if (this._silentLoadAbortController) {
+      this._silentLoadAbortController.abort();
+      this._silentLoadAbortController = null;
     }
     if (this._unsubscribeRealtime) {
       this._unsubscribeRealtime();
@@ -1046,11 +1063,14 @@ export class ExpenseApp extends HTMLElement {
   }
 
   async reloadOptions() {
+    const loadEpoch = ++this._optionLoadEpoch;
     this._lastLocalOptionReloadAt = Date.now();
     try {
       const options = await api.getOptions();
-      store.setOptions(options);
-      this._lastLocalOptionReloadAt = Date.now();
+      if (loadEpoch === this._optionLoadEpoch) {
+        store.setOptions(options);
+        this._lastLocalOptionReloadAt = Date.now();
+      }
     } catch (err) {
       console.error('Failed to reload options:', err);
     }
@@ -1060,8 +1080,14 @@ export class ExpenseApp extends HTMLElement {
     if (this._loadAbortController) {
       this._loadAbortController.abort();
     }
+    if (this._silentLoadAbortController) {
+      this._silentLoadAbortController.abort();
+      this._silentLoadAbortController = null;
+    }
+    const loadEpoch = ++this._itemLoadEpoch;
     const controller = new AbortController();
     this._loadAbortController = controller;
+    this._pendingRealtimeItemReload = false;
     this._lastLocalItemReloadAt = Date.now();
 
     try {
@@ -1069,8 +1095,8 @@ export class ExpenseApp extends HTMLElement {
       const activeFilters = filters || store.getState().filters;
       const result = await api.getItemsPage(activeFilters, 1, 1000, this._currentSort, controller.signal);
 
-      // Apply results if request was not aborted
-      if (!controller.signal.aborted) {
+      // Apply results if request was not aborted and remains latest
+      if (!controller.signal.aborted && loadEpoch === this._itemLoadEpoch) {
         store.setItems(result.items);
         store.setPagination({
           page: result.page,
@@ -1100,29 +1126,53 @@ export class ExpenseApp extends HTMLElement {
         return;
       }
       console.error('Failed to reload items:', err);
-      store.setLoading(false);
+      if (loadEpoch === this._itemLoadEpoch) {
+        store.setLoading(false);
+      }
     } finally {
       if (this._loadAbortController === controller) {
         this._loadAbortController = null;
+        if (this._pendingRealtimeItemReload) {
+          this._pendingRealtimeItemReload = false;
+          this.silentReloadItems();
+        }
       }
     }
   }
 
   async silentReloadItems() {
+    if (this._loadAbortController) {
+      this._pendingRealtimeItemReload = true;
+      return;
+    }
+    if (this._silentLoadAbortController) {
+      this._silentLoadAbortController.abort();
+    }
+    const loadEpoch = ++this._itemLoadEpoch;
+    const controller = new AbortController();
+    this._silentLoadAbortController = controller;
+
     try {
       const activeFilters = store.getState().filters;
-      const result = await api.getItemsPage(activeFilters, 1, 1000, this._currentSort);
-      store.setItems(result.items);
-      store.setPagination({
-        page: result.page,
-        perPage: result.perPage,
-        totalItems: result.totalItems,
-        totalPages: result.totalPages,
-        hasMore: result.page < result.totalPages,
-        isLoadingMore: false
-      });
+      const result = await api.getItemsPage(activeFilters, 1, 1000, this._currentSort, controller.signal);
+      if (!controller.signal.aborted && loadEpoch === this._itemLoadEpoch) {
+        store.setItems(result.items);
+        store.setPagination({
+          page: result.page,
+          perPage: result.perPage,
+          totalItems: result.totalItems,
+          totalPages: result.totalPages,
+          hasMore: result.page < result.totalPages,
+          isLoadingMore: false
+        });
+      }
     } catch (err) {
+      if (err?.name === 'AbortError') return;
       console.warn('[Realtime Sync] Silent background refresh error:', err);
+    } finally {
+      if (this._silentLoadAbortController === controller) {
+        this._silentLoadAbortController = null;
+      }
     }
   }
 
@@ -1130,6 +1180,11 @@ export class ExpenseApp extends HTMLElement {
     const { pagination, filters } = store.getState();
     if (!pagination.hasMore || pagination.isLoadingMore || this._loadAbortController) return;
 
+    if (this._silentLoadAbortController) {
+      this._silentLoadAbortController.abort();
+      this._silentLoadAbortController = null;
+    }
+    const loadEpoch = ++this._itemLoadEpoch;
     const nextPage = pagination.page + 1;
     store.setPagination({ isLoadingMore: true });
 
@@ -1137,14 +1192,16 @@ export class ExpenseApp extends HTMLElement {
       const activeFilters = filters || {};
       const result = await api.getItemsPage(activeFilters, nextPage, pagination.perPage, this._currentSort);
 
-      store.appendItems(result.items, {
-        page: result.page,
-        perPage: result.perPage,
-        totalItems: result.totalItems,
-        totalPages: result.totalPages,
-        hasMore: result.page < result.totalPages,
-        isLoadingMore: false
-      });
+      if (loadEpoch === this._itemLoadEpoch) {
+        store.appendItems(result.items, {
+          page: result.page,
+          perPage: result.perPage,
+          totalItems: result.totalItems,
+          totalPages: result.totalPages,
+          hasMore: result.page < result.totalPages,
+          isLoadingMore: false
+        });
+      }
     } catch (err) {
       console.error('Failed to load more items:', err);
       store.setPagination({ isLoadingMore: false });
@@ -1155,6 +1212,11 @@ export class ExpenseApp extends HTMLElement {
     const { pagination, filters } = store.getState();
     if (!pagination.hasMore || pagination.isLoadingMore) return;
 
+    if (this._silentLoadAbortController) {
+      this._silentLoadAbortController.abort();
+      this._silentLoadAbortController = null;
+    }
+    const loadEpoch = ++this._itemLoadEpoch;
     const activeFilters = filters || {};
     const total = pagination.totalItems;
 
@@ -1166,10 +1228,12 @@ export class ExpenseApp extends HTMLElement {
     });
 
     try {
-      while (store.getState().pagination?.hasMore) {
+      while (loadEpoch === this._itemLoadEpoch && store.getState().pagination?.hasMore) {
         const { pagination: p } = store.getState();
         const nextPage = p.page + 1;
         const result = await api.getItemsPage(activeFilters, nextPage, p.perPage, this._currentSort);
+
+        if (loadEpoch !== this._itemLoadEpoch) break;
 
         store.appendItems(result.items, {
           page: result.page,
@@ -1194,7 +1258,9 @@ export class ExpenseApp extends HTMLElement {
     } catch (err) {
       console.error('Failed to load all items:', err);
     } finally {
-      store.setLoading(false);
+      if (loadEpoch === this._itemLoadEpoch) {
+        store.setLoading(false);
+      }
     }
   }
 

@@ -224,16 +224,7 @@ export class ExpenseList extends HTMLElement {
     // Reactive subscriptions to store
     this._unsubs.push(
       store.subscribe('items', (items) => {
-        const nextItems = items || [];
-        // If items are appended sequentially, append directly to preserve scroll position
-        if (nextItems.length > this.items.length && this.items.length > 0 && nextItems[0]?.id === this.items[0]?.id) {
-          const newChunk = nextItems.slice(this.items.length);
-          this.appendRows(newChunk);
-          this.items = nextItems;
-          this.renderSentinel();
-        } else {
-          this.setItems(nextItems);
-        }
+        this.handleStoreItemsUpdate(items);
       })
     );
 
@@ -340,6 +331,48 @@ export class ExpenseList extends HTMLElement {
         bubbles: true,
         composed: true
       }));
+    }
+  }
+
+  isSequentialAppend(prevItems, nextItems) {
+    if (!Array.isArray(prevItems) || !Array.isArray(nextItems)) return false;
+    if (prevItems.length === 0 || nextItems.length <= prevItems.length) return false;
+    for (let i = 0; i < prevItems.length; i++) {
+      const prev = prevItems[i];
+      const next = nextItems[i];
+      if (prev === next) continue;
+      if (!prev || !next || prev.id !== next.id) return false;
+      if (
+        prev.date !== next.date ||
+        prev.price !== next.price ||
+        prev.kind !== next.kind ||
+        prev.method !== next.method ||
+        prev.owner !== next.owner ||
+        (prev.currency || prev.country || '') !== (next.currency || next.country || '') ||
+        (prev.memo || '') !== (next.memo || '') ||
+        (prev.installment_group || '') !== (next.installment_group || '') ||
+        Number(prev.installment_index || 0) !== Number(next.installment_index || 0) ||
+        Number(prev.installment_total || 0) !== Number(next.installment_total || 0) ||
+        Number(prev.installment_total_price || 0) !== Number(next.installment_total_price || 0) ||
+        (prev.ai_input || '') !== (next.ai_input || '') ||
+        (prev.ai_source_type || '') !== (next.ai_source_type || '')
+      ) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  handleStoreItemsUpdate(items) {
+    const nextItems = Array.isArray(items) ? items : [];
+    // Only append incrementally when nextItems is a strict suffix extension of rendered items
+    if (this.isSequentialAppend(this.items, nextItems)) {
+      const newChunk = nextItems.slice(this.items.length);
+      this.appendRows(newChunk);
+      this.items = nextItems;
+      this.renderSentinel();
+    } else {
+      this.setItems(nextItems);
     }
   }
 
