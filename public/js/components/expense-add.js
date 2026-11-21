@@ -211,8 +211,6 @@ export class ExpenseAdd extends HTMLElement {
               </div>
             </div>
 
-            <div class="ai-model-hint" id="ai-active-model-hint"></div>
-
             <div id="ai-analyze-progress" class="migration-progress" style="display: none;">
               <div class="progress-bar-fill"></div>
             </div>
@@ -1185,18 +1183,13 @@ export class ExpenseAdd extends HTMLElement {
 
   async refreshSettingsStatus() {
     const warnEl = this.querySelector('#ai-key-warning');
-    const hintEl = this.querySelector('#ai-active-model-hint');
     try {
       const settings = await api.getAiSettings();
       if (warnEl) {
         warnEl.style.display = settings.hasApiKey ? 'none' : 'flex';
       }
-      if (hintEl) {
-        hintEl.textContent = `사용 모델: ${settings.model}`;
-      }
     } catch (_) {
       if (warnEl) warnEl.style.display = 'none';
-      if (hintEl) hintEl.textContent = '';
     }
   }
 
