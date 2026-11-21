@@ -555,6 +555,7 @@ export class ExpenseAdd extends HTMLElement {
       if (latest) {
         [
           ['#add-currency', 'currency'],
+          ['#add-method', 'method'],
           ['#add-owner', 'owner']
         ].forEach(([sel, key]) => {
           const el = this.querySelector(sel);
@@ -645,6 +646,7 @@ export class ExpenseAdd extends HTMLElement {
     const normalized = {
       currency: String(parsed.currency || ''),
       date: String(parsed.date || ''),
+      method: String(parsed.method || ''),
       owner: String(parsed.owner || ''),
       savedAt
     };
@@ -658,6 +660,7 @@ export class ExpenseAdd extends HTMLElement {
     const payload = {
       currency: String(data.currency || '').trim(),
       date: String(data.date || '').trim(),
+      method: String(data.method || '').trim(),
       owner: String(data.owner || '').trim(),
       savedAt
     };
@@ -675,6 +678,9 @@ export class ExpenseAdd extends HTMLElement {
 
     if (latest.currency) {
       this.selectOptionValue(this.querySelector('#add-currency'), latest.currency);
+    }
+    if (latest.method) {
+      this.selectOptionValue(this.querySelector('#add-method'), latest.method);
     }
     if (latest.owner) {
       this.selectOptionValue(this.querySelector('#add-owner'), latest.owner);
