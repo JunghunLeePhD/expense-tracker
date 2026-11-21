@@ -58,9 +58,6 @@ export class ExpenseOptions extends HTMLElement {
                   </h4>
                   <span class="ai-key-status-badge is-unset" id="ai-key-status-badge">미설정</span>
                 </div>
-                <p class="migration-card-subtitle">
-                  영수증 이미지 및 결제 텍스트 분석에 사용할 Gemini API Key, 모델, 프롬프트를 설정합니다.
-                </p>
 
                 <form id="ai-settings-form" class="ai-settings-form">
                   <div class="form-group">
