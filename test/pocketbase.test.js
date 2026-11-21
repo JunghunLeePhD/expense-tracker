@@ -1865,7 +1865,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(addInst.classList.contains('open'), true, 'ExpenseAdd.open adds open class');
     assert.equal(addInst.activeTab, 'manual', 'ExpenseAdd.open defaults to manual tab');
     assert.equal(mockEls['#add-currency'].value, '', 'open() resets currency to empty');
-    assert.equal(mockEls['#add-date'].value, '', 'open() resets date to empty');
+    assert.equal(mockEls['#add-date'].value, getTodayLocalDate(), 'open() defaults date to today');
     assert.equal(mockEls['#add-kind'].value, '', 'open() resets kind to empty');
     assert.equal(mockEls['#add-method'].value, '', 'open() resets method to empty');
     assert.equal(mockEls['#add-owner'].value, '', 'open() resets owner to empty');
@@ -1982,7 +1982,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(mockEls['#add-currency'].value, '', 'AI-linked submission did not overwrite latest manual memory');
 
     mockEls['#add-currency'].value = 'USD';
-    mockEls['#add-date'].value = '2026-11-21';
+    mockEls['#add-date'].value = '2026-11-19';
     mockEls['#add-kind'].value = 'Food';
     mockEls['#add-method'].value = 'Card';
     mockEls['#add-owner'].value = 'Dad';
@@ -1994,7 +1994,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     addInst.close(false);
     addInst.open(false);
     assert.equal(mockEls['#add-currency'].value, 'USD', 'Reopen restores latest manual currency default');
-    assert.equal(mockEls['#add-date'].value, '2026-11-21', 'Reopen restores latest manual date default');
+    assert.equal(mockEls['#add-date'].value, '2026-11-19', 'Reopen restores latest manual date default within 1 hour');
     assert.equal(mockEls['#add-owner'].value, 'Dad', 'Reopen restores latest manual owner default');
     assert.equal(mockEls['#add-kind'].value, '', 'Reopen leaves kind empty');
     assert.equal(mockEls['#add-method'].value, '', 'Reopen leaves method empty');
@@ -2003,14 +2003,14 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(mockEls['#add-price-currency-symbol'].textContent, '$', 'Reopen restores currency symbol badge from default currency');
     assert.equal(mockEls['#add-price-eval-badge'].style.display, 'none', 'Price eval badge stays hidden when price starts empty');
 
-    // Verify 1-hour expiration resets defaults after 60 minutes
+    // Verify 1-hour expiration resets defaults after 60 minutes (date falls back to today)
     const baseSavedAt = addInst._latestManualInput?.savedAt;
     assert.ok(Number.isFinite(baseSavedAt) && baseSavedAt > 0, 'Saved manual memory includes valid savedAt timestamp');
     assert.equal(addInst.applyLatestManualInput(baseSavedAt + 59 * 60 * 1000), true, 'Memory remains active at 59 minutes');
     assert.equal(addInst.loadLatestManualInput(baseSavedAt + 60 * 60 * 1000), null, 'Memory expires cleanly at 1 hour');
     addInst.open(false);
     assert.equal(mockEls['#add-currency'].value, '', 'Currency resets to empty after 1-hour expiry');
-    assert.equal(mockEls['#add-date'].value, '', 'Date resets to empty after 1-hour expiry');
+    assert.equal(mockEls['#add-date'].value, getTodayLocalDate(), 'Date resets to today after 1-hour expiry');
     assert.equal(mockEls['#add-owner'].value, '', 'Owner resets to empty after 1-hour expiry');
 
     addInst.close(false);
