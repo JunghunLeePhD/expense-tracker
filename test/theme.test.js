@@ -244,6 +244,8 @@ assert.ok(tableCss.includes('[data-theme="dark"] .btn-copy-price'), 'table.css d
 assert.ok(tableCss.includes('[data-theme="dark"] .btn-copy-price.is-copied'), 'table.css defines dark-mode .is-copied override');
 assert.ok(tableCss.includes(':root:not([data-theme="light"]) .btn-copy-price'), 'table.css defines prefers-color-scheme dark .btn-copy-price override');
 assert.ok(tableCss.includes('.card-price.btn-copy-price'), 'table.css defines mobile .card-price.btn-copy-price layout rules');
+assert.ok(tableCss.includes('.card-price.btn-copy-price .price-text'), 'table.css prevents truncation of mobile card price text');
+assert.ok(tableCss.includes('[data-theme="dark"] .card-price.btn-copy-price'), 'table.css defines dark mode pill styling for mobile copyable card price');
 
 const expenseListJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-list.js'), 'utf-8');
 assert.ok(expenseListJs.includes('data-action="copy-price"'), 'expense-list.js renders clickable copy-price action');
