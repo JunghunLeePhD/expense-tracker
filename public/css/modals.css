@@ -1479,18 +1479,37 @@ expense-add.open .modal-add-dialog {
 }
 
 .modal-add-dialog #add-pane-text {
+  flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
   min-width: 0;
   max-width: 100%;
+  flex-direction: column;
+  gap: 0.72rem;
+}
+
+.modal-add-dialog .ai-text-dropzone {
+  flex-shrink: 0;
+  margin-bottom: 0;
+  border-radius: 16px;
+  padding: 0.95rem 1rem;
 }
 
 .ai-text-input-group {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
+  flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
   min-width: 0;
   max-width: 100%;
+}
+
+.modal-add-dialog #ai-text-input {
+  flex: 1 1 auto;
+  min-height: 150px;
+  border-radius: 14px;
 }
 
 .ai-field-label {
