@@ -221,6 +221,7 @@ export class ExpenseAdd extends HTMLElement {
                   id="ai-text-input"
                   class="ai-textarea"
                   rows="6"
+                  wrap="soft"
                   placeholder="텍스트 파일(.txt)을 업로드하거나 카드 결제 문자·명세서 내용을 직접 붙여넣으세요..."
                 ></textarea>
               </div>
