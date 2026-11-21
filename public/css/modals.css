@@ -891,6 +891,9 @@ expense-add.open .modal-add-dialog {
 }
 
 .modal-add-dialog .modal-footer .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 11px;
   padding: 0.56rem 1.35rem;
   font-weight: 700;
