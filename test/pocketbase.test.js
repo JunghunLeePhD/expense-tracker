@@ -1856,7 +1856,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(addInst.activeTab, 'image', 'switchTab switches to image extraction tab');
     assert.equal(mockEls['#add-pane-manual'].style.display, 'none', 'manual pane hidden on image tab');
     assert.equal(mockEls['#add-ai-section'].style.display, 'flex', 'AI section shown on image tab');
-    assert.equal(mockEls['#add-pane-image'].style.display, 'block', 'image pane visible on image tab');
+    assert.equal(mockEls['#add-pane-image'].style.display, 'flex', 'image pane visible on image tab');
     assert.equal(mockEls['#add-step1-footer'].style.display, 'flex', 'shared Step 1 footer remains visible on image tab');
     assert.equal(mockEls['#btn-add'].style.display, 'none', 'manual submit button hidden on image tab');
     assert.equal(mockEls['#btn-ai-submit'].style.display, '', 'AI extract button shown on image tab');

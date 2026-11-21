@@ -224,6 +224,7 @@ assert.ok(expenseAddJs.includes('add-step1-footer'), 'expense-add.js renders sha
 assert.ok(expenseAddJs.includes('form="add-form"'), 'expense-add.js binds shared footer submit button to #add-form');
 assert.ok(expenseAddJs.includes('installment-switch-pill'), 'expense-add.js uses pill switch UI for installment toggle');
 assert.ok(!expenseAddJs.includes('ai-active-model-hint'), 'expense-add.js omits active AI model hint element');
+assert.ok(expenseAddJs.includes("imgPane.style.display = resolved === 'image' ? 'flex' : 'none';"), 'expense-add.js keeps image pane flex-stretched to fill dialog height');
 
 const expenseModalJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-modal.js'), 'utf-8');
 assert.ok(expenseModalJs.includes('window.innerWidth > 768'), 'expense-modal.js avoids auto-focusing price input on mobile');
