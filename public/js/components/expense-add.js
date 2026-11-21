@@ -51,76 +51,78 @@ export class ExpenseAdd extends HTMLElement {
         <!-- Tab 1 (Default): Manual Expense Entry -->
         <div class="tab-pane active" id="add-pane-manual">
           <form class="modal-body" id="add-form">
-            <div class="ai-prefill-banner" id="ai-prefill-banner" style="display: none;">
-              <span class="ai-prefill-info" id="ai-prefill-info"></span>
-              <button type="button" class="btn-clear-ai-prefill" id="btn-clear-ai-prefill">첨부 해제</button>
-            </div>
-
-            <div class="form-grid">
-              <div class="form-group">
-                <label for="add-currency">통화 (Currency)</label>
-                <select id="add-currency" name="currency" required></select>
+            <div class="add-dialog-scroll">
+              <div class="ai-prefill-banner" id="ai-prefill-banner" style="display: none;">
+                <span class="ai-prefill-info" id="ai-prefill-info"></span>
+                <button type="button" class="btn-clear-ai-prefill" id="btn-clear-ai-prefill">첨부 해제</button>
               </div>
 
-              <div class="form-group">
-                <div class="add-date-label-row">
-                  <label for="add-date">날짜 (Date)</label>
-                  <div class="add-date-shortcuts">
-                    <button type="button" class="btn-date-quick" data-date-offset="0">오늘</button>
-                    <button type="button" class="btn-date-quick" data-date-offset="-1">어제</button>
-                  </div>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="add-currency">통화 (Currency)</label>
+                  <select id="add-currency" name="currency" required></select>
                 </div>
-                <input type="date" id="add-date" name="date" value="" required />
-              </div>
 
-              <div class="form-group">
-                <label for="add-kind">분류 (Kind)</label>
-                <select id="add-kind" name="kind" required></select>
-              </div>
-
-              <div class="form-group">
-                <label for="add-method">결제수단 (Method)</label>
-                <select id="add-method" name="method" required></select>
-              </div>
-
-              <div class="form-group">
-                <label for="add-owner">소유자 (Owner)</label>
-                <select id="add-owner" name="owner" required></select>
-              </div>
-
-              <div class="form-group">
-                <div class="add-price-label-row">
-                  <label for="add-price" id="add-price-label">금액 (Price)</label>
-                  <span class="add-price-eval-badge" id="add-price-eval-badge" style="display: none;"></span>
+                <div class="form-group">
+                  <div class="add-date-label-row">
+                    <label for="add-date">날짜 (Date)</label>
+                    <div class="add-date-shortcuts">
+                      <button type="button" class="btn-date-quick" data-date-offset="0">오늘</button>
+                      <button type="button" class="btn-date-quick" data-date-offset="-1">어제</button>
+                    </div>
+                  </div>
+                  <input type="date" id="add-date" name="date" value="" required />
                 </div>
-                <input type="text" id="add-price" name="price" placeholder="금액 (예: 15,000 또는 10 20)" inputmode="decimal" required />
-              </div>
 
-              <div class="form-group full-width">
-                <label for="add-memo">메모 (Memo)</label>
-                <input type="text" id="add-memo" name="memo" placeholder="메모 입력" />
-              </div>
-            </div>
-
-            <div class="modal-installment-convert">
-              <button type="button" class="btn-installment-toggle" id="btn-toggle-installment" aria-pressed="false" title="할부 입력 모드 전환">💳 할부</button>
-              <div class="installment-panel" id="installment-panel" style="display: none;">
-                <div class="installment-inputs-row">
-                  <div class="installment-field">
-                    <label class="installment-label" for="add-installment-months">개월수 (2~120)</label>
-                    <input type="number" id="add-installment-months" min="2" max="120" step="1" placeholder="예: 3" />
-                  </div>
-                  <div class="installment-field installment-first-field">
-                    <label class="installment-label" for="add-installment-first">첫 달 금액 (1회차)</label>
-                    <input type="text" id="add-installment-first" inputmode="decimal" placeholder="자동 계산 / 수정 가능" />
-                  </div>
-                  <div class="installment-field installment-monthly-field">
-                    <label class="installment-label" for="add-installment-monthly">나머지 달 금액 (2회차~)</label>
-                    <input type="text" id="add-installment-monthly" inputmode="decimal" placeholder="자동 계산 / 수정 가능" />
-                  </div>
+                <div class="form-group">
+                  <label for="add-kind">분류 (Kind)</label>
+                  <select id="add-kind" name="kind" required></select>
                 </div>
-                <div class="installment-preview" id="installment-preview">
-                  총 금액과 개월수를 입력하면 월 평균(내림)으로 자동 계산되며, 첫 달이 나머지 금액을 흡수합니다.
+
+                <div class="form-group">
+                  <label for="add-method">결제수단 (Method)</label>
+                  <select id="add-method" name="method" required></select>
+                </div>
+
+                <div class="form-group">
+                  <label for="add-owner">소유자 (Owner)</label>
+                  <select id="add-owner" name="owner" required></select>
+                </div>
+
+                <div class="form-group">
+                  <div class="add-price-label-row">
+                    <label for="add-price" id="add-price-label">금액 (Price)</label>
+                    <span class="add-price-eval-badge" id="add-price-eval-badge" style="display: none;"></span>
+                  </div>
+                  <input type="text" id="add-price" name="price" placeholder="금액 (예: 15,000 또는 10 20)" inputmode="decimal" required />
+                </div>
+
+                <div class="form-group full-width">
+                  <label for="add-memo">메모 (Memo)</label>
+                  <input type="text" id="add-memo" name="memo" placeholder="메모 입력" />
+                </div>
+              </div>
+
+              <div class="modal-installment-convert">
+                <button type="button" class="btn-installment-toggle" id="btn-toggle-installment" aria-pressed="false" title="할부 입력 모드 전환">💳 할부</button>
+                <div class="installment-panel" id="installment-panel" style="display: none;">
+                  <div class="installment-inputs-row">
+                    <div class="installment-field">
+                      <label class="installment-label" for="add-installment-months">개월수 (2~120)</label>
+                      <input type="number" id="add-installment-months" min="2" max="120" step="1" placeholder="예: 3" />
+                    </div>
+                    <div class="installment-field installment-first-field">
+                      <label class="installment-label" for="add-installment-first">첫 달 금액 (1회차)</label>
+                      <input type="text" id="add-installment-first" inputmode="decimal" placeholder="자동 계산 / 수정 가능" />
+                    </div>
+                    <div class="installment-field installment-monthly-field">
+                      <label class="installment-label" for="add-installment-monthly">나머지 달 금액 (2회차~)</label>
+                      <input type="text" id="add-installment-monthly" inputmode="decimal" placeholder="자동 계산 / 수정 가능" />
+                    </div>
+                  </div>
+                  <div class="installment-preview" id="installment-preview">
+                    총 금액과 개월수를 입력하면 월 평균(내림)으로 자동 계산되며, 첫 달이 나머지 금액을 흡수합니다.
+                  </div>
                 </div>
               </div>
             </div>
@@ -134,84 +136,86 @@ export class ExpenseAdd extends HTMLElement {
 
         <!-- Tabs 2 & 3: Gemini AI Extraction -->
         <div class="modal-body" id="add-ai-section" style="display: none;">
-          <div class="ai-key-warning" id="ai-key-warning" style="display: none;">
-            <span>⚠️ Gemini API Key가 설정되지 않았습니다. 먼저 설정에서 API Key를 등록해 주세요.</span>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-go-ai-settings">⚙️ AI 설정 열기</button>
-          </div>
+          <div class="add-dialog-scroll">
+            <div class="ai-key-warning" id="ai-key-warning" style="display: none;">
+              <span>⚠️ Gemini API Key가 설정되지 않았습니다. 먼저 설정에서 API Key를 등록해 주세요.</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-go-ai-settings">⚙️ AI 설정 열기</button>
+            </div>
 
-          <!-- Tab 2: Image Drag & Drop Extraction -->
-          <div class="tab-pane" id="add-pane-image" style="display: none;">
-            <div class="migration-dropzone ai-image-dropzone" id="ai-image-dropzone">
-              <input type="file" id="ai-image-input" accept="image/*" class="dropzone-hidden-input" />
-              <div class="dropzone-content" id="ai-image-prompt">
-                <div class="dropzone-icon">🖼️</div>
-                <h4 class="dropzone-title">영수증·카드명세표 이미지를 끌어다 놓으세요</h4>
-                <p class="dropzone-subtitle">
-                  이미지를 드롭하거나 <span class="dropzone-browse-link">파일 선택</span>을 클릭하세요 (붙여넣기 Ctrl+V 지원)
-                </p>
-                <div class="dropzone-badge-list">
-                  <span class="badge-tag">JPG / PNG / WEBP / HEIC</span>
+            <!-- Tab 2: Image Drag & Drop Extraction -->
+            <div class="tab-pane" id="add-pane-image" style="display: none;">
+              <div class="migration-dropzone ai-image-dropzone" id="ai-image-dropzone">
+                <input type="file" id="ai-image-input" accept="image/*" class="dropzone-hidden-input" />
+                <div class="dropzone-content" id="ai-image-prompt">
+                  <div class="dropzone-icon">🖼️</div>
+                  <h4 class="dropzone-title">영수증·카드명세표 이미지를 끌어다 놓으세요</h4>
+                  <p class="dropzone-subtitle">
+                    이미지를 드롭하거나 <span class="dropzone-browse-link">파일 선택</span>을 클릭하세요 (붙여넣기 Ctrl+V 지원)
+                  </p>
+                  <div class="dropzone-badge-list">
+                    <span class="badge-tag">JPG / PNG / WEBP / HEIC</span>
+                  </div>
+                </div>
+
+                <div class="ai-image-preview-wrap" id="ai-image-preview" style="display: none;">
+                  <img id="ai-image-preview-thumb" class="ai-image-preview-thumb" alt="선택된 이미지 미리보기" />
+                  <div class="dropzone-file-preview">
+                    <div class="preview-file-icon">🖼️</div>
+                    <div class="preview-file-info">
+                      <div class="preview-file-name" id="ai-image-name"></div>
+                      <div class="preview-file-meta">
+                        <span class="preview-file-size" id="ai-image-size"></span>
+                        <span class="preview-file-type">이미지 파일</span>
+                      </div>
+                    </div>
+                    <button type="button" class="btn-remove-preview" id="btn-ai-remove-image" title="이미지 제거">&times;</button>
+                  </div>
                 </div>
               </div>
+            </div>
 
-              <div class="ai-image-preview-wrap" id="ai-image-preview" style="display: none;">
-                <img id="ai-image-preview-thumb" class="ai-image-preview-thumb" alt="선택된 이미지 미리보기" />
-                <div class="dropzone-file-preview">
-                  <div class="preview-file-icon">🖼️</div>
+            <!-- Tab 3: Text File / Direct Text Extraction -->
+            <div class="tab-pane" id="add-pane-text" style="display: none;">
+              <div class="migration-dropzone ai-text-dropzone" id="ai-text-dropzone">
+                <input type="file" id="ai-text-file-input" accept=".txt,.csv,.md,.log,.json,.eml,text/*" class="dropzone-hidden-input" />
+                <div class="dropzone-content" id="ai-text-prompt">
+                  <div class="dropzone-icon">📄</div>
+                  <h4 class="dropzone-title">텍스트 파일을 끌어다 놓으세요</h4>
+                  <p class="dropzone-subtitle">
+                    <code>.txt</code>, <code>.csv</code> 파일을 드롭하거나 <span class="dropzone-browse-link">파일 선택</span>을 클릭하세요
+                  </p>
+                </div>
+                <div class="dropzone-file-preview ai-text-file-pill" id="ai-text-file-pill" style="display: none;">
+                  <div class="preview-file-icon">📄</div>
                   <div class="preview-file-info">
-                    <div class="preview-file-name" id="ai-image-name"></div>
+                    <div class="preview-file-name" id="ai-text-file-name"></div>
                     <div class="preview-file-meta">
-                      <span class="preview-file-size" id="ai-image-size"></span>
-                      <span class="preview-file-type">이미지 파일</span>
+                      <span class="preview-file-size" id="ai-text-file-size"></span>
+                      <span class="preview-file-type">텍스트 파일</span>
                     </div>
                   </div>
-                  <button type="button" class="btn-remove-preview" id="btn-ai-remove-image" title="이미지 제거">&times;</button>
+                  <button type="button" class="btn-remove-preview" id="btn-ai-remove-text-file" title="파일 제거">&times;</button>
                 </div>
               </div>
-            </div>
-          </div>
 
-          <!-- Tab 3: Text File / Direct Text Extraction -->
-          <div class="tab-pane" id="add-pane-text" style="display: none;">
-            <div class="migration-dropzone ai-text-dropzone" id="ai-text-dropzone">
-              <input type="file" id="ai-text-file-input" accept=".txt,.csv,.md,.log,.json,.eml,text/*" class="dropzone-hidden-input" />
-              <div class="dropzone-content" id="ai-text-prompt">
-                <div class="dropzone-icon">📄</div>
-                <h4 class="dropzone-title">텍스트 파일을 끌어다 놓으세요</h4>
-                <p class="dropzone-subtitle">
-                  <code>.txt</code>, <code>.csv</code> 파일을 드롭하거나 <span class="dropzone-browse-link">파일 선택</span>을 클릭하세요
-                </p>
-              </div>
-              <div class="dropzone-file-preview ai-text-file-pill" id="ai-text-file-pill" style="display: none;">
-                <div class="preview-file-icon">📄</div>
-                <div class="preview-file-info">
-                  <div class="preview-file-name" id="ai-text-file-name"></div>
-                  <div class="preview-file-meta">
-                    <span class="preview-file-size" id="ai-text-file-size"></span>
-                    <span class="preview-file-type">텍스트 파일</span>
-                  </div>
-                </div>
-                <button type="button" class="btn-remove-preview" id="btn-ai-remove-text-file" title="파일 제거">&times;</button>
+              <div class="ai-text-input-group">
+                <label class="ai-field-label" for="ai-text-input">또는 결제 문자·명세 내역 직접 입력</label>
+                <textarea
+                  id="ai-text-input"
+                  class="ai-textarea"
+                  rows="6"
+                  placeholder="텍스트 파일(.txt)을 업로드하거나 카드 결제 문자·명세서 내용을 직접 붙여넣으세요..."
+                ></textarea>
               </div>
             </div>
 
-            <div class="ai-text-input-group">
-              <label class="ai-field-label" for="ai-text-input">또는 결제 문자·명세 내역 직접 입력</label>
-              <textarea
-                id="ai-text-input"
-                class="ai-textarea"
-                rows="6"
-                placeholder="텍스트 파일(.txt)을 업로드하거나 카드 결제 문자·명세서 내용을 직접 붙여넣으세요..."
-              ></textarea>
+            <div class="ai-model-hint" id="ai-active-model-hint"></div>
+
+            <div id="ai-analyze-progress" class="migration-progress" style="display: none;">
+              <div class="progress-bar-fill"></div>
             </div>
+            <div id="ai-modal-status" class="migration-status"></div>
           </div>
-
-          <div class="ai-model-hint" id="ai-active-model-hint"></div>
-
-          <div id="ai-analyze-progress" class="migration-progress" style="display: none;">
-            <div class="progress-bar-fill"></div>
-          </div>
-          <div id="ai-modal-status" class="migration-status"></div>
 
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary" data-action="close" id="btn-ai-cancel">취소</button>
@@ -548,10 +552,10 @@ export class ExpenseAdd extends HTMLElement {
 
     if (manualPane) {
       manualPane.classList.toggle('active', resolved === 'manual');
-      manualPane.style.display = resolved === 'manual' ? 'block' : 'none';
+      manualPane.style.display = resolved === 'manual' ? 'flex' : 'none';
     }
     if (aiSection) {
-      aiSection.style.display = resolved === 'manual' ? 'none' : 'block';
+      aiSection.style.display = resolved === 'manual' ? 'none' : 'flex';
     }
     if (imgPane) {
       imgPane.classList.toggle('active', resolved === 'image');

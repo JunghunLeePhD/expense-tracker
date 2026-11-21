@@ -703,6 +703,83 @@ expense-add.open {
   max-width: 580px;
 }
 
+.modal-add-dialog,
+.modal-options {
+  height: min(590px, 85vh);
+  overflow: hidden;
+}
+
+.modal-add-dialog .modal-header,
+.modal-options .modal-header {
+  flex-shrink: 0;
+}
+
+.modal-options .modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px;
+}
+
+@media (min-width: 769px) {
+  .modal-add-dialog .modal-tabs {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .modal-add-dialog .btn-modal-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+}
+
+.modal-add-dialog #add-pane-manual,
+.modal-add-dialog #add-form,
+.modal-add-dialog #add-ai-section {
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.modal-add-dialog #add-form {
+  display: flex;
+}
+
+.modal-add-dialog .add-dialog-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px;
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-add-dialog .modal-footer {
+  flex-shrink: 0;
+}
+
+.modal-add-dialog #add-pane-image {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-add-dialog .ai-image-dropzone {
+  flex: 1 1 auto;
+  min-height: 260px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+}
+
 .add-date-label-row,
 .add-price-label-row {
   display: flex;
@@ -1020,6 +1097,17 @@ expense-add.open {
     border-radius: 20px 20px 0 0;
     padding: 0.6rem 1rem calc(1rem + env(safe-area-inset-bottom));
     box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.24);
+  }
+
+  .modal-add-dialog,
+  .modal-options {
+    height: 85vh;
+    height: 85dvh;
+    overflow: hidden;
+  }
+
+  .modal-add-dialog .ai-image-dropzone {
+    min-height: 200px;
   }
 
   .modal-dialog::before {
