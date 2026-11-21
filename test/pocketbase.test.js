@@ -1815,6 +1815,8 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       '#btn-add-step2-back': makeElMock(),
       '#btn-add-step2-submit': makeElMock(),
       '#btn-toggle-ai-installment': makeElMock(),
+      '#add-installment-switch-row': makeElMock(),
+      '#ai-installment-switch-row': makeElMock(),
       '#add-installment-switch-hint': makeElMock(),
       '#ai-installment-switch-hint': makeElMock(),
       '#add-form': makeElMock()
@@ -1866,6 +1868,9 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(addInst.isInstallment, true, 'setInstallmentMode(true) turns installment ON');
     assert.equal(mockEls['#btn-toggle-installment'].classList.contains('active'), true, 'Manual installment switch synced ON');
     assert.equal(mockEls['#btn-toggle-ai-installment'].classList.contains('active'), true, 'AI installment switch synced ON');
+    assert.equal(mockEls['#add-installment-switch-row'].classList.contains('is-active'), true, 'Manual installment card row highlighted ON');
+    assert.equal(mockEls['#ai-installment-switch-row'].classList.contains('is-active'), true, 'AI installment card row highlighted ON');
+    assert.equal(mockEls['#btn-add'].classList.contains('is-next-step'), true, 'Primary CTA gets next-step styling when installment is ON');
     assert.equal(mockEls['#btn-add'].textContent, '다음 →', 'Step 1 submit button updates to Next when installment is ON');
 
     // Manual ON state is preserved when AI detects only 1-month lump sum
@@ -1891,7 +1896,9 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     // Turn installment OFF, then let AI detection with months >= 2 auto-enable it
     addInst.setInstallmentMode(false);
     assert.equal(mockEls['#btn-add'].textContent, '추가', 'Step 1 submit button returns to Add when installment is OFF');
+    assert.equal(mockEls['#btn-add'].classList.contains('is-next-step'), false, 'Primary CTA removes next-step styling when installment is OFF');
     assert.equal(mockEls['#btn-toggle-ai-installment'].classList.contains('active'), false, 'AI installment switch synced OFF');
+    assert.equal(mockEls['#add-installment-switch-row'].classList.contains('is-active'), false, 'Manual installment card row removes highlight OFF');
 
     addInst.switchTab('image');
     addInst.applyAiResult({

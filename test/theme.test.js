@@ -270,6 +270,9 @@ assert.ok(expenseAddJs.includes('applyAiResult'), 'expense-add implements applyA
 assert.ok(expenseAddJs.includes('ai-prefill-banner'), 'expense-add renders AI prefill confirmation banner');
 assert.ok(expenseAddJs.includes('modal-add-dialog'), 'expense-add uses unified modal-add-dialog');
 assert.ok(expenseAddJs.includes('setInstallmentMode'), 'expense-add provides setInstallmentMode to sync switches across tabs');
+assert.ok(expenseAddJs.includes('add-hero-card'), 'expense-add renders hero amount & currency card in manual tab');
+assert.ok(expenseAddJs.includes('add-meta-grid'), 'expense-add renders structured metadata grid in manual tab');
+assert.ok(expenseAddJs.includes('add-currency-pill'), 'expense-add places currency dropdown in hero card header pill');
 
 assert.ok(!expenseAppJs.includes('./expense-ai-modal.js'), 'expense-app no longer imports expense-ai-modal.js');
 assert.ok(!expenseAppJs.includes('<expense-ai-modal'), 'expense-app no longer mounts <expense-ai-modal>');
@@ -291,6 +294,10 @@ assert.ok(modalsCss.includes('.installment-switch-pill'), 'modals.css defines .i
 assert.ok(modalsCss.includes('.add-step2-summary'), 'modals.css defines .add-step2-summary');
 assert.ok(modalsCss.includes('[data-theme="dark"] .add-installment-switch-row'), 'modals.css styles installment switch in dark theme');
 assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .add-installment-switch-row'), 'modals.css styles installment switch in system dark mode');
+assert.ok(modalsCss.includes('.add-hero-card'), 'modals.css defines hero amount card styling');
+assert.ok(modalsCss.includes('.add-meta-grid'), 'modals.css defines structured metadata grid styling');
+assert.ok(modalsCss.includes('[data-theme="dark"] .add-hero-card'), 'modals.css styles hero card in dark theme');
+assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .add-hero-card'), 'modals.css styles hero card in system dark mode');
 assert.ok(modalsCss.includes('[data-theme="dark"] .modal-ai-source'), 'modals.css defines dark mode .modal-ai-source');
 assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .modal-ai-source'), 'modals.css defines prefers-color-scheme dark .modal-ai-source');
 assert.ok(modalsCss.includes('[data-theme="dark"] .modal-add-dialog .btn-date-quick'), 'modals.css defines dark mode add dialog quick date buttons');
