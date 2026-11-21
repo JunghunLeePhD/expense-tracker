@@ -1022,15 +1022,31 @@ expense-add.open .modal-add-dialog {
   cursor: pointer;
   outline: none;
   min-width: 82px;
-  max-width: 150px;
+  max-width: 165px;
 }
 
 .add-hero-amount-wrap {
   display: flex;
   align-items: center;
+  gap: 0.45rem;
   border-bottom: 1.5px solid rgba(148, 163, 184, 0.28);
   padding-bottom: 0.12rem;
   transition: border-color 0.18s ease;
+}
+
+.add-price-currency-symbol {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.16rem 0.52rem;
+  border-radius: 8px;
+  background: rgba(37, 99, 235, 0.1);
+  color: #1d4ed8;
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 800;
+  line-height: 1.2;
+  flex-shrink: 0;
 }
 
 .add-hero-card:focus-within .add-hero-amount-wrap {
@@ -1038,6 +1054,8 @@ expense-add.open .modal-add-dialog {
 }
 
 .add-hero-price-input {
+  flex: 1 1 auto;
+  min-width: 0;
   width: 100%;
   border: none;
   background: transparent;
@@ -2392,6 +2410,11 @@ expense-add.open .modal-add-dialog {
   border-bottom-color: rgba(148, 163, 184, 0.22);
 }
 
+[data-theme="dark"] .add-price-currency-symbol {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc !important;
+}
+
 [data-theme="dark"] .add-hero-card:focus-within .add-hero-amount-wrap {
   border-bottom-color: rgba(56, 189, 248, 0.65);
 }
@@ -2855,6 +2878,11 @@ expense-add.open .modal-add-dialog {
 
   :root:not([data-theme="light"]) .add-hero-amount-wrap {
     border-bottom-color: rgba(148, 163, 184, 0.22);
+  }
+
+  :root:not([data-theme="light"]) .add-price-currency-symbol {
+    background: rgba(56, 189, 248, 0.16);
+    color: #7dd3fc !important;
   }
 
   :root:not([data-theme="light"]) .add-hero-card:focus-within .add-hero-amount-wrap {
