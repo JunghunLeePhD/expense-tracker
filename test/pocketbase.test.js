@@ -1414,6 +1414,128 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(appInst.shouldSkipRealtimeOptionReload(1350, 300), false, 'Allows SSE option reload after 300ms window');
     console.log('✓ SSE duplicate reload suppression in ExpenseApp verified');
 
+    // 30.4 Synchronization Integrity (Mid-list insertion render + Stale silent reload & pending SSE catch-up)
+    listInst._mobileMql = { matches: false };
+    listInst.setItems(sampleRenderItems);
+    const midInsertedItem = {
+      id: 'r_mid',
+      currency: 'Korea',
+      date: '2026-11-10',
+      kind: 'Food',
+      method: 'Card',
+      owner: 'Dad',
+      price: 7000,
+      memo: 'Uploaded Receipt'
+    };
+    listInst.handleStoreItemsUpdate([sampleRenderItems[0], midInsertedItem, sampleRenderItems[1]]);
+    assert.ok(mockDesktopTbody.innerHTML.includes('data-id="r_mid"'), 'Mid-list uploaded item renders immediately without page refresh');
+    assert.equal(mockDesktopTbody.innerHTML.split('data-id="r2"').length - 1, 1, 'Existing bottom item is not duplicated after mid-list insertion');
+    assert.ok(
+      mockDesktopTbody.innerHTML.indexOf('data-id="r_mid"') < mockDesktopTbody.innerHTML.indexOf('data-id="r2"'),
+      'Newly uploaded item renders in exact sorted position'
+    );
+
+    // Existing row updated before tail insertion triggers full re-render
+    listInst.handleStoreItemsUpdate([
+      { ...sampleRenderItems[0], price: 9999 },
+      midInsertedItem,
+      sampleRenderItems[1],
+      extraRenderItems[0]
+    ]);
+    assert.ok(mockDesktopTbody.innerHTML.includes('9,999'), 'In-place update re-renders accurately instead of appending tail only');
+    assert.equal(mockDesktopTbody.innerHTML.split('data-id="r3"').length - 1, 1, 'Tail item rendered once after in-place update');
+
+    // Strict suffix append uses incremental appendRows optimization
+    listInst.setItems(sampleRenderItems);
+    let incrementalAppendCount = 0;
+    const origAppendRows = listInst.appendRows.bind(listInst);
+    listInst.appendRows = (chunk) => {
+      incrementalAppendCount += 1;
+      return origAppendRows(chunk);
+    };
+    listInst.handleStoreItemsUpdate([...sampleRenderItems, ...extraRenderItems]);
+    listInst.appendRows = origAppendRows;
+    assert.equal(incrementalAppendCount, 1, 'Strict suffix append keeps incremental appendRows path');
+    assert.equal(listInst.items.length, 3, 'ExpenseList tracks appended item count');
+    assert.ok(mockDesktopTbody.innerHTML.includes('data-id="r3"'), 'Appended pagination item appears in DOM');
+
+    // Concurrency & SSE catch-up verification in ExpenseApp
+    const origGetItemsPage = api.getItemsPage;
+    try {
+      let resolveStaleSilent;
+      let getCallIndex = 0;
+      api.getItemsPage = () => {
+        getCallIndex += 1;
+        if (getCallIndex === 1) {
+          return new Promise((resolve) => { resolveStaleSilent = resolve; });
+        }
+        return Promise.resolve({
+          items: [{ id: 'fresh_upload', date: '2026-11-21', price: 200 }],
+          page: 1,
+          perPage: 1000,
+          totalItems: 1,
+          totalPages: 1
+        });
+      };
+
+      const silentPromise = appInst.silentReloadItems();
+      await appInst.reloadItems({});
+      resolveStaleSilent({
+        items: [{ id: 'stale_snapshot', date: '2026-11-01', price: 100 }],
+        page: 1,
+        perPage: 1000,
+        totalItems: 1,
+        totalPages: 1
+      });
+      await silentPromise;
+      assert.deepEqual(
+        store.getState().items.map((i) => i.id),
+        ['fresh_upload'],
+        'Stale silentReloadItems response never overwrites newer reloadItems data'
+      );
+
+      // Pending SSE triggered during in-flight reloadItems runs catch-up right after reload settles
+      let resolveInflightLoad;
+      let catchupCallIndex = 0;
+      api.getItemsPage = () => {
+        catchupCallIndex += 1;
+        if (catchupCallIndex === 1) {
+          return new Promise((resolve) => { resolveInflightLoad = resolve; });
+        }
+        return Promise.resolve({
+          items: [
+            { id: 'before_sse', date: '2026-11-21', price: 100 },
+            { id: 'from_sse', date: '2026-11-20', price: 500 }
+          ],
+          page: 1,
+          perPage: 1000,
+          totalItems: 2,
+          totalPages: 1
+        });
+      };
+
+      const inflightReloadPromise = appInst.reloadItems({});
+      await appInst.silentReloadItems();
+      assert.equal(appInst._pendingRealtimeItemReload, true, 'SSE event during in-flight reload queues pending catch-up');
+      resolveInflightLoad({
+        items: [{ id: 'before_sse', date: '2026-11-21', price: 100 }],
+        page: 1,
+        perPage: 1000,
+        totalItems: 1,
+        totalPages: 1
+      });
+      await inflightReloadPromise;
+      await wait(10);
+      assert.deepEqual(
+        store.getState().items.map((i) => i.id),
+        ['before_sse', 'from_sse'],
+        'Queued realtime catch-up runs after in-flight reloadItems completes'
+      );
+    } finally {
+      api.getItemsPage = origGetItemsPage;
+    }
+    console.log('✓ Synchronization integrity across ExpenseList rendering and ExpenseApp concurrency verified');
+
     // 31. Filtering Accuracy Verification (Space & Hyphen Categories, Comma OR, Escaping, Safari IME Guard)
     // 31.1 Pure unit assertions for buildFilterClauses
     assert.deepEqual(

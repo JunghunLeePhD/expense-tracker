@@ -292,7 +292,11 @@ assert.ok(expenseAppJs.includes('<expense-add'), 'expense-app mounts <expense-ad
 assert.ok(expenseAppJs.includes('ai-analysis-completed'), 'expense-app handles ai-analysis-completed event');
 assert.ok(expenseAppJs.includes('isAddModalOpen'), 'expense-app tracks isAddModalOpen overlay lock');
 
+const apiJs = fs.readFileSync(path.join(publicDir, 'js/api.js'), 'utf-8');
 assert.ok(expenseListJs.includes('badge-ai'), 'expense-list renders AI source badge');
+assert.ok(expenseListJs.includes('isSequentialAppend') && expenseListJs.includes('handleStoreItemsUpdate'), 'expense-list guards incremental append against mid-list insertions');
+assert.ok(expenseAppJs.includes('_silentLoadAbortController') && expenseAppJs.includes('_pendingRealtimeItemReload') && expenseAppJs.includes('_itemLoadEpoch'), 'expense-app coordinates concurrent reloads and queues SSE catch-up during in-flight queries');
+assert.ok(apiJs.includes("cache: 'no-store'") && apiJs.includes('isReconnect && onCatchup'), 'api client bypasses HTTP cache on collection reads and runs catch-up on SSE reconnect');
 assert.ok(expenseModalJs.includes('modal-ai-source'), 'expense-modal displays AI source preview');
 
 assert.ok(modalsCss.includes('expense-add.open'), 'modals.css defines expense-add.open');
