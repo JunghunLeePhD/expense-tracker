@@ -674,6 +674,7 @@ conn.close()
     assert.ok(fs.existsSync(path.resolve('bin/pocketbase_linux_arm64.zip')), 'Bundled pocketbase_linux_arm64.zip exists in bin/');
 
     const dockerComposeContent = fs.readFileSync(path.resolve('docker-compose.yml'), 'utf8');
+    assert.ok(!/^version\s*:/m.test(dockerComposeContent), 'docker-compose.yml omits obsolete version attribute');
     assert.ok(dockerComposeContent.includes('8.8.8.8'), 'docker-compose.yml specifies public DNS 8.8.8.8');
     assert.ok(dockerComposeContent.includes('1.1.1.1'), 'docker-compose.yml specifies public DNS 1.1.1.1');
 
