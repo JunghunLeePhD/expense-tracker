@@ -34,19 +34,29 @@ export class ExpenseOptions extends HTMLElement {
         <div class="modal-body">
           <!-- Tab 1: Category Options -->
           <div class="tab-pane active" id="pane-categories">
-            <form id="add-option-form" class="add-option-form">
-              <select id="new-opt-category" required>
-                <option value="currency">Currency (통화)</option>
-                <option value="kind">Kind (분류)</option>
-                <option value="method">Method (결제수단)</option>
-                <option value="owner">Owner (소유자)</option>
-              </select>
-              <input type="text" id="new-opt-value" placeholder="옵션 이름 입력" required />
-              <button type="submit" class="btn btn-primary">추가</button>
-            </form>
+            <div class="ai-settings-shell categories-settings-shell">
+              <div class="ai-section-card categories-add-card">
+                <div class="ai-section-header">
+                  <label for="new-opt-value" class="ai-section-title">➕ 새 옵션 추가</label>
+                  <span class="ai-section-badge">통화 · 분류 · 결제수단 · 소유자</span>
+                </div>
+                <form id="add-option-form" class="add-option-form">
+                  <select id="new-opt-category" class="ai-modern-select" aria-label="카테고리 선택" required>
+                    <option value="currency">Currency (통화)</option>
+                    <option value="kind">Kind (분류)</option>
+                    <option value="method">Method (결제수단)</option>
+                    <option value="owner">Owner (소유자)</option>
+                  </select>
+                  <div class="add-option-input-row">
+                    <input type="text" id="new-opt-value" class="ai-modern-input" placeholder="옵션 이름 입력" autocomplete="off" required />
+                    <button type="submit" class="btn btn-primary add-option-submit-btn" id="btn-add-option">추가</button>
+                  </div>
+                </form>
+              </div>
 
-            <div class="options-sections" id="options-container">
-              <!-- Populated dynamically -->
+              <div class="options-sections" id="options-container">
+                <!-- Populated dynamically -->
+              </div>
             </div>
           </div>
 
@@ -1135,22 +1145,25 @@ export class ExpenseOptions extends HTMLElement {
     if (!container) return;
 
     const categories = [
-      { key: 'Currency', label: 'Currency (통화)', match: (c) => c === 'currency' || c === 'country' },
-      { key: 'Kind', label: 'Kind (분류)', match: (c) => c === 'kind' },
-      { key: 'Method', label: 'Method (결제수단)', match: (c) => c === 'method' },
-      { key: 'Owner', label: 'Owner (소유자)', match: (c) => c === 'owner' }
+      { key: 'Currency', icon: '💱', label: 'Currency (통화)', match: (c) => c === 'currency' || c === 'country' },
+      { key: 'Kind', icon: '🏷️', label: 'Kind (분류)', match: (c) => c === 'kind' },
+      { key: 'Method', icon: '💳', label: 'Method (결제수단)', match: (c) => c === 'method' },
+      { key: 'Owner', icon: '👤', label: 'Owner (소유자)', match: (c) => c === 'owner' }
     ];
 
     container.innerHTML = categories.map(cat => {
       const itemsInCat = this.options.filter(o => o.category && cat.match(o.category.toLowerCase()));
       return `
-        <div class="option-category-block">
-          <h4 class="category-title">${cat.label} (${itemsInCat.length})</h4>
+        <div class="option-category-block ai-section-card">
+          <div class="ai-section-header">
+            <h4 class="category-title ai-section-title">${cat.icon} ${cat.label}</h4>
+            <span class="ai-section-badge">${itemsInCat.length}개</span>
+          </div>
           <div class="option-chips">
             ${itemsInCat.map(o => `
               <span class="option-chip">
                 <span class="chip-label">${this.escape(o.option)}</span>
-                <button type="button" class="chip-delete" data-delete-option-id="${o.id}" data-option-name="${this.escape(o.option)}" title="삭제">&times;</button>
+                <button type="button" class="chip-delete" data-delete-option-id="${o.id}" data-option-name="${this.escape(o.option)}" aria-label="${this.escape(o.option)} 삭제" title="삭제">&times;</button>
               </span>
             `).join('')}
             ${itemsInCat.length === 0 ? '<span class="empty-note">항목 없음</span>' : ''}
