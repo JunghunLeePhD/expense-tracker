@@ -115,7 +115,7 @@
   border: 1px solid var(--color-border);
   border-radius: 10px;
   padding: 0.9rem 1rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 0;
 }
 
 .daily-chart-header {
@@ -455,92 +455,11 @@
   font-size: 0.79rem;
 }
 
-/* ==========================================================================
-   Breakdown Grid (Category & Owner)
-   ========================================================================== */
-
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 1.5rem;
-}
-
-.stats-section-title {
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: var(--color-text-muted);
-  margin-bottom: 0.6rem;
-}
-
-.stats-progress-bar {
-  display: flex;
-  height: 14px;
-  border-radius: 9999px;
-  overflow: hidden;
-  background: #e2e8f0;
-  margin-bottom: 0.85rem;
-}
-
-.stats-bar-segment {
-  height: 100%;
-  transition: width 0.4s ease;
-}
-
-.stats-legend {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
-.stats-legend-item {
-  display: flex;
-  align-items: center;
-  font-size: 0.88rem;
-  gap: 0.5rem;
-}
-
 .legend-dot {
   width: 10px;
   height: 10px;
   border-radius: 50%;
   flex-shrink: 0;
-}
-
-.legend-label {
-  font-weight: 600;
-  color: var(--color-text-main);
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.legend-amount {
-  font-family: var(--font-mono);
-  font-weight: 700;
-  color: var(--color-text-main);
-  margin-left: auto;
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.legend-percent {
-  color: var(--color-text-muted);
-  font-size: 0.8rem;
-  min-width: 48px;
-  text-align: right;
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.clickable-filter {
-  cursor: pointer;
-  padding: 0.2rem 0.4rem;
-  border-radius: 6px;
-  transition: background-color 0.15s;
-}
-
-.clickable-filter:hover {
-  background-color: #f1f5f9;
 }
 
 .stats-empty {
@@ -614,7 +533,7 @@
 
   .daily-chart-section {
     padding: 0.75rem 0.8rem;
-    margin-bottom: 1rem;
+    margin-bottom: 0;
   }
 
   .daily-chart-yaxis {
@@ -629,11 +548,6 @@
   .daily-chart-ytick,
   .daily-bar-xlabel {
     font-size: 0.65rem;
-  }
-
-  .stats-grid {
-    grid-template-columns: 1fr;
-    gap: 1rem;
   }
 }
 
@@ -650,10 +564,6 @@
   color: #ffffff !important;
 }
 
-[data-theme="dark"] .stats-progress-bar {
-  background: #1e293b;
-}
-
 [data-theme="dark"] .stats-total-badge {
   background: rgba(168, 85, 247, 0.35);
   color: #ffffff !important;
@@ -667,16 +577,6 @@
 [data-theme="dark"] .btn-close-stats:hover {
   color: #ffffff !important;
   background: #1e293b;
-}
-
-[data-theme="dark"] .legend-label,
-[data-theme="dark"] .legend-amount,
-[data-theme="dark"] .legend-percent {
-  color: #ffffff !important;
-}
-
-[data-theme="dark"] .clickable-filter:hover {
-  background-color: #1e293b;
 }
 
 [data-theme="dark"] .stats-currency-pill {
@@ -791,10 +691,6 @@
     color: #ffffff !important;
   }
 
-  :root:not([data-theme="light"]) .stats-progress-bar {
-    background: #1e293b;
-  }
-
   :root:not([data-theme="light"]) .stats-total-badge {
     background: rgba(168, 85, 247, 0.35);
     color: #ffffff !important;
@@ -808,16 +704,6 @@
   :root:not([data-theme="light"]) .btn-close-stats:hover {
     color: #ffffff !important;
     background: #1e293b;
-  }
-
-  :root:not([data-theme="light"]) .legend-label,
-  :root:not([data-theme="light"]) .legend-amount,
-  :root:not([data-theme="light"]) .legend-percent {
-    color: #ffffff !important;
-  }
-
-  :root:not([data-theme="light"]) .clickable-filter:hover {
-    background-color: #1e293b;
   }
 
   :root:not([data-theme="light"]) .stats-currency-pill {
