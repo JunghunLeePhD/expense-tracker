@@ -816,6 +816,20 @@
     box-sizing: border-box;
   }
 
+  .btn-cal-month-switch {
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    padding: 0.2rem 0.55rem;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+  }
+
+  .btn-cal-month-switch:hover {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+  }
+
   .calendar-weekdays-row {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -1815,6 +1829,11 @@
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
 }
 
+[data-theme="dark"] .btn-cal-month-switch:hover {
+  background: #1e293b;
+  border-color: #334155;
+}
+
 [data-theme="dark"] .btn-picker-day {
   background: #1e293b;
   border-color: #334155;
@@ -2271,6 +2290,11 @@
     background: #0f172a;
     border-color: #334155;
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  }
+
+  :root:not([data-theme="light"]) .btn-cal-month-switch:hover {
+    background: #1e293b;
+    border-color: #334155;
   }
 
   :root:not([data-theme="light"]) .btn-picker-day {

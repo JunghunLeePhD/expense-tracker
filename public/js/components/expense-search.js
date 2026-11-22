@@ -51,6 +51,7 @@ export class ExpenseSearch extends HTMLElement {
     this._isAdvancedOpen = false;
     this._isDateRangeOpen = false;
     this._isCalendarOpen = false;
+    this._calendarViewMode = 'days'; // 'days' | 'months'
     this._activeCalendarTarget = 'start'; // 'start' | 'end'
     this._draftStartDate = '';
     this._draftEndDate = '';
@@ -131,11 +132,11 @@ export class ExpenseSearch extends HTMLElement {
               <div class="spotlight-calendar-popover" id="spotlight-calendar-popover" role="dialog" aria-label="날짜 선택" style="display: none;">
                 <div class="month-picker-header">
                   <button type="button" class="btn-picker-year" id="cal-prev-month" title="이전 달" aria-label="이전 달">◀</button>
-                  <span class="picker-year-label" id="cal-month-label">${this.currentYear}년 ${this.currentMonth}월</span>
+                  <button type="button" class="picker-year-label btn-cal-month-switch" id="cal-month-label" title="월 선택" aria-expanded="false">${this.currentYear}년 ${this.currentMonth}월</button>
                   <button type="button" class="btn-picker-year" id="cal-next-month" title="다음 달" aria-label="다음 달">▶</button>
                   <button type="button" class="btn-picker-today" id="cal-btn-today">오늘</button>
                 </div>
-                <div class="calendar-weekdays-row" aria-hidden="true">
+                <div class="calendar-weekdays-row" id="spotlight-calendar-weekdays" aria-hidden="true">
                   <span class="cal-weekday is-sun">일</span>
                   <span class="cal-weekday">월</span>
                   <span class="cal-weekday">화</span>
@@ -145,6 +146,7 @@ export class ExpenseSearch extends HTMLElement {
                   <span class="cal-weekday is-sat">토</span>
                 </div>
                 <div class="calendar-days-grid" id="spotlight-calendar-grid"></div>
+                <div class="month-picker-grid spotlight-cal-month-grid" id="spotlight-cal-month-grid" style="display: none;"></div>
               </div>
             </div>
           </div>
@@ -301,17 +303,46 @@ export class ExpenseSearch extends HTMLElement {
       }
     });
     this.querySelector('#cal-prev-month')?.addEventListener('click', () => {
-      this.stepSpotlightCalendarMonth(-1);
+      if (this._calendarViewMode === 'months') {
+        this._calYear -= 1;
+        this.renderSpotlightCalendar();
+      } else {
+        this.stepSpotlightCalendarMonth(-1);
+      }
     });
     this.querySelector('#cal-next-month')?.addEventListener('click', () => {
-      this.stepSpotlightCalendarMonth(1);
+      if (this._calendarViewMode === 'months') {
+        this._calYear += 1;
+        this.renderSpotlightCalendar();
+      } else {
+        this.stepSpotlightCalendarMonth(1);
+      }
+    });
+    this.querySelector('#cal-month-label')?.addEventListener('click', () => {
+      this._calendarViewMode = this._calendarViewMode === 'months' ? 'days' : 'months';
+      this.renderSpotlightCalendar();
     });
     this.querySelector('#cal-btn-today')?.addEventListener('click', () => {
       const now = new Date();
-      const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       this._calYear = now.getFullYear();
       this._calMonth = now.getMonth() + 1;
+      if (this._calendarViewMode === 'months') {
+        this._calendarViewMode = 'days';
+        this.renderSpotlightCalendar();
+        return;
+      }
+      const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       this.selectSpotlightCalendarDay(todayIso);
+    });
+    this.querySelector('#spotlight-cal-month-grid')?.addEventListener('click', (e) => {
+      const monthBtn = e.target.closest('[data-cal-month]');
+      if (!monthBtn) return;
+      const monthNum = Number(monthBtn.dataset.calMonth);
+      if (monthNum >= 1 && monthNum <= 12) {
+        this._calMonth = monthNum;
+        this._calendarViewMode = 'days';
+        this.renderSpotlightCalendar();
+      }
     });
     this.querySelector('#spotlight-calendar-grid')?.addEventListener('click', (e) => {
       const dayBtn = e.target.closest('.btn-picker-day[data-iso-date]');
@@ -577,6 +608,7 @@ export class ExpenseSearch extends HTMLElement {
 
   openSpotlightCalendar(target = 'start') {
     this._activeCalendarTarget = target === 'end' ? 'end' : 'start';
+    this._calendarViewMode = 'days';
     this._isCalendarOpen = true;
 
     const focusIso = this._activeCalendarTarget === 'end'
@@ -631,13 +663,55 @@ export class ExpenseSearch extends HTMLElement {
 
   renderSpotlightCalendar() {
     const labelEl = this.querySelector('#cal-month-label');
+    const prevBtn = this.querySelector('#cal-prev-month');
+    const nextBtn = this.querySelector('#cal-next-month');
+    const todayBtn = this.querySelector('#cal-btn-today');
+    const weekdaysEl = this.querySelector('#spotlight-calendar-weekdays');
     const gridEl = this.querySelector('#spotlight-calendar-grid');
+    const monthGridEl = this.querySelector('#spotlight-cal-month-grid');
+
+    const isMonthMode = this._calendarViewMode === 'months';
     if (labelEl) {
-      labelEl.textContent = `${this._calYear}년 ${this._calMonth}월`;
+      labelEl.textContent = isMonthMode ? `${this._calYear}년` : `${this._calYear}년 ${this._calMonth}월`;
+      labelEl.setAttribute('aria-expanded', String(isMonthMode));
     }
-    if (!gridEl) return;
+    if (prevBtn) {
+      prevBtn.title = isMonthMode ? '이전 연도' : '이전 달';
+      prevBtn.setAttribute('aria-label', prevBtn.title);
+    }
+    if (nextBtn) {
+      nextBtn.title = isMonthMode ? '다음 연도' : '다음 달';
+      nextBtn.setAttribute('aria-label', nextBtn.title);
+    }
+    if (todayBtn) {
+      todayBtn.textContent = isMonthMode ? '이번 달' : '오늘';
+    }
+    if (weekdaysEl) {
+      weekdaysEl.style.display = isMonthMode ? 'none' : 'grid';
+    }
+    if (gridEl) {
+      gridEl.style.display = isMonthMode ? 'none' : 'grid';
+    }
+    if (monthGridEl) {
+      monthGridEl.style.display = isMonthMode ? 'grid' : 'none';
+    }
 
     const now = new Date();
+    if (isMonthMode) {
+      if (!monthGridEl) return;
+      const curY = now.getFullYear();
+      const curM = now.getMonth() + 1;
+      monthGridEl.innerHTML = Array.from({ length: 12 }, (_, idx) => {
+        const m = idx + 1;
+        const isActive = this._calMonth === m;
+        const isCurrent = this._calYear === curY && m === curM;
+        const cls = ['btn-picker-month', isActive ? 'active' : '', isCurrent ? 'is-current-month' : ''].filter(Boolean).join(' ');
+        return `<button type="button" class="${cls}" data-cal-month="${m}">${m}월</button>`;
+      }).join('');
+      return;
+    }
+
+    if (!gridEl) return;
     const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
     const year = this._calYear;
