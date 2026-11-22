@@ -6,7 +6,6 @@ import { getCurrentMonthRange } from './api.js';
  */
 class ExpenseStore {
   constructor() {
-    const savedSummaryHidden = typeof localStorage !== 'undefined' ? localStorage.getItem('expense_summary_hidden') === 'true' : false;
     const { themePreference: savedThemePreference } = this.loadUserSettings();
     const prefersDark = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : true;
     const initialActiveTheme = savedThemePreference === 'light' ? 'light' : (savedThemePreference === 'system' ? (prefersDark ? 'dark' : 'light') : 'dark');
@@ -28,7 +27,6 @@ class ExpenseStore {
       isMobileFormOpen: false,
       mobileActiveSheet: 'none', // 'none' | 'search' | 'stats'
       sort: { field: null, order: 'desc' },
-      isSummaryHidden: savedSummaryHidden,
       isLoading: false,
       loadingProgress: { loaded: 0, total: 0, percent: 0, message: '' },
       pagination: {
@@ -318,18 +316,6 @@ class ExpenseStore {
         order: order === 'asc' ? 'asc' : 'desc'
       }
     });
-  }
-
-  toggleSummaryHidden() {
-    this.setSummaryHidden(!this.state.isSummaryHidden);
-  }
-
-  setSummaryHidden(isHidden) {
-    const val = Boolean(isHidden);
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('expense_summary_hidden', String(val));
-    }
-    this.setState({ isSummaryHidden: val });
   }
 
   setLoading(isLoading, progress = {}) {

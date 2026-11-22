@@ -183,22 +183,6 @@ export class ExpenseApp extends HTMLElement {
                 <span class="dock-label">추가</span>
               </button>
             </nav>
-
-            <!-- Sticky Bottom Summary Bar -->
-            <footer class="bottom-bar mode-search" id="bottom-bar">
-              <div class="summary-display">
-                <span class="summary-label" id="summary-label">지출 합계 (Total):</span>
-                <span class="summary-amount" id="summary-amount">0</span>
-              </div>
-              <button type="button" class="btn-hide-summary" id="btn-hide-summary" title="지출 합계 창 숨기기 (Alt+H)">&times;</button>
-            </footer>
-
-            <!-- Compact Floating Reveal Trigger when Hidden -->
-            <div class="summary-reveal-bar" id="summary-reveal-bar" style="display: none;">
-              <button type="button" class="btn-reveal-summary" id="btn-reveal-summary" title="지출 합계 창 표시 (Alt+H)">
-                💰 지출 합계 보기 ▲
-              </button>
-            </div>
           </main>
         </div>
       </div>
@@ -292,13 +276,6 @@ export class ExpenseApp extends HTMLElement {
   }
 
   subscribeStore() {
-    // Summary bar visibility state
-    this._unsubs.push(
-      store.subscribe('isSummaryHidden', (isHidden) => {
-        this.updateSummaryBarVisibility(isHidden);
-      })
-    );
-
     // Mobile search drawer open/closed state
     this._unsubs.push(
       store.subscribe('isMobileFormOpen', (isOpen) => {
@@ -373,13 +350,6 @@ export class ExpenseApp extends HTMLElement {
     this._unsubs.push(
       store.subscribe('isOnline', (isOnline) => {
         this.updateNetworkStatus(isOnline);
-      })
-    );
-
-    // Realtime connection status
-    this._unsubs.push(
-      store.subscribe('realtimeStatus', (status) => {
-        this.updateRealtimeIndicator(status);
       })
     );
   }
@@ -530,16 +500,6 @@ export class ExpenseApp extends HTMLElement {
       };
       this._mobileMql.addEventListener?.('change', this._onViewportChange);
     }
-
-    // Bottom Summary Bar Hide & Reveal Triggers
-    this.querySelector('#btn-hide-summary')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      store.setSummaryHidden(true);
-    });
-    this.querySelector('#btn-reveal-summary')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      store.setSummaryHidden(false);
-    });
 
     // Custom Component Events
     this.addEventListener('search-items', (e) => this.handleSearch(e.detail));
@@ -798,13 +758,6 @@ export class ExpenseApp extends HTMLElement {
       return;
     }
 
-    // 10. Toggle Total Amount Bar: Alt + H
-    if (e.altKey && (e.key === 'h' || e.key === 'H' || e.key === 'ㅗ')) {
-      e.preventDefault();
-      store.toggleSummaryHidden();
-      return;
-    }
-
     // 11. Escape -> Close Picker, Modals, Collapse Drawer/Sheet, or Reset search filters
     if (e.key === 'Escape') {
       if (this._isMonthPickerOpen) {
@@ -1002,53 +955,23 @@ export class ExpenseApp extends HTMLElement {
   }
 
   updateSummaryBar() {
-    const label = this.querySelector('#summary-label');
-    const amount = this.querySelector('#summary-amount');
     const mobileCount = this.querySelector('#mobile-summary-count');
     const mobileAmount = this.querySelector('#mobile-summary-amount');
+    if (!mobileCount || !mobileAmount) return;
 
     const { items, pagination, chartSelectedKinds } = store.getState();
     const hasChartFilter = Array.isArray(chartSelectedKinds);
     const displayItems = hasChartFilter ? filterItemsByKinds(items, chartSelectedKinds) : items;
     const total = hasChartFilter ? displayItems.length : (pagination?.totalItems || items.length);
 
-    if (mobileCount && mobileAmount) {
-      if (hasChartFilter) {
-        mobileCount.textContent = `${displayItems.length.toLocaleString()}/${items.length.toLocaleString()}건`;
-      } else {
-        mobileCount.textContent = total > items.length && items.length > 0
-          ? `${items.length.toLocaleString()}/${total.toLocaleString()}건`
-          : `${total.toLocaleString()}건`;
-      }
-      mobileAmount.innerHTML = formatCurrencyTotalsHtml(displayItems);
-    }
-
-    if (!label || !amount) return;
-
     if (hasChartFilter) {
-      label.innerHTML = `지출 합계 <span class="summary-page-note">(분류 필터 · ${displayItems.length.toLocaleString()} / ${items.length.toLocaleString()}건)</span>:`;
-      amount.innerHTML = formatCurrencyTotalsHtml(displayItems);
-    } else if (total > items.length && items.length > 0) {
-      label.innerHTML = `지출 합계 <span class="summary-page-note">(${items.length.toLocaleString()} / ${total.toLocaleString()}건)</span>:`;
-      amount.innerHTML = formatCurrencyTotalsHtml(displayItems);
+      mobileCount.textContent = `${displayItems.length.toLocaleString()}/${items.length.toLocaleString()}건`;
     } else {
-      label.textContent = total > 0 ? `지출 합계 (${total.toLocaleString()}건):` : '지출 합계 (Total):';
-      amount.innerHTML = formatCurrencyTotalsHtml(displayItems);
+      mobileCount.textContent = total > items.length && items.length > 0
+        ? `${items.length.toLocaleString()}/${total.toLocaleString()}건`
+        : `${total.toLocaleString()}건`;
     }
-  }
-
-  updateSummaryBarVisibility(isHidden) {
-    const bottomBar = this.querySelector('#bottom-bar');
-    const revealBar = this.querySelector('#summary-reveal-bar');
-    if (!bottomBar || !revealBar) return;
-
-    if (isHidden) {
-      bottomBar.style.display = 'none';
-      revealBar.style.display = 'block';
-    } else {
-      bottomBar.style.display = 'flex';
-      revealBar.style.display = 'none';
-    }
+    mobileAmount.innerHTML = formatCurrencyTotalsHtml(displayItems);
   }
 
   updateNetworkStatus(isOnline) {
@@ -1064,51 +987,6 @@ export class ExpenseApp extends HTMLElement {
     } else {
       badge.textContent = '⚡ 오프라인 상태입니다 (캐시된 화면 표시 중)';
       badge.style.display = 'block';
-    }
-  }
-
-  updateRealtimeIndicator(status) {
-    const dotDesktop = this.querySelector('#realtime-dot-desktop');
-    const textDesktop = this.querySelector('#realtime-text-desktop');
-    const indicatorDesktop = this.querySelector('#realtime-indicator-desktop');
-
-    const statusClasses = ['connected', 'connecting', 'reconnecting', 'disconnected'];
-    const activeClass = status || 'connecting';
-
-    const getTooltip = (s) => {
-      switch (s) {
-        case 'connected': return '실시간 동기화 연결됨 (모든 기기 자동 동기화)';
-        case 'connecting': return '실시간 동기화 연결 중...';
-        case 'reconnecting': return '실시간 동기화 재연결 중...';
-        case 'disconnected': return '실시간 동기화 연결 끊김';
-        default: return '실시간 동기화';
-      }
-    };
-
-    const getLabel = (s) => {
-      switch (s) {
-        case 'connected': return '실시간';
-        case 'connecting': return '연결 중';
-        case 'reconnecting': return '재연결';
-        case 'disconnected': return '오프라인';
-        default: return '동기화';
-      }
-    };
-
-    const tooltip = getTooltip(activeClass);
-    const label = getLabel(activeClass);
-
-    if (dotDesktop) {
-      statusClasses.forEach(cls => dotDesktop.classList.remove(cls));
-      dotDesktop.classList.add(activeClass);
-      dotDesktop.setAttribute('title', tooltip);
-    }
-
-    if (indicatorDesktop) {
-      indicatorDesktop.setAttribute('title', tooltip);
-    }
-    if (textDesktop) {
-      textDesktop.textContent = label;
     }
   }
 

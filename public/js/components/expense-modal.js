@@ -467,7 +467,6 @@ export class ExpenseModal extends HTMLElement {
       }
       return opt;
     });
-    populateSelect('#modal-country', currList, currVal);
     populateSelect('#modal-kind', this.options.kinds, selectedValues ? selectedValues.kind : undefined);
     populateSelect('#modal-method', this.options.methods, selectedValues ? selectedValues.method : undefined);
 
@@ -489,7 +488,7 @@ export class ExpenseModal extends HTMLElement {
   syncCurrencySymbol() {
     const symbolEl = this.querySelector('#modal-price-currency-symbol');
     if (!symbolEl) return;
-    const curr = this.querySelector('#modal-currency')?.value || this.querySelector('#modal-country')?.value || '';
+    const curr = this.querySelector('#modal-currency')?.value || '';
     const sym = getCurrencySymbol(curr).trim();
     if (sym) {
       symbolEl.textContent = sym;
@@ -769,7 +768,7 @@ export class ExpenseModal extends HTMLElement {
   }
 
   getStep1Data() {
-    const currency = this.querySelector('#modal-currency')?.value || this.querySelector('#modal-country')?.value || '';
+    const currency = this.querySelector('#modal-currency')?.value || '';
     return {
       currency,
       country: currency,

@@ -526,9 +526,9 @@ conn.close()
     const appCompText = await appCompRes.text();
     assert.ok(appCompText.includes('global-drop-overlay'), 'expense-app.js has global-drop-overlay');
     assert.ok(appCompText.includes('setDroppedFile'), 'expense-app.js connects drop to options modal');
-    assert.ok(appCompText.includes('btn-hide-summary'), 'expense-app.js has btn-hide-summary');
-    assert.ok(appCompText.includes('btn-reveal-summary'), 'expense-app.js has btn-reveal-summary');
-    assert.ok(appCompText.includes('updateSummaryBarVisibility'), 'expense-app.js implements updateSummaryBarVisibility');
+    assert.ok(!appCompText.includes('btn-hide-summary'), 'expense-app.js removed legacy btn-hide-summary');
+    assert.ok(!appCompText.includes('btn-reveal-summary'), 'expense-app.js removed legacy btn-reveal-summary');
+    assert.ok(!appCompText.includes('updateSummaryBarVisibility'), 'expense-app.js removed legacy updateSummaryBarVisibility');
     console.log('✓ Drag & Drop Web Component UI elements and window overlay verified');
 
     // 12. Direct Items & Options Payload Migration Test
@@ -579,11 +579,8 @@ conn.close()
     store.closeOptionsModal();
     assert.equal(store.getState().isOptionsOpen, false, 'Escape closes settings modal');
 
-    assert.equal(store.getState().isSummaryHidden, false, 'Summary bar visible by default');
-    store.toggleSummaryHidden();
-    assert.equal(store.getState().isSummaryHidden, true, 'Summary bar toggled to hidden');
-    store.setSummaryHidden(false);
-    assert.equal(store.getState().isSummaryHidden, false, 'Summary bar unhidden');
+    assert.equal(store.getState().isSummaryHidden, undefined, 'Legacy isSummaryHidden state removed');
+    assert.equal(typeof store.toggleSummaryHidden, 'undefined', 'Legacy toggleSummaryHidden removed');
     console.log('✓ Desktop Keyboard Shortcuts & Modal state handlers verified');
 
     // 15. Mobile Collapsible Form Drawer State Verification
@@ -2507,7 +2504,6 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     modalInst.classList = makeClassList();
     const modalMockEls = {
       '#modal-currency': Object.assign(makeSelectMock(), { id: 'modal-currency' }),
-      '#modal-country': Object.assign(makeSelectMock(), { id: 'modal-country' }),
       '#modal-date': makeElMock(),
       '#modal-kind': Object.assign(makeSelectMock(), { id: 'modal-kind' }),
       '#modal-method': Object.assign(makeSelectMock(), { id: 'modal-method' }),
@@ -2697,6 +2693,23 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(modalMockEls['#modal-installment-banner'].style.display, 'block', 'Installment banner shown when editing an installment item');
     modalInst.close(false);
     assert.equal(modalInst.classList.contains('open'), false, 'ExpenseModal.close removes open class');
+
+    // Verify ExpenseOptions Categories tab rendering & unified card markup
+    const { ExpenseOptions } = await import('../public/js/components/expense-options.js');
+    const optionsInst = new ExpenseOptions();
+    const mockOptionsContainer = { innerHTML: '' };
+    optionsInst.querySelector = (sel) => (sel === '#options-container' ? mockOptionsContainer : null);
+    optionsInst.setOptions([
+      { id: 'opt1', category: 'Currency', option: 'Korea' },
+      { id: 'opt2', category: 'Country', option: 'USA' },
+      { id: 'opt3', category: 'Kind', option: 'Food & <Drink>' },
+      { id: 'opt4', category: 'Owner', option: 'Mom' }
+    ]);
+    assert.ok(mockOptionsContainer.innerHTML.includes('option-category-block ai-section-card'), 'Category groups use unified ai-section-card styling');
+    assert.ok(mockOptionsContainer.innerHTML.includes('<span class="ai-section-badge">2개</span>'), 'Currency/Country counts render in ai-section-badge');
+    assert.ok(mockOptionsContainer.innerHTML.includes('<span class="ai-section-badge">0개</span>'), 'Empty Method category renders 0개 count badge');
+    assert.ok(mockOptionsContainer.innerHTML.includes('Food &amp; &lt;Drink&gt;'), 'Option labels escape HTML special characters cleanly');
+    assert.ok(mockOptionsContainer.innerHTML.includes('data-delete-option-id="opt3"') && mockOptionsContainer.innerHTML.includes('aria-label="Food &amp; &lt;Drink&gt; 삭제"'), 'Delete chip buttons expose option id and accessible aria-label');
 
     console.log('✓ Unified Add dialog, redesigned Edit modal, owner stepper, latest manual memory & AI prefill verified');
 

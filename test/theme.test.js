@@ -66,7 +66,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(indexHtml.includes('localStorage.getItem(\'expense_theme\') || \'dark\''), 'index.html defaults to dark mode');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets default data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.0.0'), 'index.html references app.css v=3.0.0');
+assert.ok(indexHtml.includes('app.css?v=3.1.0'), 'index.html references app.css v=3.1.0');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -146,11 +146,11 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.0.0'), 'sw.js cache name updated to v3.0.0');
+assert.ok(swJs.includes('expense-tracker-v3.1.0'), 'sw.js cache name updated to v3.1.0');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.0.0', 'package.json version is 3.0.0');
+assert.equal(pkgJson.version, '3.1.0', 'package.json version is 3.1.0');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
 // 8. Dark Mode Contrast, Pure White Text & All-Dark Backgrounds
@@ -476,5 +476,72 @@ assert.equal(fs.existsSync(path.join(ROOT_DIR, '.gitea/workflows')), false, '.gi
 const readmeMd = fs.readFileSync(path.join(ROOT_DIR, 'README.md'), 'utf-8');
 assert.ok(!readmeMd.includes('.forgejo/workflows') && !readmeMd.includes('release.yml'), 'README.md does not document removed Forgejo workflows');
 console.log('✓ Forgejo workflow removal verified');
+
+// 15. Options Modal Categories Tab Mobile & Unified UI Verification (Issue #21)
+console.log('15. Verifying Options Modal Categories tab unified card UI and mobile containment...');
+assert.ok(
+  expenseOptionsJs.includes('categories-settings-shell') &&
+  expenseOptionsJs.includes('categories-add-card') &&
+  expenseOptionsJs.includes('add-option-input-row') &&
+  expenseOptionsJs.includes('id="new-opt-category" class="ai-modern-select"') &&
+  expenseOptionsJs.includes('id="new-opt-value" class="ai-modern-input"') &&
+  expenseOptionsJs.includes('option-category-block ai-section-card'),
+  'expense-options Categories tab uses unified ai-section-card, ai-modern-select, and ai-modern-input layout'
+);
+assert.ok(
+  modalsCss.includes('.add-option-input-row') &&
+  modalsCss.includes('.add-option-submit-btn') &&
+  modalsCss.includes('.modal-dialog .add-option-input-row input[type="text"]') &&
+  modalsCss.includes('.modal-dialog select.ai-modern-select') &&
+  modalsCss.includes('[data-theme="dark"] .chip-delete') &&
+  modalsCss.includes(':root:not([data-theme="light"]) .chip-delete'),
+  'modals.css keeps #new-opt-value full-width legible on mobile and styles category cards/chips consistently across light and dark themes'
+);
+console.log('✓ Options Modal Categories tab mobile & unified UI verified');
+
+// 16. Unused Legacy v2 Code Removal Guards
+console.log('16. Verifying unused legacy selectors, DOM hooks, and store state are removed...');
+const storeJs = fs.readFileSync(path.join(publicDir, 'js/store.js'), 'utf-8');
+assert.ok(
+  !storeJs.includes('isSummaryHidden') &&
+  !storeJs.includes('toggleSummaryHidden') &&
+  !storeJs.includes('setSummaryHidden'),
+  'store.js removes unused summary visibility state and methods'
+);
+assert.ok(
+  !expenseAppJs.includes('bottom-bar') &&
+  !expenseAppJs.includes('summary-reveal-bar') &&
+  !expenseAppJs.includes('updateSummaryBarVisibility') &&
+  !expenseAppJs.includes('updateRealtimeIndicator') &&
+  !expenseAppJs.includes('realtime-indicator-desktop'),
+  'expense-app.js removes unused bottom summary bar and desktop realtime DOM hooks'
+);
+assert.ok(
+  !expenseSearchJs.includes('id="btn-search"') &&
+  !expenseSearchJs.includes('btn-hide-search-drawer') &&
+  !expenseSearchJs.includes('search-country'),
+  'expense-search.js removes dead action buttons and legacy country input lookup'
+);
+assert.ok(!expenseModalJs.includes('modal-country'), 'expense-modal.js removes dead #modal-country DOM lookups');
+assert.ok(!modeToastJs.includes('show(mode)'), 'mode-toast.js removes unused show(mode) method');
+assert.ok(
+  !layoutCss.includes('.bottom-bar') &&
+  !layoutCss.includes('.summary-reveal-bar') &&
+  !layoutCss.includes('.mobile-toggle-bar') &&
+  !layoutCss.includes('.btn-mode-tab') &&
+  !layoutCss.includes('.btn-header-action') &&
+  !layoutCss.includes('.realtime-status-dot'),
+  'layout.css removes unused legacy layout, toggle bar, and realtime dot styles'
+);
+assert.ok(
+  !formsCss.includes('.add-form') &&
+  !formsCss.includes('.btn-add-trigger') &&
+  !formsCss.includes('.btn-add-submit-mobile') &&
+  !formsCss.includes('.btn-date-quick') &&
+  !formsCss.includes('.btn-ai-input-'),
+  'forms.css removes unused inline add-form and quick-action styles'
+);
+assert.ok(!modalsCss.includes('.modal-ai-input'), 'modals.css removes unused .modal-ai-input selector');
+console.log('✓ Unused legacy code removal guards verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');

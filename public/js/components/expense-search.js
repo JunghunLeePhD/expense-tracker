@@ -171,18 +171,6 @@ export class ExpenseSearch extends HTMLElement {
                 <label class="field-label" for="search-memo">메모</label>
                 <input type="text" id="search-memo" placeholder="Memo" />
               </div>
-              <div class="field-cell col-actions">
-                <div class="search-actions">
-                  <button type="submit" class="btn-search-trigger" id="btn-search" title="검색 (Ctrl+Enter)">
-                    <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m19 19-4-4m0-7A7 7 0 1 1 1 8a7 7 0 0 1 14 0Z"/>
-                    </svg>
-                  </button>
-                  <button type="button" class="btn-mobile-hide-drawer" id="btn-hide-search-drawer" title="검색창 접기">
-                    ▲ 접기
-                  </button>
-                </div>
-              </div>
             </div>
 
             <!-- Smart Autocomplete & Quick Filter Suggestions -->
@@ -338,7 +326,6 @@ export class ExpenseSearch extends HTMLElement {
     });
 
     const closeSheet = () => store.closeMobileSheets();
-    this.querySelector('#btn-hide-search-drawer')?.addEventListener('click', closeSheet);
     this.querySelector('#btn-close-search-sheet')?.addEventListener('click', closeSheet);
 
     this.querySelector('#btn-mobile-reset-filters')?.addEventListener('click', () => {
@@ -1235,7 +1222,7 @@ export class ExpenseSearch extends HTMLElement {
   }
 
   getFilters() {
-    const currVal = this.querySelector('#search-currency')?.value.trim() || this.querySelector('#search-country')?.value.trim() || '';
+    const currVal = this.querySelector('#search-currency')?.value.trim() || '';
     return {
       query: this._committedQuery || '',
       currency: currVal,
