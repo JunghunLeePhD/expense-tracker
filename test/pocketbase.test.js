@@ -1600,6 +1600,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       { id: 'st3', currency: 'USD', date: '2026-11-06', kind: 'Shopping', owner: 'Dad', price: 50 }
     ];
     statsInst.render();
+    assert.ok(!statsInst.innerHTML.includes('budget-card-section') && !statsInst.innerHTML.includes('btn-edit-budget'), 'ExpenseStats does not render removed monthly budget section');
     assert.ok(statsInst.innerHTML.includes('id="daily-chart-section"'), 'ExpenseStats renders daily stacked bar chart section');
     assert.ok(statsInst.innerHTML.includes('data-chart-date="2026-11-05"'), 'Chart includes date bar on X-axis');
     assert.ok(statsInst.innerHTML.includes('data-kind="Food"') && statsInst.innerHTML.includes('data-kind="Transport"'), 'Stacked bar renders distinct category segments');
