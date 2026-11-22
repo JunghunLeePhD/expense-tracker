@@ -22,6 +22,9 @@ export class ExpenseStats extends HTMLElement {
     this.selectedCurrencyKey = null;
     this.excludedChartKinds = new Set();
     this.selectedChartDate = null;
+    this._soloRestoreExcluded = null;
+    this._holdTimer = null;
+    this._pendingLongPressRelease = false;
     this._unsubs = [];
   }
 
@@ -54,8 +57,63 @@ export class ExpenseStats extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this.clearHoldTimer();
     this._unsubs.forEach(unsub => unsub());
     this._unsubs = [];
+  }
+
+  clearHoldTimer() {
+    if (this._holdTimer) {
+      clearTimeout(this._holdTimer);
+      this._holdTimer = null;
+    }
+  }
+
+  getActiveCurrencyKindNames() {
+    const currencyGroups = groupItemsByCurrency(this.items);
+    const activeGroup = currencyGroups.find((g) => g.key === this.selectedCurrencyKey) || currencyGroups[0];
+    if (!activeGroup) return [];
+    return computeStatsBreakdown(activeGroup.items, 'kind')
+      .groups
+      .sort((a, b) => (b.percentNum - a.percentNum) || (b.amount - a.amount) || a.name.localeCompare(b.name))
+      .map((g) => g.name);
+  }
+
+  toggleSoloChartKind(kind, allKinds = null) {
+    const target = String(kind || '').trim();
+    if (!target) return false;
+
+    const available = Array.isArray(allKinds) && allKinds.length > 0
+      ? allKinds
+      : this.getActiveCurrencyKindNames();
+
+    if (available.length <= 1 || !available.includes(target)) {
+      return false;
+    }
+
+    const activeKinds = available.filter((name) => !this.excludedChartKinds.has(name));
+    const isCurrentlySolo = activeKinds.length === 1 && activeKinds[0] === target;
+
+    if (isCurrentlySolo) {
+      if (this._soloRestoreExcluded instanceof Set) {
+        this.excludedChartKinds = new Set(this._soloRestoreExcluded);
+      } else {
+        this.excludedChartKinds.clear();
+      }
+      this._soloRestoreExcluded = null;
+    } else {
+      if (!(this._soloRestoreExcluded instanceof Set)) {
+        this._soloRestoreExcluded = new Set(
+          Array.from(this.excludedChartKinds).filter((name) => available.includes(name))
+        );
+      }
+      this.excludedChartKinds = new Set(available.filter((name) => name !== target));
+    }
+
+    if (this.isOpen) {
+      this.render();
+    }
+    return true;
   }
 
   setItems(items) {
@@ -179,8 +237,9 @@ export class ExpenseStats extends HTMLElement {
               return `
                 <label
                   class="daily-chart-toggle-label ${isChecked ? 'is-checked' : 'is-unchecked'}"
+                  data-kind="${this.escape(g.name)}"
                   style="${isChecked ? `border-color: ${g.color}; background-color: ${g.color}1c;` : ''}"
-                  title="${this.escape(`${g.name} (${g.percent}%) 그래프 표시 켜기/끄기`)}"
+                  title="${this.escape(`${g.name} (${g.percent}%) · 클릭: 켜기/끄기 · 길게 누르기: 단독 보기/해제`)}"
                 >
                   <input
                     type="checkbox"
@@ -292,6 +351,7 @@ export class ExpenseStats extends HTMLElement {
   }
 
   render() {
+    this.clearHoldTimer();
     if (!this.isOpen) {
       this.innerHTML = '';
       return;
@@ -435,22 +495,92 @@ export class ExpenseStats extends HTMLElement {
         if (key && key !== this.selectedCurrencyKey) {
           this.selectedCurrencyKey = key;
           this.excludedChartKinds.clear();
+          this._soloRestoreExcluded = null;
           this.selectedChartDate = null;
           this.render();
         }
       });
     });
 
+    const filtersEl = this.querySelector('.daily-chart-filters');
+    filtersEl?.addEventListener('click', (e) => {
+      if (this._pendingLongPressRelease) {
+        this._pendingLongPressRelease = false;
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+
     this.querySelectorAll('.daily-chart-toggle-input').forEach(checkbox => {
       checkbox.addEventListener('change', () => {
         const kind = checkbox.value;
         if (!kind) return;
+        this._soloRestoreExcluded = null;
         if (checkbox.checked) {
           this.excludedChartKinds.delete(kind);
         } else {
           this.excludedChartKinds.add(kind);
         }
         this.render();
+      });
+    });
+
+    this.querySelectorAll('.daily-chart-toggle-label').forEach((label) => {
+      const kind = label.dataset.kind || label.querySelector('.daily-chart-toggle-input')?.value;
+      if (!kind) return;
+
+      let startX = 0;
+      let startY = 0;
+      let activePointerId = null;
+
+      const cancelHold = () => {
+        this.clearHoldTimer();
+        label.classList.remove('is-holding');
+        activePointerId = null;
+      };
+
+      label.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        this._pendingLongPressRelease = false;
+        this.clearHoldTimer();
+        startX = e.clientX || 0;
+        startY = e.clientY || 0;
+        activePointerId = e.pointerId;
+        label.classList.add('is-holding');
+
+        this._holdTimer = setTimeout(() => {
+          this._holdTimer = null;
+          activePointerId = null;
+          label.classList.remove('is-holding');
+          this._pendingLongPressRelease = true;
+          if (typeof window !== 'undefined') {
+            const clearReleaseFlag = () => {
+              setTimeout(() => {
+                this._pendingLongPressRelease = false;
+              }, 80);
+            };
+            window.addEventListener('pointerup', clearReleaseFlag, { once: true });
+            window.addEventListener('pointercancel', clearReleaseFlag, { once: true });
+            window.addEventListener('blur', clearReleaseFlag, { once: true });
+          }
+          this.toggleSoloChartKind(kind);
+        }, 450);
+      });
+
+      label.addEventListener('pointermove', (e) => {
+        if (!this._holdTimer || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+        if (Math.hypot((e.clientX || 0) - startX, (e.clientY || 0) - startY) > 10) {
+          cancelHold();
+        }
+      });
+
+      label.addEventListener('pointerup', cancelHold);
+      label.addEventListener('pointercancel', cancelHold);
+      label.addEventListener('pointerleave', cancelHold);
+      label.addEventListener('contextmenu', (e) => {
+        if (this._holdTimer || this._pendingLongPressRelease) {
+          e.preventDefault();
+        }
       });
     });
 
