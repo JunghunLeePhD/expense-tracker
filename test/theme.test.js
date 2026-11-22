@@ -103,6 +103,9 @@ assert.ok(expenseOptionsJs.includes('btn-toggle-ai-prompt') && expenseOptionsJs.
 assert.ok(
   !expenseOptionsJs.includes('ai-hero-card') &&
   !expenseOptionsJs.includes('btn-ai-settings-reset-default') &&
+  expenseOptionsJs.includes('btn-ai-settings-reset') &&
+  expenseOptionsJs.includes('handleResetAiSettings') &&
+  expenseOptionsJs.includes('저장된 키: ${data.apiKeyMasked}') &&
   expenseOptionsJs.includes('updateAiStudioLinkVisibility') &&
   expenseOptionsJs.includes('ai-section-card') &&
   expenseOptionsJs.includes('ai-key-input-shell') &&

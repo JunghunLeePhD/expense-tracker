@@ -90,7 +90,7 @@ export class ExpenseOptions extends HTMLElement {
                     <button type="button" class="btn btn-secondary ai-btn-test-conn" id="btn-ai-test-connection" title="AI 서버 연결 상태 확인">🔌 연결 테스트</button>
                   </div>
                   <div id="ai-settings-status" class="migration-status ai-status-banner"></div>
-                  <div class="ai-settings-hint">
+                  <div class="ai-settings-hint" id="ai-key-hint">
                     API Key는 서버에 안전하게 저장되며 브라우저로 다시 노출되지 않습니다.
                   </div>
                 </div>
@@ -140,6 +140,7 @@ export class ExpenseOptions extends HTMLElement {
                 </div>
 
                 <div class="ai-settings-actions">
+                  <button type="button" class="btn btn-secondary" id="btn-ai-settings-reset">↺ 초기화</button>
                   <button type="submit" class="btn btn-primary" id="btn-ai-settings-save">💾 설정 저장</button>
                 </div>
               </form>
@@ -374,6 +375,9 @@ export class ExpenseOptions extends HTMLElement {
     });
     this.querySelector('#btn-ai-test-connection')?.addEventListener('click', () => {
       this.handleTestAiConnection();
+    });
+    this.querySelector('#btn-ai-settings-reset')?.addEventListener('click', () => {
+      this.handleResetAiSettings();
     });
     this.querySelector('#btn-toggle-ai-prompt')?.addEventListener('click', () => {
       this.setAiPromptExpanded(!this.isPromptExpanded);
@@ -712,13 +716,22 @@ export class ExpenseOptions extends HTMLElement {
 
   updateAiKeyStatusUi(data) {
     const keyInput = this.querySelector('#ai-api-key-input');
+    const hintEl = this.querySelector('#ai-key-hint');
 
     this._hasStoredAiKey = Boolean(data?.hasApiKey);
     if (keyInput) {
       keyInput.value = '';
       keyInput.placeholder = this._hasStoredAiKey
+        ? `저장된 키: ${data.apiKeyMasked}`
+        : 'Gemini API Key 입력';
+      keyInput.title = this._hasStoredAiKey
         ? `현재 저장된 키: ${data.apiKeyMasked} (변경할 때만 새로 입력하세요)`
         : 'Gemini API Key 입력';
+    }
+    if (hintEl) {
+      hintEl.textContent = this._hasStoredAiKey
+        ? `현재 저장된 키(${data.apiKeyMasked})가 사용 중입니다. 변경할 때만 새로 입력하세요.`
+        : 'API Key는 서버에 안전하게 저장되며 브라우저로 다시 노출되지 않습니다.';
     }
     this.updateAiStudioLinkVisibility({ hasConnectionError: false });
     this.setAiKeyVisibility(false);
@@ -773,6 +786,55 @@ export class ExpenseOptions extends HTMLElement {
         statusEl.textContent = `❌ 저장 실패: ${err.message}`;
       }
     } finally {
+      if (saveBtn) saveBtn.disabled = false;
+    }
+  }
+
+  async handleResetAiSettings() {
+    if (!confirm('저장된 Gemini API Key를 비우고 기본 모델로 초기화하시겠습니까?')) return;
+    const statusEl = this.querySelector('#ai-settings-status');
+    const resetBtn = this.querySelector('#btn-ai-settings-reset');
+    const saveBtn = this.querySelector('#btn-ai-settings-save');
+    const promptInput = this.querySelector('#ai-prompt-input');
+    const defaults = this._aiDefaults || { defaultModel: 'gemini-3.5-flash-lite', defaultPrompt: '', availableModels: [] };
+
+    if (resetBtn) resetBtn.disabled = true;
+    if (saveBtn) saveBtn.disabled = true;
+    if (statusEl) {
+      statusEl.className = 'migration-status info';
+      statusEl.textContent = 'AI 설정을 초기화하는 중...';
+    }
+
+    try {
+      const res = await api.saveAiSettings({
+        clearApiKey: true,
+        model: defaults.defaultModel,
+        prompt: defaults.defaultPrompt
+      });
+      const models = Array.isArray(res.availableModels) ? res.availableModels : defaults.availableModels;
+      const defaultModel = res.defaultModel || defaults.defaultModel;
+      const defaultPrompt = res.defaultPrompt || defaults.defaultPrompt || '';
+      this._aiDefaults = {
+        defaultModel,
+        defaultPrompt,
+        availableModels: models
+      };
+      this.populateAiModelSelect(models, res.model || defaultModel);
+      if (promptInput) {
+        promptInput.value = res.prompt || defaultPrompt;
+      }
+      this.updateAiKeyStatusUi(res);
+      if (statusEl) {
+        statusEl.className = 'migration-status success';
+        statusEl.textContent = '✓ API Key가 비워지고 기본 모델로 초기화되었습니다.';
+      }
+    } catch (err) {
+      if (statusEl) {
+        statusEl.className = 'migration-status error';
+        statusEl.textContent = `❌ 초기화 실패: ${err.message}`;
+      }
+    } finally {
+      if (resetBtn) resetBtn.disabled = false;
       if (saveBtn) saveBtn.disabled = false;
     }
   }

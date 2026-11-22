@@ -1757,6 +1757,7 @@ expense-options.open .modal-options {
 
 .ai-key-input-shell input::placeholder {
   font-family: var(--font-family);
+  font-size: 0.85rem;
   color: #94a3b8;
 }
 
@@ -1927,7 +1928,7 @@ expense-options.open .modal-options {
 .ai-settings-actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 0.65rem;
   flex-wrap: wrap;
   padding-top: 0.2rem;
@@ -2196,6 +2197,23 @@ expense-options.open .modal-options {
   }
 }
 
+@media (max-width: 560px) {
+  .ai-key-input-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ai-key-input-shell {
+    flex: 1 1 auto;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .ai-btn-test-conn {
+    width: 100%;
+  }
+}
+
 @media (max-width: 480px) {
   .modal-add-dialog .btn-modal-tab,
   .modal-options .btn-modal-tab {
@@ -2228,21 +2246,6 @@ expense-options.open .modal-options {
 
   .ai-section-card {
     padding: 0.8rem 0.88rem;
-  }
-
-  .ai-key-input-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .ai-key-input-shell {
-    flex: 1 1 auto;
-    width: 100%;
-    box-sizing: border-box;
-  }
-
-  .ai-btn-test-conn {
-    width: 100%;
   }
 
   .ai-settings-actions .btn {
