@@ -239,8 +239,12 @@ assert.ok(
   modalsCss.includes('height: min(680px, 88vh);') &&
   expenseOptionsJs.includes('migration-export-actions') &&
   modalsCss.includes('.migration-export-actions') &&
-  modalsCss.includes('.migration-export-btn'),
-  'modals.css renders 4-column segmented options header tabs, unified migration cards, and height constraints'
+  modalsCss.includes('.migration-export-btn') &&
+  expenseOptionsJs.includes('reset-actions-grid') &&
+  modalsCss.includes('.reset-actions-grid') &&
+  modalsCss.includes('.reset-action-btn') &&
+  modalsCss.includes('.danger-badge'),
+  'modals.css renders 4-column segmented options header tabs, unified migration/reset cards, and height constraints'
 );
 
 // 9. CSS Grammar Syntax Verification (No trailing comma before @media)

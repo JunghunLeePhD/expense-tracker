@@ -223,25 +223,28 @@ export class ExpenseOptions extends HTMLElement {
             </div>
           </div>
 
-          <!-- Tab 3: Data Initialization / Danger Zone -->
+          <!-- Tab 4: Data Initialization / Danger Zone -->
           <div class="tab-pane" id="pane-reset" style="display: none;">
             <div class="migration-container">
-              <div class="migration-card migration-card-danger">
-                <h4 class="migration-card-title danger-title" style="margin: 0 0 0.5rem 0; font-size: 0.95rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem;">
-                  <span>⚠️</span> 데이터 초기화 및 전체 삭제 (Danger Zone)
-                </h4>
-                <p class="migration-card-subtitle danger-subtitle" style="margin-bottom: 0.85rem; font-size: 0.85rem;">
+              <div class="migration-card ai-section-card migration-card-danger">
+                <div class="ai-section-header">
+                  <h4 class="migration-card-title ai-section-title danger-title" style="margin: 0;">
+                    <span>⚠️</span> 데이터 초기화 및 전체 삭제 (Danger Zone)
+                  </h4>
+                  <span class="ai-section-badge danger-badge">주의 · 복구 불가</span>
+                </div>
+                <p class="migration-card-subtitle danger-subtitle">
                   등록된 모든 지출 내역을 삭제하거나, 기본 카테고리 옵션으로 공장 초기화합니다. 이 작업은 되돌릴 수 없으므로 미리 백업하는 것을 권장합니다.
                 </p>
-                <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-                  <button type="button" class="btn btn-danger" id="btn-clear-expenses" style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; cursor: pointer;">
+                <div class="reset-actions-grid">
+                  <button type="button" class="btn btn-danger reset-action-btn" id="btn-clear-expenses">
                     <span>🗑️</span> <strong>지출 내역 전체 삭제 (Clear Expenses)</strong>
                   </button>
-                  <button type="button" class="btn btn-danger-dark" id="btn-reset-all-data" style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; cursor: pointer;">
+                  <button type="button" class="btn btn-danger-dark reset-action-btn" id="btn-reset-all-data">
                     <span>🔄</span> <strong>전체 데이터 초기화 (Factory Reset)</strong>
                   </button>
                 </div>
-                <div id="reset-status-feedback" class="migration-status" style="margin-top: 0.6rem;"></div>
+                <div id="reset-status-feedback" class="migration-status ai-status-banner"></div>
               </div>
             </div>
           </div>

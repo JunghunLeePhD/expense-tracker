@@ -625,9 +625,10 @@ expense-add.open {
    ========================================================================== */
 
 .migration-card-danger {
-  border: 1px solid rgba(239, 68, 68, 0.35);
-  background: #fff5f5;
-  border-radius: 10px;
+  border: 1.5px solid #fecaca;
+  background: linear-gradient(135deg, #fff5f5 0%, #fef2f2 100%);
+  border-radius: 13px;
+  box-shadow: 0 2px 8px -4px rgba(239, 68, 68, 0.12);
 }
 
 .danger-title {
@@ -636,6 +637,33 @@ expense-add.open {
 
 .danger-subtitle {
   color: #991b1b !important;
+}
+
+.danger-badge {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
+.reset-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-top: 0.15rem;
+}
+
+.reset-action-btn {
+  height: 42px;
+  padding: 0 0.85rem;
+  border-radius: 11px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  white-space: nowrap;
 }
 
 .btn-danger {
@@ -2305,11 +2333,13 @@ expense-options.open .modal-options {
     text-align: center;
   }
 
-  .migration-export-actions {
+  .migration-export-actions,
+  .reset-actions-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .migration-export-btn {
+  .migration-export-btn,
+  .reset-action-btn {
     min-height: 44px;
   }
 }
@@ -2558,6 +2588,12 @@ expense-options.open .modal-options {
 [data-theme="dark"] .danger-title,
 [data-theme="dark"] .danger-subtitle {
   color: #ffffff !important;
+}
+
+[data-theme="dark"] .danger-badge {
+  background: rgba(239, 68, 68, 0.24);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fecaca !important;
 }
 
 [data-theme="dark"] .modal-installment-banner {
@@ -3188,6 +3224,12 @@ expense-options.open .modal-options {
   :root:not([data-theme="light"]) .danger-title,
   :root:not([data-theme="light"]) .danger-subtitle {
     color: #ffffff !important;
+  }
+
+  :root:not([data-theme="light"]) .danger-badge {
+    background: rgba(239, 68, 68, 0.24);
+    border-color: rgba(248, 113, 113, 0.45);
+    color: #fecaca !important;
   }
 
   :root:not([data-theme="light"]) .modal-installment-banner {
