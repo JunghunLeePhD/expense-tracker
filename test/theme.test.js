@@ -236,8 +236,11 @@ assert.ok(
   modalsCss.includes('.modal-options .modal-tabs') &&
   modalsCss.includes('grid-template-columns: repeat(4, minmax(0, 1fr));') &&
   modalsCss.includes('.modal-options .btn-modal-tab .tab-text') &&
-  modalsCss.includes('height: min(680px, 88vh);'),
-  'modals.css renders 4-column segmented options header tabs with mobile icon-only collapse'
+  modalsCss.includes('height: min(680px, 88vh);') &&
+  expenseOptionsJs.includes('migration-export-actions') &&
+  modalsCss.includes('.migration-export-actions') &&
+  modalsCss.includes('.migration-export-btn'),
+  'modals.css renders 4-column segmented options header tabs, unified migration cards, and height constraints'
 );
 
 // 9. CSS Grammar Syntax Verification (No trailing comma before @media)

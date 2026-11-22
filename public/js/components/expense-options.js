@@ -151,7 +151,12 @@ export class ExpenseOptions extends HTMLElement {
           <div class="tab-pane" id="pane-migration" style="display: none;">
             <div class="migration-container">
               <!-- Drag & Drop SQLite DB Migration Card -->
-              <div class="migration-card migration-dropzone-card">
+              <div class="migration-card ai-section-card migration-dropzone-card">
+                <div class="ai-section-header">
+                  <span class="ai-section-title">📂 데이터 가져오기 (Import &amp; Migration)</span>
+                  <span class="ai-section-badge">SQLite · CSV</span>
+                </div>
+
                 <div class="migration-dropzone" id="db-dropzone">
                   <input type="file" id="db-file-input" accept=".sqlite,.db,.db3,.sqlite3,.csv" class="dropzone-hidden-input" />
                   
@@ -191,22 +196,25 @@ export class ExpenseOptions extends HTMLElement {
                 <div id="dropzone-progress-bar" class="migration-progress" style="display: none;">
                   <div class="progress-bar-fill"></div>
                 </div>
-                <div id="dropzone-migration-status" class="migration-status"></div>
+                <div id="dropzone-migration-status" class="migration-status ai-status-banner"></div>
               </div>
 
               <!-- Data Export & Backup Section -->
-              <div class="migration-card export-card" style="margin-top: 1.25rem;">
-                <h4 style="margin: 0 0 0.5rem 0; font-size: 0.95rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem;">
-                  <span>💾</span> 데이터 내보내기 & 백업 (Export & Backup)
-                </h4>
-                <p class="migration-card-subtitle" style="margin-bottom: 0.85rem; font-size: 0.85rem; color: var(--color-text-secondary, #666);">
+              <div class="migration-card ai-section-card export-card">
+                <div class="ai-section-header">
+                  <h4 class="ai-section-title" style="margin: 0;">
+                    <span>💾</span> 데이터 내보내기 &amp; 백업 (Export &amp; Backup)
+                  </h4>
+                  <span class="ai-section-badge">전체 내역 · 카테고리</span>
+                </div>
+                <p class="migration-card-subtitle">
                   현재 등록된 모든 지출 내역과 카테고리를 단일 SQLite 데이터베이스(<code>.db</code>) 또는 Excel 호환 CSV 파일로 내보냅니다.
                 </p>
-                <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-                  <button type="button" class="btn btn-secondary" id="btn-export-db-modal" style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; cursor: pointer;">
+                <div class="migration-export-actions">
+                  <button type="button" class="btn btn-secondary migration-export-btn" id="btn-export-db-modal">
                     <span>🗄️</span> <strong>SQLite DB 다운로드 (.db)</strong>
                   </button>
-                  <button type="button" class="btn btn-secondary" id="btn-export-csv-modal" style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; cursor: pointer;">
+                  <button type="button" class="btn btn-secondary migration-export-btn" id="btn-export-csv-modal">
                     <span>📥</span> <strong>CSV 내보내기 (.csv)</strong>
                   </button>
                 </div>
