@@ -259,6 +259,7 @@ assert.ok(
   modalsCss.includes('height: min(680px, 88vh);') &&
   modalsCss.includes('.user-settings-shell') &&
   modalsCss.includes('.modal-edit-confirm') &&
+  !modalsCss.includes('.modal-edit-dialog {\n  position: relative;') &&
   expenseOptionsJs.includes('migration-export-actions') &&
   modalsCss.includes('.migration-export-actions') &&
   modalsCss.includes('.migration-export-btn') &&

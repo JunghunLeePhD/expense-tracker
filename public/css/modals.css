@@ -3176,7 +3176,9 @@ expense-options.open .modal-options {
 }
 
 .modal-edit-dialog {
-  position: relative;
+  height: auto;
+  max-height: min(620px, 88vh);
+  max-height: min(620px, 88dvh);
 }
 
 .modal-edit-confirm {
