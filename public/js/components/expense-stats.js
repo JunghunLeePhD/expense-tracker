@@ -171,19 +171,6 @@ export class ExpenseStats extends HTMLElement {
 
         ${kindBreakdown.groups.length > 0 ? `
           <div class="daily-chart-filters" role="group" aria-label="그래프 표시 분류 선택">
-            <label
-              class="daily-chart-toggle-label daily-chart-toggle-all ${allSelected ? 'is-checked' : 'is-unchecked'}"
-              title="${allSelected ? '전체 해제' : '전체 선택'}"
-            >
-              <input
-                type="checkbox"
-                class="daily-chart-toggle-all-input"
-                id="daily-chart-toggle-all"
-                data-indeterminate="${!allSelected && !noneSelected ? 'true' : 'false'}"
-                ${allSelected ? 'checked' : ''}
-              />
-              <span class="daily-chart-toggle-text">전체</span>
-            </label>
             ${kindBreakdown.groups.map((g) => {
               const isChecked = !this.excludedChartKinds.has(g.name);
               return `
@@ -436,11 +423,6 @@ export class ExpenseStats extends HTMLElement {
       chartScrollEl.scrollLeft = prevScrollLeft;
     }
 
-    const toggleAllInput = this.querySelector('#daily-chart-toggle-all');
-    if (toggleAllInput) {
-      toggleAllInput.indeterminate = toggleAllInput.dataset?.indeterminate === 'true';
-    }
-
     this.querySelector('#btn-close-stats')?.addEventListener('click', () => this.toggle());
     this.querySelector('#btn-close-stats-sheet')?.addEventListener('click', () => this.close());
 
@@ -454,19 +436,6 @@ export class ExpenseStats extends HTMLElement {
           this.render();
         }
       });
-    });
-
-    toggleAllInput?.addEventListener('change', () => {
-      const checked = Boolean(toggleAllInput.checked);
-      this.excludedChartKinds.clear();
-      if (!checked) {
-        this.querySelectorAll('.daily-chart-toggle-input').forEach((input) => {
-          if (input.value) {
-            this.excludedChartKinds.add(input.value);
-          }
-        });
-      }
-      this.render();
     });
 
     this.querySelectorAll('.daily-chart-toggle-input').forEach(checkbox => {
