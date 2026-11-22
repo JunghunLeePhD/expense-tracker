@@ -78,11 +78,11 @@ assert.equal(store.toggleLayoutMode(), 'unified', 'toggleLayoutMode switches bac
 assert.ok(!expenseAppJs.includes('mobile-header-brand') && !expenseAppJs.includes('realtime-dot-mobile'), 'expense-app removes mobile-header-brand top bar');
 assert.ok(!expenseAppJs.includes('theme-toggle-switch-desktop') && !expenseAppJs.includes('theme-toggle-switch-mobile'), 'expense-app removes topbar theme switches (managed in Settings)');
 assert.ok(!expenseAppJs.includes('dock-btn-list') && !expenseAppJs.includes('btn-mobile-period-pill'), 'expense-app replaces dock list button and removes redundant period pills');
-assert.ok(expenseAppJs.includes('btn-toggle-stats-mobile') && expenseAppJs.includes('dock-btn-options') && expenseAppJs.includes('dock-btn-filter') && expenseAppJs.includes('dock-btn-add'), 'expense-app renders dock items in 통계 / 설정 / 검색 / 추가 order');
-assert.ok(expenseAppJs.indexOf('id="btn-toggle-stats-mobile"') < expenseAppJs.indexOf('id="dock-btn-options"') &&
-          expenseAppJs.indexOf('id="dock-btn-options"') < expenseAppJs.indexOf('id="dock-btn-filter"') &&
+assert.ok(expenseAppJs.includes('btn-toggle-stats-mobile') && expenseAppJs.includes('dock-btn-options') && expenseAppJs.includes('dock-btn-filter') && expenseAppJs.includes('dock-btn-add'), 'expense-app renders dock items in 설정 / 통계 / 검색 / 추가 order');
+assert.ok(expenseAppJs.indexOf('id="dock-btn-options"') < expenseAppJs.indexOf('id="btn-toggle-stats-mobile"') &&
+          expenseAppJs.indexOf('id="btn-toggle-stats-mobile"') < expenseAppJs.indexOf('id="dock-btn-filter"') &&
           expenseAppJs.indexOf('id="dock-btn-filter"') < expenseAppJs.indexOf('id="dock-btn-add"'),
-          'expense-app orders bottom dock as 통계 -> 설정 -> 검색 -> 추가');
+          'expense-app orders bottom dock as 설정 -> 통계 -> 검색 -> 추가');
 assert.ok(expenseAppJs.includes('mobile-month-picker') && expenseAppJs.includes('handleLoadPrevMonth'), 'expense-app provides clickable month picker and previous-month loader');
 assert.ok(expenseAppJs.includes('btn-switch-classic-desktop') && expenseAppJs.includes('btn-switch-unified-layout'), 'expense-app provides pilot classic desktop toggle controls');
 assert.ok(expenseAppJs.includes('app-desktop-header'), 'expense-app keeps classic app-desktop-header for pilot desktop mode');
