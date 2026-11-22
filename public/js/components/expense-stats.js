@@ -235,23 +235,17 @@ export class ExpenseStats extends HTMLElement {
             ${orderedKindGroups.map((g) => {
               const isChecked = !this.excludedChartKinds.has(g.name);
               return `
-                <label
-                  class="daily-chart-toggle-label ${isChecked ? 'is-checked' : 'is-unchecked'}"
+                <button
+                  type="button"
+                  class="daily-chart-toggle-btn ${isChecked ? 'is-checked' : 'is-unchecked'}"
                   data-kind="${this.escape(g.name)}"
+                  aria-pressed="${isChecked ? 'true' : 'false'}"
                   style="${isChecked ? `border-color: ${g.color}; background-color: ${g.color}1c;` : ''}"
                   title="${this.escape(`${g.name} (${g.percent}%) · 클릭: 켜기/끄기 · 길게 누르기: 단독 보기/해제`)}"
                 >
-                  <input
-                    type="checkbox"
-                    class="daily-chart-toggle-input"
-                    name="daily-chart-kind"
-                    value="${this.escape(g.name)}"
-                    ${isChecked ? 'checked' : ''}
-                    style="accent-color: ${g.color};"
-                  />
                   <span class="legend-dot" style="background-color: ${g.color};"></span>
                   <span class="daily-chart-toggle-text">${this.escape(g.name)}</span>
-                </label>
+                </button>
               `;
             }).join('')}
           </div>
@@ -511,23 +505,25 @@ export class ExpenseStats extends HTMLElement {
       }
     }, true);
 
-    this.querySelectorAll('.daily-chart-toggle-input').forEach(checkbox => {
-      checkbox.addEventListener('change', () => {
-        const kind = checkbox.value;
-        if (!kind) return;
+    this.querySelectorAll('.daily-chart-toggle-btn').forEach((btn) => {
+      const kind = btn.dataset.kind;
+      if (!kind) return;
+
+      btn.addEventListener('click', (e) => {
+        if (this._pendingLongPressRelease) {
+          this._pendingLongPressRelease = false;
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         this._soloRestoreExcluded = null;
-        if (checkbox.checked) {
+        if (this.excludedChartKinds.has(kind)) {
           this.excludedChartKinds.delete(kind);
         } else {
           this.excludedChartKinds.add(kind);
         }
         this.render();
       });
-    });
-
-    this.querySelectorAll('.daily-chart-toggle-label').forEach((label) => {
-      const kind = label.dataset.kind || label.querySelector('.daily-chart-toggle-input')?.value;
-      if (!kind) return;
 
       let startX = 0;
       let startY = 0;
@@ -535,23 +531,23 @@ export class ExpenseStats extends HTMLElement {
 
       const cancelHold = () => {
         this.clearHoldTimer();
-        label.classList.remove('is-holding');
+        btn.classList.remove('is-holding');
         activePointerId = null;
       };
 
-      label.addEventListener('pointerdown', (e) => {
+      btn.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
         this._pendingLongPressRelease = false;
         this.clearHoldTimer();
         startX = e.clientX || 0;
         startY = e.clientY || 0;
         activePointerId = e.pointerId;
-        label.classList.add('is-holding');
+        btn.classList.add('is-holding');
 
         this._holdTimer = setTimeout(() => {
           this._holdTimer = null;
           activePointerId = null;
-          label.classList.remove('is-holding');
+          btn.classList.remove('is-holding');
           this._pendingLongPressRelease = true;
           if (typeof window !== 'undefined') {
             const clearReleaseFlag = () => {
@@ -567,17 +563,17 @@ export class ExpenseStats extends HTMLElement {
         }, 450);
       });
 
-      label.addEventListener('pointermove', (e) => {
+      btn.addEventListener('pointermove', (e) => {
         if (!this._holdTimer || (activePointerId !== null && e.pointerId !== activePointerId)) return;
         if (Math.hypot((e.clientX || 0) - startX, (e.clientY || 0) - startY) > 10) {
           cancelHold();
         }
       });
 
-      label.addEventListener('pointerup', cancelHold);
-      label.addEventListener('pointercancel', cancelHold);
-      label.addEventListener('pointerleave', cancelHold);
-      label.addEventListener('contextmenu', (e) => {
+      btn.addEventListener('pointerup', cancelHold);
+      btn.addEventListener('pointercancel', cancelHold);
+      btn.addEventListener('pointerleave', cancelHold);
+      btn.addEventListener('contextmenu', (e) => {
         if (this._holdTimer || this._pendingLongPressRelease) {
           e.preventDefault();
         }
