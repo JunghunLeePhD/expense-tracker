@@ -114,6 +114,7 @@ export class ExpenseOptions extends HTMLElement {
 
                   <div class="ai-settings-actions">
                     <button type="button" class="btn btn-secondary" id="btn-ai-settings-reset-default">기본값 복원</button>
+                    <button type="button" class="btn btn-secondary" id="btn-ai-test-connection">🔌 연결 테스트</button>
                     <button type="submit" class="btn btn-primary" id="btn-ai-settings-save">💾 설정 저장</button>
                   </div>
                   <div id="ai-settings-status" class="migration-status"></div>
@@ -333,6 +334,9 @@ export class ExpenseOptions extends HTMLElement {
     });
     this.querySelector('#btn-clear-ai-key')?.addEventListener('click', () => {
       this.handleClearAiKey();
+    });
+    this.querySelector('#btn-ai-test-connection')?.addEventListener('click', () => {
+      this.handleTestAiConnection();
     });
     this.querySelector('#btn-ai-settings-reset-default')?.addEventListener('click', () => {
       this.handleResetAiDefaults();
@@ -750,6 +754,54 @@ export class ExpenseOptions extends HTMLElement {
     if (statusEl) {
       statusEl.className = 'migration-status info';
       statusEl.textContent = '기본 모델 및 프롬프트로 채워졌습니다. 적용하려면 [설정 저장]을 누르세요.';
+    }
+  }
+
+  async handleTestAiConnection() {
+    const statusEl = this.querySelector('#ai-settings-status');
+    const testBtn = this.querySelector('#btn-ai-test-connection');
+    const keyInput = this.querySelector('#ai-api-key-input');
+    const select = this.querySelector('#ai-model-select');
+    const customInput = this.querySelector('#ai-model-custom');
+
+    const rawKey = keyInput?.value?.trim() || '';
+    const model = select?.value === '__custom__'
+      ? (customInput?.value?.trim() || '')
+      : (select?.value || '');
+
+    if (select?.value === '__custom__' && !model) {
+      if (statusEl) {
+        statusEl.className = 'migration-status error';
+        statusEl.textContent = '❌ 테스트할 Gemini 모델 이름을 입력해 주세요.';
+      }
+      customInput?.focus();
+      return;
+    }
+
+    if (testBtn) testBtn.disabled = true;
+    if (statusEl) {
+      statusEl.className = 'migration-status info';
+      statusEl.textContent = 'AI 서버 연결을 테스트하는 중...';
+    }
+
+    try {
+      const payload = { model };
+      if (rawKey) {
+        payload.apiKey = rawKey;
+      }
+      const res = await api.testAiConnection(payload);
+      if (statusEl) {
+        const latencyText = Number.isFinite(res?.latencyMs) ? ` (${res.latencyMs}ms)` : '';
+        statusEl.className = 'migration-status success';
+        statusEl.textContent = `✓ ${res?.message || 'AI 서버 연결에 성공했습니다.'}${latencyText}`;
+      }
+    } catch (err) {
+      if (statusEl) {
+        statusEl.className = 'migration-status error';
+        statusEl.textContent = `❌ 연결 테스트 실패: ${err.message}`;
+      }
+    } finally {
+      if (testBtn) testBtn.disabled = false;
     }
   }
 

@@ -1329,6 +1329,29 @@ export const api = {
     return data;
   },
 
+  async testAiConnection({ apiKey, model } = {}) {
+    const payload = {};
+    if (apiKey !== undefined && String(apiKey).trim() !== '') {
+      payload.apiKey = String(apiKey).trim();
+    }
+    if (model !== undefined && String(model).trim() !== '') {
+      payload.model = String(model).trim();
+    }
+
+    const res = await fetch(`${api.baseUrl}/api/ai/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data.error || data.message || `AI 연결 테스트 실패: ${res.statusText}`);
+      if (data.code) err.code = data.code;
+      throw err;
+    }
+    return data;
+  },
+
   async analyzeWithAi({ inputType = 'image', file = null, text = '' } = {}) {
     const formData = new FormData();
     formData.append('inputType', inputType);

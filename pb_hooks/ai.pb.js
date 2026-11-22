@@ -60,6 +60,98 @@ routerAdd("POST", "/api/ai/settings", (e) => {
   }
 });
 
+routerAdd("POST", "/api/ai/test", (e) => {
+  try {
+    const shared = require(__hooks + "/ai_shared.js");
+    const settingsRec = shared.getOrCreateAiSettings($app);
+
+    let body = {};
+    try {
+      body = e.requestInfo().body || {};
+    } catch (_) {
+      body = {};
+    }
+
+    const bodyKey = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+    const apiKey = bodyKey || String(settingsRec.get("api_key") || "").trim();
+    if (!apiKey) {
+      return e.json(400, {
+        success: false,
+        code: "API_KEY_MISSING",
+        error: "Gemini API Key가 설정되지 않았습니다. API Key를 입력한 뒤 연결 테스트를 실행해 주세요."
+      });
+    }
+
+    const bodyModel = typeof body.model === "string" ? body.model.trim() : "";
+    if (bodyModel && !/^[a-zA-Z0-9._-]+$/.test(bodyModel)) {
+      return e.json(400, { success: false, error: "유효하지 않은 모델 이름입니다." });
+    }
+    const model = bodyModel || String(settingsRec.get("model") || "").trim() || shared.DEFAULT_MODEL;
+
+    const geminiBaseUrl = String($os.getenv("GEMINI_API_BASE_URL") || "https://generativelanguage.googleapis.com").replace(/\/+$/, "");
+    const geminiUrl = geminiBaseUrl + "/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
+
+    const startedAt = Date.now();
+    const geminiRes = $http.send({
+      url: geminiUrl,
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey
+      },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: 'Respond with {"status":"ok"}' }] }],
+        generationConfig: {
+          temperature: 0,
+          maxOutputTokens: 16
+        }
+      }),
+      timeout: 20
+    });
+    const latencyMs = Math.max(0, Date.now() - startedAt);
+
+    if (geminiRes.statusCode < 200 || geminiRes.statusCode >= 300) {
+      let errMsg = "";
+      try {
+        const errJson = geminiRes.json || JSON.parse(toString(geminiRes.body));
+        errMsg = errJson && errJson.error && errJson.error.message ? String(errJson.error.message) : "";
+      } catch (_) {}
+
+      if (geminiRes.statusCode === 401 || geminiRes.statusCode === 403) {
+        return e.json(502, {
+          success: false,
+          error: "Gemini API 인증에 실패했습니다. API Key를 확인해 주세요." + (errMsg ? " (" + errMsg + ")" : "")
+        });
+      }
+      if (geminiRes.statusCode === 429) {
+        return e.json(502, {
+          success: false,
+          error: "Gemini API 요청 한도(Quota)를 초과했습니다. 잠시 후 다시 시도해 주세요." + (errMsg ? " (" + errMsg + ")" : "")
+        });
+      }
+      if (geminiRes.statusCode === 404) {
+        return e.json(502, {
+          success: false,
+          error: "선택한 Gemini 모델(" + model + ")을 찾을 수 없습니다. 설정에서 모델을 확인해 주세요."
+        });
+      }
+      return e.json(502, {
+        success: false,
+        error: "Gemini API 연결 오류 (HTTP " + geminiRes.statusCode + ")" + (errMsg ? ": " + errMsg : "")
+      });
+    }
+
+    return e.json(200, {
+      success: true,
+      model: model,
+      latencyMs: latencyMs,
+      message: "AI 서버(" + model + ") 연결에 성공했습니다."
+    });
+  } catch (err) {
+    return e.json(502, { success: false, error: "AI 서버 연결 실패: " + String(err) });
+  }
+});
+
 routerAdd("POST", "/api/ai/analyze", (e) => {
   try {
     const shared = require(__hooks + "/ai_shared.js");
