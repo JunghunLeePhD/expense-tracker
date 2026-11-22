@@ -2698,6 +2698,23 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     modalInst.close(false);
     assert.equal(modalInst.classList.contains('open'), false, 'ExpenseModal.close removes open class');
 
+    // Verify ExpenseOptions Categories tab rendering & unified card markup
+    const { ExpenseOptions } = await import('../public/js/components/expense-options.js');
+    const optionsInst = new ExpenseOptions();
+    const mockOptionsContainer = { innerHTML: '' };
+    optionsInst.querySelector = (sel) => (sel === '#options-container' ? mockOptionsContainer : null);
+    optionsInst.setOptions([
+      { id: 'opt1', category: 'Currency', option: 'Korea' },
+      { id: 'opt2', category: 'Country', option: 'USA' },
+      { id: 'opt3', category: 'Kind', option: 'Food & <Drink>' },
+      { id: 'opt4', category: 'Owner', option: 'Mom' }
+    ]);
+    assert.ok(mockOptionsContainer.innerHTML.includes('option-category-block ai-section-card'), 'Category groups use unified ai-section-card styling');
+    assert.ok(mockOptionsContainer.innerHTML.includes('<span class="ai-section-badge">2개</span>'), 'Currency/Country counts render in ai-section-badge');
+    assert.ok(mockOptionsContainer.innerHTML.includes('<span class="ai-section-badge">0개</span>'), 'Empty Method category renders 0개 count badge');
+    assert.ok(mockOptionsContainer.innerHTML.includes('Food &amp; &lt;Drink&gt;'), 'Option labels escape HTML special characters cleanly');
+    assert.ok(mockOptionsContainer.innerHTML.includes('data-delete-option-id="opt3"') && mockOptionsContainer.innerHTML.includes('aria-label="Food &amp; &lt;Drink&gt; 삭제"'), 'Delete chip buttons expose option id and accessible aria-label');
+
     console.log('✓ Unified Add dialog, redesigned Edit modal, owner stepper, latest manual memory & AI prefill verified');
 
     // Cleanup SSE connection

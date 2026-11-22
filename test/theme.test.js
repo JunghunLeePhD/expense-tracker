@@ -477,4 +477,26 @@ const readmeMd = fs.readFileSync(path.join(ROOT_DIR, 'README.md'), 'utf-8');
 assert.ok(!readmeMd.includes('.forgejo/workflows') && !readmeMd.includes('release.yml'), 'README.md does not document removed Forgejo workflows');
 console.log('✓ Forgejo workflow removal verified');
 
+// 15. Options Modal Categories Tab Mobile & Unified UI Verification (Issue #21)
+console.log('15. Verifying Options Modal Categories tab unified card UI and mobile containment...');
+assert.ok(
+  expenseOptionsJs.includes('categories-settings-shell') &&
+  expenseOptionsJs.includes('categories-add-card') &&
+  expenseOptionsJs.includes('add-option-input-row') &&
+  expenseOptionsJs.includes('id="new-opt-category" class="ai-modern-select"') &&
+  expenseOptionsJs.includes('id="new-opt-value" class="ai-modern-input"') &&
+  expenseOptionsJs.includes('option-category-block ai-section-card'),
+  'expense-options Categories tab uses unified ai-section-card, ai-modern-select, and ai-modern-input layout'
+);
+assert.ok(
+  modalsCss.includes('.add-option-input-row') &&
+  modalsCss.includes('.add-option-submit-btn') &&
+  modalsCss.includes('.modal-dialog .add-option-input-row input[type="text"]') &&
+  modalsCss.includes('.modal-dialog select.ai-modern-select') &&
+  modalsCss.includes('[data-theme="dark"] .chip-delete') &&
+  modalsCss.includes(':root:not([data-theme="light"]) .chip-delete'),
+  'modals.css keeps #new-opt-value full-width legible on mobile and styles category cards/chips consistently across light and dark themes'
+);
+console.log('✓ Options Modal Categories tab mobile & unified UI verified');
+
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');
