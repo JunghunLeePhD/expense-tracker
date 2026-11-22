@@ -168,6 +168,11 @@ const statsCss = fs.readFileSync(path.join(publicDir, 'css/stats.css'), 'utf-8')
 assert.ok(statsCss.includes('.stats-title') && statsCss.includes('color: #ffffff !important'), 'stats.css defines pure white title');
 assert.ok(statsCss.includes('.stats-total-badge') && statsCss.includes('color: #ffffff !important'), 'stats.css defines pure white total badges');
 assert.ok(statsCss.includes('.budget-card-section') && statsCss.includes('background: #0b1120'), 'stats.css defines dark budget card section');
+assert.ok(statsCss.includes('.daily-chart-section') && statsCss.includes('.daily-bar-pillar') && statsCss.includes('.daily-bar-segment'), 'stats.css defines daily stacked bar chart classes');
+assert.ok(statsCss.includes('[data-theme="dark"] .daily-chart-section') && statsCss.includes(':root:not([data-theme="light"]) .daily-chart-section'), 'stats.css defines dark mode overrides for daily chart section');
+
+const expenseStatsJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-stats.js'), 'utf-8');
+assert.ok(expenseStatsJs.includes('computeDailyCategorySeries') && expenseStatsJs.includes('daily-chart-filter-pill'), 'expense-stats.js renders daily category stacked chart and inline category filters');
 
 const modalsCss = fs.readFileSync(path.join(publicDir, 'css/modals.css'), 'utf-8');
 assert.ok(modalsCss.includes('.modal-dialog') && modalsCss.includes('background: #0f172a'), 'modals.css defines dark modal background #0f172a');

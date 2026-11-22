@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { api, buildFilterClauses, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, buildFilterClauses, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -1188,6 +1188,59 @@ conn.close()
     assert.equal(futurePeriod.kind, 'future-month');
     const allPeriod = analyzeStatsPeriod('', refNow);
     assert.equal(allPeriod.kind, 'all');
+
+    // 26.1 Daily Category Stacked Chart Helpers (Owner-agnostic, Category Filter, Per-Currency Scale)
+    assert.equal(computeNiceChartMax(0), 1, 'computeNiceChartMax handles zero cleanly');
+    assert.equal(computeNiceChartMax(1.49), 1.6, 'computeNiceChartMax rounds small decimals cleanly');
+    assert.equal(computeNiceChartMax(72000), 80000, 'computeNiceChartMax rounds 72k up to 80k');
+    assert.equal(computeNiceChartMax(135000), 160000, 'computeNiceChartMax rounds 135k up to 160k');
+    assert.equal(formatChartAxisTick(80000, 'KRW'), '₩8만', 'Formats KRW chart ticks compactly');
+    assert.equal(formatChartAxisTick(1200, 'USD'), '$1.2k', 'Formats USD chart ticks compactly');
+
+    const chartKrwItems = [
+      { currency: 'KRW', date: '2026-11-05', kind: 'Food', owner: 'Dad', price: 20000 },
+      { currency: 'KRW', date: '2026-11-05', kind: 'Food', owner: 'Mom', price: 10000 },
+      { currency: 'KRW', date: '2026-11-05', kind: 'Transport', owner: 'Dad', price: 10000 },
+      { currency: 'KRW', date: '2026-11-12', kind: 'Shopping', owner: 'Mom', price: 60000 }
+    ];
+    const monthlySeries = computeDailyCategorySeries(chartKrwItems, {
+      dateFilter: '2026-11-01 2026-11-30',
+      categoryOrder: ['Shopping', 'Food', 'Transport']
+    });
+    assert.equal(monthlySeries.days.length, 30, 'Monthly chart generates all 30 days in chronological order');
+    assert.equal(monthlySeries.days[0].date, '2026-11-01');
+    assert.equal(monthlySeries.days[29].date, '2026-11-30');
+    const nov5 = monthlySeries.days.find((d) => d.date === '2026-11-05');
+    assert.equal(nov5.total, 40000, 'Aggregates all owners into a single daily bar total');
+    assert.deepEqual(
+      nov5.segments.map((s) => ({ kind: s.kind, amount: s.amount, percentOfDay: s.percentOfDay })),
+      [
+        { kind: 'Food', amount: 30000, percentOfDay: 75 },
+        { kind: 'Transport', amount: 10000, percentOfDay: 25 }
+      ],
+      'Splits each day bar by category shares regardless of owner'
+    );
+    assert.equal(monthlySeries.yMax, 60000, 'Y-axis max scales to peak daily total');
+    assert.deepEqual(monthlySeries.ticks, [0, 15000, 30000, 45000, 60000], 'Produces 4 equal Y-axis intervals');
+
+    const foodOnlySeries = computeDailyCategorySeries(chartKrwItems, {
+      dateFilter: '2026-11-01 2026-11-30',
+      kindFilter: 'Food',
+      categoryOrder: ['Shopping', 'Food', 'Transport']
+    });
+    assert.equal(foodOnlySeries.days.length, 30, 'Category filter keeps full date timeline');
+    assert.equal(foodOnlySeries.days.find((d) => d.date === '2026-11-05').total, 30000, 'Filtered series keeps only selected category amounts');
+    assert.equal(foodOnlySeries.days.find((d) => d.date === '2026-11-12').total, 0, 'Other categories become 0 when filtered');
+    assert.equal(foodOnlySeries.yMax, 32000, 'Y-axis rescales to filtered category peak');
+    assert.equal(foodOnlySeries.activeDaysCount, 1);
+
+    const allRangeUsdSeries = computeDailyCategorySeries([
+      { currency: 'USD', date: '2026-10-15', kind: 'Food', owner: 'Dad', price: 25 },
+      { currency: 'USD', date: '2026-12-03', kind: 'Shopping', owner: 'Mom', price: 75 }
+    ], { dateFilter: '' });
+    assert.deepEqual(allRangeUsdSeries.days.map((d) => d.date), ['2026-10-15', '2026-12-03'], 'All-period series sorts active expense dates ascending');
+    assert.deepEqual(allRangeUsdSeries.days.map((d) => d.shortLabel), ['10/15', '12/3'], 'Multi-month chart labels include month/day');
+    assert.equal(allRangeUsdSeries.yMax, 80, 'USD series scales independently for USD amounts');
     console.log('✓ Multi-currency stats isolation & period-aware analytics verified');
 
     // 27. Backup & Migration Round-Trip Fidelity (Comma Prices, Installments in .db & .csv)
@@ -1535,6 +1588,35 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       api.getItemsPage = origGetItemsPage;
     }
     console.log('✓ Synchronization integrity across ExpenseList rendering and ExpenseApp concurrency verified');
+
+    // 30.5 ExpenseStats Daily Stacked Bar Chart Rendering, Category Filtering, & Currency Isolation
+    const { ExpenseStats } = await import('../public/js/components/expense-stats.js');
+    const statsInst = new ExpenseStats();
+    statsInst.isOpen = true;
+    statsInst.filters = { date: '2026-11-01 2026-11-30' };
+    statsInst.items = [
+      { id: 'st1', currency: 'KRW', date: '2026-11-05', kind: 'Food', owner: 'Dad', price: 20000 },
+      { id: 'st2', currency: 'KRW', date: '2026-11-05', kind: 'Transport', owner: 'Mom', price: 10000 },
+      { id: 'st3', currency: 'USD', date: '2026-11-06', kind: 'Shopping', owner: 'Dad', price: 50 }
+    ];
+    statsInst.render();
+    assert.ok(statsInst.innerHTML.includes('id="daily-chart-section"'), 'ExpenseStats renders daily stacked bar chart section');
+    assert.ok(statsInst.innerHTML.includes('data-chart-date="2026-11-05"'), 'Chart includes date bar on X-axis');
+    assert.ok(statsInst.innerHTML.includes('data-kind="Food"') && statsInst.innerHTML.includes('data-kind="Transport"'), 'Stacked bar renders distinct category segments');
+    assert.ok(!statsInst.innerHTML.includes('data-kind="Shopping"'), 'Primary KRW chart excludes USD Shopping items');
+
+    statsInst.selectedChartKind = 'Food';
+    statsInst.selectedChartDate = '2026-11-05';
+    statsInst.render();
+    assert.ok(statsInst.innerHTML.includes('daily-chart-filter-tag">Food<'), 'Active category filter tag displays selected kind');
+    assert.ok(statsInst.innerHTML.includes('data-kind="Food"') && !statsInst.innerHTML.includes('data-kind="Transport"'), 'Filtered chart renders only selected category bars');
+    assert.ok(statsInst.innerHTML.includes('daily-chart-detail-date">2026-11-05<'), 'Selected day bar renders detailed breakdown');
+
+    statsInst.selectedCurrencyKey = 'sym:$';
+    statsInst.render();
+    assert.equal(statsInst.selectedChartKind, null, 'Switching currency resets missing category filter cleanly');
+    assert.ok(statsInst.innerHTML.includes('data-kind="Shopping"') && !statsInst.innerHTML.includes('data-kind="Food"'), 'Switching currency tab updates daily chart to selected currency');
+    console.log('✓ ExpenseStats daily category stacked bar chart rendering & filtering verified');
 
     // 31. Filtering Accuracy Verification (Space & Hyphen Categories, Comma OR, Escaping, Safari IME Guard)
     // 31.1 Pure unit assertions for buildFilterClauses
