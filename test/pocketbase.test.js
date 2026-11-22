@@ -1621,7 +1621,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.ok(!statsInst.innerHTML.includes('budget-card-section') && !statsInst.innerHTML.includes('btn-edit-budget'), 'ExpenseStats does not render removed monthly budget section');
     assert.ok(statsInst.innerHTML.includes('id="daily-chart-section"'), 'ExpenseStats renders daily stacked bar chart section');
     assert.ok(statsInst.innerHTML.includes('type="checkbox"') && statsInst.innerHTML.includes('name="daily-chart-kind"'), 'Chart renders multi-select category checkboxes');
-    assert.ok(/id="daily-chart-toggle-all"[^>]*\bchecked\b/.test(statsInst.innerHTML), 'Master toggle starts checked by default');
+    assert.ok(!statsInst.innerHTML.includes('daily-chart-toggle-all'), 'Chart omits toggle-all button');
     assert.ok(
       /value="Food"[^>]*\bchecked\b/.test(statsInst.innerHTML) &&
       /value="Transport"[^>]*\bchecked\b/.test(statsInst.innerHTML) &&

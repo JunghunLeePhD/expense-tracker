@@ -173,7 +173,7 @@ assert.ok(statsCss.includes('[data-theme="dark"] .daily-chart-section') && stats
 
 const expenseStatsJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-stats.js'), 'utf-8');
 assert.ok(!expenseStatsJs.includes('budget-card-section') && !expenseStatsJs.includes('btn-edit-budget'), 'expense-stats.js removes monthly budget card section');
-assert.ok(expenseStatsJs.includes('computeDailyCategorySeries') && expenseStatsJs.includes('daily-chart-toggle-input') && expenseStatsJs.includes('type="checkbox"'), 'expense-stats.js renders daily category stacked chart and multi-select category checkboxes');
+assert.ok(expenseStatsJs.includes('computeDailyCategorySeries') && expenseStatsJs.includes('daily-chart-toggle-input') && expenseStatsJs.includes('type="checkbox"') && !expenseStatsJs.includes('daily-chart-toggle-all'), 'expense-stats.js renders daily category stacked chart and multi-select category checkboxes without toggle-all');
 
 const modalsCss = fs.readFileSync(path.join(publicDir, 'css/modals.css'), 'utf-8');
 assert.ok(modalsCss.includes('.modal-dialog') && modalsCss.includes('background: #0f172a'), 'modals.css defines dark modal background #0f172a');
