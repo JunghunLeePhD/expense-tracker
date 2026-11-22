@@ -499,4 +499,49 @@ assert.ok(
 );
 console.log('✓ Options Modal Categories tab mobile & unified UI verified');
 
+// 16. Unused Legacy v2 Code Removal Guards
+console.log('16. Verifying unused legacy selectors, DOM hooks, and store state are removed...');
+const storeJs = fs.readFileSync(path.join(publicDir, 'js/store.js'), 'utf-8');
+assert.ok(
+  !storeJs.includes('isSummaryHidden') &&
+  !storeJs.includes('toggleSummaryHidden') &&
+  !storeJs.includes('setSummaryHidden'),
+  'store.js removes unused summary visibility state and methods'
+);
+assert.ok(
+  !expenseAppJs.includes('bottom-bar') &&
+  !expenseAppJs.includes('summary-reveal-bar') &&
+  !expenseAppJs.includes('updateSummaryBarVisibility') &&
+  !expenseAppJs.includes('updateRealtimeIndicator') &&
+  !expenseAppJs.includes('realtime-indicator-desktop'),
+  'expense-app.js removes unused bottom summary bar and desktop realtime DOM hooks'
+);
+assert.ok(
+  !expenseSearchJs.includes('id="btn-search"') &&
+  !expenseSearchJs.includes('btn-hide-search-drawer') &&
+  !expenseSearchJs.includes('search-country'),
+  'expense-search.js removes dead action buttons and legacy country input lookup'
+);
+assert.ok(!expenseModalJs.includes('modal-country'), 'expense-modal.js removes dead #modal-country DOM lookups');
+assert.ok(!modeToastJs.includes('show(mode)'), 'mode-toast.js removes unused show(mode) method');
+assert.ok(
+  !layoutCss.includes('.bottom-bar') &&
+  !layoutCss.includes('.summary-reveal-bar') &&
+  !layoutCss.includes('.mobile-toggle-bar') &&
+  !layoutCss.includes('.btn-mode-tab') &&
+  !layoutCss.includes('.btn-header-action') &&
+  !layoutCss.includes('.realtime-status-dot'),
+  'layout.css removes unused legacy layout, toggle bar, and realtime dot styles'
+);
+assert.ok(
+  !formsCss.includes('.add-form') &&
+  !formsCss.includes('.btn-add-trigger') &&
+  !formsCss.includes('.btn-add-submit-mobile') &&
+  !formsCss.includes('.btn-date-quick') &&
+  !formsCss.includes('.btn-ai-input-'),
+  'forms.css removes unused inline add-form and quick-action styles'
+);
+assert.ok(!modalsCss.includes('.modal-ai-input'), 'modals.css removes unused .modal-ai-input selector');
+console.log('✓ Unused legacy code removal guards verified');
+
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');
