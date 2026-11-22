@@ -1234,6 +1234,23 @@ conn.close()
     assert.equal(foodOnlySeries.yMax, 32000, 'Y-axis rescales to filtered category peak');
     assert.equal(foodOnlySeries.activeDaysCount, 1);
 
+    const multiKindSeries = computeDailyCategorySeries(chartKrwItems, {
+      dateFilter: '2026-11-01 2026-11-30',
+      kindFilters: ['Food', 'Shopping'],
+      categoryOrder: ['Shopping', 'Food', 'Transport']
+    });
+    assert.equal(multiKindSeries.days.find((d) => d.date === '2026-11-05').total, 30000, 'Multi-choice filter includes Food on Nov 5 while excluding Transport');
+    assert.equal(multiKindSeries.days.find((d) => d.date === '2026-11-12').total, 60000, 'Multi-choice filter includes Shopping on Nov 12');
+    assert.equal(multiKindSeries.activeDaysCount, 2);
+
+    const emptyKindSeries = computeDailyCategorySeries(chartKrwItems, {
+      dateFilter: '2026-11-01 2026-11-30',
+      kindFilters: [],
+      categoryOrder: ['Shopping', 'Food', 'Transport']
+    });
+    assert.equal(emptyKindSeries.totalAmount, 0, 'Empty multi-select filter renders zero spending');
+    assert.equal(emptyKindSeries.yMax, 0, 'Empty multi-select filter resets Y-axis scale');
+
     const allRangeUsdSeries = computeDailyCategorySeries([
       { currency: 'USD', date: '2026-10-15', kind: 'Food', owner: 'Dad', price: 25 },
       { currency: 'USD', date: '2026-12-03', kind: 'Shopping', owner: 'Mom', price: 75 }
@@ -1597,30 +1614,44 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     statsInst.items = [
       { id: 'st1', currency: 'KRW', date: '2026-11-05', kind: 'Food', owner: 'Dad', price: 20000 },
       { id: 'st2', currency: 'KRW', date: '2026-11-05', kind: 'Transport', owner: 'Mom', price: 10000 },
-      { id: 'st3', currency: 'USD', date: '2026-11-06', kind: 'Shopping', owner: 'Dad', price: 50 }
+      { id: 'st2b', currency: 'KRW', date: '2026-11-05', kind: 'Shopping', owner: 'Dad', price: 15000 },
+      { id: 'st3', currency: 'USD', date: '2026-11-06', kind: 'Travel', owner: 'Dad', price: 50 }
     ];
     statsInst.render();
     assert.ok(!statsInst.innerHTML.includes('budget-card-section') && !statsInst.innerHTML.includes('btn-edit-budget'), 'ExpenseStats does not render removed monthly budget section');
     assert.ok(statsInst.innerHTML.includes('id="daily-chart-section"'), 'ExpenseStats renders daily stacked bar chart section');
-    assert.ok(statsInst.innerHTML.includes('role="radiogroup"') && statsInst.innerHTML.includes('type="radio"') && statsInst.innerHTML.includes('name="daily-chart-kind"'), 'Chart renders accessible radio group for category selection');
-    assert.ok(/value="__all__"[^>]*\bchecked\b/.test(statsInst.innerHTML), 'Default radio checks all-categories option');
-    assert.ok(statsInst.innerHTML.includes('value="Food"') && statsInst.innerHTML.includes('value="Transport"'), 'Radio group renders an option for each category in the currency graph');
+    assert.ok(statsInst.innerHTML.includes('type="checkbox"') && statsInst.innerHTML.includes('name="daily-chart-kind"'), 'Chart renders multi-select category checkboxes');
+    assert.ok(/id="daily-chart-toggle-all"[^>]*\bchecked\b/.test(statsInst.innerHTML), 'Master toggle starts checked by default');
+    assert.ok(
+      /value="Food"[^>]*\bchecked\b/.test(statsInst.innerHTML) &&
+      /value="Transport"[^>]*\bchecked\b/.test(statsInst.innerHTML) &&
+      /value="Shopping"[^>]*\bchecked\b/.test(statsInst.innerHTML),
+      'All category checkboxes default to checked'
+    );
     assert.ok(statsInst.innerHTML.includes('data-chart-date="2026-11-05"'), 'Chart includes date bar on X-axis');
     assert.ok(statsInst.innerHTML.includes('data-kind="Food"') && statsInst.innerHTML.includes('data-kind="Transport"'), 'Stacked bar renders distinct category segments');
-    assert.ok(!statsInst.innerHTML.includes('data-kind="Shopping"'), 'Primary KRW chart excludes USD Shopping items');
+    assert.ok(!statsInst.innerHTML.includes('data-kind="Travel"'), 'Primary KRW chart excludes USD Travel items');
 
-    statsInst.selectedChartKind = 'Food';
+    // Multiple-choice subset: turn OFF Transport while keeping Food + Shopping ON
+    statsInst.excludedChartKinds.add('Transport');
     statsInst.selectedChartDate = '2026-11-05';
     statsInst.render();
-    assert.ok(statsInst.innerHTML.includes('daily-chart-filter-tag">Food<'), 'Active category filter tag displays selected kind');
-    assert.ok(/value="Food"[^>]*\bchecked\b/.test(statsInst.innerHTML), 'Selected category radio option is marked checked');
-    assert.ok(statsInst.innerHTML.includes('data-kind="Food"') && !statsInst.innerHTML.includes('data-kind="Transport"'), 'Filtered chart renders only selected category bars');
+    assert.ok(statsInst.innerHTML.includes('daily-chart-filter-tag">Food, Shopping<'), 'Header tag lists selected multiple-choice categories');
+    assert.ok(/value="Food"[^>]*\bchecked\b/.test(statsInst.innerHTML) && /value="Shopping"[^>]*\bchecked\b/.test(statsInst.innerHTML), 'Selected category checkboxes remain checked');
+    assert.ok(!/value="Transport"[^>]*\bchecked\b/.test(statsInst.innerHTML), 'Turned-off category checkbox is unchecked');
+    assert.ok(statsInst.innerHTML.includes('data-kind="Food"') && statsInst.innerHTML.includes('data-kind="Shopping"') && !statsInst.innerHTML.includes('data-kind="Transport"'), 'Filtered stacked bar renders only checked categories');
     assert.ok(statsInst.innerHTML.includes('daily-chart-detail-date">2026-11-05<'), 'Selected day bar renders detailed breakdown');
+
+    // Turning off all categories displays empty selection prompt cleanly
+    statsInst.excludedChartKinds.add('Food');
+    statsInst.excludedChartKinds.add('Shopping');
+    statsInst.render();
+    assert.ok(statsInst.innerHTML.includes('표시할 분류를 1개 이상 선택해 주세요'), 'Unchecking all categories shows helpful prompt');
 
     statsInst.selectedCurrencyKey = 'sym:$';
     statsInst.render();
-    assert.equal(statsInst.selectedChartKind, null, 'Switching currency resets missing category filter cleanly');
-    assert.ok(statsInst.innerHTML.includes('data-kind="Shopping"') && !statsInst.innerHTML.includes('data-kind="Food"'), 'Switching currency tab updates daily chart to selected currency');
+    assert.equal(statsInst.excludedChartKinds.size, 0, 'Switching currency clears stale excluded categories cleanly');
+    assert.ok(statsInst.innerHTML.includes('data-kind="Travel"') && !statsInst.innerHTML.includes('data-kind="Food"'), 'Switching currency tab updates daily chart to selected currency');
     console.log('✓ ExpenseStats daily category stacked bar chart rendering & filtering verified');
 
     // 31. Filtering Accuracy Verification (Space & Hyphen Categories, Comma OR, Escaping, Safari IME Guard)

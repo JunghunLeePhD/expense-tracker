@@ -168,12 +168,12 @@ const statsCss = fs.readFileSync(path.join(publicDir, 'css/stats.css'), 'utf-8')
 assert.ok(statsCss.includes('.stats-title') && statsCss.includes('color: #ffffff !important'), 'stats.css defines pure white title');
 assert.ok(statsCss.includes('.stats-total-badge') && statsCss.includes('color: #ffffff !important'), 'stats.css defines pure white total badges');
 assert.ok(!statsCss.includes('.budget-card-section'), 'stats.css omits removed monthly budget section styles');
-assert.ok(statsCss.includes('.daily-chart-section') && statsCss.includes('.daily-bar-pillar') && statsCss.includes('.daily-bar-segment') && statsCss.includes('.daily-chart-radio-label'), 'stats.css defines daily stacked bar chart and radio control classes');
+assert.ok(statsCss.includes('.daily-chart-section') && statsCss.includes('.daily-bar-pillar') && statsCss.includes('.daily-bar-segment') && statsCss.includes('.daily-chart-toggle-label'), 'stats.css defines daily stacked bar chart and multi-select toggle classes');
 assert.ok(statsCss.includes('[data-theme="dark"] .daily-chart-section') && statsCss.includes(':root:not([data-theme="light"]) .daily-chart-section'), 'stats.css defines dark mode overrides for daily chart section');
 
 const expenseStatsJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-stats.js'), 'utf-8');
 assert.ok(!expenseStatsJs.includes('budget-card-section') && !expenseStatsJs.includes('btn-edit-budget'), 'expense-stats.js removes monthly budget card section');
-assert.ok(expenseStatsJs.includes('computeDailyCategorySeries') && expenseStatsJs.includes('daily-chart-radio-input') && expenseStatsJs.includes('type="radio"'), 'expense-stats.js renders daily category stacked chart and category radio buttons');
+assert.ok(expenseStatsJs.includes('computeDailyCategorySeries') && expenseStatsJs.includes('daily-chart-toggle-input') && expenseStatsJs.includes('type="checkbox"'), 'expense-stats.js renders daily category stacked chart and multi-select category checkboxes');
 
 const modalsCss = fs.readFileSync(path.join(publicDir, 'css/modals.css'), 'utf-8');
 assert.ok(modalsCss.includes('.modal-dialog') && modalsCss.includes('background: #0f172a'), 'modals.css defines dark modal background #0f172a');
