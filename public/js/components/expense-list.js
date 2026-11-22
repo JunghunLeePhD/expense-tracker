@@ -788,6 +788,7 @@ export class ExpenseList extends HTMLElement {
           <div class="card-top-row">
             <div class="card-top-left">
               <span class="card-date"><svg class="card-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dateSvg}</svg><span>${this.escape(shortDate)}</span></span>
+              ${this.renderCopyPriceButton(item, curr, 'card-price', true)}
               ${topMemoHtml}
             </div>
           </div>
@@ -796,9 +797,6 @@ export class ExpenseList extends HTMLElement {
               ${ownerBadgeHtml}
               ${kindBadgeHtml}
               ${methodBadgeHtml}
-            </div>
-            <div class="card-prop-right">
-              ${this.renderCopyPriceButton(item, curr, 'card-price', true)}
             </div>
           </div>
         </div>
