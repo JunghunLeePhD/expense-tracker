@@ -92,6 +92,9 @@ class ExpenseStore {
   }
 
   setState(partialState) {
+    if (partialState && partialState.isStatsOpen === false && this.state.chartSelectedKinds !== null) {
+      partialState = { ...partialState, chartSelectedKinds: null };
+    }
     const changes = {};
     let hasChanges = false;
 

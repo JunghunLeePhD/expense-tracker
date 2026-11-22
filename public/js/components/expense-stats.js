@@ -58,6 +58,11 @@ export class ExpenseStats extends HTMLElement {
       store.subscribe('isStatsOpen', (open) => {
         this.isOpen = Boolean(open);
         this.classList.toggle('open', this.isOpen);
+        if (!this.isOpen) {
+          this.excludedChartKinds.clear();
+          this.selectedChartDate = null;
+          store.setChartSelectedKinds(null);
+        }
         this.render();
       })
     );
