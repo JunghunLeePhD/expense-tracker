@@ -1620,17 +1620,21 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     statsInst.render();
     assert.ok(!statsInst.innerHTML.includes('budget-card-section') && !statsInst.innerHTML.includes('btn-edit-budget'), 'ExpenseStats does not render removed monthly budget section');
     assert.ok(statsInst.innerHTML.includes('id="daily-chart-section"'), 'ExpenseStats renders daily stacked bar chart section');
-    assert.ok(statsInst.innerHTML.includes('type="checkbox"') && statsInst.innerHTML.includes('name="daily-chart-kind"'), 'Chart renders multi-select category checkboxes');
+    assert.ok(statsInst.innerHTML.includes('daily-chart-toggle-btn') && !statsInst.innerHTML.includes('type="checkbox"') && !statsInst.innerHTML.includes('daily-chart-toggle-input'), 'Chart renders checkbox-free multi-select category toggle buttons');
     assert.ok(!statsInst.innerHTML.includes('daily-chart-toggle-all'), 'Chart omits toggle-all button');
     assert.ok(
-      /value="Food"[^>]*\bchecked\b/.test(statsInst.innerHTML) &&
-      /value="Transport"[^>]*\bchecked\b/.test(statsInst.innerHTML) &&
-      /value="Shopping"[^>]*\bchecked\b/.test(statsInst.innerHTML),
-      'All category checkboxes default to checked'
+      /daily-chart-toggle-btn[^"]*is-checked"[^>]*data-kind="Food"[^>]*aria-pressed="true"/.test(statsInst.innerHTML) &&
+      /daily-chart-toggle-btn[^"]*is-checked"[^>]*data-kind="Transport"[^>]*aria-pressed="true"/.test(statsInst.innerHTML) &&
+      /daily-chart-toggle-btn[^"]*is-checked"[^>]*data-kind="Shopping"[^>]*aria-pressed="true"/.test(statsInst.innerHTML),
+      'All category toggle buttons default to active (aria-pressed="true")'
+    );
+    const filtersHtml = statsInst.innerHTML.slice(
+      statsInst.innerHTML.indexOf('class="daily-chart-filters"'),
+      statsInst.innerHTML.indexOf('daily-chart-plot')
     );
     assert.ok(
-      statsInst.innerHTML.indexOf('value="Food"') < statsInst.innerHTML.indexOf('value="Shopping"') &&
-      statsInst.innerHTML.indexOf('value="Shopping"') < statsInst.innerHTML.indexOf('value="Transport"'),
+      filtersHtml.indexOf('data-kind="Food"') < filtersHtml.indexOf('data-kind="Shopping"') &&
+      filtersHtml.indexOf('data-kind="Shopping"') < filtersHtml.indexOf('data-kind="Transport"'),
       'Category toggle buttons are ordered by descending spending proportion'
     );
     assert.ok(statsInst.innerHTML.includes('data-chart-date="2026-11-05"'), 'Chart includes date bar on X-axis');
@@ -1642,9 +1646,13 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     statsInst.selectedChartDate = '2026-11-05';
     statsInst.render();
     assert.ok(statsInst.innerHTML.includes('daily-chart-filter-tag">Food, Shopping<'), 'Header tag lists selected multiple-choice categories');
-    assert.ok(/value="Food"[^>]*\bchecked\b/.test(statsInst.innerHTML) && /value="Shopping"[^>]*\bchecked\b/.test(statsInst.innerHTML), 'Selected category checkboxes remain checked');
-    assert.ok(!/value="Transport"[^>]*\bchecked\b/.test(statsInst.innerHTML), 'Turned-off category checkbox is unchecked');
-    assert.ok(statsInst.innerHTML.includes('data-kind="Food"') && statsInst.innerHTML.includes('data-kind="Shopping"') && !statsInst.innerHTML.includes('data-kind="Transport"'), 'Filtered stacked bar renders only checked categories');
+    assert.ok(
+      /daily-chart-toggle-btn is-checked"[^>]*data-kind="Food"[^>]*aria-pressed="true"/.test(statsInst.innerHTML) &&
+      /daily-chart-toggle-btn is-checked"[^>]*data-kind="Shopping"[^>]*aria-pressed="true"/.test(statsInst.innerHTML),
+      'Selected category toggle buttons remain active'
+    );
+    assert.ok(/daily-chart-toggle-btn is-unchecked"[^>]*data-kind="Transport"[^>]*aria-pressed="false"/.test(statsInst.innerHTML), 'Turned-off category toggle button is marked inactive');
+    assert.ok(statsInst.innerHTML.includes('data-kind="Food"') && statsInst.innerHTML.includes('data-kind="Shopping"') && !statsInst.innerHTML.includes('data-kind="Transport"'), 'Filtered stacked bar renders only active categories');
     assert.ok(statsInst.innerHTML.includes('daily-chart-detail-date">2026-11-05<'), 'Selected day bar renders detailed breakdown');
 
     // Long-press solo & undo restores prior multi-select state
@@ -1652,10 +1660,10 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     statsInst.render();
     assert.equal(statsInst.toggleSoloChartKind('Food'), true, 'Long-press solo selects only target category');
     assert.ok(
-      /value="Food"[^>]*\bchecked\b/.test(statsInst.innerHTML) &&
-      !/value="Shopping"[^>]*\bchecked\b/.test(statsInst.innerHTML) &&
-      !/value="Transport"[^>]*\bchecked\b/.test(statsInst.innerHTML),
-      'Solo mode checks only the held category'
+      /daily-chart-toggle-btn is-checked"[^>]*data-kind="Food"[^>]*aria-pressed="true"/.test(statsInst.innerHTML) &&
+      /daily-chart-toggle-btn is-unchecked"[^>]*data-kind="Shopping"[^>]*aria-pressed="false"/.test(statsInst.innerHTML) &&
+      /daily-chart-toggle-btn is-unchecked"[^>]*data-kind="Transport"[^>]*aria-pressed="false"/.test(statsInst.innerHTML),
+      'Solo mode activates only the held category'
     );
     assert.ok(
       statsInst.innerHTML.includes('data-kind="Food"') &&
@@ -1665,9 +1673,9 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     );
     assert.equal(statsInst.toggleSoloChartKind('Food'), true, 'Repeating long-press on soloed category undoes solo');
     assert.ok(
-      /value="Food"[^>]*\bchecked\b/.test(statsInst.innerHTML) &&
-      /value="Shopping"[^>]*\bchecked\b/.test(statsInst.innerHTML) &&
-      !/value="Transport"[^>]*\bchecked\b/.test(statsInst.innerHTML),
+      /daily-chart-toggle-btn is-checked"[^>]*data-kind="Food"[^>]*aria-pressed="true"/.test(statsInst.innerHTML) &&
+      /daily-chart-toggle-btn is-checked"[^>]*data-kind="Shopping"[^>]*aria-pressed="true"/.test(statsInst.innerHTML) &&
+      /daily-chart-toggle-btn is-unchecked"[^>]*data-kind="Transport"[^>]*aria-pressed="false"/.test(statsInst.innerHTML),
       'Undoing solo restores previous multi-category selection'
     );
 
