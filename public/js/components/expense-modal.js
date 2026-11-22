@@ -186,7 +186,6 @@ export class ExpenseModal extends HTMLElement {
           </div>
 
           <div class="add-footer-actions">
-            <button type="button" class="btn btn-danger-outline" id="modal-btn-delete" title="이 지출 삭제">🗑️ 삭제</button>
             <button type="button" class="btn btn-secondary" data-action="close">닫기</button>
             <button type="submit" form="edit-item-form" class="btn btn-primary" id="modal-btn-save">수정</button>
           </div>
@@ -285,15 +284,6 @@ export class ExpenseModal extends HTMLElement {
 
     this.querySelector('#modal-btn-step2-back')?.addEventListener('click', () => {
       this.goToStep(1);
-    });
-
-    this.querySelector('#modal-btn-delete')?.addEventListener('click', () => {
-      if (!this.item) return;
-      this.dispatchEvent(new CustomEvent('request-delete-item', {
-        bubbles: true,
-        composed: true,
-        detail: this.item
-      }));
     });
 
     this.querySelector('#modal-btn-confirm-cancel')?.addEventListener('click', () => {

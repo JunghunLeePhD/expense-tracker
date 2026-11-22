@@ -587,12 +587,6 @@ export class ExpenseApp extends HTMLElement {
     this.addEventListener('convert-to-installment', (e) => this.handleConvertToInstallment(e.detail));
     this.addEventListener('delete-item', (e) => this.handleDeleteItem(e.detail.id));
     this.addEventListener('delete-installment', (e) => this.handleDeleteInstallment(e.detail));
-    this.addEventListener('request-delete-item', (e) => {
-      const item = e.detail;
-      if (!item) return;
-      store.closeEditModal();
-      this.querySelector('#expense-list')?.confirmAndDelete(item);
-    });
     this.addEventListener('add-option', (e) => this.handleAddOption(e.detail));
     this.addEventListener('delete-option', (e) => this.handleDeleteOption(e.detail.id));
     this.addEventListener('open-ai-settings', () => {

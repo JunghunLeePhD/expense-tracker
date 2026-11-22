@@ -390,7 +390,7 @@ assert.ok(apiJs.includes("cache: 'no-store'") && apiJs.includes('isReconnect && 
 assert.ok(!expenseModalJs.includes('modal-ai-source'), 'expense-modal removes AI source preview');
 assert.ok(expenseModalJs.includes('modal-add-dialog') && expenseModalJs.includes('add-hero-card') && expenseModalJs.includes('add-meta-grid'), 'expense-modal matches unified add dialog layout');
 assert.ok(expenseModalJs.includes('add-date-stepper') && expenseModalJs.includes('add-owner-stepper') && expenseModalJs.includes('stepOwner'), 'expense-modal uses bidirectional date and owner steppers');
-assert.ok(expenseModalJs.includes('지출 상세보기') && expenseModalJs.includes('modal-edit-confirm') && expenseModalJs.includes('confirmSave') && expenseModalJs.includes('modal-btn-delete'), 'expense-modal implements Detail View UI with delete action and save confirmation step');
+assert.ok(expenseModalJs.includes('지출 상세보기') && expenseModalJs.includes('modal-edit-confirm') && expenseModalJs.includes('confirmSave') && !expenseModalJs.includes('modal-btn-delete'), 'expense-modal implements Detail View UI with save confirmation step and without redundant delete button');
 
 const expenseSearchJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-search.js'), 'utf-8');
 assert.ok(!expenseSearchJs.includes('btn-period-pill') && expenseSearchJs.includes('btn-search-all-period'), 'expense-search moves all-period toggle inside search form and removes permanent period pills');

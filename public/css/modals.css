@@ -3162,19 +3162,7 @@ expense-options.open .modal-options {
   }
 }
 
-/* Detail View Delete Trigger & Edit Confirmation Overlay */
-.btn-danger-outline {
-  background: #fef2f2;
-  color: #dc2626;
-  border: 1px solid #fecaca;
-}
-
-.btn-danger-outline:hover {
-  background: #fee2e2;
-  border-color: #fca5a5;
-  color: #b91c1c;
-}
-
+/* Detail View Edit Confirmation Overlay */
 .modal-edit-dialog {
   height: auto;
   max-height: min(620px, 88vh);
@@ -3289,12 +3277,6 @@ expense-options.open .modal-options {
   background: rgba(37, 99, 235, 0.22);
   border-color: #38bdf8;
   color: #ffffff;
-}
-
-[data-theme="dark"] .btn-danger-outline {
-  background: rgba(239, 68, 68, 0.16);
-  border-color: rgba(248, 113, 113, 0.4);
-  color: #fca5a5;
 }
 
 [data-theme="dark"] .modal-confirm-card {
@@ -3953,12 +3935,6 @@ expense-options.open .modal-options {
     background: rgba(37, 99, 235, 0.22);
     border-color: #38bdf8;
     color: #ffffff;
-  }
-
-  :root:not([data-theme="light"]) .btn-danger-outline {
-    background: rgba(239, 68, 68, 0.16);
-    border-color: rgba(248, 113, 113, 0.4);
-    color: #fca5a5;
   }
 
   :root:not([data-theme="light"]) .modal-confirm-card {

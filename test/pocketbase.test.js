@@ -2470,7 +2470,6 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       '#modal-installment-convert': makeElMock(),
       '#modal-btn-toggle-installment': makeElMock(),
       '#modal-btn-save': makeElMock(),
-      '#modal-btn-delete': makeElMock(),
       '#modal-edit-confirm': makeElMock(),
       '#modal-confirm-title': makeElMock(),
       '#modal-confirm-desc': makeElMock(),
