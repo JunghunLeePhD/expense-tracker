@@ -10,7 +10,7 @@ import {
 
 /**
  * <expense-stats>
- * Visual spending analytics component displaying daily category charts & category/member breakdown.
+ * Visual spending analytics component displaying daily stacked category charts.
  * Subscribes autonomously to the reactive store.
  */
 export class ExpenseStats extends HTMLElement {
@@ -381,7 +381,6 @@ export class ExpenseStats extends HTMLElement {
     const activeCurrency = activeGroup.currency;
 
     const kindBreakdown = this.computeBreakdown('kind', scopedItems);
-    const ownerBreakdown = this.computeBreakdown('owner', scopedItems);
     const dailyChartHtml = this.renderDailyChartSection(activeGroup, scopedItems, kindBreakdown, activeCurrency);
 
     this.innerHTML = `
@@ -417,52 +416,6 @@ export class ExpenseStats extends HTMLElement {
         ` : ''}
 
         ${dailyChartHtml}
-
-        <div class="stats-grid">
-          <!-- Category Breakdown -->
-          <div class="stats-section">
-            <h4 class="stats-section-title">분류별 지출 (Category)</h4>
-            <!-- Stacked Proportion Bar -->
-            <div class="stats-progress-bar">
-              ${kindBreakdown.groups.map(g => `
-                <div class="stats-bar-segment" style="width: ${g.percent}%; background-color: ${g.color};" title="${this.escape(g.name)}: ${g.percent}% (${g.formattedAmount})"></div>
-              `).join('')}
-            </div>
-            <!-- Category Chips (Clickable) -->
-            <div class="stats-legend">
-              ${kindBreakdown.groups.map(g => `
-                <div class="stats-legend-item clickable-filter" data-type="kind" data-value="${this.escape(g.name)}" title="'${this.escape(g.name)}' 항목 필터링">
-                  <span class="legend-dot" style="background-color: ${g.color};"></span>
-                  <span class="legend-label">${this.escape(g.name)}</span>
-                  <span class="legend-amount">${g.formattedAmount}</span>
-                  <span class="legend-percent">(${g.percent}%)</span>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-
-          <!-- Owner Breakdown -->
-          <div class="stats-section">
-            <h4 class="stats-section-title">소유자별 지출 (Owner)</h4>
-            <!-- Stacked Proportion Bar -->
-            <div class="stats-progress-bar">
-              ${ownerBreakdown.groups.map(g => `
-                <div class="stats-bar-segment" style="width: ${g.percent}%; background-color: ${g.color};" title="${this.escape(g.name)}: ${g.percent}% (${g.formattedAmount})"></div>
-              `).join('')}
-            </div>
-            <!-- Owner Chips (Clickable) -->
-            <div class="stats-legend">
-              ${ownerBreakdown.groups.map(g => `
-                <div class="stats-legend-item clickable-filter" data-type="owner" data-value="${this.escape(g.name)}" title="'${this.escape(g.name)}' 항목 필터링">
-                  <span class="legend-dot" style="background-color: ${g.color};"></span>
-                  <span class="legend-label">${this.escape(g.name)}</span>
-                  <span class="legend-amount">${g.formattedAmount}</span>
-                  <span class="legend-percent">(${g.percent}%)</span>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        </div>
       </div>
     `;
 
@@ -576,24 +529,6 @@ export class ExpenseStats extends HTMLElement {
         if (date) {
           this.selectedChartDate = this.selectedChartDate === date ? null : date;
           this.render();
-        }
-      });
-    });
-
-    // Interactive filter clicks from stats
-    this.querySelectorAll('.stats-legend-item.clickable-filter').forEach(item => {
-      item.addEventListener('click', () => {
-        const type = item.dataset.type;
-        const value = item.dataset.value;
-        if (type && value) {
-          if (typeof window !== 'undefined' && window.innerWidth <= 768) {
-            this.close();
-          }
-          this.dispatchEvent(new CustomEvent('filter-by-badge', {
-            bubbles: true,
-            composed: true,
-            detail: { type, value }
-          }));
         }
       });
     });
