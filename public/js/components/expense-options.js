@@ -23,6 +23,7 @@ export class ExpenseOptions extends HTMLElement {
         <div class="modal-header">
           <div class="modal-tabs" role="tablist" aria-label="설정 탭">
             <button type="button" class="btn-modal-tab active" data-tab="categories" role="tab" aria-selected="true" aria-label="카테고리 관리" title="카테고리 관리"><span class="tab-icon" aria-hidden="true">⚙️</span><span class="tab-text">카테고리</span></button>
+            <button type="button" class="btn-modal-tab" data-tab="user" role="tab" aria-selected="false" aria-label="사용자 설정" title="사용자 설정"><span class="tab-icon" aria-hidden="true">🎨</span><span class="tab-text">사용자</span></button>
             <button type="button" class="btn-modal-tab" data-tab="ai" role="tab" aria-selected="false" aria-label="AI 설정" title="AI 설정"><span class="tab-icon" aria-hidden="true">✨</span><span class="tab-text">AI 설정</span></button>
             <button type="button" class="btn-modal-tab" data-tab="migration" role="tab" aria-selected="false" aria-label="마이그레이션 & 백업" title="마이그레이션 & 백업"><span class="tab-icon" aria-hidden="true">📦</span><span class="tab-text">백업·이관</span></button>
             <button type="button" class="btn-modal-tab btn-modal-tab-danger" data-tab="reset" role="tab" aria-selected="false" aria-label="초기화" title="초기화"><span class="tab-icon" aria-hidden="true">⚠️</span><span class="tab-text">초기화</span></button>
@@ -249,11 +250,63 @@ export class ExpenseOptions extends HTMLElement {
             </div>
           </div>
 
+          <!-- Tab 5: User Settings (Theme & Layout Mode) -->
+          <div class="tab-pane" id="pane-user" style="display: none;">
+            <div class="user-settings-shell">
+              <div class="ai-section-card user-settings-card">
+                <div class="ai-section-header">
+                  <span class="ai-section-title">🌗 화면 테마 (라이트 / 다크 모드)</span>
+                  <button type="button" class="theme-pill-switch is-dark" id="theme-toggle-switch-options" role="switch" aria-checked="true" aria-label="다크/라이트 모드 전환" title="테마 전환 [Alt+L]">
+                    <span class="switch-track">
+                      <span class="switch-icon switch-sun" aria-hidden="true">☀️</span>
+                      <span class="switch-thumb"></span>
+                      <span class="switch-icon switch-moon" aria-hidden="true">🌙</span>
+                    </span>
+                  </button>
+                </div>
+                <p class="ai-field-hint">선택한 테마는 사용자 설정(<code>expense_user_settings</code>)으로 브라우저에 저장됩니다.</p>
+                <div class="user-option-pills" id="user-theme-options" role="radiogroup" aria-label="테마 선택">
+                  <button type="button" class="user-option-btn" data-theme-pref="light">
+                    <span>☀️</span> <strong>라이트 모드</strong>
+                  </button>
+                  <button type="button" class="user-option-btn" data-theme-pref="dark">
+                    <span>🌙</span> <strong>다크 모드</strong>
+                  </button>
+                  <button type="button" class="user-option-btn" data-theme-pref="system">
+                    <span>💻</span> <strong>시스템 설정</strong>
+                  </button>
+                </div>
+              </div>
+
+              <div class="ai-section-card user-settings-card user-layout-settings-card">
+                <div class="ai-section-header">
+                  <span class="ai-section-title">📐 화면 레이아웃</span>
+                  <span class="ai-section-badge">시범단계 (데스크탑 전용)</span>
+                </div>
+                <p class="ai-field-hint">모바일·데스크탑 통합 UX를 기본으로 제공하며, 데스크탑 화면에서는 기존 데스크탑 테이블 UI로도 전환할 수 있습니다.</p>
+                <div class="user-option-pills user-layout-pills" id="user-layout-options" role="radiogroup" aria-label="레이아웃 선택">
+                  <button type="button" class="user-option-btn" data-layout-mode="unified">
+                    <span>📱</span> <strong>통합 UX (기본)</strong>
+                  </button>
+                  <button type="button" class="user-option-btn" data-layout-mode="desktop">
+                    <span>🖥️</span> <strong>기존 데스크탑 화면</strong>
+                  </button>
+                </div>
+              </div>
+
+              <div class="ai-settings-actions user-settings-actions">
+                <button type="button" class="btn btn-primary" id="btn-save-user-settings">사용자 설정 저장</button>
+              </div>
+              <div id="user-settings-status" class="migration-status ai-status-banner"></div>
+            </div>
+          </div>
+
         </div>
       </div>
     `;
 
     this.bindEvents();
+    this.syncUserSettingsUi();
 
     // Store subscriptions
     this._unsubs.push(
@@ -272,6 +325,10 @@ export class ExpenseOptions extends HTMLElement {
         }
       })
     );
+
+    this._unsubs.push(store.subscribe('themePreference', () => this.syncUserSettingsUi()));
+    this._unsubs.push(store.subscribe('activeTheme', () => this.syncUserSettingsUi()));
+    this._unsubs.push(store.subscribe('layoutMode', () => this.syncUserSettingsUi()));
   }
 
   disconnectedCallback() {
@@ -393,6 +450,70 @@ export class ExpenseOptions extends HTMLElement {
     this.querySelector('#btn-toggle-ai-prompt')?.addEventListener('click', () => {
       this.setAiPromptExpanded(!this.isPromptExpanded);
     });
+
+    // User Settings triggers (Theme & Pilot Layout Mode)
+    this.querySelector('#theme-toggle-switch-options')?.addEventListener('click', () => {
+      const next = store.toggleTheme();
+      this.setUserSettingsStatus(next === 'dark' ? '🌙 다크 모드로 전환 및 저장되었습니다.' : '☀️ 라이트 모드로 전환 및 저장되었습니다.');
+    });
+
+    this.querySelectorAll('[data-theme-pref]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pref = btn.dataset.themePref;
+        if (!pref) return;
+        store.setTheme(pref);
+        const labels = { light: '☀️ 라이트 모드', dark: '🌙 다크 모드', system: '💻 시스템 설정' };
+        this.setUserSettingsStatus(`${labels[pref] || pref} 테마가 사용자 설정에 저장되었습니다.`);
+      });
+    });
+
+    this.querySelectorAll('[data-layout-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.layoutMode;
+        if (!mode) return;
+        store.setLayoutMode(mode);
+        const label = mode === 'desktop' ? '🖥️ 기존 데스크탑 화면 (시범단계)' : '📱 통합 UX (기본)';
+        this.setUserSettingsStatus(`${label} 레이아웃이 저장되었습니다.`);
+      });
+    });
+
+    this.querySelector('#btn-save-user-settings')?.addEventListener('click', () => {
+      const { themePreference, layoutMode } = store.getState();
+      store.saveUserSettings({ themePreference, layoutMode });
+      this.setUserSettingsStatus('✓ 사용자 설정이 저장되었습니다.');
+    });
+  }
+
+  syncUserSettingsUi() {
+    const state = store.getState();
+    const pref = state.themePreference || 'dark';
+    const isDark = state.activeTheme === 'dark';
+    const layoutMode = state.layoutMode === 'desktop' ? 'desktop' : 'unified';
+
+    const sw = this.querySelector('#theme-toggle-switch-options');
+    if (sw) {
+      sw.classList.toggle('is-dark', isDark);
+      sw.setAttribute('aria-checked', String(isDark));
+    }
+
+    this.querySelectorAll('[data-theme-pref]').forEach((btn) => {
+      const active = btn.dataset.themePref === pref;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+
+    this.querySelectorAll('[data-layout-mode]').forEach((btn) => {
+      const active = btn.dataset.layoutMode === layoutMode;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+  }
+
+  setUserSettingsStatus(message) {
+    const statusEl = this.querySelector('#user-settings-status');
+    if (!statusEl) return;
+    statusEl.className = 'migration-status success';
+    statusEl.textContent = message;
   }
 
   setAiPromptExpanded(expanded) {
@@ -626,6 +747,7 @@ export class ExpenseOptions extends HTMLElement {
 
     const panes = {
       categories: this.querySelector('#pane-categories'),
+      user: this.querySelector('#pane-user'),
       ai: this.querySelector('#pane-ai'),
       migration: this.querySelector('#pane-migration'),
       reset: this.querySelector('#pane-reset')
@@ -634,7 +756,9 @@ export class ExpenseOptions extends HTMLElement {
       if (pane) pane.style.display = tabName === key ? 'block' : 'none';
     });
 
-    if (tabName === 'ai') {
+    if (tabName === 'user') {
+      this.syncUserSettingsUi();
+    } else if (tabName === 'ai') {
       this.loadAiSettings();
     }
   }
@@ -1167,6 +1291,7 @@ export class ExpenseOptions extends HTMLElement {
 
   open(syncStore = true, initialTab = null) {
     this.renderOptionsList();
+    this.syncUserSettingsUi();
     if (initialTab) {
       this.switchTab(initialTab);
     } else if (this.activeTab === 'ai') {
