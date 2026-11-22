@@ -155,29 +155,36 @@ export class ExpenseStats extends HTMLElement {
         </div>
 
         ${kindBreakdown.groups.length > 0 ? `
-          <div class="daily-chart-filters" role="group" aria-label="일별 그래프 분류 필터">
-            <button
-              type="button"
-              class="daily-chart-filter-pill ${!this.selectedChartKind ? 'active' : ''}"
-              data-chart-kind="__all__"
-              aria-pressed="${!this.selectedChartKind ? 'true' : 'false'}"
-            >
-              전체
-            </button>
+          <div class="daily-chart-filters" role="radiogroup" aria-label="그래프 표시 분류 선택">
+            <label class="daily-chart-radio-label ${!this.selectedChartKind ? 'is-checked' : ''}">
+              <input
+                type="radio"
+                class="daily-chart-radio-input"
+                name="daily-chart-kind"
+                value="__all__"
+                ${!this.selectedChartKind ? 'checked' : ''}
+              />
+              <span class="daily-chart-radio-text">전체</span>
+            </label>
             ${kindBreakdown.groups.map((g) => {
               const isSelected = this.selectedChartKind === g.name;
               return `
-                <button
-                  type="button"
-                  class="daily-chart-filter-pill ${isSelected ? 'active' : ''}"
-                  data-chart-kind="${this.escape(g.name)}"
-                  aria-pressed="${isSelected ? 'true' : 'false'}"
+                <label
+                  class="daily-chart-radio-label ${isSelected ? 'is-checked' : ''}"
                   style="${isSelected ? `border-color: ${g.color}; background-color: ${g.color}1c;` : ''}"
-                  title="${this.escape(g.name)}만 보기"
+                  title="${this.escape(g.name)}만 그래프에 표시"
                 >
+                  <input
+                    type="radio"
+                    class="daily-chart-radio-input"
+                    name="daily-chart-kind"
+                    value="${this.escape(g.name)}"
+                    ${isSelected ? 'checked' : ''}
+                    style="accent-color: ${g.color};"
+                  />
                   <span class="legend-dot" style="background-color: ${g.color};"></span>
-                  <span>${this.escape(g.name)}</span>
-                </button>
+                  <span class="daily-chart-radio-text">${this.escape(g.name)}</span>
+                </label>
               `;
             }).join('')}
           </div>
@@ -424,14 +431,11 @@ export class ExpenseStats extends HTMLElement {
       });
     });
 
-    this.querySelectorAll('.daily-chart-filter-pill').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const kind = btn.dataset.chartKind;
-        if (kind === '__all__') {
-          this.selectedChartKind = null;
-        } else if (kind) {
-          this.selectedChartKind = this.selectedChartKind === kind ? null : kind;
-        }
+    this.querySelectorAll('.daily-chart-radio-input').forEach(radio => {
+      radio.addEventListener('change', () => {
+        if (!radio.checked) return;
+        const kind = radio.value;
+        this.selectedChartKind = kind === '__all__' ? null : kind;
         this.render();
       });
     });
