@@ -1655,28 +1655,44 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.ok(statsInst.innerHTML.includes('data-kind="Food"') && statsInst.innerHTML.includes('data-kind="Shopping"') && !statsInst.innerHTML.includes('data-kind="Transport"'), 'Filtered stacked bar renders only active categories');
     assert.ok(statsInst.innerHTML.includes('daily-chart-detail-date">2026-11-05<'), 'Selected day bar renders detailed breakdown');
 
-    // Long-press solo & undo restores prior multi-select state
+    // Long-press strict ON/OFF rule:
+    // - Holding an ON option isolates only that option (even if already soloed)
+    // - Holding an OFF option restores all options in the list
     statsInst.excludedChartKinds = new Set(['Transport']);
     statsInst.render();
-    assert.equal(statsInst.toggleSoloChartKind('Food'), true, 'Long-press solo selects only target category');
+    assert.equal(statsInst.toggleSoloChartKind('Food'), true, 'Long-pressing an ON option selects only that category');
     assert.ok(
       /daily-chart-toggle-btn is-checked"[^>]*data-kind="Food"[^>]*aria-pressed="true"/.test(statsInst.innerHTML) &&
       /daily-chart-toggle-btn is-unchecked"[^>]*data-kind="Shopping"[^>]*aria-pressed="false"/.test(statsInst.innerHTML) &&
       /daily-chart-toggle-btn is-unchecked"[^>]*data-kind="Transport"[^>]*aria-pressed="false"/.test(statsInst.innerHTML),
-      'Solo mode activates only the held category'
+      'Solo mode activates only the held ON category'
     );
     assert.ok(
       statsInst.innerHTML.includes('data-kind="Food"') &&
       !statsInst.innerHTML.includes('data-kind="Shopping"') &&
       !statsInst.innerHTML.includes('data-kind="Transport"'),
-      'Solo mode draws only the held category in the chart'
+      'Solo mode draws only the held ON category in the chart'
     );
-    assert.equal(statsInst.toggleSoloChartKind('Food'), true, 'Repeating long-press on soloed category undoes solo');
+    assert.equal(statsInst.toggleSoloChartKind('Food'), true, 'Long-pressing an already-soloed ON option keeps only that option selected');
+    assert.ok(
+      /daily-chart-toggle-btn is-checked"[^>]*data-kind="Food"[^>]*aria-pressed="true"/.test(statsInst.innerHTML) &&
+      /daily-chart-toggle-btn is-unchecked"[^>]*data-kind="Shopping"[^>]*aria-pressed="false"/.test(statsInst.innerHTML) &&
+      /daily-chart-toggle-btn is-unchecked"[^>]*data-kind="Transport"[^>]*aria-pressed="false"/.test(statsInst.innerHTML),
+      'Repeating long-press on an ON button still keeps only that category ON'
+    );
+    assert.equal(statsInst.toggleSoloChartKind('Transport'), true, 'Long-pressing an OFF option activates all categories in the list');
+    assert.equal(statsInst.excludedChartKinds.size, 0, 'Holding an OFF option clears excludedChartKinds');
     assert.ok(
       /daily-chart-toggle-btn is-checked"[^>]*data-kind="Food"[^>]*aria-pressed="true"/.test(statsInst.innerHTML) &&
       /daily-chart-toggle-btn is-checked"[^>]*data-kind="Shopping"[^>]*aria-pressed="true"/.test(statsInst.innerHTML) &&
-      /daily-chart-toggle-btn is-unchecked"[^>]*data-kind="Transport"[^>]*aria-pressed="false"/.test(statsInst.innerHTML),
-      'Undoing solo restores previous multi-category selection'
+      /daily-chart-toggle-btn is-checked"[^>]*data-kind="Transport"[^>]*aria-pressed="true"/.test(statsInst.innerHTML),
+      'Holding an OFF option turns all category toggle buttons ON'
+    );
+    assert.ok(
+      statsInst.innerHTML.includes('data-kind="Food"') &&
+      statsInst.innerHTML.includes('data-kind="Shopping"') &&
+      statsInst.innerHTML.includes('data-kind="Transport"'),
+      'Holding an OFF option draws all categories in the chart'
     );
 
     // Turning off all categories displays empty selection prompt cleanly
