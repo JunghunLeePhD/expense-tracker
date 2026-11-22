@@ -11,6 +11,7 @@ const AVAILABLE_MODELS = [
 
 const LEGACY_OWNER_PROMPT_LINE = '  "owner": "아래 등록된 소유자 옵션 중 문맥상 적절한 값 (알 수 없으면 빈 문자열)",';
 const LEGACY_MEMO_PROMPT_LINE = '  "memo": "가맹점명 및 핵심 구매 품목 요약 (간결하게)",';
+const LEGACY_METHOD_PROMPT_LINE = '  "method": "아래 등록된 결제수단 옵션 중 가장 적절한 값 (예: Card, Cash, Transfer 등)",';
 
 const DEFAULT_PROMPT = [
   "당신은 가계부 영수증 및 카드 명세표 분석 도우미입니다.",
@@ -19,7 +20,6 @@ const DEFAULT_PROMPT = [
   '  "date": "YYYY-MM-DD 형식의 결제 날짜 (알 수 없으면 빈 문자열)",',
   '  "currency": "아래 등록된 통화 옵션 중 가장 적절한 값 (없으면 추론된 통화명)",',
   '  "kind": "아래 등록된 분류 옵션 중 가장 적절한 값 (없으면 가장 가까운 분류)",',
-  '  "method": "아래 등록된 결제수단 옵션 중 가장 적절한 값 (예: Card, Cash, Transfer 등)",',
   '  "price": 총 결제 금액 숫자만 (쉼표나 통화기호 제외, 예: 15000),',
   '  "installment_months": 할부 개월수 정수 (일시불이거나 할부 정보가 없으면 1)',
   "}"
@@ -344,14 +344,16 @@ function getOrCreateAiSettings(app) {
     });
     app.save(rec);
   } else {
+    const legacyLines = [
+      LEGACY_OWNER_PROMPT_LINE,
+      LEGACY_MEMO_PROMPT_LINE,
+      LEGACY_METHOD_PROMPT_LINE
+    ];
     const currentPrompt = String(rec.get("prompt") || "");
-    if (
-      currentPrompt.indexOf(LEGACY_OWNER_PROMPT_LINE) !== -1 ||
-      currentPrompt.indexOf(LEGACY_MEMO_PROMPT_LINE) !== -1
-    ) {
+    if (legacyLines.some((line) => currentPrompt.indexOf(line) !== -1)) {
       const cleanedPrompt = currentPrompt
         .split(/\r?\n/)
-        .filter((line) => line !== LEGACY_OWNER_PROMPT_LINE && line !== LEGACY_MEMO_PROMPT_LINE)
+        .filter((line) => !legacyLines.includes(line))
         .join("\n");
       if (cleanedPrompt !== currentPrompt) {
         rec.set("prompt", cleanedPrompt);

@@ -39,7 +39,8 @@ migrate((app) => {
     if (geminiRec) {
       const legacyLines = [
         '  "owner": "아래 등록된 소유자 옵션 중 문맥상 적절한 값 (알 수 없으면 빈 문자열)",',
-        '  "memo": "가맹점명 및 핵심 구매 품목 요약 (간결하게)",'
+        '  "memo": "가맹점명 및 핵심 구매 품목 요약 (간결하게)",',
+        '  "method": "아래 등록된 결제수단 옵션 중 가장 적절한 값 (예: Card, Cash, Transfer 등)",'
       ];
       const currentPrompt = String(geminiRec.get("prompt") || "");
       const cleanedPrompt = currentPrompt

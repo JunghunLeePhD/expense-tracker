@@ -2022,8 +2022,9 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.ok(initAiSettings.prompt && initAiSettings.defaultPrompt, 'Default prompt is populated');
     assert.ok(
       !initAiSettings.prompt.includes('아래 등록된 소유자 옵션 중 문맥상 적절한 값') &&
-      !initAiSettings.prompt.includes('가맹점명 및 핵심 구매 품목 요약 (간결하게)'),
-      'Default AI prompt excludes owner and memo lines'
+      !initAiSettings.prompt.includes('가맹점명 및 핵심 구매 품목 요약 (간결하게)') &&
+      !initAiSettings.prompt.includes('아래 등록된 결제수단 옵션 중 가장 적절한 값'),
+      'Default AI prompt excludes method, owner, and memo lines'
     );
 
     // Analyze without API key returns 400 API_KEY_MISSING
