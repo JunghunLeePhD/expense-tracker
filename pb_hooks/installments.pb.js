@@ -61,9 +61,7 @@ routerAdd("POST", "/api/installments", (e) => {
       method,
       owner,
       memo,
-      replaceItemId: rawReplaceItemId,
-      ai_input: rawAiInput,
-      ai_source_type: rawAiSourceType
+      replaceItemId: rawReplaceItemId
     } = body;
 
     const localToday = () => {
@@ -78,8 +76,6 @@ routerAdd("POST", "/api/installments", (e) => {
     };
 
     const replaceItemId = String(rawReplaceItemId || "").trim();
-    const aiInputId = String(rawAiInput || "").trim();
-    const aiSourceType = String(rawAiSourceType || "").trim();
     const nMonths = Number(months);
     const nTotal = parseInstallmentPrice(totalPrice);
     const nMonthly = parseInstallmentPrice(monthlyPrice);
@@ -162,21 +158,10 @@ routerAdd("POST", "/api/installments", (e) => {
           installment_group: groupId,
           installment_index: i + 1,
           installment_total: nMonths,
-          installment_total_price: nTotal,
-          ai_input: aiInputId,
-          ai_source_type: aiSourceType
+          installment_total_price: nTotal
         });
         txApp.save(rec);
         createdItems.push(rec);
-      }
-      if (aiInputId) {
-        try {
-          const aiRec = txApp.findRecordById("ai_inputs", aiInputId);
-          if (aiRec && String(aiRec.get("status") || "") !== "saved") {
-            aiRec.set("status", "saved");
-            txApp.save(aiRec);
-          }
-        } catch (_) {}
       }
     });
 

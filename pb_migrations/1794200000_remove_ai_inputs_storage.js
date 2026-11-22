@@ -1,0 +1,104 @@
+/// <reference path="../pb_data/types.d.ts" />
+
+migrate((app) => {
+  try {
+    const items = app.findCollectionByNameOrId("items");
+    if (items) {
+      let changed = false;
+      for (const fieldName of ["ai_input", "ai_source_type"]) {
+        const f = items.fields.getByName(fieldName);
+        if (f) {
+          items.fields.removeById(f.id);
+          changed = true;
+        }
+      }
+      if (Array.isArray(items.indexes)) {
+        const filtered = items.indexes.filter(
+          (idx) => !String(idx).toLowerCase().includes("idx_items_ai_input")
+        );
+        if (filtered.length !== items.indexes.length) {
+          items.indexes = filtered;
+          changed = true;
+        }
+      }
+      if (changed) {
+        app.save(items);
+      }
+    }
+  } catch (_) {}
+
+  try {
+    const aiInputs = app.findCollectionByNameOrId("ai_inputs");
+    if (aiInputs) {
+      app.delete(aiInputs);
+    }
+  } catch (_) {}
+}, (app) => {
+  let aiInputs = null;
+  try {
+    aiInputs = app.findCollectionByNameOrId("ai_inputs");
+  } catch (_) {
+    aiInputs = null;
+  }
+
+  if (!aiInputs) {
+    aiInputs = new Collection({
+      type: "base",
+      name: "ai_inputs",
+      listRule: "",
+      viewRule: "",
+      createRule: "",
+      updateRule: "",
+      deleteRule: "",
+      fields: [
+        { name: "input_type", type: "text", required: true },
+        { name: "source_file", type: "file", maxSelect: 1, maxSize: 15728640, thumbs: ["300x0"] },
+        { name: "source_text", type: "text" },
+        { name: "source_filename", type: "text" },
+        { name: "mime_type", type: "text" },
+        { name: "model", type: "text" },
+        { name: "raw_response", type: "text" },
+        { name: "extracted_data", type: "json" },
+        { name: "status", type: "text" },
+        { name: "created", type: "autodate", onCreate: true, onUpdate: false },
+        { name: "updated", type: "autodate", onCreate: true, onUpdate: true }
+      ]
+    });
+    app.save(aiInputs);
+    aiInputs.indexes = [
+      "CREATE INDEX `idx_ai_inputs_status` ON `ai_inputs` (`status`)",
+      "CREATE INDEX `idx_ai_inputs_type` ON `ai_inputs` (`input_type`)"
+    ];
+    app.save(aiInputs);
+  }
+
+  const items = app.findCollectionByNameOrId("items");
+  if (items) {
+    let itemsChanged = false;
+    if (!items.fields.getByName("ai_input")) {
+      items.fields.add(new RelationField({
+        name: "ai_input",
+        collectionId: aiInputs.id,
+        maxSelect: 1,
+        cascadeDelete: false
+      }));
+      itemsChanged = true;
+    }
+    if (!items.fields.getByName("ai_source_type")) {
+      items.fields.add(new TextField({ name: "ai_source_type" }));
+      itemsChanged = true;
+    }
+    const existingIndexes = Array.isArray(items.indexes) ? [...items.indexes] : [];
+    const hasAiInputIndex = existingIndexes.some((idx) =>
+      String(idx).toLowerCase().includes("idx_items_ai_input")
+    );
+    if (!hasAiInputIndex) {
+      existingIndexes.push("CREATE INDEX `idx_items_ai_input` ON `items` (`ai_input`)");
+      items.indexes = existingIndexes;
+      itemsChanged = true;
+    }
+    if (itemsChanged) {
+      app.save(items);
+    }
+  }
+});

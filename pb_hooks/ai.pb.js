@@ -4,8 +4,8 @@
  * PocketBase JS Hooks for Gemini AI Receipt/Text Analysis & Settings
  * - GET  /api/ai/settings : Retrieve masked AI configuration and defaults
  * - POST /api/ai/settings : Update API key, model, and prompt
- * - POST /api/ai/analyze  : Analyze uploaded image or text via Gemini API and persist to ai_inputs
- * - onRecordAfterCreateSuccess("items") : Mark linked ai_inputs record status as "saved"
+ * - POST /api/ai/test     : Test Gemini AI server connectivity and credentials
+ * - POST /api/ai/analyze  : Analyze uploaded image or text via Gemini API without persisting sources
  *
  * Note: PocketBase executes callbacks in isolated Goja VM scopes,
  * so shared helpers are loaded via require(__hooks + "/ai_shared.js") inside each callback.
@@ -107,7 +107,6 @@ routerAdd("POST", "/api/ai/analyze", (e) => {
     let sourceFilename = "";
     let mimeType = "";
     let imageBase64 = "";
-    let fileToPersist = null;
 
     if (inputType === "image") {
       if (!uploadedFile) {
@@ -146,9 +145,6 @@ routerAdd("POST", "/api/ai/analyze", (e) => {
           return e.json(400, { success: false, error: "이미지 파일 데이터를 읽을 수 없습니다." });
         }
         imageBase64 = shared.bytesToBase64(bytes);
-        fileToPersist = $filesystem.fileFromBytes(bytes, sourceFilename);
-      } else {
-        fileToPersist = uploadedFile;
       }
     } else {
       sourceText = String(body.text || "").trim();
@@ -170,9 +166,6 @@ routerAdd("POST", "/api/ai/analyze", (e) => {
         }
         if (!sourceText && bytes && bytes.length > 0) {
           sourceText = toString(bytes).trim();
-        }
-        if (bytes && bytes.length > 0) {
-          fileToPersist = $filesystem.fileFromBytes(bytes, sourceFilename);
         }
       } else {
         mimeType = "text/plain";
@@ -269,50 +262,14 @@ routerAdd("POST", "/api/ai/analyze", (e) => {
 
     const normalized = shared.normalizeExtractedExpense(parsedObj, groupedOptions);
 
-    const aiInputsCol = $app.findCollectionByNameOrId("ai_inputs");
-    const rec = new Record(aiInputsCol, {
-      input_type: inputType,
-      source_text: inputType === "text" ? sourceText : "",
-      source_filename: sourceFilename,
-      mime_type: mimeType,
-      model: model,
-      raw_response: candidateText,
-      extracted_data: normalized,
-      status: "analyzed"
-    });
-    if (fileToPersist) {
-      rec.set("source_file", fileToPersist);
-    }
-    $app.save(rec);
-
-    const storedFile = String(rec.get("source_file") || "").trim();
-    const fileUrl = storedFile ? "/api/files/ai_inputs/" + rec.id + "/" + encodeURIComponent(storedFile) : "";
-
     return e.json(200, {
       success: true,
-      aiInputId: rec.id,
       inputType: inputType,
       model: model,
       filename: sourceFilename,
-      fileUrl: fileUrl,
-      sourceText: inputType === "text" ? sourceText : "",
       extracted: normalized
     });
   } catch (err) {
     return e.json(500, { success: false, error: String(err) });
   }
 });
-
-onRecordAfterCreateSuccess((e) => {
-  try {
-    const aiInputId = String(e.record.get("ai_input") || "").trim();
-    if (aiInputId) {
-      const aiRec = $app.findRecordById("ai_inputs", aiInputId);
-      if (aiRec && String(aiRec.get("status") || "") !== "saved") {
-        aiRec.set("status", "saved");
-        $app.save(aiRec);
-      }
-    }
-  } catch (_) {}
-  return e.next();
-}, "items");
