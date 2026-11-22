@@ -300,6 +300,8 @@ expense-add.open {
   display: flex;
   flex-direction: column;
   gap: 0.55rem;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .migration-card-title {
@@ -422,9 +424,13 @@ expense-add.open {
 }
 
 .migration-export-btn {
-  height: 41px;
-  padding: 0 0.85rem;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 42px;
+  height: auto;
+  padding: 0.5rem 0.75rem;
   border-radius: 11px;
+  box-sizing: border-box;
   border: 1.5px solid #e2e8f0;
   background: #f8fafc;
   color: var(--color-text-main);
@@ -435,7 +441,11 @@ expense-add.open {
   justify-content: center;
   gap: 0.4rem;
   cursor: pointer;
-  white-space: nowrap;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-align: center;
+  line-height: 1.25;
   transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
 }
 
@@ -645,27 +655,6 @@ expense-add.open {
   border-color: #fca5a5;
 }
 
-.reset-actions-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.6rem;
-  margin-top: 0.15rem;
-}
-
-.reset-action-btn {
-  height: 42px;
-  padding: 0 0.85rem;
-  border-radius: 11px;
-  font-size: 0.84rem;
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
 .btn-danger {
   background: #ef4444;
   color: #ffffff;
@@ -692,6 +681,35 @@ expense-add.open {
 .btn-danger-dark:hover {
   background: #7f1d1d;
   transform: translateY(-1px);
+}
+
+.reset-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-top: 0.15rem;
+}
+
+.reset-action-btn {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 42px;
+  height: auto;
+  padding: 0.5rem 0.75rem;
+  border-radius: 11px;
+  box-sizing: border-box;
+  font-size: 0.84rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-align: center;
+  line-height: 1.25;
 }
 
 /* ==========================================================================

@@ -229,7 +229,7 @@ export class ExpenseOptions extends HTMLElement {
               <div class="migration-card ai-section-card migration-card-danger">
                 <div class="ai-section-header">
                   <h4 class="migration-card-title ai-section-title danger-title" style="margin: 0;">
-                    <span>⚠️</span> 데이터 초기화 및 전체 삭제 (Danger Zone)
+                    <span>⚠️</span> 데이터 초기화 및 전체 삭제
                   </h4>
                   <span class="ai-section-badge danger-badge">주의 · 복구 불가</span>
                 </div>
@@ -238,10 +238,10 @@ export class ExpenseOptions extends HTMLElement {
                 </p>
                 <div class="reset-actions-grid">
                   <button type="button" class="btn btn-danger reset-action-btn" id="btn-clear-expenses">
-                    <span>🗑️</span> <strong>지출 내역 전체 삭제 (Clear Expenses)</strong>
+                    <span>🗑️</span> <strong>지출 내역 전체 삭제</strong>
                   </button>
                   <button type="button" class="btn btn-danger-dark reset-action-btn" id="btn-reset-all-data">
-                    <span>🔄</span> <strong>전체 데이터 초기화 (Factory Reset)</strong>
+                    <span>🔄</span> <strong>전체 데이터 초기화</strong>
                   </button>
                 </div>
                 <div id="reset-status-feedback" class="migration-status ai-status-banner"></div>
