@@ -853,7 +853,6 @@ expense-add.open {
 }
 
 .modal-add-dialog,
-.modal-ai-input,
 .modal-options {
   max-width: 580px;
 }

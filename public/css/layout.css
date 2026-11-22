@@ -33,30 +33,6 @@
   stroke-width: 2.5;
 }
 
-.btn-header-action {
-  background: transparent;
-  border: none;
-  font-size: 1.25rem;
-  padding: 0.4rem 0.5rem;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: transform 0.15s ease, background-color 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-  color: var(--color-text-main);
-}
-
-.btn-header-action:hover {
-  transform: scale(1.1);
-  background: rgba(0, 0, 0, 0.06);
-}
-
-.btn-header-action.active {
-  background: rgba(0, 0, 0, 0.1);
-}
-
 /* ==========================================================================
    Modern Pill Slider Switch (☀️ ──● 🌙)
    ========================================================================== */
@@ -169,23 +145,6 @@
 .main-content {
   width: 100%;
   max-width: 100%;
-}
-
-.btn-header-action {
-  background: transparent;
-  border: none;
-  font-size: 1.2rem;
-  min-width: 40px;
-  min-height: 40px;
-  border-radius: 10px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.btn-header-action:active {
-  background: rgba(148, 163, 184, 0.16);
 }
 
 /* Always-visible Unified Context Strip */
@@ -690,135 +649,6 @@
   }
 }
 
-/* ==========================================================================
-   Mobile Toggle Bar (Collapsible Drawer Trigger)
-   ========================================================================== */
-
-.mobile-toggle-bar {
-  display: none;
-}
-
-.bottom-bar,
-.summary-reveal-bar {
-  display: none !important;
-}
-
-@media (max-width: 768px) {
-  .mobile-toggle-bar {
-    display: none !important;
-  }
-
-  .bottom-bar,
-  .summary-reveal-bar {
-    display: none !important;
-  }
-
-  .btn-mobile-toggle {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.75rem 1rem;
-    border-radius: 10px;
-    border: 1px solid var(--color-border);
-    background: var(--color-card-bg);
-    color: var(--color-text-main);
-    font-size: 0.92rem;
-    font-weight: 700;
-    cursor: pointer;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-
-  .btn-mobile-toggle:active {
-    transform: scale(0.98);
-  }
-
-  .btn-mobile-toggle.mode-add {
-    border-left: 5px solid var(--color-add-btn);
-  }
-
-  .btn-mobile-toggle.mode-search {
-    border-left: 5px solid var(--color-search-btn);
-  }
-
-  .btn-mobile-toggle.is-open {
-    background: #f8fafc;
-    border-color: var(--color-border);
-  }
-
-  .btn-mobile-toggle .btn-toggle-icon {
-    font-size: 1.1rem;
-    margin-right: 0.5rem;
-  }
-
-  .btn-mobile-toggle .btn-toggle-label {
-    flex: 1;
-    text-align: left;
-  }
-
-  .btn-mobile-toggle .btn-toggle-chevron {
-    font-size: 0.85rem;
-    color: var(--color-text-muted);
-  }
-
-  .btn-mode-tab.drawer-open {
-    box-shadow: inset 0 -2px 0 #ffffff;
-  }
-}
-
-/* ==========================================================================
-   Sticky Bottom Summary Bar
-   ========================================================================== */
-
-.bottom-bar {
-  position: sticky;
-  bottom: 0;
-  width: 100%;
-  padding: 0.75rem 1.5rem;
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  box-shadow: 0 -3px 12px rgba(0, 0, 0, 0.08);
-  transition: background-color 0.3s;
-  z-index: 95;
-  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
-}
-
-.bottom-bar.mode-search {
-  background-color: var(--color-search-bg);
-}
-
-.bottom-bar.mode-add {
-  background-color: var(--color-add-bg);
-}
-
-.summary-display {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  color: #ffffff;
-  font-family: var(--font-family);
-  font-weight: 900;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
-}
-
-.summary-label {
-  font-size: 1.2rem;
-  letter-spacing: 0.05em;
-  white-space: nowrap;
-}
-
-.summary-amount {
-  font-size: clamp(1.4rem, 4vw, 2.1rem);
-  font-family: var(--font-mono);
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  align-items: baseline;
-}
-
 .currency-total-item {
   white-space: nowrap;
 }
@@ -829,64 +659,8 @@
   padding: 0 0.15rem;
 }
 
-.btn-hide-summary {
-  background: transparent;
-  border: none;
-  color: rgba(255, 255, 255, 0.7);
-  font-size: 1.6rem;
-  line-height: 1;
-  padding: 0.25rem 0.5rem;
-  margin-left: 1.25rem;
-  cursor: pointer;
-  border-radius: 6px;
-  transition: all 0.2s;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.btn-hide-summary:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.25);
-  transform: scale(1.15);
-}
-
-.summary-reveal-bar {
-  position: fixed;
-  bottom: max(0.85rem, env(safe-area-inset-bottom));
-  right: 1.25rem;
-  z-index: 95;
-}
-
-.btn-reveal-summary {
-  background: var(--color-search-bg);
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
-  padding: 0.45rem 1rem;
-  border-radius: 9999px;
-  font-size: 0.85rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.2s;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  backdrop-filter: blur(8px);
-}
-
-.btn-reveal-summary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
-  filter: brightness(1.12);
-}
-
-.btn-reveal-summary.mode-add {
-  background: var(--color-add-bg);
-}
-
 /* ==========================================================================
-   Mode Flash Toast ("검색" / "추가" / Theme)
+   Mode Flash Toast (Theme)
    ========================================================================== */
 
 .mode-toast {
@@ -912,14 +686,6 @@
   opacity: 1;
   z-index: 9999;
   transform: translate(-50%, -50%) scale(1);
-}
-
-.mode-toast.mode-search .mode-toast-text {
-  color: var(--color-search);
-}
-
-.mode-toast.mode-add .mode-toast-text {
-  color: var(--color-add);
 }
 
 .mode-toast.mode-theme .mode-toast-text {
@@ -948,134 +714,6 @@
   font-weight: 700;
   letter-spacing: 0.02em;
   z-index: 999;
-}
-
-/* ==========================================================================
-   Realtime Multi-Device Sync Indicators
-   ========================================================================== */
-
-.mobile-header-brand {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.realtime-indicator-desktop {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  padding: 4px 2px;
-  cursor: default;
-  user-select: none;
-}
-
-.realtime-status-dot {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background-color: #94a3b8;
-  transition: background-color 0.3s ease, box-shadow 0.3s ease;
-  position: relative;
-  flex-shrink: 0;
-}
-
-/* Connected State - Vibrant Green Pulsing */
-.realtime-status-dot.connected {
-  background-color: #10b981;
-  box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
-  animation: realtimePulse 2.5s infinite;
-}
-
-/* Connecting State - Soft Amber Pulse */
-.realtime-status-dot.connecting {
-  background-color: #f59e0b;
-  box-shadow: 0 0 5px rgba(245, 158, 11, 0.5);
-  animation: realtimeBlink 1s infinite alternate;
-}
-
-/* Reconnecting State - Soft Amber/Orange Fast Pulse */
-.realtime-status-dot.reconnecting {
-  background-color: #f97316;
-  box-shadow: 0 0 6px rgba(249, 115, 22, 0.6);
-  animation: realtimeBlink 0.6s infinite alternate;
-}
-
-/* Disconnected State - Neutral Red/Grey */
-.realtime-status-dot.disconnected {
-  background-color: #ef4444;
-  box-shadow: none;
-}
-
-@keyframes realtimePulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
-  }
-  70% {
-    box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
-  }
-}
-
-@keyframes realtimeBlink {
-  from { opacity: 0.4; }
-  to { opacity: 1; }
-}
-
-.realtime-status-text {
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: #ffffff;
-  opacity: 0.9;
-  line-height: 1;
-}
-
-/* Dark Mode Overrides */
-[data-theme="dark"] .mobile-header {
-  background: #0f172a;
-  border-bottom-color: #1e293b;
-}
-
-[data-theme="dark"] .mobile-header-brand,
-[data-theme="dark"] .btn-header-action {
-  color: #ffffff;
-}
-
-[data-theme="dark"] .mobile-mode-switcher {
-  background: #080d19;
-  border: 1px solid #1e293b;
-}
-
-[data-theme="dark"] .btn-mode-tab {
-  color: #94a3b8;
-}
-
-[data-theme="dark"] .btn-mode-tab:hover:not(.active) {
-  color: #ffffff;
-}
-
-[data-theme="dark"] .btn-mode-tab.active {
-  color: #ffffff;
-}
-
-[data-theme="dark"] .mobile-toggle-bar {
-  background: #0b1120;
-  border-color: #1e293b;
-}
-
-[data-theme="dark"] .btn-mobile-toggle {
-  background: #0f172a;
-  border-color: #1e293b;
-  color: #ffffff;
-}
-
-[data-theme="dark"] .btn-mobile-toggle.is-open {
-  background: #1e293b;
 }
 
 [data-theme="dark"] .list-loading-title,
@@ -1233,25 +871,6 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .btn-header-action {
-    color: #ffffff;
-  }
-
-  :root:not([data-theme="light"]) .mobile-toggle-bar {
-    background: #0b1120;
-    border-color: #1e293b;
-  }
-
-  :root:not([data-theme="light"]) .btn-mobile-toggle {
-    background: #0f172a;
-    border-color: #1e293b;
-    color: #ffffff;
-  }
-
-  :root:not([data-theme="light"]) .btn-mobile-toggle.is-open {
-    background: #1e293b;
-  }
-
   :root:not([data-theme="light"]) .list-loading-title,
   :root:not([data-theme="light"]) .list-loading-subtitle {
     color: #ffffff;

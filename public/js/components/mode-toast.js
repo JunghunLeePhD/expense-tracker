@@ -1,6 +1,6 @@
 /**
  * <mode-toast>
- * Centered animated flash overlay indicating mode change ("검색" or "추가")
+ * Centered animated flash overlay for action/theme toast notifications
  */
 export class ModeToast extends HTMLElement {
   constructor() {
@@ -13,29 +13,6 @@ export class ModeToast extends HTMLElement {
     this.innerHTML = `<span class="mode-toast-text"></span>`;
   }
 
-  show(mode) {
-    if (this.timer) {
-      clearTimeout(this.timer);
-    }
-
-    const textEl = this.querySelector('.mode-toast-text');
-    if (!textEl) return;
-
-    const isAdd = mode === 'add';
-    textEl.textContent = isAdd ? '추가' : '검색';
-
-    this.classList.remove('mode-add', 'mode-search', 'active');
-    this.classList.add(isAdd ? 'mode-add' : 'mode-search');
-
-    // Force reflow for CSS transition
-    void this.offsetWidth;
-    this.classList.add('active');
-
-    this.timer = setTimeout(() => {
-      this.classList.remove('active');
-    }, 550);
-  }
-
   showMessage(msg) {
     if (this.timer) {
       clearTimeout(this.timer);
@@ -45,7 +22,7 @@ export class ModeToast extends HTMLElement {
     if (!textEl) return;
 
     textEl.textContent = msg;
-    this.classList.remove('mode-add', 'mode-search', 'active');
+    this.classList.remove('active');
     this.classList.add('mode-theme');
 
     void this.offsetWidth;
