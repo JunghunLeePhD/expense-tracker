@@ -167,12 +167,12 @@ assert.ok(tableCss.includes('[data-theme="dark"] .expense-table tr.item-row:nth-
 const statsCss = fs.readFileSync(path.join(publicDir, 'css/stats.css'), 'utf-8');
 assert.ok(statsCss.includes('.stats-title') && statsCss.includes('color: #ffffff !important'), 'stats.css defines pure white title');
 assert.ok(statsCss.includes('.stats-total-badge') && statsCss.includes('color: #ffffff !important'), 'stats.css defines pure white total badges');
-assert.ok(!statsCss.includes('.budget-card-section'), 'stats.css omits removed monthly budget section styles');
+assert.ok(!statsCss.includes('.budget-card-section') && !statsCss.includes('.stats-grid'), 'stats.css omits removed monthly budget and category/owner breakdown grid styles');
 assert.ok(statsCss.includes('.daily-chart-section') && statsCss.includes('.daily-bar-pillar') && statsCss.includes('.daily-bar-segment') && statsCss.includes('.daily-chart-toggle-btn') && statsCss.includes('.daily-chart-toggle-btn.is-holding') && !statsCss.includes('.daily-chart-toggle-input'), 'stats.css defines daily stacked bar chart, checkbox-free multi-select toggle, and hold feedback classes');
 assert.ok(statsCss.includes('[data-theme="dark"] .daily-chart-section') && statsCss.includes(':root:not([data-theme="light"]) .daily-chart-section'), 'stats.css defines dark mode overrides for daily chart section');
 
 const expenseStatsJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-stats.js'), 'utf-8');
-assert.ok(!expenseStatsJs.includes('budget-card-section') && !expenseStatsJs.includes('btn-edit-budget'), 'expense-stats.js removes monthly budget card section');
+assert.ok(!expenseStatsJs.includes('budget-card-section') && !expenseStatsJs.includes('btn-edit-budget') && !expenseStatsJs.includes('stats-grid'), 'expense-stats.js removes monthly budget card and category/owner breakdown grid sections');
 assert.ok(expenseStatsJs.includes('computeDailyCategorySeries') && expenseStatsJs.includes('daily-chart-toggle-btn') && expenseStatsJs.includes('aria-pressed') && !expenseStatsJs.includes('daily-chart-toggle-input') && !expenseStatsJs.includes('type="checkbox"') && !expenseStatsJs.includes('daily-chart-toggle-all') && expenseStatsJs.includes('toggleSoloChartKind') && !expenseStatsJs.includes('_soloRestoreExcluded'), 'expense-stats.js renders daily category stacked chart, checkbox-free multi-select category toggles without toggle-all, and strict ON/OFF long-press filter');
 
 const modalsCss = fs.readFileSync(path.join(publicDir, 'css/modals.css'), 'utf-8');

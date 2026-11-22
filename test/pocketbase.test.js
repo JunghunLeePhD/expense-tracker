@@ -1619,6 +1619,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     ];
     statsInst.render();
     assert.ok(!statsInst.innerHTML.includes('budget-card-section') && !statsInst.innerHTML.includes('btn-edit-budget'), 'ExpenseStats does not render removed monthly budget section');
+    assert.ok(!statsInst.innerHTML.includes('stats-grid') && !statsInst.innerHTML.includes('분류별 지출') && !statsInst.innerHTML.includes('소유자별 지출'), 'ExpenseStats omits removed category/owner breakdown grid');
     assert.ok(statsInst.innerHTML.includes('id="daily-chart-section"'), 'ExpenseStats renders daily stacked bar chart section');
     assert.ok(statsInst.innerHTML.includes('daily-chart-toggle-btn') && !statsInst.innerHTML.includes('type="checkbox"') && !statsInst.innerHTML.includes('daily-chart-toggle-input'), 'Chart renders checkbox-free multi-select category toggle buttons');
     assert.ok(!statsInst.innerHTML.includes('daily-chart-toggle-all'), 'Chart omits toggle-all button');
