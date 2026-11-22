@@ -754,7 +754,8 @@ expense-add.open {
   background: linear-gradient(180deg, #ffffff 0%, #fcfdff 100%);
 }
 
-expense-add.open .modal-add-dialog {
+expense-add.open .modal-add-dialog,
+expense-modal.open .modal-add-dialog {
   animation: addDialogPopIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -861,13 +862,17 @@ expense-add.open .modal-add-dialog {
 .modal-add-dialog #add-pane-manual,
 .modal-add-dialog #add-form,
 .modal-add-dialog #add-ai-section,
-.modal-add-dialog #add-step2-form {
+.modal-add-dialog #add-step2-form,
+.modal-add-dialog #modal-pane-manual,
+.modal-add-dialog #edit-item-form,
+.modal-add-dialog #modal-step2-form {
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
 }
 
-.modal-add-dialog #add-form {
+.modal-add-dialog #add-form,
+.modal-add-dialog #edit-item-form {
   display: flex;
 }
 
@@ -1191,6 +1196,7 @@ expense-add.open .modal-add-dialog {
   justify-content: flex-end;
   gap: 0.55rem;
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 .modal-add-dialog .installment-switch-control {
@@ -1355,7 +1361,8 @@ expense-add.open .modal-add-dialog {
   flex-wrap: wrap;
 }
 
-.modal-add-dialog .add-date-stepper {
+.modal-add-dialog .add-date-stepper,
+.modal-add-dialog .add-owner-stepper {
   display: flex;
   align-items: stretch;
   width: 100%;
@@ -1367,18 +1374,21 @@ expense-add.open .modal-add-dialog {
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 
-.modal-add-dialog .add-date-stepper:hover {
+.modal-add-dialog .add-date-stepper:hover,
+.modal-add-dialog .add-owner-stepper:hover {
   border-color: #cbd5e1;
   background-color: #ffffff;
 }
 
-.modal-add-dialog .add-date-stepper:focus-within {
+.modal-add-dialog .add-date-stepper:focus-within,
+.modal-add-dialog .add-owner-stepper:focus-within {
   border-color: #3b82f6;
   background-color: #ffffff;
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
 }
 
-.modal-add-dialog .btn-date-step {
+.modal-add-dialog .btn-date-step,
+.modal-add-dialog .btn-owner-step {
   width: 32px;
   flex-shrink: 0;
   border: none;
@@ -1392,24 +1402,29 @@ expense-add.open .modal-add-dialog {
   transition: background-color 0.14s ease, color 0.14s ease;
 }
 
-.modal-add-dialog .btn-date-step-prev {
+.modal-add-dialog .btn-date-step-prev,
+.modal-add-dialog .btn-owner-step-prev {
   border-right: 1px solid #e2e8f0;
 }
 
-.modal-add-dialog .btn-date-step-next {
+.modal-add-dialog .btn-date-step-next,
+.modal-add-dialog .btn-owner-step-next {
   border-left: 1px solid #e2e8f0;
 }
 
-.modal-add-dialog .btn-date-step:hover {
+.modal-add-dialog .btn-date-step:hover,
+.modal-add-dialog .btn-owner-step:hover {
   background: rgba(37, 99, 235, 0.08);
   color: #2563eb;
 }
 
-.modal-add-dialog .btn-date-step:active {
+.modal-add-dialog .btn-date-step:active,
+.modal-add-dialog .btn-owner-step:active {
   background: rgba(37, 99, 235, 0.16);
 }
 
-.modal-add-dialog .add-meta-field .add-date-stepper input[type="date"] {
+.modal-add-dialog .add-meta-field .add-date-stepper input[type="date"],
+.modal-add-dialog .add-meta-field .add-owner-stepper input[type="text"] {
   flex: 1 1 auto;
   min-width: 0;
   width: auto;
@@ -1425,8 +1440,15 @@ expense-add.open .modal-add-dialog {
   text-align: center;
 }
 
+.modal-add-dialog .add-meta-field .add-owner-stepper input.add-owner-input {
+  cursor: pointer;
+  caret-color: transparent;
+}
+
 .modal-add-dialog .add-meta-field .add-date-stepper input[type="date"]:hover,
-.modal-add-dialog .add-meta-field .add-date-stepper input[type="date"]:focus {
+.modal-add-dialog .add-meta-field .add-date-stepper input[type="date"]:focus,
+.modal-add-dialog .add-meta-field .add-owner-stepper input[type="text"]:hover,
+.modal-add-dialog .add-meta-field .add-owner-stepper input[type="text"]:focus {
   background: transparent;
   box-shadow: none;
 }
@@ -1673,7 +1695,8 @@ expense-add.open .modal-add-dialog {
     overflow: hidden;
   }
 
-  expense-add.open .modal-add-dialog {
+  expense-add.open .modal-add-dialog,
+  expense-modal.open .modal-add-dialog {
     animation: addSheetSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
   }
 
@@ -1850,15 +1873,18 @@ expense-add.open .modal-add-dialog {
     min-height: 44px;
   }
 
-  .modal-add-dialog .add-date-stepper {
+  .modal-add-dialog .add-date-stepper,
+  .modal-add-dialog .add-owner-stepper {
     height: 44px;
   }
 
-  .modal-add-dialog .btn-date-step {
+  .modal-add-dialog .btn-date-step,
+  .modal-add-dialog .btn-owner-step {
     width: 42px;
   }
 
-  .modal-add-dialog .add-meta-field .add-date-stepper input[type="date"] {
+  .modal-add-dialog .add-meta-field .add-date-stepper input[type="date"],
+  .modal-add-dialog .add-meta-field .add-owner-stepper input[type="text"] {
     height: 100%;
     min-height: 0;
     font-size: 1rem;
@@ -2364,32 +2390,38 @@ expense-add.open .modal-add-dialog {
   box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
 }
 
-[data-theme="dark"] .modal-add-dialog .add-date-stepper {
+[data-theme="dark"] .modal-add-dialog .add-date-stepper,
+[data-theme="dark"] .modal-add-dialog .add-owner-stepper {
   background-color: #080d19;
   border-color: #1e293b;
 }
 
-[data-theme="dark"] .modal-add-dialog .add-date-stepper:hover {
+[data-theme="dark"] .modal-add-dialog .add-date-stepper:hover,
+[data-theme="dark"] .modal-add-dialog .add-owner-stepper:hover {
   border-color: #334155;
 }
 
-[data-theme="dark"] .modal-add-dialog .add-date-stepper:focus-within {
+[data-theme="dark"] .modal-add-dialog .add-date-stepper:focus-within,
+[data-theme="dark"] .modal-add-dialog .add-owner-stepper:focus-within {
   border-color: #38bdf8;
   background-color: #0b1325;
   box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
 }
 
-[data-theme="dark"] .modal-add-dialog .btn-date-step {
+[data-theme="dark"] .modal-add-dialog .btn-date-step,
+[data-theme="dark"] .modal-add-dialog .btn-owner-step {
   color: #cbd5e1;
   border-color: #1e293b;
 }
 
-[data-theme="dark"] .modal-add-dialog .btn-date-step:hover {
+[data-theme="dark"] .modal-add-dialog .btn-date-step:hover,
+[data-theme="dark"] .modal-add-dialog .btn-owner-step:hover {
   background: #1e293b;
   color: #38bdf8;
 }
 
-[data-theme="dark"] .modal-add-dialog .add-meta-field .add-date-stepper input[type="date"] {
+[data-theme="dark"] .modal-add-dialog .add-meta-field .add-date-stepper input[type="date"],
+[data-theme="dark"] .modal-add-dialog .add-meta-field .add-owner-stepper input[type="text"] {
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
@@ -2807,32 +2839,38 @@ expense-add.open .modal-add-dialog {
     box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
   }
 
-  :root:not([data-theme="light"]) .modal-add-dialog .add-date-stepper {
+  :root:not([data-theme="light"]) .modal-add-dialog .add-date-stepper,
+  :root:not([data-theme="light"]) .modal-add-dialog .add-owner-stepper {
     background-color: #080d19;
     border-color: #1e293b;
   }
 
-  :root:not([data-theme="light"]) .modal-add-dialog .add-date-stepper:hover {
+  :root:not([data-theme="light"]) .modal-add-dialog .add-date-stepper:hover,
+  :root:not([data-theme="light"]) .modal-add-dialog .add-owner-stepper:hover {
     border-color: #334155;
   }
 
-  :root:not([data-theme="light"]) .modal-add-dialog .add-date-stepper:focus-within {
+  :root:not([data-theme="light"]) .modal-add-dialog .add-date-stepper:focus-within,
+  :root:not([data-theme="light"]) .modal-add-dialog .add-owner-stepper:focus-within {
     border-color: #38bdf8;
     background-color: #0b1325;
     box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
   }
 
-  :root:not([data-theme="light"]) .modal-add-dialog .btn-date-step {
+  :root:not([data-theme="light"]) .modal-add-dialog .btn-date-step,
+  :root:not([data-theme="light"]) .modal-add-dialog .btn-owner-step {
     color: #cbd5e1;
     border-color: #1e293b;
   }
 
-  :root:not([data-theme="light"]) .modal-add-dialog .btn-date-step:hover {
+  :root:not([data-theme="light"]) .modal-add-dialog .btn-date-step:hover,
+  :root:not([data-theme="light"]) .modal-add-dialog .btn-owner-step:hover {
     background: #1e293b;
     color: #38bdf8;
   }
 
-  :root:not([data-theme="light"]) .modal-add-dialog .add-meta-field .add-date-stepper input[type="date"] {
+  :root:not([data-theme="light"]) .modal-add-dialog .add-meta-field .add-date-stepper input[type="date"],
+  :root:not([data-theme="light"]) .modal-add-dialog .add-meta-field .add-owner-stepper input[type="text"] {
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
