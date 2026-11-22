@@ -51,19 +51,40 @@ export class ExpenseOptions extends HTMLElement {
 
           <!-- Tab 2: Gemini AI Settings -->
           <div class="tab-pane" id="pane-ai" style="display: none;">
-            <div class="migration-container">
-              <div class="migration-card">
-                <div class="ai-settings-header">
-                  <h4 class="migration-card-title" style="margin: 0; display: flex; align-items: center; gap: 0.45rem;">
-                    <span>🤖</span> Gemini AI 설정
-                  </h4>
+            <div class="ai-settings-shell">
+              <div class="ai-hero-card">
+                <div class="ai-hero-main">
+                  <div class="ai-hero-title-row">
+                    <span class="add-hero-dot" aria-hidden="true"></span>
+                    <h4 class="ai-hero-title">Gemini AI 엔진 설정</h4>
+                  </div>
+                  <p class="ai-hero-subtitle">영수증 이미지·결제 텍스트 자동 추출에 사용할 API Key, 모델, 프롬프트를 설정합니다.</p>
+                </div>
+                <div class="ai-hero-badges">
+                  <span class="ai-active-model-pill" id="ai-active-model-pill">gemini-3.5-flash-lite</span>
                   <span class="ai-key-status-badge is-unset" id="ai-key-status-badge">미설정</span>
                 </div>
+              </div>
 
-                <form id="ai-settings-form" class="ai-settings-form">
-                  <div class="form-group">
-                    <label for="ai-api-key-input">Gemini API Key</label>
-                    <div class="ai-key-input-row">
+              <form id="ai-settings-form" class="ai-settings-form">
+                <div class="ai-section-card">
+                  <div class="ai-section-header">
+                    <label for="ai-api-key-input" class="ai-section-title">🔑 Gemini API Key</label>
+                    <div class="ai-section-header-actions">
+                      <a
+                        href="https://aistudio.google.com/app/apikey"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="ai-studio-link"
+                      >AI Studio 키 발급 ↗</a>
+                      <button type="button" class="btn btn-danger btn-sm" id="btn-clear-ai-key" style="display: none;" title="저장된 API Key 삭제">키 삭제</button>
+                    </div>
+                  </div>
+                  <div class="ai-key-input-row">
+                    <div class="ai-key-input-shell">
+                      <svg class="ai-key-leading-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>
+                      </svg>
                       <input
                         type="password"
                         id="ai-api-key-input"
@@ -80,55 +101,65 @@ export class ExpenseOptions extends HTMLElement {
                           <line x1="1" y1="1" x2="23" y2="23"></line>
                         </svg>
                       </button>
-                      <button type="button" class="btn btn-danger btn-sm" id="btn-clear-ai-key" style="display: none;" title="저장된 API Key 삭제">삭제</button>
+                    </div>
+                    <button type="button" class="btn btn-secondary ai-btn-test-conn" id="btn-ai-test-connection" title="AI 서버 연결 상태 확인">🔌 연결 테스트</button>
+                  </div>
+                  <div class="ai-settings-hint">
+                    API Key는 서버에 안전하게 저장되며 브라우저로 다시 노출되지 않습니다.
+                  </div>
+                </div>
+
+                <div class="ai-section-card">
+                  <div class="ai-section-header">
+                    <label for="ai-model-select" class="ai-section-title">🧠 분석 모델 (Model)</label>
+                    <span class="ai-section-badge">속도 · 정확도 선택</span>
+                  </div>
+                  <select id="ai-model-select" class="ai-modern-select"></select>
+                  <input
+                    type="text"
+                    id="ai-model-custom"
+                    class="ai-modern-input"
+                    placeholder="예: gemini-3.5-flash-lite"
+                    style="display: none;"
+                  />
+                </div>
+
+                <div class="ai-section-card ai-prompt-section">
+                  <div class="ai-prompt-toggle-row">
+                    <div class="ai-prompt-title-group">
+                      <label for="ai-prompt-input" class="ai-section-title">📝 분석 프롬프트 (Prompt)</label>
+                      <span class="ai-section-sub">JSON 추출 항목 및 지침 커스터마이징</span>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn btn-secondary btn-sm btn-ai-prompt-toggle"
+                      id="btn-toggle-ai-prompt"
+                      aria-expanded="false"
+                      aria-controls="ai-prompt-details"
+                    >
+                      상세 보기 ▼
+                    </button>
+                  </div>
+                  <div class="ai-prompt-details" id="ai-prompt-details" style="display: none;">
+                    <textarea
+                      id="ai-prompt-input"
+                      class="ai-textarea ai-prompt-textarea"
+                      rows="8"
+                      placeholder="Gemini AI 분석 프롬프트"
+                    ></textarea>
+                    <div class="ai-settings-hint ai-prompt-callout">
+                      등록된 통화·분류·결제수단·소유자 목록과 오늘 날짜는 분석 요청 시 자동으로 함께 전달됩니다.
                     </div>
                   </div>
+                </div>
 
-                  <div class="form-group">
-                    <label for="ai-model-select">모델 선택 (Model)</label>
-                    <select id="ai-model-select"></select>
-                    <input
-                      type="text"
-                      id="ai-model-custom"
-                      placeholder="예: gemini-3.5-flash-lite"
-                      style="display: none; margin-top: 0.45rem;"
-                    />
-                  </div>
+                <div id="ai-settings-status" class="migration-status ai-status-banner"></div>
 
-                  <div class="form-group ai-prompt-section">
-                    <div class="ai-prompt-toggle-row">
-                      <label for="ai-prompt-input">분석 프롬프트 (Prompt)</label>
-                      <button
-                        type="button"
-                        class="btn btn-secondary btn-sm btn-ai-prompt-toggle"
-                        id="btn-toggle-ai-prompt"
-                        aria-expanded="false"
-                        aria-controls="ai-prompt-details"
-                      >
-                        상세 보기 ▼
-                      </button>
-                    </div>
-                    <div class="ai-prompt-details" id="ai-prompt-details" style="display: none;">
-                      <textarea
-                        id="ai-prompt-input"
-                        class="ai-textarea ai-prompt-textarea"
-                        rows="7"
-                        placeholder="Gemini AI 분석 프롬프트"
-                      ></textarea>
-                      <div class="ai-settings-hint">
-                        등록된 통화·분류·결제수단·소유자 목록과 오늘 날짜는 분석 요청 시 자동으로 함께 전달됩니다.
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="ai-settings-actions">
-                    <button type="button" class="btn btn-secondary" id="btn-ai-settings-reset-default">기본값 복원</button>
-                    <button type="button" class="btn btn-secondary" id="btn-ai-test-connection">🔌 연결 테스트</button>
-                    <button type="submit" class="btn btn-primary" id="btn-ai-settings-save">💾 설정 저장</button>
-                  </div>
-                  <div id="ai-settings-status" class="migration-status"></div>
-                </form>
-              </div>
+                <div class="ai-settings-actions">
+                  <button type="button" class="btn btn-secondary" id="btn-ai-settings-reset-default">↺ 기본값 복원</button>
+                  <button type="submit" class="btn btn-primary" id="btn-ai-settings-save">💾 설정 저장</button>
+                </div>
+              </form>
             </div>
           </div>
 
@@ -332,6 +363,9 @@ export class ExpenseOptions extends HTMLElement {
     });
     this.querySelector('#ai-model-select')?.addEventListener('change', () => {
       this.syncAiModelCustomInput();
+    });
+    this.querySelector('#ai-model-custom')?.addEventListener('input', () => {
+      this.updateActiveModelPill();
     });
     this.querySelector('#btn-toggle-ai-key-vis')?.addEventListener('click', () => {
       const input = this.querySelector('#ai-api-key-input');
@@ -655,6 +689,18 @@ export class ExpenseOptions extends HTMLElement {
     const isCustom = select.value === '__custom__';
     customInput.style.display = isCustom ? 'block' : 'none';
     customInput.required = isCustom;
+    this.updateActiveModelPill();
+  }
+
+  updateActiveModelPill() {
+    const pill = this.querySelector('#ai-active-model-pill');
+    const select = this.querySelector('#ai-model-select');
+    const customInput = this.querySelector('#ai-model-custom');
+    if (!pill || !select) return;
+    const model = select.value === '__custom__'
+      ? (customInput?.value?.trim() || '직접 입력')
+      : (select.value || 'gemini-3.5-flash-lite');
+    pill.textContent = model;
   }
 
   setAiKeyVisibility(visible) {

@@ -100,6 +100,14 @@ assert.ok(expenseOptionsJs.includes('ai-model-select'), 'expense-options has Gem
 assert.ok(expenseOptionsJs.includes('gemini-3.5-flash-lite'), 'expense-options defaults to gemini-3.5-flash-lite');
 assert.ok(expenseOptionsJs.includes('ai-prompt-input'), 'expense-options has Gemini prompt textarea');
 assert.ok(expenseOptionsJs.includes('btn-toggle-ai-prompt') && expenseOptionsJs.includes('ai-prompt-details'), 'expense-options has collapsible prompt details toggle');
+assert.ok(
+  expenseOptionsJs.includes('ai-hero-card') &&
+  expenseOptionsJs.includes('ai-section-card') &&
+  expenseOptionsJs.includes('ai-key-input-shell') &&
+  expenseOptionsJs.includes('ai-modern-select') &&
+  expenseOptionsJs.includes('ai-status-banner'),
+  'expense-options uses redesigned harmonious AI settings layout classes'
+);
 assert.ok(expenseOptionsJs.includes('data-tab="migration"'), 'expense-options has migration tab button');
 assert.ok(expenseOptionsJs.includes('data-tab="reset"'), 'expense-options has reset tab button');
 assert.ok(expenseOptionsJs.includes('id="pane-reset"'), 'expense-options has pane-reset tab pane');
@@ -190,6 +198,21 @@ assert.ok(modalsCss.includes('[data-theme="dark"] .btn-modal-tab.active'), 'moda
 assert.ok(modalsCss.includes('[data-theme="dark"] .btn-modal-tab-danger.active'), 'modals.css defines dark mode active danger tab button styling');
 assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .btn-modal-tab'), 'modals.css defines prefers-color-scheme dark mode unchosen tab button styling');
 assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .btn-modal-tab-danger.active'), 'modals.css defines prefers-color-scheme dark mode active danger tab button styling');
+assert.ok(
+  modalsCss.includes('.ai-hero-card') &&
+  modalsCss.includes('.ai-section-card') &&
+  modalsCss.includes('.ai-key-input-shell') &&
+  modalsCss.includes('.ai-modern-select') &&
+  modalsCss.includes('.ai-status-banner'),
+  'modals.css styles redesigned AI settings layout'
+);
+assert.ok(
+  modalsCss.includes('[data-theme="dark"] .ai-hero-card') &&
+  modalsCss.includes('[data-theme="dark"] .ai-section-card') &&
+  modalsCss.includes('[data-theme="dark"] .ai-key-input-shell') &&
+  modalsCss.includes(':root:not([data-theme="light"]) .ai-hero-card'),
+  'modals.css defines dark mode and prefers-color-scheme overrides for AI settings'
+);
 
 // 9. CSS Grammar Syntax Verification (No trailing comma before @media)
 console.log('9. Verifying CSS syntax (Zero commas preceding @media)...');
