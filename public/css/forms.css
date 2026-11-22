@@ -166,8 +166,7 @@
 .mobile-sheet-header,
 .mobile-sheet-footer,
 .mobile-chip-picker,
-.mobile-date-shortcuts,
-.mobile-sort-section {
+.mobile-date-shortcuts {
   display: none;
 }
 
@@ -863,36 +862,7 @@
     box-shadow: 0 2px 8px rgba(225, 29, 72, 0.22);
   }
 
-  /* Search sheet fields & sort controls */
-  .mobile-sort-section {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-  }
-
-  .mobile-sort-pills {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.45rem;
-  }
-
-  .mobile-sort-pill {
-    min-height: 38px;
-    padding: 0.35rem 0.65rem;
-    border-radius: 10px;
-    border: 1.5px solid #e2e8f0;
-    background: #f8fafc;
-    color: var(--color-text-main);
-    font-size: 0.82rem;
-    font-weight: 700;
-    cursor: pointer;
-  }
-
-  .mobile-sort-pill.active {
-    background: var(--color-search-btn);
-    border-color: var(--color-search-btn);
-    color: #ffffff;
-  }
+  /* Search sheet fields */
 
   .search-fields-row .col-memo,
   .search-fields-row .col-kind,
@@ -978,7 +948,6 @@
 
   :root[data-layout="desktop"] .mobile-sheet-header,
   :root[data-layout="desktop"] .mobile-sheet-footer,
-  :root[data-layout="desktop"] .mobile-sort-section,
   :root[data-layout="desktop"] .mobile-chip-picker,
   :root[data-layout="desktop"] .mobile-date-shortcuts {
     display: none !important;
@@ -1207,8 +1176,7 @@
 }
 
 [data-theme="dark"] .btn-date-quick,
-[data-theme="dark"] .mobile-option-chip,
-[data-theme="dark"] .mobile-sort-pill {
+[data-theme="dark"] .mobile-option-chip {
   background: #1e293b;
   border-color: #334155;
   color: #e2e8f0;
@@ -1226,8 +1194,7 @@
   color: #ffffff;
 }
 
-[data-theme="dark"] .search-form .mobile-option-chip.active,
-[data-theme="dark"] .mobile-sort-pill.active {
+[data-theme="dark"] .search-form .mobile-option-chip.active {
   background: #f43f5e;
   border-color: #f43f5e;
   color: #ffffff;
@@ -1488,8 +1455,7 @@
   }
 
   :root:not([data-theme="light"]) .btn-date-quick,
-  :root:not([data-theme="light"]) .mobile-option-chip,
-  :root:not([data-theme="light"]) .mobile-sort-pill {
+  :root:not([data-theme="light"]) .mobile-option-chip {
     background: #1e293b;
     border-color: #334155;
     color: #e2e8f0;
@@ -1507,8 +1473,7 @@
     color: #ffffff;
   }
 
-  :root:not([data-theme="light"]) .search-form .mobile-option-chip.active,
-  :root:not([data-theme="light"]) .mobile-sort-pill.active {
+  :root:not([data-theme="light"]) .search-form .mobile-option-chip.active {
     background: #f43f5e;
     border-color: #f43f5e;
     color: #ffffff;

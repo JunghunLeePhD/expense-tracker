@@ -23,7 +23,7 @@ export class ExpenseSearch extends HTMLElement {
         <div class="mobile-sheet-header">
           <div class="sheet-drag-handle" aria-hidden="true"></div>
           <div class="sheet-header-row">
-            <h3 class="sheet-title">🔍 검색 및 필터</h3>
+            <h3 class="sheet-title">🔍 검색</h3>
             <button type="button" class="btn-sheet-close" id="btn-close-search-sheet" aria-label="닫기">&times;</button>
           </div>
         </div>
@@ -43,17 +43,6 @@ export class ExpenseSearch extends HTMLElement {
         <!-- Single Responsive Search Form -->
         <form class="expense-form search-form" id="search-form">
           <div class="mobile-sheet-body">
-            <!-- Mobile Sort Selector -->
-            <div class="mobile-sort-section">
-              <span class="field-label">정렬 순서</span>
-              <div class="mobile-sort-pills">
-                <button type="button" class="mobile-sort-pill active" data-sort-field="date" data-sort-order="desc">최신순</button>
-                <button type="button" class="mobile-sort-pill" data-sort-field="date" data-sort-order="asc">오래된순</button>
-                <button type="button" class="mobile-sort-pill" data-sort-field="price" data-sort-order="desc">금액 높은순</button>
-                <button type="button" class="mobile-sort-pill" data-sort-field="price" data-sort-order="asc">금액 낮은순</button>
-              </div>
-            </div>
-
             <div class="search-fields-row">
               <div class="field-cell col-currency col-country">
                 <label class="field-label" for="search-currency">통화</label>
@@ -122,11 +111,6 @@ export class ExpenseSearch extends HTMLElement {
         }
       })
     );
-    this._unsubs.push(
-      store.subscribe('sort', (sortState) => {
-        this.syncSortPills(sortState);
-      })
-    );
     // Default to this-month filter on initial load
     this.applyPeriod('this-month', false);
   }
@@ -174,19 +158,6 @@ export class ExpenseSearch extends HTMLElement {
 
     this.querySelector('#btn-mobile-reset-filters')?.addEventListener('click', () => {
       this.resetFilters();
-    });
-
-    // Mobile sort pills inside filter sheet
-    this.querySelectorAll('.mobile-sort-pill').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const field = btn.dataset.sortField || 'date';
-        const order = btn.dataset.sortOrder || 'desc';
-        this.dispatchEvent(new CustomEvent('sort-changed', {
-          bubbles: true,
-          composed: true,
-          detail: { field, order }
-        }));
-      });
     });
 
     // Mobile filter quick-tap chip clicks
@@ -376,16 +347,6 @@ export class ExpenseSearch extends HTMLElement {
     const val = inputEl.value.trim();
     picker.querySelectorAll('.mobile-option-chip').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.value === val);
-    });
-  }
-
-  syncSortPills(sortState) {
-    const s = sortState || { field: null, order: 'desc' };
-    const effectiveField = s.field || 'date';
-    const effectiveOrder = s.order || 'desc';
-    this.querySelectorAll('.mobile-sort-pill').forEach(btn => {
-      const matches = btn.dataset.sortField === effectiveField && btn.dataset.sortOrder === effectiveOrder;
-      btn.classList.toggle('active', matches);
     });
   }
 
