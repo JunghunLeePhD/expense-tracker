@@ -214,6 +214,11 @@ assert.ok(
   modalsCss.includes(':root:not([data-theme="light"]) .ai-hero-card'),
   'modals.css defines dark mode and prefers-color-scheme overrides for AI settings'
 );
+assert.ok(
+  modalsCss.includes('.modal-dialog .ai-key-input-shell input') &&
+  modalsCss.includes('min-height: 0;'),
+  'modals.css contains .ai-key-input-shell input inside mobile height constraints'
+);
 
 // 9. CSS Grammar Syntax Verification (No trailing comma before @media)
 console.log('9. Verifying CSS syntax (Zero commas preceding @media)...');

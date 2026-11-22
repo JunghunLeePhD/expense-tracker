@@ -1650,6 +1650,10 @@ expense-modal.open .modal-add-dialog {
 .ai-active-model-pill {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 0.2rem 0.62rem;
   border-radius: 9999px;
   font-family: var(--font-mono);
@@ -2219,6 +2223,34 @@ expense-modal.open .modal-add-dialog {
   .modal-add-dialog .add-meta-field .add-date-stepper input[type="date"]::-webkit-date-and-time-value {
     text-align: center;
   }
+
+  .ai-key-input-shell {
+    height: 44px;
+    box-sizing: border-box;
+  }
+
+  .modal-dialog .ai-key-input-shell input {
+    height: 100%;
+    min-height: 0;
+    font-size: 1rem;
+  }
+
+  #btn-toggle-ai-key-vis {
+    width: 36px;
+    height: 36px;
+  }
+
+  .ai-modern-select,
+  .ai-modern-input,
+  .ai-btn-test-conn {
+    height: 44px;
+    min-height: 44px;
+    font-size: 1rem;
+  }
+
+  .ai-settings-actions .btn {
+    min-height: 44px;
+  }
 }
 
 @media (max-width: 480px) {
@@ -2246,6 +2278,39 @@ expense-modal.open .modal-add-dialog {
 
   .add-option-form select {
     width: 100%;
+  }
+
+  .ai-hero-card,
+  .ai-section-card {
+    padding: 0.8rem 0.88rem;
+  }
+
+  .ai-hero-badges {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .ai-key-input-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ai-key-input-shell {
+    flex: 1 1 auto;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .ai-btn-test-conn {
+    width: 100%;
+  }
+
+  .ai-settings-actions .btn {
+    flex: 1 1 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
   }
 }
 
