@@ -348,4 +348,27 @@ assert.ok(tableCss.includes('[data-theme="dark"] .badge-ai'), 'table.css defines
 assert.ok(tableCss.includes(':root:not([data-theme="light"]) .badge-ai'), 'table.css defines prefers-color-scheme dark .badge-ai');
 console.log('✓ Unified Add dialog, AI tabs, store & theme coverage verified');
 
+// 13. Forgejo Issue Template Uniqueness Verification
+console.log('13. Verifying Forgejo issue templates exist without cross-forge duplicates...');
+const forgejoTemplateDir = path.join(ROOT_DIR, '.forgejo/ISSUE_TEMPLATE');
+assert.ok(fs.existsSync(forgejoTemplateDir), '.forgejo/ISSUE_TEMPLATE directory exists');
+assert.equal(fs.existsSync(path.join(ROOT_DIR, '.github/ISSUE_TEMPLATE')), false, '.github/ISSUE_TEMPLATE mirror does not exist');
+assert.equal(fs.existsSync(path.join(ROOT_DIR, '.gitea/ISSUE_TEMPLATE')), false, '.gitea/ISSUE_TEMPLATE mirror does not exist');
+assert.equal(fs.existsSync(path.join(ROOT_DIR, 'ISSUE_TEMPLATE')), false, 'root ISSUE_TEMPLATE does not exist');
+
+const templateFiles = fs.readdirSync(forgejoTemplateDir).filter((f) => f.endsWith('.md'));
+assert.deepEqual(
+  templateFiles.sort(),
+  ['bug_report.md', 'data_migration.md', 'feature_request.md'],
+  'Forgejo provides exactly one template file per topic'
+);
+const templateNames = templateFiles.map((file) => {
+  const content = fs.readFileSync(path.join(forgejoTemplateDir, file), 'utf-8');
+  const match = /^name:\s*["']?(.+?)["']?\s*$/m.exec(content);
+  assert.ok(match && match[1], `${file} defines a template name in frontmatter`);
+  return match[1];
+});
+assert.equal(new Set(templateNames).size, templateNames.length, 'Forgejo issue template names are unique');
+console.log('✓ Unique Forgejo issue templates verified');
+
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');
