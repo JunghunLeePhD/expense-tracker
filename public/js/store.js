@@ -18,6 +18,7 @@ class ExpenseStore {
       filters: {
         date: getCurrentMonthRange()
       },
+      chartSelectedKinds: null,
       isOnline: typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
       realtimeStatus: 'connecting', // 'connected' | 'connecting' | 'disconnected'
       isStatsOpen: false,
@@ -148,6 +149,25 @@ class ExpenseStore {
 
   setFilters(filters) {
     this.setState({ filters: filters || {} });
+  }
+
+  setChartSelectedKinds(kinds) {
+    if (!Array.isArray(kinds)) {
+      if (this.state.chartSelectedKinds !== null) {
+        this.setState({ chartSelectedKinds: null });
+      }
+      return;
+    }
+    const next = kinds.map((k) => String(k || '').trim() || '미지정');
+    const prev = this.state.chartSelectedKinds;
+    if (
+      Array.isArray(prev) &&
+      prev.length === next.length &&
+      prev.every((val, idx) => val === next[idx])
+    ) {
+      return;
+    }
+    this.setState({ chartSelectedKinds: next });
   }
 
   setIsOnline(isOnline) {

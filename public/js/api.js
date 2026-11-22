@@ -834,6 +834,27 @@ export function computeDailyCategorySeries(items = [], options = {}) {
 }
 
 /**
+ * Filter items by an optional array or Set of active category (`kind`) names.
+ * When `selectedKinds` is null or undefined, returns the input list unmodified.
+ */
+export function filterItemsByKinds(items = [], selectedKinds = null) {
+  const list = Array.isArray(items) ? items : [];
+  if (selectedKinds === null || selectedKinds === undefined) {
+    return list;
+  }
+  const allowedSet = selectedKinds instanceof Set
+    ? selectedKinds
+    : new Set(Array.from(selectedKinds, (k) => String(k || '').trim() || '미지정'));
+  if (allowedSet.size === 0) {
+    return [];
+  }
+  return list.filter((item) => {
+    const kindName = String(item?.kind || '').trim() || '미지정';
+    return allowedSet.has(kindName);
+  });
+}
+
+/**
  * Build UTF-8 BOM CSV string including installment metadata columns.
  */
 export function buildCsvContent(items = []) {
