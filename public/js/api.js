@@ -676,8 +676,12 @@ export function formatChartAxisTick(amount, currencyOrCountry = '') {
  * aggregating across all owners for a single currency scope and optional category filter.
  */
 export function computeDailyCategorySeries(items = [], options = {}) {
-  const { dateFilter = '', kindFilter = '', categoryOrder = null } = options || {};
+  const { dateFilter = '', kindFilter = '', kindFilters = null, categoryOrder = null } = options || {};
   const activeKindFilter = String(kindFilter || '').trim();
+  const hasMultiKindFilter = Array.isArray(kindFilters) || kindFilters instanceof Set;
+  const allowedKindsSet = hasMultiKindFilter
+    ? new Set(Array.from(kindFilters, (k) => String(k || '').trim() || '미지정'))
+    : (activeKindFilter ? new Set([activeKindFilter]) : null);
   const list = Array.isArray(items) ? items : [];
 
   const categoryTotals = new Map();
@@ -693,7 +697,7 @@ export function computeDailyCategorySeries(items = [], options = {}) {
     allDatesSet.add(dateKey);
     categoryTotals.set(kindName, (categoryTotals.get(kindName) || 0) + price);
 
-    if (activeKindFilter && kindName !== activeKindFilter) {
+    if (allowedKindsSet && !allowedKindsSet.has(kindName)) {
       continue;
     }
 
@@ -818,6 +822,7 @@ export function computeDailyCategorySeries(items = [], options = {}) {
     days,
     categories,
     activeKindFilter,
+    activeKindFilters: allowedKindsSet ? Array.from(allowedKindsSet) : null,
     maxDayTotal,
     yMax,
     ticks,
