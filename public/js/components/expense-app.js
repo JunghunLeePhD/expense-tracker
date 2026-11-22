@@ -114,16 +114,28 @@ export class ExpenseApp extends HTMLElement {
                       </svg>
                     </button>
                   </div>
-                  <button type="button" class="btn-mobile-sort" id="btn-mobile-sort" title="정렬 순서 변경">
-                    <svg class="sort-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <line x1="8" y1="6" x2="21" y2="6"></line>
-                      <line x1="8" y1="12" x2="18" y2="12"></line>
-                      <line x1="8" y1="18" x2="14" y2="18"></line>
-                      <polyline points="3 8 5 6 7 8"></polyline>
-                      <line x1="5" y1="6" x2="5" y2="18"></line>
-                    </svg>
-                    <span id="mobile-sort-label">최신순</span>
-                  </button>
+                  <div class="mobile-sort-nav" role="group" aria-label="정렬 순서">
+                    <button type="button" class="btn-sort-nav" id="mobile-prev-sort" title="이전 정렬 기준" aria-label="이전 정렬 기준">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                      </svg>
+                    </button>
+                    <button type="button" class="btn-mobile-sort" id="btn-mobile-sort" title="정렬 순서 변경">
+                      <svg class="sort-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="8" y1="6" x2="21" y2="6"></line>
+                        <line x1="8" y1="12" x2="18" y2="12"></line>
+                        <line x1="8" y1="18" x2="14" y2="18"></line>
+                        <polyline points="3 8 5 6 7 8"></polyline>
+                        <line x1="5" y1="6" x2="5" y2="18"></line>
+                      </svg>
+                      <span id="mobile-sort-label">최신순</span>
+                    </button>
+                    <button type="button" class="btn-sort-nav" id="mobile-next-sort" title="다음 정렬 기준" aria-label="다음 정렬 기준">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                      </svg>
+                    </button>
+                  </div>
                 </div>
                 <div class="mobile-summary-pill" id="mobile-summary-pill">
                   <div class="mobile-summary-meta">
@@ -572,8 +584,14 @@ export class ExpenseApp extends HTMLElement {
     };
     document.addEventListener('click', this._onDocClickForPicker);
 
+    this.querySelector('#mobile-prev-sort')?.addEventListener('click', () => {
+      this.cycleMobileSort(-1);
+    });
     this.querySelector('#btn-mobile-sort')?.addEventListener('click', () => {
-      this.cycleMobileSort();
+      this.cycleMobileSort(1);
+    });
+    this.querySelector('#mobile-next-sort')?.addEventListener('click', () => {
+      this.cycleMobileSort(1);
     });
     this.querySelector('#mobile-active-chips-bar')?.addEventListener('click', (e) => {
       const chipClose = e.target.closest('.btn-chip-remove');
@@ -1060,19 +1078,21 @@ export class ExpenseApp extends HTMLElement {
     }
   }
 
-  cycleMobileSort() {
+  cycleMobileSort(delta = 1) {
+    const sortOptions = [
+      { field: 'date', order: 'desc' },
+      { field: 'date', order: 'asc' },
+      { field: 'price', order: 'desc' },
+      { field: 'price', order: 'asc' }
+    ];
     const cur = store.getState().sort || { field: null, order: 'desc' };
-    let next = { field: 'date', order: 'asc' };
-    if (!cur.field || (cur.field === 'date' && cur.order === 'desc')) {
-      next = { field: 'date', order: 'asc' };
-    } else if (cur.field === 'date' && cur.order === 'asc') {
-      next = { field: 'price', order: 'desc' };
-    } else if (cur.field === 'price' && cur.order === 'desc') {
-      next = { field: 'price', order: 'asc' };
-    } else {
-      next = { field: 'date', order: 'desc' };
-    }
-    this.handleSortChanged(next);
+    const curIdx = sortOptions.findIndex((opt) => (
+      cur.field ? (opt.field === cur.field && opt.order === cur.order) : (opt.field === 'date' && opt.order === 'desc')
+    ));
+    const safeIdx = curIdx >= 0 ? curIdx : 0;
+    const step = delta < 0 ? -1 : 1;
+    const nextIdx = (safeIdx + step + sortOptions.length) % sortOptions.length;
+    this.handleSortChanged(sortOptions[nextIdx]);
   }
 
   updateSummaryBar() {
