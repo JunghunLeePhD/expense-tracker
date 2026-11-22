@@ -33,7 +33,7 @@ export class ExpenseAdd extends HTMLElement {
     this.step = 1; // 1 | 2
     this.isSubmitting = false;
     this.isInstallment = false;
-    this.pendingAiInput = null;
+    this.isAiPrefilled = false;
     this.pendingInstallmentMonths = '';
     this._lastStep2TotalPrice = null;
     this.selectedImageFile = null;
@@ -71,11 +71,6 @@ export class ExpenseAdd extends HTMLElement {
         <div class="tab-pane active" id="add-pane-manual">
           <form class="modal-body" id="add-form">
             <div class="add-dialog-scroll add-manual-scroll">
-              <div class="ai-prefill-banner" id="ai-prefill-banner" style="display: none;">
-                <span class="ai-prefill-info" id="ai-prefill-info"></span>
-                <button type="button" class="btn-clear-ai-prefill" id="btn-clear-ai-prefill">첨부 해제</button>
-              </div>
-
               <!-- Hero Amount & Currency Card -->
               <section class="add-hero-card" aria-label="금액 및 통화 입력">
                 <div class="add-hero-top">
@@ -429,10 +424,6 @@ export class ExpenseAdd extends HTMLElement {
     };
     this.querySelector('#btn-toggle-installment')?.addEventListener('click', toggleInstallment);
 
-    this.querySelector('#btn-clear-ai-prefill')?.addEventListener('click', () => {
-      this.clearPendingAiInput();
-    });
-
     this.querySelector('#btn-go-ai-settings')?.addEventListener('click', () => {
       this.dispatchEvent(new CustomEvent('open-ai-settings', { bubbles: true, composed: true }));
     });
@@ -550,7 +541,7 @@ export class ExpenseAdd extends HTMLElement {
     populate('#add-method', this.options.methods);
     populate('#add-owner', this.options.owners);
 
-    if (this.classList.contains('open') && !this.pendingAiInput) {
+    if (this.classList.contains('open') && !this.isAiPrefilled) {
       const latest = this.loadLatestManualInput();
       if (latest) {
         [
@@ -595,7 +586,7 @@ export class ExpenseAdd extends HTMLElement {
     this.syncCurrencySymbol();
     this.updatePriceEvalBadge(0);
     this.setInstallmentMode(false);
-    this.clearPendingAiInput();
+    this.isAiPrefilled = false;
 
     this.clearSelectedImage();
     this.clearSelectedTextFile();
@@ -1126,13 +1117,7 @@ export class ExpenseAdd extends HTMLElement {
     if (!result || !result.extracted) return;
     const ext = result.extracted;
 
-    this.pendingAiInput = {
-      id: result.aiInputId || '',
-      inputType: result.inputType || 'image',
-      filename: result.filename || '',
-      fileUrl: result.fileUrl || '',
-      sourceText: result.sourceText || ''
-    };
+    this.isAiPrefilled = true;
 
     const currSelect = this.querySelector('#add-currency');
     if (ext.currency) {
@@ -1182,30 +1167,12 @@ export class ExpenseAdd extends HTMLElement {
       this.setInstallmentMode(this.isInstallment);
     }
 
-    const banner = this.querySelector('#ai-prefill-banner');
-    const infoEl = this.querySelector('#ai-prefill-info');
-    if (banner && infoEl) {
-      const sourceLabel = this.pendingAiInput.inputType === 'image'
-        ? `🖼️ ${this.pendingAiInput.filename || '이미지'}`
-        : `📄 ${this.pendingAiInput.filename || '텍스트'}`;
-      infoEl.textContent = `✨ AI 분석 결과 입력됨 (${sourceLabel}) — 내용을 확인·수정한 뒤 ${this.isInstallment ? '다음으로 진행하세요.' : '추가하세요.'}`;
-      banner.style.display = 'flex';
-    }
-
     this.step = 1;
     this.switchTab('manual');
 
     if (typeof window === 'undefined' || window.innerWidth > 768) {
       priceEl?.focus?.();
     }
-  }
-
-  clearPendingAiInput() {
-    this.pendingAiInput = null;
-    const banner = this.querySelector('#ai-prefill-banner');
-    const infoEl = this.querySelector('#ai-prefill-info');
-    if (infoEl) infoEl.textContent = '';
-    if (banner) banner.style.display = 'none';
   }
 
   handleImageSelected(file) {
@@ -1466,19 +1433,15 @@ export class ExpenseAdd extends HTMLElement {
       }
     }
 
-    if (!this.pendingAiInput?.id) {
+    if (!this.isAiPrefilled) {
       this.saveLatestManualInput(data);
     }
     this.setSubmittingState(true);
-    const aiMeta = this.pendingAiInput?.id
-      ? { ai_input: this.pendingAiInput.id, ai_source_type: this.pendingAiInput.inputType }
-      : {};
     this.dispatchEvent(new CustomEvent('add-item', {
       bubbles: true,
       composed: true,
       detail: {
-        ...data,
-        ...aiMeta
+        ...data
       }
     }));
   }
@@ -1536,13 +1499,10 @@ export class ExpenseAdd extends HTMLElement {
       }
     }
 
-    if (!this.pendingAiInput?.id) {
+    if (!this.isAiPrefilled) {
       this.saveLatestManualInput(data);
     }
     this.setSubmittingState(true);
-    const aiMeta = this.pendingAiInput?.id
-      ? { ai_input: this.pendingAiInput.id, ai_source_type: this.pendingAiInput.inputType }
-      : {};
     this.dispatchEvent(new CustomEvent('add-installment', {
       bubbles: true,
       composed: true,
@@ -1557,8 +1517,7 @@ export class ExpenseAdd extends HTMLElement {
         firstMonthPrice: res.firstMonthPrice,
         monthlyPrice: res.monthlyPrice,
         months: res.months,
-        memo: data.memo,
-        ...aiMeta
+        memo: data.memo
       }
     }));
   }

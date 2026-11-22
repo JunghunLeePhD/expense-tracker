@@ -1,5 +1,5 @@
 import { store } from '../store.js';
-import { api, getAiInputFileUrl, formatCurrency, formatNumberWithCommas, formatInputElementWithCommas, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../api.js';
+import { api, formatCurrency, formatNumberWithCommas, formatInputElementWithCommas, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../api.js';
 
 /**
  * <expense-modal>
@@ -13,7 +13,6 @@ export class ExpenseModal extends HTMLElement {
     this.item = null;
     this.options = { countries: [], kinds: [], methods: [], owners: [] };
     this.isConvertingToInstallment = false;
-    this._aiSourceToken = 0;
     this._unsubs = [];
   }
 
@@ -79,7 +78,6 @@ export class ExpenseModal extends HTMLElement {
               </div>
             </div>
           </div>
-          <div class="modal-ai-source" id="modal-ai-source" style="display: none;"></div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary" data-action="close">취소</button>
             <button type="submit" class="btn btn-primary" id="modal-btn-save">저장</button>
@@ -220,7 +218,6 @@ export class ExpenseModal extends HTMLElement {
       if (el) el.value = '';
     });
     this.setConvertMode(false);
-    this.loadAiSourcePreview(item);
 
     this.classList.add('open');
     if (typeof window === 'undefined' || window.innerWidth > 768) {
@@ -380,65 +377,7 @@ export class ExpenseModal extends HTMLElement {
       .replace(/'/g, '&#039;');
   }
 
-  async loadAiSourcePreview(item) {
-    const container = this.querySelector('#modal-ai-source');
-    if (!container) return;
-
-    const token = ++this._aiSourceToken;
-    if (!item || !item.ai_input) {
-      container.innerHTML = '';
-      container.style.display = 'none';
-      return;
-    }
-
-    container.style.display = 'block';
-    container.innerHTML = '<div class="modal-ai-source-header">✨ AI 입력 원본 불러오는 중...</div>';
-
-    try {
-      const rec = await api.getAiInput(item.ai_input);
-      if (token !== this._aiSourceToken || !this.classList.contains('open')) return;
-      if (!rec) {
-        container.innerHTML = '';
-        container.style.display = 'none';
-        return;
-      }
-
-      const fileUrl = getAiInputFileUrl(rec);
-      const isImage = rec.input_type === 'image';
-      const headerLabel = isImage
-        ? `✨ AI 이미지 원본${rec.source_filename ? ` (${this.escape(rec.source_filename)})` : ''}`
-        : `✨ AI 텍스트 원본${rec.source_filename ? ` (${this.escape(rec.source_filename)})` : ''}`;
-
-      if (isImage && fileUrl) {
-        container.innerHTML = `
-          <div class="modal-ai-source-header">
-            <span>${headerLabel}</span>
-            <a class="modal-ai-source-link" href="${this.escape(fileUrl)}" target="_blank" rel="noopener noreferrer">원본 열기 ↗</a>
-          </div>
-          <a href="${this.escape(fileUrl)}" target="_blank" rel="noopener noreferrer" class="modal-ai-source-thumb-link">
-            <img src="${this.escape(fileUrl)}" alt="영수증 원본 이미지" class="modal-ai-source-thumb" />
-          </a>
-        `;
-      } else {
-        const textBody = rec.source_text
-          ? `<pre class="modal-ai-source-text">${this.escape(rec.source_text)}</pre>`
-          : '<div class="modal-ai-source-empty">원본 텍스트 정보가 없습니다.</div>';
-        container.innerHTML = `
-          <div class="modal-ai-source-header">
-            <span>${headerLabel}</span>
-            ${fileUrl ? `<a class="modal-ai-source-link" href="${this.escape(fileUrl)}" target="_blank" rel="noopener noreferrer">파일 열기 ↗</a>` : ''}
-          </div>
-          ${textBody}
-        `;
-      }
-    } catch (_) {
-      if (token !== this._aiSourceToken) return;
-      container.innerHTML = '<div class="modal-ai-source-empty">AI 입력 원본을 불러오지 못했습니다.</div>';
-    }
-  }
-
   close(syncStore = true) {
-    this._aiSourceToken++;
     this.classList.remove('open');
     if (syncStore && store.getState().editItem) {
       store.closeEditModal();

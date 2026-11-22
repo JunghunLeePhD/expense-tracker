@@ -1443,12 +1443,6 @@ expense-add.open .modal-add-dialog {
   font-weight: 800;
 }
 
-.modal-add-dialog .ai-prefill-banner {
-  border-radius: 12px;
-  border: 1px solid #c7d2fe;
-  margin-bottom: 0.15rem;
-}
-
 .ai-key-warning {
   display: flex;
   align-items: center;
@@ -1650,70 +1644,6 @@ expense-add.open .modal-add-dialog {
   flex-direction: column;
   gap: 0.35rem;
   margin-top: 0.25rem;
-}
-
-.modal-ai-source {
-  margin-top: 0.95rem;
-  padding: 0.75rem 0.9rem;
-  border-radius: 10px;
-  background: #f8fafc;
-  border: 1px solid var(--color-border);
-}
-
-.modal-ai-source-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  font-size: 0.84rem;
-  font-weight: 700;
-  color: #4338ca;
-  margin-bottom: 0.5rem;
-}
-
-.modal-ai-source-link {
-  font-size: 0.8rem;
-  color: #2563eb;
-  text-decoration: none;
-  font-weight: 600;
-}
-
-.modal-ai-source-link:hover {
-  text-decoration: underline;
-}
-
-.modal-ai-source-thumb-link {
-  display: block;
-  text-align: center;
-}
-
-.modal-ai-source-thumb {
-  max-height: 180px;
-  max-width: 100%;
-  border-radius: 8px;
-  border: 1px solid var(--color-border);
-  object-fit: contain;
-}
-
-.modal-ai-source-text {
-  margin: 0;
-  max-height: 140px;
-  overflow: auto;
-  padding: 0.6rem 0.75rem;
-  border-radius: 8px;
-  background: #ffffff;
-  border: 1px solid var(--color-border);
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  line-height: 1.4;
-  white-space: pre-wrap;
-  word-break: break-word;
-  color: var(--color-text-main);
-}
-
-.modal-ai-source-empty {
-  font-size: 0.82rem;
-  color: var(--color-text-muted);
 }
 
 /* ==========================================================================
@@ -2255,15 +2185,13 @@ expense-add.open .modal-add-dialog {
   color: #fcd34d !important;
 }
 
-[data-theme="dark"] .ai-image-preview-thumb,
-[data-theme="dark"] .modal-ai-source-thumb {
+[data-theme="dark"] .ai-image-preview-thumb {
   background: #080d19;
   border-color: #1e293b;
 }
 
 [data-theme="dark"] .ai-field-label,
-[data-theme="dark"] .ai-settings-hint,
-[data-theme="dark"] .modal-ai-source-empty {
+[data-theme="dark"] .ai-settings-hint {
   color: #cbd5e1 !important;
 }
 
@@ -2287,25 +2215,6 @@ expense-add.open .modal-add-dialog {
 
 [data-theme="dark"] .btn-ai-prompt-toggle:hover {
   background: #334155;
-  color: #ffffff !important;
-}
-
-[data-theme="dark"] .modal-ai-source {
-  background: #0b1120;
-  border-color: #1e293b;
-}
-
-[data-theme="dark"] .modal-ai-source-header {
-  color: #c4b5fd !important;
-}
-
-[data-theme="dark"] .modal-ai-source-link {
-  color: #7dd3fc !important;
-}
-
-[data-theme="dark"] .modal-ai-source-text {
-  background: #080d19;
-  border-color: #1e293b;
   color: #ffffff !important;
 }
 
@@ -2489,12 +2398,6 @@ expense-add.open .modal-add-dialog {
 [data-theme="dark"] .modal-add-dialog .add-price-eval-badge {
   background: rgba(56, 189, 248, 0.18);
   color: #7dd3fc;
-}
-
-[data-theme="dark"] .modal-add-dialog .ai-prefill-banner {
-  background: rgba(99, 102, 241, 0.18);
-  border-color: rgba(129, 140, 248, 0.45);
-  color: #e0e7ff !important;
 }
 
 [data-theme="dark"] .modal-add-dialog .installment-switch-control {
@@ -2740,15 +2643,13 @@ expense-add.open .modal-add-dialog {
     color: #fcd34d !important;
   }
 
-  :root:not([data-theme="light"]) .ai-image-preview-thumb,
-  :root:not([data-theme="light"]) .modal-ai-source-thumb {
+  :root:not([data-theme="light"]) .ai-image-preview-thumb {
     background: #080d19;
     border-color: #1e293b;
   }
 
   :root:not([data-theme="light"]) .ai-field-label,
-  :root:not([data-theme="light"]) .ai-settings-hint,
-  :root:not([data-theme="light"]) .modal-ai-source-empty {
+  :root:not([data-theme="light"]) .ai-settings-hint {
     color: #cbd5e1 !important;
   }
 
@@ -2768,25 +2669,6 @@ expense-add.open .modal-add-dialog {
     background: #1e293b;
     color: #e2e8f0 !important;
     border-color: #334155;
-  }
-
-  :root:not([data-theme="light"]) .modal-ai-source {
-    background: #0b1120;
-    border-color: #1e293b;
-  }
-
-  :root:not([data-theme="light"]) .modal-ai-source-header {
-    color: #c4b5fd !important;
-  }
-
-  :root:not([data-theme="light"]) .modal-ai-source-link {
-    color: #7dd3fc !important;
-  }
-
-  :root:not([data-theme="light"]) .modal-ai-source-text {
-    background: #080d19;
-    border-color: #1e293b;
-    color: #ffffff !important;
   }
 
   :root:not([data-theme="light"]) .modal-add-dialog {
@@ -2959,12 +2841,6 @@ expense-add.open .modal-add-dialog {
   :root:not([data-theme="light"]) .modal-add-dialog .add-price-eval-badge {
     background: rgba(56, 189, 248, 0.18);
     color: #7dd3fc;
-  }
-
-  :root:not([data-theme="light"]) .modal-add-dialog .ai-prefill-banner {
-    background: rgba(99, 102, 241, 0.18);
-    border-color: rgba(129, 140, 248, 0.45);
-    color: #e0e7ff !important;
   }
 
   :root:not([data-theme="light"]) .modal-add-dialog .installment-switch-control {
