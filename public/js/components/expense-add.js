@@ -140,7 +140,38 @@ export class ExpenseAdd extends HTMLElement {
 
                 <div class="form-group add-meta-field">
                   <label for="add-owner">👤 소유자</label>
-                  <select id="add-owner" name="owner" required></select>
+                  <div class="add-owner-stepper">
+                    <button
+                      type="button"
+                      class="btn-owner-step btn-owner-step-prev"
+                      id="btn-owner-prev"
+                      data-owner-step="-1"
+                      aria-label="이전 소유자"
+                      title="이전 소유자"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                    </button>
+                    <input
+                      type="text"
+                      id="add-owner"
+                      name="owner"
+                      class="add-owner-input"
+                      value=""
+                      placeholder="선택하세요"
+                      readonly
+                      required
+                    />
+                    <button
+                      type="button"
+                      class="btn-owner-step btn-owner-step-next"
+                      id="btn-owner-next"
+                      data-owner-step="1"
+                      aria-label="다음 소유자"
+                      title="다음 소유자"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    </button>
+                  </div>
                 </div>
 
                 <div class="form-group add-meta-field full-width add-memo-field">
@@ -418,6 +449,30 @@ export class ExpenseAdd extends HTMLElement {
       });
     });
 
+    // Previous / Next owner stepper arrows flanking #add-owner
+    this.querySelectorAll('.btn-owner-step').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const delta = Number(btn.dataset.ownerStep) || 0;
+        this.stepOwner(delta);
+      });
+    });
+
+    const ownerInput = this.querySelector('#add-owner');
+    if (ownerInput && String(ownerInput.tagName || '').toUpperCase() !== 'SELECT') {
+      ownerInput.addEventListener('click', () => {
+        this.stepOwner(1);
+      });
+      ownerInput.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          this.stepOwner(-1);
+        } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          this.stepOwner(1);
+        }
+      });
+    }
+
     const toggleInstallment = () => {
       if (this.isAnalyzing || this.isSubmitting) return;
       this.setInstallmentMode(!this.isInstallment);
@@ -517,6 +572,13 @@ export class ExpenseAdd extends HTMLElement {
       const el = this.querySelector(sel);
       if (!el) return;
       const items = Array.isArray(list) ? list : [];
+      if (!('options' in el)) {
+        const prev = el.value;
+        if (prev && !items.includes(prev)) {
+          el.value = '';
+        }
+        return;
+      }
       const prev = el.value;
       el.innerHTML = [
         '<option value="">선택하세요</option>',
@@ -854,6 +916,29 @@ export class ExpenseAdd extends HTMLElement {
     this.updateInstallmentPreview();
   }
 
+  stepOwner(delta) {
+    const ownerEl = this.querySelector('#add-owner');
+    if (!ownerEl) return;
+    const step = Number(delta) || 0;
+    if (!step) return;
+    const owners = Array.isArray(this.options?.owners) ? this.options.owners : [];
+    if (owners.length === 0) return;
+
+    const current = (ownerEl.value || '').trim();
+    const lower = current.toLowerCase();
+    const idx = current
+      ? owners.findIndex((o) => o === current || String(o).toLowerCase() === lower)
+      : -1;
+
+    let nextIdx;
+    if (idx === -1) {
+      nextIdx = step > 0 ? 0 : owners.length - 1;
+    } else {
+      nextIdx = ((idx + step) % owners.length + owners.length) % owners.length;
+    }
+    ownerEl.value = owners[nextIdx];
+  }
+
   setInstallmentMode(enabled) {
     this.isInstallment = Boolean(enabled);
     const installmentSwitch = this.querySelector('#btn-toggle-installment');
@@ -1094,17 +1179,37 @@ export class ExpenseAdd extends HTMLElement {
     return parsePrice(str);
   }
 
-  selectOptionValue(selectEl, rawVal) {
+  selectOptionValue(selectEl, rawVal, fallbackList = null) {
     if (!selectEl || !rawVal) return false;
     const target = String(rawVal).trim();
     if (!target) return false;
+    const lower = target.toLowerCase();
+
+    if (!('options' in selectEl)) {
+      const list = Array.isArray(fallbackList)
+        ? fallbackList
+        : (selectEl.id === 'add-owner' || selectEl === this.querySelector('#add-owner')
+          ? (this.options?.owners || [])
+          : []);
+      const exact = list.find((opt) => opt === target);
+      if (exact !== undefined) {
+        selectEl.value = exact;
+        return true;
+      }
+      const ci = list.find((opt) => String(opt).toLowerCase() === lower);
+      if (ci !== undefined) {
+        selectEl.value = ci;
+        return true;
+      }
+      return false;
+    }
+
     const options = Array.from(selectEl.options || []);
     const exact = options.find((opt) => opt.value === target);
     if (exact) {
       selectEl.value = exact.value;
       return true;
     }
-    const lower = target.toLowerCase();
     const ci = options.find((opt) => opt.value.toLowerCase() === lower);
     if (ci) {
       selectEl.value = ci.value;
