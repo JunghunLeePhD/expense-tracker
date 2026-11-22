@@ -197,6 +197,14 @@ assert.ok(tableCss.includes('[data-theme="dark"] .expense-table tr.item-row:nth-
 assert.ok(tableCss.includes('[data-theme="dark"] .expense-table tr.item-row:nth-child(even) {\n  background-color: #0f172a;\n}'), 'table.css provides dark even row styling #0f172a');
 assert.ok(!tableCss.includes('.list-chart-filter-banner'), 'table.css omits removed chart filter banner styles');
 assert.ok(tableCss.includes('.card-top-row') && tableCss.includes('.card-bottom-row') && tableCss.includes('.card-main-band') && tableCss.includes('.card-content-col') && tableCss.includes('.card-memo-row') && tableCss.includes('.card-btn-delete') && tableCss.includes('.card-prop-left'), 'table.css defines redesigned 3-row item card styling');
+assert.ok(
+  tableCss.includes('flex: 6 1 56%;') &&
+  tableCss.includes('flex: 2.6 0 auto;') &&
+  tableCss.includes('flex: 1.2 0 auto;') &&
+  tableCss.includes('.expense-card .card-prop-badge') &&
+  tableCss.includes('flex: 1 1 auto;'),
+  'table.css scales expense-card elements proportionally to fill the full card across mobile and desktop viewports'
+);
 assert.ok(tableCss.includes('.sentinel-end-message') && tableCss.includes('text-align: center;') && tableCss.includes('.btn-load-prev-month'), 'table.css centers scroll-sentinel end message and styles prev-month loader');
 
 const statsCss = fs.readFileSync(path.join(publicDir, 'css/stats.css'), 'utf-8');
