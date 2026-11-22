@@ -230,8 +230,7 @@
   opacity: 0.72;
 }
 
-.daily-chart-toggle-input,
-.daily-chart-toggle-all-input {
+.daily-chart-toggle-input {
   margin: 0;
   width: 14px;
   height: 14px;
@@ -740,8 +739,7 @@
   border-color: rgba(167, 139, 250, 0.75);
 }
 
-[data-theme="dark"] .daily-chart-toggle-input,
-[data-theme="dark"] .daily-chart-toggle-all-input {
+[data-theme="dark"] .daily-chart-toggle-input {
   color-scheme: dark;
 }
 
@@ -880,8 +878,7 @@
     border-color: rgba(167, 139, 250, 0.75);
   }
 
-  :root:not([data-theme="light"]) .daily-chart-toggle-input,
-  :root:not([data-theme="light"]) .daily-chart-toggle-all-input {
+  :root:not([data-theme="light"]) .daily-chart-toggle-input {
     color-scheme: dark;
   }
 
