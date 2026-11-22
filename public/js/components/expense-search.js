@@ -121,19 +121,7 @@ export class ExpenseSearch extends HTMLElement {
           </div>
 
           <div class="mobile-sheet-body spotlight-body">
-            <!-- Smart Autocomplete & Quick Filter Suggestions -->
-            <div class="spotlight-suggestions-section" id="spotlight-suggestions-section"></div>
-
-            <!-- Live Spotlight Expense Preview -->
-            <div class="spotlight-results-section" id="spotlight-results-section">
-              <div class="spotlight-section-header">
-                <span class="spotlight-section-title" id="spotlight-results-title">최근 지출</span>
-                <button type="button" class="spotlight-expand-all-btn" id="btn-spotlight-search-all-months" style="display: none;">전체 기간에서 찾기</button>
-              </div>
-              <div class="spotlight-results-list" id="spotlight-results-list" role="listbox" aria-label="실시간 검색 결과"></div>
-            </div>
-
-            <!-- Collapsible Structured Filter Fields (Also used directly in Classic Desktop layout) -->
+            <!-- Collapsible Structured Filter Fields (Visible at top when toggled; Inline in Classic Desktop) -->
             <div class="search-fields-row spotlight-advanced-panel" id="spotlight-advanced-panel">
               <div class="field-cell col-currency col-country">
                 <label class="field-label" for="search-currency">통화</label>
@@ -182,6 +170,18 @@ export class ExpenseSearch extends HTMLElement {
                   </button>
                 </div>
               </div>
+            </div>
+
+            <!-- Smart Autocomplete & Quick Filter Suggestions -->
+            <div class="spotlight-suggestions-section" id="spotlight-suggestions-section"></div>
+
+            <!-- Live Spotlight Expense Preview -->
+            <div class="spotlight-results-section" id="spotlight-results-section">
+              <div class="spotlight-section-header">
+                <span class="spotlight-section-title" id="spotlight-results-title">최근 지출</span>
+                <button type="button" class="spotlight-expand-all-btn" id="btn-spotlight-search-all-months" style="display: none;">전체 기간에서 찾기</button>
+              </div>
+              <div class="spotlight-results-list" id="spotlight-results-list" role="listbox" aria-label="실시간 검색 결과"></div>
             </div>
           </div>
 
@@ -277,6 +277,10 @@ export class ExpenseSearch extends HTMLElement {
     this.querySelector('#btn-spotlight-advanced')?.addEventListener('click', () => {
       this._isAdvancedOpen = !this._isAdvancedOpen;
       this.syncAdvancedPanelUI();
+      if (this._isAdvancedOpen) {
+        const body = this.querySelector('.spotlight-body');
+        if (body) body.scrollTop = 0;
+      }
     });
 
     // Form submit applies Spotlight + structured filters to the main list

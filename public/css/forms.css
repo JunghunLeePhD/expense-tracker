@@ -911,14 +911,30 @@
     background: rgba(148, 163, 184, 0.08);
   }
 
-  .spotlight-advanced-panel {
+  :root:not([data-layout="desktop"]) .search-form .spotlight-advanced-panel:not(.is-open) {
     display: none;
   }
 
-  .spotlight-advanced-panel.is-open {
+  :root:not([data-layout="desktop"]) .search-form .spotlight-advanced-panel.is-open {
     display: grid;
-    padding-top: 0.75rem;
-    border-top: 1px solid rgba(148, 163, 184, 0.22);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+  }
+
+  @media (max-width: 768px) {
+    .search-form .spotlight-advanced-panel:not(.is-open) {
+      display: none;
+    }
+
+    .search-form .spotlight-advanced-panel.is-open {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.75rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+    }
   }
 
   .spotlight-kbd-hints {
@@ -1629,7 +1645,7 @@
 
 [data-theme="dark"] .spotlight-bar-wrap,
 [data-theme="dark"] .spotlight-advanced-panel.is-open {
-  border-color: #1e293b;
+  border-color: #1e293b !important;
 }
 
 [data-theme="dark"] .search-form input[type="text"].spotlight-input {
