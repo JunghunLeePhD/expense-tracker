@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { api, buildFilterClauses, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, filterItemsByKinds, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, filterItemsByKinds, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -1873,17 +1873,43 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       'buildFilterClauses expands Spotlight free-text query across text fields and exact numeric price'
     );
     assert.deepEqual(
+      buildFilterClauses({ query: '빵, 커피', date: '20271101~20271131' }),
+      [
+        "date >= '2027-11-01' && date <= '2027-11-31'",
+        "((memo ~ '빵' || kind ~ '빵' || method ~ '빵' || owner ~ '빵' || currency ~ '빵' || country ~ '빵' || date ~ '빵') || (memo ~ '커피' || kind ~ '커피' || method ~ '커피' || owner ~ '커피' || currency ~ '커피' || country ~ '커피' || date ~ '커피'))"
+      ],
+      'buildFilterClauses supports comma-separated OR keywords in Spotlight query and YYYYMMDD~YYYYMMDD date ranges'
+    );
+    assert.equal(
+      normalizeDateRangeValue('20271101~20271131'),
+      '2027-11-01 2027-11-31',
+      'normalizeDateRangeValue converts compact 20271101~20271131 to ISO date bounds'
+    );
+    assert.deepEqual(
       parseSpotlightSyntax('분류:빵 소유자:"차차" >=5000 라멘'),
       { filters: { kind: '빵', owner: '차차', price: '5000' }, freeText: '라멘' },
       'parseSpotlightSyntax extracts prefix filters and price bounds while preserving freeText'
     );
+    assert.deepEqual(
+      parseSpotlightSyntax('20271101~20271131 빵, 커피'),
+      { filters: { date: '2027-11-01 2027-11-31' }, freeText: '빵, 커피' },
+      'parseSpotlightSyntax extracts compact tilde date range alongside comma-separated keywords'
+    );
     assert.equal(
       matchesSpotlightItem(
-        { date: '2026-11-21', kind: '빵', method: '자동 결제', owner: '차차', currency: '유로', price: 9.1, memo: '크루아상' },
-        { kind: '빵', query: '크루아상 9.1' }
+        { date: '2027-11-30', kind: '커피', method: '자동 결제', owner: '차차', currency: '유로', price: 4.5, memo: '라떼' },
+        { date: '20271101~20271131', query: '빵, 커피' }
       ),
       true,
-      'matchesSpotlightItem matches combined categorical and free-text Spotlight queries'
+      'matchesSpotlightItem matches comma-separated OR keywords within YYYYMMDD~YYYYMMDD date range'
+    );
+    assert.equal(
+      matchesSpotlightItem(
+        { date: '2027-12-01', kind: '커피', method: '자동 결제', owner: '차차', currency: '유로', price: 4.5, memo: '라떼' },
+        { date: '20271101~20271131', query: '빵, 커피' }
+      ),
+      false,
+      'matchesSpotlightItem rejects items outside YYYYMMDD~YYYYMMDD date range'
     );
     console.log('✓ buildFilterClauses & Spotlight query helpers verified');
 

@@ -954,6 +954,95 @@ function buildFieldLikeClause(fields, rawValue, { allowCommaOr = true } = {}) {
   return termClauses.length === 1 ? termClauses[0] : `(${termClauses.join(' || ')})`;
 }
 
+function normalizeSingleDateToken(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  if (/^\d{8}$/.test(s)) {
+    return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+  }
+  const sepMatch = /^(\d{4})[-./](\d{1,2})[-./](\d{1,2})$/.exec(s);
+  if (sepMatch) {
+    return `${sepMatch[1]}-${sepMatch[2].padStart(2, '0')}-${sepMatch[3].padStart(2, '0')}`;
+  }
+  return null;
+}
+
+function normalizeMonthTokenRange(raw) {
+  const s = String(raw || '').trim();
+  const match = /^(19\d{2}|20\d{2})-?(0[1-9]|1[0-2])$/.exec(s);
+  if (!match) return null;
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const lastDay = new Date(y, m, 0).getDate();
+  const ym = `${match[1]}-${match[2]}`;
+  return { start: `${ym}-01`, end: `${ym}-${String(lastDay).padStart(2, '0')}` };
+}
+
+/**
+ * Parse date range expressions such as '20271101~20271131', '2027-11-01~2027-11-31',
+ * '202711', '2027-11', or space-separated bounds into normalized 'YYYY-MM-DD [YYYY-MM-DD]'.
+ */
+export function normalizeDateRangeValue(rawDate) {
+  const trimmed = String(rawDate || '').trim();
+  if (!trimmed) return '';
+
+  // Support single month token like 202711 or 2027-11
+  const monthOnly = normalizeMonthTokenRange(trimmed);
+  if (monthOnly) {
+    return `${monthOnly.start} ${monthOnly.end}`;
+  }
+
+  // Support '20271101~20271131', '2027-11-01 ~ 2027-11-31', or space-separated 'start end'
+  const tildeParts = trimmed.split(/\s*~\s*/).filter(Boolean);
+  const parts = tildeParts.length >= 2 ? tildeParts : trimmed.split(/\s+/).filter(Boolean);
+
+  if (parts.length === 1) {
+    const single = normalizeSingleDateToken(parts[0]);
+    if (single) {
+      return tildeParts.length === 1 && /^\d{8}$/.test(parts[0])
+        ? `${single} ${single}`
+        : single;
+    }
+    return trimmed;
+  }
+
+  const start = normalizeSingleDateToken(parts[0]);
+  const end = normalizeSingleDateToken(parts[1]);
+  if (start && end) {
+    return start <= end ? `${start} ${end}` : `${end} ${start}`;
+  }
+  return trimmed;
+}
+
+function isDateExpressionToken(tok) {
+  const s = String(tok || '').trim();
+  if (!s) return false;
+  if (/^\d{4}[-./]?\d{1,2}[-./]?\d{1,2}~\d{4}[-./]?\d{1,2}[-./]?\d{1,2}$/.test(s)) return true;
+  if (/^(19\d{2}|20\d{2})(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])$/.test(s)) return true;
+  return false;
+}
+
+function buildSingleTermBranches(term) {
+  const escaped = escapeFilterValue(term);
+  const branches = [
+    `memo ~ '${escaped}'`,
+    `kind ~ '${escaped}'`,
+    `method ~ '${escaped}'`,
+    `owner ~ '${escaped}'`,
+    `currency ~ '${escaped}'`,
+    `country ~ '${escaped}'`,
+    `date ~ '${escaped}'`
+  ];
+  const numericCandidate = term.replace(/,/g, '');
+  if (/^-?\d+(\.\d+)?$/.test(numericCandidate)) {
+    const num = Number(numericCandidate);
+    if (Number.isFinite(num)) {
+      branches.push(`price = ${num}`);
+    }
+  }
+  return `(${branches.join(' || ')})`;
+}
+
 /**
  * Build PocketBase filter clauses from search filters.
  * Categorical fields keep spaces/hyphens intact and allow comma-separated OR terms.
@@ -977,9 +1066,10 @@ export function buildFilterClauses(filters = {}) {
     }
   }
 
-  // Date range
-  if (filters.date && filters.date.trim()) {
-    const dateParts = filters.date.trim().split(/\s+/);
+  // Date range (supports '2027-11-01 2027-11-30', '20271101~20271131', '202711', etc.)
+  if (filters.date && String(filters.date).trim()) {
+    const normalizedDate = normalizeDateRangeValue(filters.date);
+    const dateParts = normalizedDate.split(/\s+/).filter(Boolean);
     if (dateParts.length === 1) {
       filterClauses.push(`date >= '${escapeFilterValue(dateParts[0])}'`);
     } else if (dateParts.length >= 2) {
@@ -999,28 +1089,31 @@ export function buildFilterClauses(filters = {}) {
     }
   }
 
-  // Free-text Spotlight query across text & exact numeric price fields (whitespace tokens = AND)
+  // Free-text Spotlight query: comma splits OR keyword groups; spaces inside a group are AND terms
   if (filters.query && String(filters.query).trim()) {
-    const queryTerms = String(filters.query).trim().split(/\s+/).filter(Boolean);
-    for (const term of queryTerms) {
-      const escaped = escapeFilterValue(term);
-      const branches = [
-        `memo ~ '${escaped}'`,
-        `kind ~ '${escaped}'`,
-        `method ~ '${escaped}'`,
-        `owner ~ '${escaped}'`,
-        `currency ~ '${escaped}'`,
-        `country ~ '${escaped}'`,
-        `date ~ '${escaped}'`
-      ];
-      const numericCandidate = term.replace(/,/g, '');
-      if (/^-?\d+(\.\d+)?$/.test(numericCandidate)) {
-        const num = Number(numericCandidate);
-        if (Number.isFinite(num)) {
-          branches.push(`price = ${num}`);
+    const orGroups = String(filters.query)
+      .split(',')
+      .map((g) => g.trim().split(/\s+/).filter(Boolean))
+      .filter((terms) => terms.length > 0);
+
+    if (orGroups.length > 0) {
+      const groupClauses = orGroups.map((terms) => {
+        if (terms.length === 1) {
+          return buildSingleTermBranches(terms[0]);
         }
+        return `(${terms.map((t) => buildSingleTermBranches(t)).join(' && ')})`;
+      });
+
+      if (groupClauses.length === 1) {
+        const singleGroupTerms = orGroups[0];
+        if (singleGroupTerms.length > 1) {
+          singleGroupTerms.forEach((t) => filterClauses.push(buildSingleTermBranches(t)));
+        } else {
+          filterClauses.push(groupClauses[0]);
+        }
+      } else {
+        filterClauses.push(`(${groupClauses.join(' || ')})`);
       }
-      filterClauses.push(`(${branches.join(' || ')})`);
     }
   }
 
@@ -1054,30 +1147,36 @@ const SPOTLIGHT_PREFIX_MAP = {
 };
 
 /**
- * Parse macOS Spotlight-style prefix tokens and price expressions out of a single search string.
- * Remaining unmatched words stay in `freeText` for universal cross-field matching.
+ * Parse macOS Spotlight-style prefix tokens, date range expressions (e.g. '20271101~20271131'),
+ * and price expressions out of a single search string.
+ * Remaining unmatched words/comma-keywords stay in `freeText` for universal cross-field matching.
  */
 export function parseSpotlightSyntax(rawInput = '') {
-  const input = String(rawInput || '').trim();
+  let input = String(rawInput || '').trim();
   const parsed = {};
   if (!input) return { filters: parsed, freeText: '' };
+
+  // Keep '20271101 ~ 20271131' together as a single token even with spaces around '~'
+  input = input.replace(
+    /(\d{4}[-./]?\d{1,2}[-./]?\d{1,2})\s*~\s*(\d{4}[-./]?\d{1,2}[-./]?\d{1,2})/g,
+    '$1~$2'
+  );
 
   const tokenRegex = /(?:[^\s"']+|"[^"]*"|'[^']*')+/g;
   const rawTokens = input.match(tokenRegex) || [];
   const remaining = [];
 
   for (const rawTok of rawTokens) {
+    const cleanTok = rawTok.replace(/^,+|,+$/g, '');
     const colonIdx = rawTok.indexOf(':');
     if (colonIdx > 0) {
       const prefixKey = rawTok.slice(0, colonIdx).toLowerCase();
       const mappedField = SPOTLIGHT_PREFIX_MAP[prefixKey];
-      const val = rawTok.slice(colonIdx + 1).replace(/^['"]|['"]$/g, '').trim();
+      const val = rawTok.slice(colonIdx + 1).replace(/^['"]|['"]$/g, '').replace(/^,+|,+$/g, '').trim();
       if (mappedField) {
         if (val) {
-          if (mappedField === 'date' && /^\d{4}-\d{2}$/.test(val)) {
-            const [y, m] = val.split('-').map(Number);
-            const lastDay = new Date(y, m, 0).getDate();
-            parsed.date = `${val}-01 ${val}-${String(lastDay).padStart(2, '0')}`;
+          if (mappedField === 'date') {
+            parsed.date = normalizeDateRangeValue(val);
           } else if (mappedField === 'price') {
             const cleanRange = val.replace(/~/g, ' ').replace(/,/g, '').trim();
             if (cleanRange) parsed.price = cleanRange;
@@ -1091,14 +1190,19 @@ export function parseSpotlightSyntax(rawInput = '') {
       }
     }
 
-    const gteMatch = /^(?:>=|이상)(\d[\d,]*(?:\.\d+)?)$/.exec(rawTok);
+    if (isDateExpressionToken(cleanTok)) {
+      parsed.date = normalizeDateRangeValue(cleanTok);
+      continue;
+    }
+
+    const gteMatch = /^(?:>=|이상)(\d[\d,]*(?:\.\d+)?)$/.exec(cleanTok);
     if (gteMatch) {
       parsed.price = gteMatch[1].replace(/,/g, '');
       continue;
     }
 
-    const rangeMatch = /^(\d[\d,]*(?:\.\d+)?)~(\d[\d,]*(?:\.\d+)?)$/.exec(rawTok);
-    if (rangeMatch) {
+    const rangeMatch = /^(\d[\d,]*(?:\.\d+)?)~(\d[\d,]*(?:\.\d+)?)$/.exec(cleanTok);
+    if (rangeMatch && !isDateExpressionToken(cleanTok)) {
       parsed.price = `${rangeMatch[1].replace(/,/g, '')} ${rangeMatch[2].replace(/,/g, '')}`;
       continue;
     }
@@ -1106,9 +1210,14 @@ export function parseSpotlightSyntax(rawInput = '') {
     remaining.push(rawTok.replace(/^['"]|['"]$/g, ''));
   }
 
+  const freeText = remaining
+    .join(' ')
+    .replace(/^\s*,+\s*|\s*,+\s*$/g, '')
+    .trim();
+
   return {
     filters: parsed,
-    freeText: remaining.join(' ').trim()
+    freeText
   };
 }
 
@@ -1140,7 +1249,8 @@ export function matchesSpotlightItem(item, filters = {}) {
   }
 
   if (filters.date && String(filters.date).trim()) {
-    const dateParts = String(filters.date).trim().split(/\s+/);
+    const normalizedDate = normalizeDateRangeValue(filters.date);
+    const dateParts = normalizedDate.split(/\s+/).filter(Boolean);
     const itemDate = String(item.date || '');
     if (dateParts.length === 1) {
       if (itemDate < dateParts[0]) return false;
@@ -1162,15 +1272,22 @@ export function matchesSpotlightItem(item, filters = {}) {
   }
 
   if (filters.query && String(filters.query).trim()) {
-    const queryTerms = String(filters.query).trim().split(/\s+/).filter(Boolean);
-    for (const term of queryTerms) {
-      const textHit = [item.memo, item.kind, item.method, item.owner, item.currency, item.country, item.date]
-        .some((v) => includesCI(v, term));
-      const numericCandidate = term.replace(/,/g, '');
-      const numHit = /^-?\d+(\.\d+)?$/.test(numericCandidate) &&
-        Number.isFinite(Number(numericCandidate)) &&
-        Number(item.price) === Number(numericCandidate);
-      if (!textHit && !numHit) return false;
+    const orGroups = String(filters.query)
+      .split(',')
+      .map((g) => g.trim().split(/\s+/).filter(Boolean))
+      .filter((terms) => terms.length > 0);
+
+    if (orGroups.length > 0) {
+      const matchesGroup = (terms) => terms.every((term) => {
+        const textHit = [item.memo, item.kind, item.method, item.owner, item.currency, item.country, item.date]
+          .some((v) => includesCI(v, term));
+        const numericCandidate = term.replace(/,/g, '');
+        const numHit = /^-?\d+(\.\d+)?$/.test(numericCandidate) &&
+          Number.isFinite(Number(numericCandidate)) &&
+          Number(item.price) === Number(numericCandidate);
+        return textHit || numHit;
+      });
+      if (!orGroups.some(matchesGroup)) return false;
     }
   }
 

@@ -990,7 +990,8 @@ export class ExpenseApp extends HTMLElement {
     if (searchEl && chipsBar) {
       const chips = typeof searchEl.getActiveChips === 'function' ? searchEl.getActiveChips() : [];
       const customDateActive = searchEl.activePeriod === 'custom' && searchEl.querySelector('#search-date')?.value.trim();
-      const badgeCount = chips.length + (customDateActive ? 1 : 0);
+      const hasDateChip = chips.some((c) => c.key === 'date');
+      const badgeCount = chips.length + (customDateActive && !hasDateChip ? 1 : 0);
 
       if (filterBadge) {
         if (badgeCount > 0) {

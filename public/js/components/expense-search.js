@@ -4,6 +4,7 @@ import {
   formatCurrency,
   formatInputElementWithCommas,
   matchesSpotlightItem,
+  normalizeDateRangeValue,
   parseSpotlightSyntax
 } from '../api.js';
 
@@ -91,7 +92,7 @@ export class ExpenseSearch extends HTMLElement {
                   type="text"
                   id="spotlight-input"
                   class="spotlight-input"
-                  placeholder="메모, 분류, 소유자, 금액, 분류:빵 등 검색... (⌘K)"
+                  placeholder="다중 검색 (빵, 커피), 날짜 (20271101~20271131)... (⌘K)"
                   autocomplete="off"
                   autocapitalize="off"
                   spellcheck="false"
@@ -139,7 +140,7 @@ export class ExpenseSearch extends HTMLElement {
                   <label class="field-label" for="search-date">날짜</label>
                   <button type="button" class="btn-search-all-period" id="btn-search-all-period" title="날짜 범위를 비우고 전체 기간에서 검색">전체 기간</button>
                 </div>
-                <input type="text" id="search-date" placeholder="YYYY-MM-DD" />
+                <input type="text" id="search-date" placeholder="YYYYMMDD~YYYYMMDD 또는 YYYY-MM-DD" />
               </div>
               <div class="field-cell col-kind">
                 <label class="field-label" for="search-kind">분류</label>
@@ -489,7 +490,8 @@ export class ExpenseSearch extends HTMLElement {
       if (this.activePeriod === 'all') {
         summaryEl.textContent = '전체 기간';
       } else if (this.activePeriod === 'custom') {
-        summaryEl.textContent = '직접 지정';
+        const customRange = this.querySelector('#search-date')?.value.trim();
+        summaryEl.textContent = customRange ? customRange.replace(/\s+/g, ' ~ ') : '직접 지정';
       } else {
         summaryEl.textContent = `${this.currentYear}년 ${this.currentMonth}월`;
       }
@@ -667,12 +669,28 @@ export class ExpenseSearch extends HTMLElement {
       return { mode: 'quick-chips', items: suggestions.slice(0, 14) };
     }
 
-    const lowerDraft = draft.toLowerCase();
-    const colonIdx = draft.indexOf(':');
+    // Use the active comma segment so typing "빵, 차" suggests options for "차"
+    const activeSegment = draft.split(',').pop().trim();
+    const segmentForMatch = activeSegment || draft;
+    const lowerDraft = segmentForMatch.toLowerCase();
+
+    // Check if the full draft contains a date-range expression such as 20271101~20271131
+    const { filters: parsedFromDraft } = parseSpotlightSyntax(draft);
+    if (parsedFromDraft.date) {
+      const normalized = normalizeDateRangeValue(parsedFromDraft.date);
+      suggestions.push({
+        type: 'set-date-range',
+        label: '날짜',
+        value: normalized,
+        displayValue: normalized.includes(' ') ? normalized.replace(' ', ' ~ ') : normalized
+      });
+    }
+
+    const colonIdx = segmentForMatch.indexOf(':');
     if (colonIdx > 0) {
-      const prefix = draft.slice(0, colonIdx).toLowerCase();
+      const prefix = segmentForMatch.slice(0, colonIdx).toLowerCase();
       const targetField = PREFIX_CATEGORY_MAP[prefix];
-      const subQuery = draft.slice(colonIdx + 1).trim().toLowerCase();
+      const subQuery = segmentForMatch.slice(colonIdx + 1).trim().toLowerCase();
       if (targetField) {
         const pool = targetField === 'currency'
           ? (this.options.currencies || this.options.countries || [])
@@ -701,9 +719,9 @@ export class ExpenseSearch extends HTMLElement {
       suggestions.push({ type: 'set-period', period: 'last-month', label: '기간', value: '지난 달 보기' });
     }
 
-    // Numeric amount filter suggestion
-    const numMatch = /^(?:>=)?(\d[\d,]*(?:\.\d+)?)$/.exec(draft);
-    if (numMatch) {
+    // Numeric amount filter suggestion (skip 8-digit YYYYMMDD date tokens)
+    const numMatch = /^(?:>=)?(\d[\d,]*(?:\.\d+)?)$/.exec(segmentForMatch);
+    if (numMatch && !/^(19|20)\d{6}$/.test(numMatch[1])) {
       const cleaned = numMatch[1].replace(/,/g, '');
       const formatted = Number(cleaned).toLocaleString();
       suggestions.push({
@@ -794,7 +812,7 @@ export class ExpenseSearch extends HTMLElement {
             type="button"
             class="spotlight-suggestion-row"
             data-spotlight-nav
-            data-spotlight-action="${item.type === 'set-period' ? 'set-period' : 'add-filter'}"
+            data-spotlight-action="${item.type}"
             data-field="${item.field || ''}"
             data-period="${item.period || ''}"
             data-value="${this.escape(item.value)}"
@@ -910,6 +928,27 @@ export class ExpenseSearch extends HTMLElement {
       return;
     }
 
+    if (action === 'set-date-range') {
+      const rangeVal = el.dataset.value || '';
+      const spotlightInput = this.querySelector('#spotlight-input');
+      if (spotlightInput) {
+        const { freeText } = parseSpotlightSyntax(spotlightInput.value);
+        spotlightInput.value = freeText;
+        this._committedQuery = freeText;
+      }
+      this.setDateInputs(rangeVal);
+      this.activePeriod = rangeVal ? 'custom' : 'all';
+      this.updateMonthLabel();
+      this.updatePillUI();
+      this.syncClearButtonUI();
+      this.renderSpotlightTokens();
+      this.triggerSearch();
+      this.renderSpotlightSuggestions();
+      this.refreshSpotlightResults({ remote: true });
+      this.focusSpotlightInput();
+      return;
+    }
+
     if (action === 'add-filter' || action === 'toggle-chip') {
       const field = el.dataset.field;
       const val = el.dataset.value || '';
@@ -924,7 +963,16 @@ export class ExpenseSearch extends HTMLElement {
 
       if (action === 'add-filter') {
         const spotlightInput = this.querySelector('#spotlight-input');
-        if (spotlightInput) spotlightInput.value = '';
+        if (spotlightInput) {
+          const segments = spotlightInput.value.split(',');
+          if (segments.length > 1) {
+            segments.pop();
+            spotlightInput.value = segments.map((s) => s.trim()).filter(Boolean).join(', ');
+          } else {
+            spotlightInput.value = '';
+          }
+          this._committedQuery = spotlightInput.value.trim();
+        }
         this.syncClearButtonUI();
       }
 
@@ -1166,7 +1214,8 @@ export class ExpenseSearch extends HTMLElement {
       method: '결제',
       owner: '소유자',
       price: '금액',
-      memo: '메모'
+      memo: '메모',
+      date: '날짜'
     };
 
     const chips = [];
@@ -1177,6 +1226,12 @@ export class ExpenseSearch extends HTMLElement {
       const val = this.querySelector(`#search-${key}`)?.value.trim();
       if (val) {
         chips.push({ key, label: labels[key], val });
+      }
+    }
+    if (this.activePeriod === 'custom') {
+      const dateVal = this.querySelector('#search-date')?.value.trim();
+      if (dateVal) {
+        chips.push({ key: 'date', label: labels.date, val: dateVal.includes(' ') ? dateVal.replace(' ', ' ~ ') : dateVal });
       }
     }
     return chips;
