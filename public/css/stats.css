@@ -559,18 +559,65 @@
     margin-bottom: 0;
   }
 
+  .daily-chart-frame {
+    gap: 0.35rem;
+  }
+
   .daily-chart-yaxis {
     height: 172px;
-    min-width: 38px;
+    min-width: 34px;
+  }
+
+  .daily-chart-scroll {
+    overflow-x: hidden;
   }
 
   .daily-chart-plot {
     height: 172px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .daily-chart-bars {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .daily-bar-col {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .daily-bar-pillar {
+    width: clamp(2px, 72%, 18px);
+    min-width: 2px;
+    border-radius: 3px 3px 1px 1px;
   }
 
   .daily-chart-ytick,
   .daily-bar-xlabel {
-    font-size: 0.65rem;
+    font-size: 0.62rem;
+  }
+
+  .daily-bar-xlabel {
+    display: flex;
+    justify-content: center;
+    overflow: visible;
+  }
+
+  .daily-bar-col:first-child .daily-bar-xlabel {
+    justify-content: flex-start;
+  }
+
+  .daily-bar-col:last-child .daily-bar-xlabel {
+    justify-content: flex-end;
+  }
+
+  .daily-bar-col:not(.is-mobile-tick) .daily-bar-xlabel {
+    visibility: hidden;
+    font-size: 0;
   }
 }
 

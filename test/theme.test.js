@@ -212,6 +212,7 @@ assert.ok(statsCss.includes('.stats-title') && statsCss.includes('color: #ffffff
 assert.ok(statsCss.includes('.stats-total-badge') && statsCss.includes('color: #ffffff !important'), 'stats.css defines pure white total badges');
 assert.ok(!statsCss.includes('.budget-card-section') && !statsCss.includes('.stats-grid'), 'stats.css omits removed monthly budget and category/owner breakdown grid styles');
 assert.ok(statsCss.includes('.daily-chart-section') && statsCss.includes('.daily-bar-pillar') && statsCss.includes('.daily-bar-segment') && statsCss.includes('.daily-chart-toggle-btn') && statsCss.includes('.daily-chart-toggle-btn.is-holding') && !statsCss.includes('.daily-chart-toggle-input'), 'stats.css defines daily stacked bar chart, checkbox-free multi-select toggle, and hold feedback classes');
+assert.ok(statsCss.includes('overflow-x: hidden;') && statsCss.includes('.daily-bar-col:not(.is-mobile-tick) .daily-bar-xlabel'), 'stats.css removes horizontal chart scrolling on mobile while keeping sparse x-axis tick labels legible');
 assert.ok(statsCss.includes('.expense-stats-panel.open') && !statsCss.includes('position: fixed;') && statsCss.includes('display: none !important;'), 'stats.css renders stats-card inline at the top of the list rather than a fixed bottom sheet');
 assert.equal(store.getState().isStatsOpen, false, 'stats panel is hidden on initial launch');
 store.setStatsOpen(true);
