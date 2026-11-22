@@ -26,7 +26,6 @@ export class ExpenseList extends HTMLElement {
   connectedCallback() {
     this.innerHTML = `
       <div class="list-wrapper">
-        <div class="list-chart-filter-banner" id="list-chart-filter-banner" style="display: none;"></div>
         <!-- Desktop Table View -->
         <div class="desktop-table-container">
           <table class="expense-table" id="desktop-table">
@@ -112,7 +111,7 @@ export class ExpenseList extends HTMLElement {
 
     // Click handler for Delete, Edit, Sorting, Load More, Chart Filter Reset, and Badge Filtering
     this.addEventListener('click', (e) => {
-      if (e.target.closest('#btn-clear-chart-filter') || e.target.closest('#btn-clear-chart-filter-empty')) {
+      if (e.target.closest('#btn-clear-chart-filter-empty')) {
         store.setChartSelectedKinds(null);
         return;
       }
@@ -400,35 +399,6 @@ export class ExpenseList extends HTMLElement {
     this.items = items || [];
     this.render();
     this.renderSentinel();
-  }
-
-  renderChartFilterBanner(visibleCount) {
-    const banner = this.querySelector('#list-chart-filter-banner');
-    if (!banner) return;
-
-    const hasChartFilter = Array.isArray(this.chartSelectedKinds);
-    if (!hasChartFilter || this.items.length === 0 || visibleCount === 0) {
-      banner.innerHTML = '';
-      banner.style.display = 'none';
-      return;
-    }
-
-    const selected = this.chartSelectedKinds;
-    const activeLabel = selected.length === 0
-      ? '없음'
-      : (selected.length <= 3
-          ? selected.join(', ')
-          : `${selected.slice(0, 3).join(', ')} 외 ${selected.length - 3}개`);
-    banner.style.display = 'flex';
-    banner.innerHTML = `
-      <span class="list-chart-filter-info">
-        <span class="list-chart-filter-icon" aria-hidden="true">📈</span>
-        <span>그래프 분류 필터: <strong>${this.escape(activeLabel)}</strong> (${visibleCount.toLocaleString()} / ${this.items.length.toLocaleString()}건)</span>
-      </span>
-      <button type="button" class="btn btn-secondary btn-sm btn-clear-chart-filter" id="btn-clear-chart-filter">
-        전체 표시
-      </button>
-    `;
   }
 
   toggleSort(field) {
@@ -878,7 +848,6 @@ export class ExpenseList extends HTMLElement {
 
     const visibleItems = this.getVisibleItems();
     const hasChartFilter = Array.isArray(this.chartSelectedKinds);
-    this.renderChartFilterBanner(visibleItems.length);
 
     if (this.items.length === 0) {
       desktopTbody.innerHTML = '';
