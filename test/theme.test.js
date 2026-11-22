@@ -69,29 +69,43 @@ assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets default data
 assert.ok(indexHtml.includes('app.css?v=2.13.0'), 'index.html references app.css v=2.13.0');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
-// 7.2 expense-app.js
+// 7.2 expense-app.js & store layoutMode
 const expenseAppJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-app.js'), 'utf-8');
-assert.ok(expenseAppJs.includes('theme-toggle-switch-desktop'), 'expense-app has desktop top-right theme toggle switch');
-assert.ok(expenseAppJs.includes('theme-toggle-switch-mobile'), 'expense-app has mobile top-right header theme toggle switch');
-assert.ok(expenseAppJs.includes('theme-pill-switch'), 'expense-app uses theme-pill-switch class');
-assert.ok(expenseAppJs.includes('app-desktop-header'), 'expense-app has app-desktop-header');
+assert.equal(store.getState().layoutMode, 'unified', 'default layoutMode is unified');
+store.setLayoutMode('desktop');
+assert.equal(store.getState().layoutMode, 'desktop', 'setLayoutMode("desktop") updates state');
+assert.equal(store.toggleLayoutMode(), 'unified', 'toggleLayoutMode switches back to unified');
+assert.ok(!expenseAppJs.includes('mobile-header-brand') && !expenseAppJs.includes('realtime-dot-mobile'), 'expense-app removes mobile-header-brand top bar');
+assert.ok(!expenseAppJs.includes('theme-toggle-switch-desktop') && !expenseAppJs.includes('theme-toggle-switch-mobile'), 'expense-app removes topbar theme switches (managed in Settings)');
+assert.ok(!expenseAppJs.includes('dock-btn-list') && !expenseAppJs.includes('btn-mobile-period-pill'), 'expense-app replaces dock list button and removes redundant period pills');
+assert.ok(expenseAppJs.includes('btn-toggle-stats-mobile') && expenseAppJs.includes('dock-btn-options') && expenseAppJs.includes('dock-btn-filter') && expenseAppJs.includes('dock-btn-add'), 'expense-app renders dock items in 통계 / 설정 / 검색 / 추가 order');
+assert.ok(expenseAppJs.indexOf('id="btn-toggle-stats-mobile"') < expenseAppJs.indexOf('id="dock-btn-options"') &&
+          expenseAppJs.indexOf('id="dock-btn-options"') < expenseAppJs.indexOf('id="dock-btn-filter"') &&
+          expenseAppJs.indexOf('id="dock-btn-filter"') < expenseAppJs.indexOf('id="dock-btn-add"'),
+          'expense-app orders bottom dock as 통계 -> 설정 -> 검색 -> 추가');
+assert.ok(expenseAppJs.includes('mobile-month-picker') && expenseAppJs.includes('handleLoadPrevMonth'), 'expense-app provides clickable month picker and previous-month loader');
+assert.ok(expenseAppJs.includes('btn-switch-classic-desktop') && expenseAppJs.includes('btn-switch-unified-layout'), 'expense-app provides pilot classic desktop toggle controls');
+assert.ok(expenseAppJs.includes('app-desktop-header'), 'expense-app keeps classic app-desktop-header for pilot desktop mode');
 assert.ok(expenseAppJs.includes('btn-open-add-desktop'), 'expense-app has btn-open-add-desktop button');
 assert.ok(expenseAppJs.includes('btn-desktop-add'), 'expense-app uses btn-desktop-add class');
 assert.ok(!expenseAppJs.includes('desktop-mode-switcher'), 'expense-app removes desktop-mode-switcher');
-assert.ok(expenseAppJs.includes('btn-toggle-stats-desktop'), 'expense-app has btn-toggle-stats-desktop in topbar');
-assert.ok(expenseAppJs.includes('btn-open-options-desktop'), 'expense-app has btn-open-options-desktop in topbar');
+assert.ok(expenseAppJs.includes('btn-toggle-stats-desktop'), 'expense-app has btn-toggle-stats-desktop in classic desktop topbar');
+assert.ok(expenseAppJs.includes('btn-open-options-desktop'), 'expense-app has btn-open-options-desktop in classic desktop topbar');
 assert.ok(expenseAppJs.includes('handleThemeToggle'), 'expense-app has handleThemeToggle method');
 assert.ok(expenseAppJs.includes("key === 'l' || e.key === 'L' || e.key === 'ㅣ'"), 'expense-app binds Alt+L keyboard shortcut');
 assert.ok(expenseAppJs.includes("'🌙 다크 모드'") && expenseAppJs.includes("'☀️ 라이트 모드'"), 'expense-app uses concise theme toast message');
 assert.ok(expenseAppJs.includes("'다크 모드 [Alt+L]'") && expenseAppJs.includes("'라이트 모드 [Alt+L]'"), 'expense-app uses concise tooltip text');
 assert.ok(expenseAppJs.includes('mode-tab-icon'), 'expense-app uses vector mode-tab-icon for add button');
-console.log('✓ expense-app UI elements, event bindings & concise toasts verified');
+console.log('✓ expense-app UI elements, dock order, unified layout & month picker verified');
 
 // 7.3 expense-options.js
 const expenseOptionsJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-options.js'), 'utf-8');
 assert.ok(!expenseOptionsJs.includes('data-tab="appearance"'), 'expense-options does not have appearance tab button');
 assert.ok(!expenseOptionsJs.includes('id="pane-appearance"'), 'expense-options does not have appearance tab pane');
 assert.ok(expenseOptionsJs.includes('data-tab="categories"'), 'expense-options has categories tab button');
+assert.ok(expenseOptionsJs.includes('data-tab="user"') && expenseOptionsJs.includes('id="pane-user"'), 'expense-options has User Settings tab (#pane-user)');
+assert.ok(expenseOptionsJs.includes('theme-toggle-switch-options') && expenseOptionsJs.includes('btn-save-user-settings'), 'expense-options manages light/dark theme toggle and user settings save');
+assert.ok(expenseOptionsJs.includes('data-layout-mode="desktop"') && expenseOptionsJs.includes('data-layout-mode="unified"'), 'expense-options offers pilot layout switcher');
 assert.ok(expenseOptionsJs.includes('data-tab="ai"'), 'expense-options has ai settings tab button');
 assert.ok(expenseOptionsJs.includes('id="pane-ai"'), 'expense-options has pane-ai tab pane');
 assert.ok(expenseOptionsJs.includes('ai-api-key-input'), 'expense-options has Gemini API key input');
@@ -117,7 +131,7 @@ assert.ok(
 assert.ok(expenseOptionsJs.includes('data-tab="migration"'), 'expense-options has migration tab button');
 assert.ok(expenseOptionsJs.includes('data-tab="reset"'), 'expense-options has reset tab button');
 assert.ok(expenseOptionsJs.includes('id="pane-reset"'), 'expense-options has pane-reset tab pane');
-console.log('✓ expense-options tabs verified (categories, ai, migration & reset)');
+console.log('✓ expense-options tabs verified (categories, user, ai, migration & reset)');
 
 // 7.4 mode-toast.js
 const modeToastJs = fs.readFileSync(path.join(publicDir, 'js/components/mode-toast.js'), 'utf-8');
@@ -170,7 +184,8 @@ assert.ok(formsCss.includes('background: #080d19 !important'), 'forms.css define
 assert.ok(formsCss.includes('filter: invert(1)'), 'forms.css inverts calendar picker icon in dark mode');
 assert.ok(formsCss.includes('select option') && formsCss.includes('background-color: #0f172a !important'), 'forms.css has dark styling for native select/options');
 assert.ok(formsCss.includes('.search-container') && formsCss.includes('[data-theme="dark"] .search-container'), 'forms.css defines dark .search-container');
-assert.ok(formsCss.includes('[data-theme="dark"] .btn-period-pill.active'), 'forms.css defines dark active period pill (.btn-period-pill.active)');
+assert.ok(formsCss.includes('[data-theme="dark"] .btn-search-all-period.active'), 'forms.css defines dark active search all-period pill (.btn-search-all-period.active)');
+assert.ok(!formsCss.includes('btn-period-pill'), 'forms.css removes permanent period pills styling');
 
 const tableCss = fs.readFileSync(path.join(publicDir, 'css/table.css'), 'utf-8');
 assert.ok(tableCss.includes('.expense-thead th') && tableCss.includes('color: #ffffff !important'), 'table.css enforces pure white table headers');
@@ -179,6 +194,8 @@ assert.ok(tableCss.includes('.badge-country') && tableCss.includes('color: #ffff
 assert.ok(tableCss.includes('[data-theme="dark"] .expense-table tr.item-row:nth-child(odd) {\n  background-color: #0b1120;\n}'), 'table.css provides dark odd row styling #0b1120');
 assert.ok(tableCss.includes('[data-theme="dark"] .expense-table tr.item-row:nth-child(even) {\n  background-color: #0f172a;\n}'), 'table.css provides dark even row styling #0f172a');
 assert.ok(!tableCss.includes('.list-chart-filter-banner'), 'table.css omits removed chart filter banner styles');
+assert.ok(tableCss.includes('.card-top-row') && tableCss.includes('.card-bottom-row') && tableCss.includes('.card-btn-delete'), 'table.css defines redesigned 2-row item card styling');
+assert.ok(tableCss.includes('.sentinel-end-message') && tableCss.includes('text-align: center;') && tableCss.includes('.btn-load-prev-month'), 'table.css centers scroll-sentinel end message and styles prev-month loader');
 
 const statsCss = fs.readFileSync(path.join(publicDir, 'css/stats.css'), 'utf-8');
 assert.ok(statsCss.includes('.stats-title') && statsCss.includes('color: #ffffff !important'), 'stats.css defines pure white title');
@@ -193,6 +210,7 @@ assert.ok(expenseStatsJs.includes('computeDailyCategorySeries') && expenseStatsJ
 
 const expenseListJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-list.js'), 'utf-8');
 assert.ok(expenseListJs.includes('filterItemsByKinds') && expenseListJs.includes('chartSelectedKinds') && !expenseListJs.includes('list-chart-filter-banner'), 'expense-list.js applies chartSelectedKinds filtering without a list filter banner');
+assert.ok(expenseListJs.includes("sentinel.style.display = 'flex'") && expenseListJs.includes('btn-load-prev-month') && expenseListJs.includes('card-top-row'), 'expense-list.js uses flex sentinel alignment, prev-month loader, and redesigned card');
 
 const modalsCss = fs.readFileSync(path.join(publicDir, 'css/modals.css'), 'utf-8');
 assert.ok(modalsCss.includes('.modal-dialog') && modalsCss.includes('background: #0f172a'), 'modals.css defines dark modal background #0f172a');
@@ -234,9 +252,11 @@ assert.ok(
 );
 assert.ok(
   modalsCss.includes('.modal-options .modal-tabs') &&
-  modalsCss.includes('grid-template-columns: repeat(4, minmax(0, 1fr));') &&
+  modalsCss.includes('grid-template-columns: repeat(5, minmax(0, 1fr));') &&
   modalsCss.includes('.modal-options .btn-modal-tab .tab-text') &&
   modalsCss.includes('height: min(680px, 88vh);') &&
+  modalsCss.includes('.user-settings-shell') &&
+  modalsCss.includes('.modal-edit-confirm') &&
   expenseOptionsJs.includes('migration-export-actions') &&
   modalsCss.includes('.migration-export-actions') &&
   modalsCss.includes('.migration-export-btn') &&
@@ -244,7 +264,7 @@ assert.ok(
   modalsCss.includes('.reset-actions-grid') &&
   modalsCss.includes('.reset-action-btn') &&
   modalsCss.includes('.danger-badge'),
-  'modals.css renders 4-column segmented options header tabs, unified migration/reset cards, and height constraints'
+  'modals.css renders 5-column segmented options header tabs, user settings, detail confirmation overlay, and migration/reset cards'
 );
 
 // 9. CSS Grammar Syntax Verification (No trailing comma before @media)
@@ -314,7 +334,6 @@ assert.ok(tableCss.includes('.card-price.btn-copy-price'), 'table.css defines mo
 assert.ok(tableCss.includes('.card-price.btn-copy-price .price-text'), 'table.css prevents truncation of mobile card price text');
 assert.ok(tableCss.includes('[data-theme="dark"] .card-price.btn-copy-price'), 'table.css defines dark mode pill styling for mobile copyable card price');
 
-const expenseListJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-list.js'), 'utf-8');
 assert.ok(expenseListJs.includes('data-action="copy-price"'), 'expense-list.js renders clickable copy-price action');
 assert.ok(expenseListJs.includes('formatCopyablePrice'), 'expense-list.js formats copyable plain numeric prices');
 assert.ok(expenseAppJs.includes('price-copied'), 'expense-app.js listens for price-copied events');
@@ -368,6 +387,12 @@ assert.ok(apiJs.includes("cache: 'no-store'") && apiJs.includes('isReconnect && 
 assert.ok(!expenseModalJs.includes('modal-ai-source'), 'expense-modal removes AI source preview');
 assert.ok(expenseModalJs.includes('modal-add-dialog') && expenseModalJs.includes('add-hero-card') && expenseModalJs.includes('add-meta-grid'), 'expense-modal matches unified add dialog layout');
 assert.ok(expenseModalJs.includes('add-date-stepper') && expenseModalJs.includes('add-owner-stepper') && expenseModalJs.includes('stepOwner'), 'expense-modal uses bidirectional date and owner steppers');
+assert.ok(expenseModalJs.includes('지출 상세보기') && expenseModalJs.includes('modal-edit-confirm') && expenseModalJs.includes('confirmSave') && expenseModalJs.includes('modal-btn-delete'), 'expense-modal implements Detail View UI with delete action and save confirmation step');
+
+const expenseSearchJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-search.js'), 'utf-8');
+assert.ok(!expenseSearchJs.includes('btn-period-pill') && expenseSearchJs.includes('btn-search-all-period'), 'expense-search moves all-period toggle inside search form and removes permanent period pills');
+assert.ok(expenseSearchJs.includes('setYearMonth') && expenseSearchJs.includes('getPreviousMonth') && expenseSearchJs.includes('toggle-month-picker'), 'expense-search supports clickable month selection and previous month calculation');
+assert.ok(indexHtml.includes('data-layout="unified"') && indexHtml.includes('expense_user_settings'), 'index.html defaults to unified layout and restores saved user settings pre-paint');
 assert.ok(expenseOptionsJs.includes('btn-ai-test-connection') && expenseOptionsJs.includes('handleTestAiConnection') && apiJs.includes('testAiConnection'), 'AI settings includes connection test UI and API helper');
 
 assert.ok(modalsCss.includes('expense-add.open'), 'modals.css defines expense-add.open');

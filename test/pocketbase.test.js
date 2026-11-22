@@ -2450,7 +2450,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
 
     addInst.close(false);
 
-    // 35. Issue 14: Redesigned ExpenseModal matching Add Dialog & Owner Stepper
+    // 35. Issue 14 & Issue 17: Detail View ExpenseModal, Edit Confirmation & Unified Cards/Sentinel
     const { ExpenseModal } = await import('../public/js/components/expense-modal.js');
     const modalInst = new ExpenseModal();
     modalInst.classList = makeClassList();
@@ -2470,6 +2470,12 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       '#modal-installment-convert': makeElMock(),
       '#modal-btn-toggle-installment': makeElMock(),
       '#modal-btn-save': makeElMock(),
+      '#modal-btn-delete': makeElMock(),
+      '#modal-edit-confirm': makeElMock(),
+      '#modal-confirm-title': makeElMock(),
+      '#modal-confirm-desc': makeElMock(),
+      '#modal-confirm-summary': makeElMock(),
+      '#modal-btn-confirm-submit': makeElMock(),
       '#modal-installment-months': makeElMock(),
       '#modal-installment-first': makeElMock(),
       '#modal-installment-monthly': makeElMock(),
@@ -2509,10 +2515,11 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     }, modalSharedOpts);
 
     assert.equal(modalInst.classList.contains('open'), true, 'ExpenseModal.open adds open class');
-    assert.equal(modalMockEls['#modal-currency'].value, 'USD', 'Edit modal sets currency');
-    assert.equal(modalMockEls['#modal-price-currency-symbol'].textContent, '$', 'Edit modal updates currency symbol badge');
-    assert.equal(modalMockEls['#modal-owner'].value, 'Dad', 'Edit modal sets owner value');
-    assert.equal(modalMockEls['#modal-price'].value, '25.5', 'Edit modal sets formatted price');
+    assert.equal(modalMockEls['#modal-currency'].value, 'USD', 'Detail modal sets currency');
+    assert.equal(modalMockEls['#modal-price-currency-symbol'].textContent, '$', 'Detail modal updates currency symbol badge');
+    assert.equal(modalMockEls['#modal-owner'].value, 'Dad', 'Detail modal sets owner value');
+    assert.equal(modalMockEls['#modal-price'].value, '25.5', 'Detail modal sets formatted price');
+    assert.equal(modalMockEls['#modal-btn-save'].textContent, '수정', 'Detail modal shows 수정 CTA by default');
     assert.equal(modalMockEls['#modal-installment-convert'].style.display, 'block', 'Installment convert switch shown for non-installment item');
     assert.equal(modalMockEls['#modal-installment-banner'].style.display, 'none', 'Installment banner hidden for non-installment item');
 
@@ -2533,8 +2540,8 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
 
     modalInst.handleSave();
     assert.equal(modalInst.step, 2, 'handleSave advances to Step 2 when convert mode is ON');
-    assert.equal(modalMockEls['#modal-header-step2'].style.display, 'flex', 'Step 2 header shown in edit modal');
-    assert.equal(modalMockEls['#modal-step2-form'].style.display, 'flex', 'Step 2 installment form shown in edit modal');
+    assert.equal(modalMockEls['#modal-header-step2'].style.display, 'flex', 'Step 2 header shown in detail modal');
+    assert.equal(modalMockEls['#modal-step2-form'].style.display, 'flex', 'Step 2 installment form shown in detail modal');
 
     modalInst.goToStep(1);
     assert.equal(modalInst.step, 1, 'ExpenseModal.goToStep(1) returns cleanly to Step 1');
@@ -2544,8 +2551,13 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     modalInst.setConvertMode(false);
     modalMockEls['#modal-memo'].value = 'Updated Lunch';
     modalInst.handleSave();
+    assert.equal(modalInst.isConfirmingSave, true, 'handleSave opens save confirmation step first');
+    assert.equal(modalMockEls['#modal-edit-confirm'].style.display, 'flex', 'Confirmation overlay shown before saving');
+    assert.equal(modalEvents.some((e) => e.type === 'save-item'), false, 'save-item not dispatched until confirmed');
+
+    modalInst.confirmSave();
     const saveEvt = modalEvents.find((e) => e.type === 'save-item');
-    assert.ok(saveEvt, 'handleSave dispatches save-item when convert mode is OFF');
+    assert.ok(saveEvt, 'confirmSave dispatches save-item after confirmation');
     assert.equal(saveEvt.detail.id, 'item_edit_1');
     assert.equal(saveEvt.detail.memo, 'Updated Lunch');
     assert.equal(saveEvt.detail.ai_input, undefined, 'save-item payload has no ai_input field');
@@ -2567,11 +2579,45 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(modalMockEls['#modal-installment-first'].value, '50,000');
     assert.equal(modalMockEls['#modal-installment-monthly'].value, '50,000');
     modalInst.submitInstallment();
+    assert.equal(modalInst.isConfirmingSave, true, 'submitInstallment requires confirmation step');
+    modalInst.confirmSave();
     const convertEvt = modalEvents.find((e) => e.type === 'convert-to-installment');
-    assert.ok(convertEvt, 'submitInstallment dispatches convert-to-installment');
+    assert.ok(convertEvt, 'confirmSave dispatches convert-to-installment');
     assert.equal(convertEvt.detail.replaceItemId, 'item_edit_1');
     assert.equal(convertEvt.detail.months, 2);
     assert.equal(convertEvt.detail.totalPrice, 100000);
+
+    // Verify ExpenseList redesigned card, centered scroll sentinel & prev-month loader
+    listInst._mobileMql = { matches: true };
+    listInst.setPreviousMonthTarget({ year: 2026, month: 10 });
+    store.setPagination({ totalItems: 2, hasMore: false, isLoadingMore: false });
+    listInst.setItems(sampleRenderItems);
+    assert.ok(mockMobileCards.innerHTML.includes('card-top-row') && mockMobileCards.innerHTML.includes('card-bottom-row'), 'Redesigned card uses card-top-row and card-bottom-row');
+    assert.ok(mockMobileCards.innerHTML.includes('card-btn-delete') && !mockMobileCards.innerHTML.includes('data-action="edit"'), 'Redesigned card removes duplicate edit button (tap card opens Detail View)');
+    assert.equal(mockSentinel.style.display, 'flex', 'Scroll sentinel uses flex display for centering');
+    assert.ok(mockSentinel.innerHTML.includes('sentinel-end-message') && mockSentinel.innerHTML.includes('btn-load-prev-month'), 'Sentinel centers end message and provides previous month load button');
+
+    // Verify ExpenseSearch clickable month selection & Search all-period toggle
+    const { ExpenseSearch } = await import('../public/js/components/expense-search.js');
+    const searchInst = new ExpenseSearch();
+    const mockSearchDate = { value: '' };
+    const mockMonthLabel = { textContent: '' };
+    const mockAllPeriodBtn = { classList: makeClassList() };
+    searchInst.querySelector = (sel) => {
+      if (sel === '#search-date') return mockSearchDate;
+      if (sel === '#month-label') return mockMonthLabel;
+      if (sel === '#btn-search-all-period') return mockAllPeriodBtn;
+      return null;
+    };
+    searchInst.querySelectorAll = () => [];
+    assert.deepEqual(searchInst.getPreviousMonth(2026, 1), { year: 2025, month: 12 }, 'getPreviousMonth wraps January to previous December');
+    searchInst.setYearMonth(2026, 11, false);
+    assert.equal(mockSearchDate.value, '2026-11-01 2026-11-30', 'setYearMonth populates search date range');
+    assert.equal(mockMonthLabel.textContent, '2026년 11월', 'setYearMonth updates month label');
+    assert.equal(mockAllPeriodBtn.classList.contains('active'), false, 'Search all-period toggle inactive for monthly view');
+    searchInst.applyPeriod('all', false);
+    assert.equal(mockSearchDate.value, '', 'applyPeriod("all") clears search date range');
+    assert.equal(mockAllPeriodBtn.classList.contains('active'), true, 'Search all-period toggle active when all-period chosen in Search');
 
     modalInst.open({
       id: 'item_inst_1',
