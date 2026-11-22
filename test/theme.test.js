@@ -69,12 +69,11 @@ assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets default data
 assert.ok(indexHtml.includes('app.css?v=2.13.0'), 'index.html references app.css v=2.13.0');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
-// 7.2 expense-app.js & store layoutMode
+// 7.2 expense-app.js & store unified UX
 const expenseAppJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-app.js'), 'utf-8');
-assert.equal(store.getState().layoutMode, 'unified', 'default layoutMode is unified');
-store.setLayoutMode('desktop');
-assert.equal(store.getState().layoutMode, 'desktop', 'setLayoutMode("desktop") updates state');
-assert.equal(store.toggleLayoutMode(), 'unified', 'toggleLayoutMode switches back to unified');
+assert.equal(store.getState().layoutMode, undefined, 'store removes layoutMode state');
+assert.equal(typeof store.setLayoutMode, 'undefined', 'store removes setLayoutMode');
+assert.equal(typeof store.toggleLayoutMode, 'undefined', 'store removes toggleLayoutMode');
 assert.ok(!expenseAppJs.includes('mobile-header-brand') && !expenseAppJs.includes('realtime-dot-mobile'), 'expense-app removes mobile-header-brand top bar');
 assert.ok(!expenseAppJs.includes('theme-toggle-switch-desktop') && !expenseAppJs.includes('theme-toggle-switch-mobile'), 'expense-app removes topbar theme switches (managed in Settings)');
 assert.ok(!expenseAppJs.includes('dock-btn-list') && !expenseAppJs.includes('btn-mobile-period-pill'), 'expense-app replaces dock list button and removes redundant period pills');
@@ -85,13 +84,11 @@ assert.ok(expenseAppJs.indexOf('id="dock-btn-options"') < expenseAppJs.indexOf('
           'expense-app orders bottom dock as 설정 -> 통계 -> 검색 -> 추가');
 assert.ok(expenseAppJs.includes('mobile-month-picker') && expenseAppJs.includes('handleLoadPrevMonth'), 'expense-app provides clickable month picker and previous-month loader');
 assert.ok(expenseAppJs.includes('mobile-context-inner') && expenseAppJs.includes('mobile-summary-meta') && expenseAppJs.includes('mobile-summary-dot'), 'mobile-context-strip uses unified hero summary bar and pill controls layout');
-assert.ok(!expenseAppJs.includes('btn-switch-classic-desktop') && expenseAppJs.includes('btn-switch-unified-layout'), 'expense-app keeps classic-header unified switcher while removing redundant inline classic toggle');
-assert.ok(expenseAppJs.includes('app-desktop-header'), 'expense-app keeps classic app-desktop-header for pilot desktop mode');
-assert.ok(expenseAppJs.includes('btn-open-add-desktop'), 'expense-app has btn-open-add-desktop button');
-assert.ok(expenseAppJs.includes('btn-desktop-add'), 'expense-app uses btn-desktop-add class');
+assert.ok(!expenseAppJs.includes('btn-switch-classic-desktop') && !expenseAppJs.includes('btn-switch-unified-layout'), 'expense-app removes classic layout switcher buttons');
+assert.ok(!expenseAppJs.includes('app-desktop-header'), 'expense-app removes classic app-desktop-header');
+assert.ok(!expenseAppJs.includes('btn-open-add-desktop') && !expenseAppJs.includes('btn-desktop-add'), 'expense-app removes classic desktop add header button');
 assert.ok(!expenseAppJs.includes('desktop-mode-switcher'), 'expense-app removes desktop-mode-switcher');
-assert.ok(expenseAppJs.includes('btn-toggle-stats-desktop'), 'expense-app has btn-toggle-stats-desktop in classic desktop topbar');
-assert.ok(expenseAppJs.includes('btn-open-options-desktop'), 'expense-app has btn-open-options-desktop in classic desktop topbar');
+assert.ok(!expenseAppJs.includes('btn-toggle-stats-desktop') && !expenseAppJs.includes('btn-open-options-desktop'), 'expense-app removes classic desktop stats/options header buttons');
 assert.ok(expenseAppJs.includes('handleThemeToggle'), 'expense-app has handleThemeToggle method');
 assert.ok(expenseAppJs.includes("key === 'l' || e.key === 'L' || e.key === 'ㅣ'"), 'expense-app binds Alt+L keyboard shortcut');
 assert.ok(expenseAppJs.includes("'🌙 다크 모드'") && expenseAppJs.includes("'☀️ 라이트 모드'"), 'expense-app uses concise theme toast message');
@@ -106,7 +103,7 @@ assert.ok(!expenseOptionsJs.includes('id="pane-appearance"'), 'expense-options d
 assert.ok(expenseOptionsJs.includes('data-tab="categories"'), 'expense-options has categories tab button');
 assert.ok(expenseOptionsJs.includes('data-tab="user"') && expenseOptionsJs.includes('id="pane-user"'), 'expense-options has User Settings tab (#pane-user)');
 assert.ok(expenseOptionsJs.includes('theme-toggle-switch-options') && expenseOptionsJs.includes('btn-save-user-settings'), 'expense-options manages light/dark theme toggle and user settings save');
-assert.ok(expenseOptionsJs.includes('data-layout-mode="desktop"') && expenseOptionsJs.includes('data-layout-mode="unified"'), 'expense-options offers pilot layout switcher');
+assert.ok(!expenseOptionsJs.includes('user-layout-settings-card') && !expenseOptionsJs.includes('data-layout-mode'), 'expense-options removes classic desktop layout switcher');
 assert.ok(expenseOptionsJs.includes('data-tab="ai"'), 'expense-options has ai settings tab button');
 assert.ok(expenseOptionsJs.includes('id="pane-ai"'), 'expense-options has pane-ai tab pane');
 assert.ok(expenseOptionsJs.includes('ai-api-key-input'), 'expense-options has Gemini API key input');
@@ -168,12 +165,7 @@ assert.ok(baseCss.includes('--color-search-bg: #080d19;'), 'base.css defines dar
 assert.ok(baseCss.includes('--color-add-bg: #080d19;'), 'base.css defines dark sidebar add bg #080d19');
 
 const layoutCss = fs.readFileSync(path.join(publicDir, 'css/layout.css'), 'utf-8');
-assert.ok(layoutCss.includes('background-color: #080d19 !important'), 'layout.css sets dark desktop sidebar #080d19');
-assert.ok(layoutCss.includes('border-left: 3px solid #f43f5e'), 'layout.css adds mode-search accent border');
-assert.ok(layoutCss.includes('border-left: 3px solid #38bdf8'), 'layout.css adds mode-add accent border');
-assert.ok(layoutCss.includes('.app-desktop-header') && layoutCss.includes('background: #0f172a'), 'layout.css sets dark app-desktop-header #0f172a');
-assert.ok(layoutCss.includes('.btn-desktop-add') && layoutCss.includes('[data-theme="dark"] .btn-desktop-add'), 'layout.css defines light and dark .btn-desktop-add styles');
-assert.ok(layoutCss.includes(':root:not([data-theme="light"]) .btn-desktop-add'), 'layout.css defines prefers-color-scheme dark .btn-desktop-add styles');
+assert.ok(!layoutCss.includes('.app-desktop-header') && !layoutCss.includes('.desktop-sidebar') && !layoutCss.includes('[data-layout="desktop"]'), 'layout.css removes classic desktop sidebar, header, and data-layout overrides');
 assert.ok(layoutCss.includes('.mode-tab-icon') && layoutCss.includes('stroke: currentColor'), 'layout.css defines .mode-tab-icon with stroke: currentColor');
 assert.ok(layoutCss.includes('.mobile-context-inner') && layoutCss.includes('.mobile-sort-nav') && layoutCss.includes('.btn-sort-nav') && layoutCss.includes('.mobile-summary-dot') && layoutCss.includes('[data-theme="dark"] .mobile-summary-pill'), 'layout.css styles unified context strip with capsule month/sort navs and hero summary card');
 assert.ok(layoutCss.includes('.mode-toast') && layoutCss.includes('white-space: nowrap;'), 'layout.css forces mode-toast to stay in one line (white-space: nowrap)');
@@ -187,8 +179,7 @@ assert.ok(formsCss.includes('filter: invert(1)'), 'forms.css inverts calendar pi
 assert.ok(formsCss.includes('select option') && formsCss.includes('background-color: #0f172a !important'), 'forms.css has dark styling for native select/options');
 assert.ok(formsCss.includes('.search-container') && formsCss.includes('[data-theme="dark"] .search-container'), 'forms.css defines dark .search-container');
 assert.ok(formsCss.includes('[data-theme="dark"] .btn-search-all-period.active'), 'forms.css defines dark active search all-period pill (.btn-search-all-period.active)');
-assert.ok(formsCss.includes(':root[data-layout="desktop"] #btn-search-all-period') && formsCss.includes('.btn-period-pill'), 'forms.css restricts classic period pills to Classic Desktop fallback layout');
-assert.ok(formsCss.includes(':root[data-layout="desktop"] .expense-form.search-form {\n    display: flex;') && !formsCss.includes(':where(:root[data-layout="desktop"]) .expense-form.search-form'), 'forms.css renders classic desktop search-form as horizontal flex bar instead of stacked vertical blocks');
+assert.ok(!formsCss.includes('[data-layout="desktop"]') && !formsCss.includes('.btn-period-pill') && !formsCss.includes('.period-navigator-bar'), 'forms.css removes classic desktop period pills and data-layout overrides');
 
 const tableCss = fs.readFileSync(path.join(publicDir, 'css/table.css'), 'utf-8');
 assert.ok(tableCss.includes('.expense-thead th') && tableCss.includes('color: #ffffff !important'), 'table.css enforces pure white table headers');
@@ -409,11 +400,11 @@ assert.ok(expenseModalJs.includes('add-date-stepper') && expenseModalJs.includes
 assert.ok(expenseModalJs.includes('지출 상세보기') && expenseModalJs.includes('modal-edit-confirm') && expenseModalJs.includes('confirmSave') && !expenseModalJs.includes('modal-btn-delete'), 'expense-modal implements Detail View UI with save confirmation step and without redundant delete button');
 
 const expenseSearchJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-search.js'), 'utf-8');
-assert.ok(expenseSearchJs.includes('btn-period-pill') && expenseSearchJs.includes('btn-search-all-period'), 'expense-search preserves classic desktop period pills while Unified Spotlight uses inline scope toggles');
+assert.ok(!expenseSearchJs.includes('btn-period-pill') && !expenseSearchJs.includes('period-navigator-bar') && expenseSearchJs.includes('btn-search-all-period'), 'expense-search removes classic desktop period pills while preserving Unified Spotlight scope controls');
 assert.ok(!expenseSearchJs.includes('mobile-sort-section') && expenseSearchJs.includes('spotlight-shell') && expenseSearchJs.includes('spotlight-input') && !expenseSearchJs.includes('btn-spotlight-this-month') && expenseSearchJs.includes('btn-spotlight-custom-period') && expenseSearchJs.includes('spotlight-date-range-panel') && !expenseSearchJs.includes('spotlight-results-section'), 'expense-search implements Spotlight command bar with custom date range picker and without redundant this-month pill, inline results list, or mobile-sort-section');
 assert.ok(expenseSearchJs.includes('setYearMonth') && expenseSearchJs.includes('getPreviousMonth') && expenseSearchJs.includes('toggle-month-picker'), 'expense-search supports clickable month selection and previous month calculation');
 assert.ok(formsCss.includes('.spotlight-bar-wrap') && formsCss.includes('.spotlight-suggestion-row') && formsCss.includes('.spotlight-calendar-popover') && formsCss.includes('.btn-cal-month-switch') && formsCss.includes('.btn-picker-day.is-in-range') && formsCss.includes('.spotlight-advanced-panel:not(.is-open)') && formsCss.includes('[data-theme="dark"] .search-form input[type="text"].spotlight-input'), 'forms.css styles Spotlight overlay, calendar date range dialog with month switch, and collapsible detail filters for both light and dark modes');
-assert.ok(indexHtml.includes('data-layout="unified"') && indexHtml.includes('expense_user_settings'), 'index.html defaults to unified layout and restores saved user settings pre-paint');
+assert.ok(!indexHtml.includes('data-layout') && !indexHtml.includes('expense_layout_mode') && indexHtml.includes('expense_user_settings'), 'index.html removes classic desktop layout attribute and restores saved theme user settings pre-paint');
 assert.ok(expenseOptionsJs.includes('btn-ai-test-connection') && expenseOptionsJs.includes('handleTestAiConnection') && apiJs.includes('testAiConnection'), 'AI settings includes connection test UI and API helper');
 
 assert.ok(modalsCss.includes('expense-add.open'), 'modals.css defines expense-add.open');

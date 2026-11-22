@@ -278,22 +278,6 @@ export class ExpenseOptions extends HTMLElement {
                 </div>
               </div>
 
-              <div class="ai-section-card user-settings-card user-layout-settings-card">
-                <div class="ai-section-header">
-                  <span class="ai-section-title">📐 화면 레이아웃</span>
-                  <span class="ai-section-badge">시범단계 (데스크탑 전용)</span>
-                </div>
-                <p class="ai-field-hint">모바일·데스크탑 통합 UX를 기본으로 제공하며, 데스크탑 화면에서는 기존 데스크탑 테이블 UI로도 전환할 수 있습니다.</p>
-                <div class="user-option-pills user-layout-pills" id="user-layout-options" role="radiogroup" aria-label="레이아웃 선택">
-                  <button type="button" class="user-option-btn" data-layout-mode="unified">
-                    <span>📱</span> <strong>통합 UX (기본)</strong>
-                  </button>
-                  <button type="button" class="user-option-btn" data-layout-mode="desktop">
-                    <span>🖥️</span> <strong>기존 데스크탑 화면</strong>
-                  </button>
-                </div>
-              </div>
-
               <div class="ai-settings-actions user-settings-actions">
                 <button type="button" class="btn btn-primary" id="btn-save-user-settings">사용자 설정 저장</button>
               </div>
@@ -328,7 +312,6 @@ export class ExpenseOptions extends HTMLElement {
 
     this._unsubs.push(store.subscribe('themePreference', () => this.syncUserSettingsUi()));
     this._unsubs.push(store.subscribe('activeTheme', () => this.syncUserSettingsUi()));
-    this._unsubs.push(store.subscribe('layoutMode', () => this.syncUserSettingsUi()));
   }
 
   disconnectedCallback() {
@@ -467,19 +450,9 @@ export class ExpenseOptions extends HTMLElement {
       });
     });
 
-    this.querySelectorAll('[data-layout-mode]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const mode = btn.dataset.layoutMode;
-        if (!mode) return;
-        store.setLayoutMode(mode);
-        const label = mode === 'desktop' ? '🖥️ 기존 데스크탑 화면 (시범단계)' : '📱 통합 UX (기본)';
-        this.setUserSettingsStatus(`${label} 레이아웃이 저장되었습니다.`);
-      });
-    });
-
     this.querySelector('#btn-save-user-settings')?.addEventListener('click', () => {
-      const { themePreference, layoutMode } = store.getState();
-      store.saveUserSettings({ themePreference, layoutMode });
+      const { themePreference } = store.getState();
+      store.saveUserSettings({ themePreference });
       this.setUserSettingsStatus('✓ 사용자 설정이 저장되었습니다.');
     });
   }
@@ -488,7 +461,6 @@ export class ExpenseOptions extends HTMLElement {
     const state = store.getState();
     const pref = state.themePreference || 'dark';
     const isDark = state.activeTheme === 'dark';
-    const layoutMode = state.layoutMode === 'desktop' ? 'desktop' : 'unified';
 
     const sw = this.querySelector('#theme-toggle-switch-options');
     if (sw) {
@@ -498,12 +470,6 @@ export class ExpenseOptions extends HTMLElement {
 
     this.querySelectorAll('[data-theme-pref]').forEach((btn) => {
       const active = btn.dataset.themePref === pref;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    });
-
-    this.querySelectorAll('[data-layout-mode]').forEach((btn) => {
-      const active = btn.dataset.layoutMode === layoutMode;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', String(active));
     });

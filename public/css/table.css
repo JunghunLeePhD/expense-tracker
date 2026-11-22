@@ -267,10 +267,10 @@ td.col-memo .badge-installment {
 }
 
 /* ==========================================================================
-   Unified Card View (Default) & Classic Desktop Table Fallback
+   Unified Card View
    ========================================================================== */
 
-:root:not([data-layout="desktop"]) .desktop-table-container {
+.desktop-table-container {
   display: none !important;
 }
 
@@ -540,34 +540,16 @@ td.col-memo .badge-installment {
 }
 
 @media (min-width: 769px) {
-  :root:not([data-layout="desktop"]) .list-section {
+  .list-section {
     max-width: 900px;
     width: 100%;
     margin: 0 auto;
     padding-bottom: 6.5rem;
   }
 
-  :root:not([data-layout="desktop"]) .mobile-card-container {
+  .mobile-card-container {
     padding: 0.9rem 1rem 0.45rem;
     gap: 0.65rem;
-  }
-
-  :root[data-layout="desktop"] .list-section {
-    padding-bottom: 1.5rem;
-  }
-
-  :root[data-layout="desktop"] .mobile-card-container {
-    display: none !important;
-  }
-
-  :root[data-layout="desktop"] .desktop-table-container {
-    display: block;
-  }
-}
-
-@media (max-width: 768px) {
-  .desktop-table-container {
-    display: none !important;
   }
 }
 

@@ -568,14 +568,13 @@ export class ExpenseModal extends HTMLElement {
     this._lastStep2TotalPrice = null;
     this.renderDropdowns(item);
 
-    const isClassicDesktop = !store.isUnifiedLayout();
     const titleEl = this.querySelector('#modal-edit-title');
     if (titleEl) {
-      titleEl.textContent = isClassicDesktop ? '✏️ 지출 내역 수정' : '📋 지출 상세보기';
+      titleEl.textContent = '📋 지출 상세보기';
     }
     const cancelBtn = this.querySelector('#modal-step1-footer [data-action="close"]');
     if (cancelBtn) {
-      cancelBtn.textContent = isClassicDesktop ? '취소' : '닫기';
+      cancelBtn.textContent = '닫기';
     }
 
     const currVal = item.currency || item.country || '';
@@ -703,9 +702,8 @@ export class ExpenseModal extends HTMLElement {
     }
     if (priceLabel) priceLabel.textContent = on ? '총 금액 (Total)' : '금액 (Price)';
     if (saveBtn) {
-      const saveLabel = !store.isUnifiedLayout() ? '저장' : '수정';
       saveBtn.classList.toggle('is-next-step', on);
-      saveBtn.textContent = on ? '다음 →' : saveLabel;
+      saveBtn.textContent = on ? '다음 →' : '수정';
     }
   }
 
@@ -970,16 +968,6 @@ export class ExpenseModal extends HTMLElement {
       memo: data.memo
     };
 
-    if (!store.isUnifiedLayout()) {
-      this.dispatchEvent(new CustomEvent('save-item', {
-        bubbles: true,
-        composed: true,
-        detail: payload
-      }));
-      this.close();
-      return;
-    }
-
     this.openSaveConfirmation('save-item', payload);
   }
 
@@ -1016,16 +1004,6 @@ export class ExpenseModal extends HTMLElement {
       months: res.months,
       memo: data.memo
     };
-
-    if (!store.isUnifiedLayout()) {
-      this.dispatchEvent(new CustomEvent('convert-to-installment', {
-        bubbles: true,
-        composed: true,
-        detail: payload
-      }));
-      this.close();
-      return;
-    }
 
     this.openSaveConfirmation('convert-to-installment', payload);
   }

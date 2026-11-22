@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko" data-theme="dark" data-theme-preference="dark" data-layout="unified">
+<html lang="ko" data-theme="dark" data-theme-preference="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -12,7 +12,7 @@
   <meta name="theme-color" content="#0f172a" />
   <link rel="manifest" href="/manifest.json" />
 
-  <!-- Immediate Theme & Layout Initialization (Prevents FOUC - Dark & Unified mode default) -->
+  <!-- Immediate Theme Initialization (Prevents FOUC - Dark mode default) -->
   <script>
     (function() {
       try {
@@ -24,11 +24,8 @@
         var saved = (userSettings && userSettings.themePreference) || localStorage.getItem('expense_theme') || 'dark';
         var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
         var active = saved === 'light' ? 'light' : (saved === 'system' ? (prefersDark ? 'dark' : 'light') : 'dark');
-        var layout = (userSettings && userSettings.layoutMode) || localStorage.getItem('expense_layout_mode') || 'unified';
-        if (layout !== 'desktop' && layout !== 'unified') layout = 'unified';
         document.documentElement.setAttribute('data-theme', active);
         document.documentElement.setAttribute('data-theme-preference', saved);
-        document.documentElement.setAttribute('data-layout', layout);
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute('content', active === 'dark' ? '#0f172a' : '#1e73e9');
       } catch (e) {}

@@ -35,8 +35,7 @@ const PREFIX_CATEGORY_MAP = {
 
 /**
  * <expense-search>
- * Hybrid macOS Spotlight command/search modal for Unified layout,
- * preserving classic structured filter strip for Classic Desktop fallback.
+ * Unified macOS Spotlight command/search modal with quick scope pills & detail filters.
  */
 export class ExpenseSearch extends HTMLElement {
   constructor() {
@@ -63,26 +62,9 @@ export class ExpenseSearch extends HTMLElement {
   connectedCallback() {
     this.innerHTML = `
       <div class="search-container spotlight-shell" role="dialog" aria-modal="true" aria-label="Spotlight 지출 검색">
-        <!-- Month / Period Navigator Bar (Classic Desktop fallback only) -->
-        <div class="period-navigator-bar">
-          <div class="month-controls">
-            <button type="button" class="btn-month-nav" id="btn-prev-month" title="이전 달">◀</button>
-            <button type="button" class="month-label btn-month-label" id="month-label" title="월 선택" aria-haspopup="dialog">${this.currentYear}년 ${this.currentMonth}월</button>
-            <button type="button" class="btn-month-nav" id="btn-next-month" title="다음 달">▶</button>
-          </div>
-          <div class="period-pills">
-            <button type="button" class="btn-period-pill active" data-period="this-month">이번 달</button>
-            <button type="button" class="btn-period-pill" data-period="last-month">지난 달</button>
-            <button type="button" class="btn-period-pill" data-period="all">전체</button>
-          </div>
-        </div>
-
-        <!-- Dynamic Filter Chips Strip (Classic Desktop fallback) -->
-        <div class="active-chips-bar" id="active-chips-bar" style="display: none;"></div>
-
-        <!-- Hybrid Search Form (Spotlight in Unified, Inline Bar in Classic Desktop) -->
+        <!-- Spotlight Search Form -->
         <form class="expense-form search-form" id="search-form">
-          <!-- macOS Spotlight Header Command Bar (Unified Layout) -->
+          <!-- macOS Spotlight Header Command Bar -->
           <div class="spotlight-bar-wrap">
             <div class="spotlight-input-row">
               <span class="spotlight-search-icon" aria-hidden="true">
@@ -152,7 +134,7 @@ export class ExpenseSearch extends HTMLElement {
           </div>
 
           <div class="mobile-sheet-body spotlight-body">
-            <!-- Collapsible Structured Filter Fields (Visible at top when toggled; Inline in Classic Desktop) -->
+            <!-- Collapsible Structured Filter Fields -->
             <div class="search-fields-row spotlight-advanced-panel" id="spotlight-advanced-panel">
               <div class="field-cell col-currency col-country">
                 <label class="field-label" for="search-currency">통화</label>
@@ -240,22 +222,7 @@ export class ExpenseSearch extends HTMLElement {
   }
 
   bindEvents() {
-    // Classic Desktop Month & Period navigation
-    this.querySelector('#btn-prev-month')?.addEventListener('click', () => this.navigateMonth(-1));
-    this.querySelector('#btn-next-month')?.addEventListener('click', () => this.navigateMonth(1));
-    this.querySelector('#month-label')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.dispatchEvent(new CustomEvent('toggle-month-picker', {
-        bubbles: true,
-        composed: true,
-        detail: { source: 'desktop' }
-      }));
-    });
-    this.querySelectorAll('.btn-period-pill').forEach((btn) => {
-      btn.addEventListener('click', () => this.applyPeriod(btn.dataset.period, true));
-    });
-
-    // All-period toggle inside Advanced / Classic form
+    // All-period toggle inside Advanced filter form
     this.querySelector('#btn-search-all-period')?.addEventListener('click', () => {
       if (this.activePeriod === 'all') {
         this.setYearMonth(this.currentYear, this.currentMonth, false);
@@ -467,7 +434,7 @@ export class ExpenseSearch extends HTMLElement {
       });
     });
 
-    // Enter key triggers search inside advanced/classic text inputs (guard CJK IME composition)
+    // Enter key triggers search inside advanced filter text inputs (guard CJK IME composition)
     this.querySelector('#spotlight-advanced-panel')?.addEventListener('keydown', (e) => {
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Enter') {
@@ -494,14 +461,6 @@ export class ExpenseSearch extends HTMLElement {
 
     this.querySelector('#search-memo')?.addEventListener('input', () => {
       this.renderSpotlightTokens();
-    });
-
-    // Classic Desktop active filter chips dismiss handler
-    this.querySelector('#active-chips-bar')?.addEventListener('click', (e) => {
-      const chipClose = e.target.closest('.btn-chip-remove');
-      if (chipClose?.dataset.type) {
-        this.clearFilter(chipClose.dataset.type);
-      }
     });
   }
 
@@ -811,9 +770,7 @@ export class ExpenseSearch extends HTMLElement {
   applyAndCloseSpotlight() {
     this.commitSpotlightDraftTokens();
     this.triggerSearch();
-    if (store.isUnifiedLayout()) {
-      store.closeMobileSheets();
-    }
+    store.closeMobileSheets();
   }
 
   commitSpotlightDraftTokens() {
@@ -1266,19 +1223,10 @@ export class ExpenseSearch extends HTMLElement {
   }
 
   updateMonthLabel() {
-    const label = this.querySelector('#month-label');
-    if (label) {
-      label.textContent = this.activePeriod === 'all'
-        ? '전체 기간'
-        : `${this.currentYear}년 ${this.currentMonth}월`;
-    }
     this.syncSpotlightScopeUI();
   }
 
   updatePillUI() {
-    this.querySelectorAll('.btn-period-pill').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.period === this.activePeriod);
-    });
     const allBtn = this.querySelector('#btn-search-all-period');
     if (allBtn) {
       allBtn.classList.toggle('active', this.activePeriod === 'all');
@@ -1391,32 +1339,6 @@ export class ExpenseSearch extends HTMLElement {
   }
 
   renderActiveChips() {
-    const chipsBar = this.querySelector('#active-chips-bar');
-    const chips = this.getActiveChips();
-
-    if (chipsBar) {
-      if (chips.length === 0) {
-        chipsBar.innerHTML = '';
-        chipsBar.style.display = 'none';
-      } else {
-        chipsBar.style.display = 'flex';
-        chipsBar.innerHTML = `
-          <span class="chips-title">적용된 필터:</span>
-          ${chips.map((c) => `
-            <span class="active-filter-chip">
-              <span class="chip-label">${c.label}: <strong>${this.escape(c.val)}</strong></span>
-              <button type="button" class="btn-chip-remove" data-type="${c.key}" title="필터 삭제">&times;</button>
-            </span>
-          `).join('')}
-          <button type="button" class="btn-clear-all-chips" id="btn-clear-all-chips">전체 해제</button>
-        `;
-
-        chipsBar.querySelector('#btn-clear-all-chips')?.addEventListener('click', () => {
-          this.resetFilters();
-        });
-      }
-    }
-
     this.emitSearchStateChanged();
   }
 

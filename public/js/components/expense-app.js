@@ -61,39 +61,6 @@ export class ExpenseApp extends HTMLElement {
         <div class="workspace-container">
           <!-- Main Content Area -->
           <main class="main-content">
-            <!-- Classic Desktop Header Bar (Pilot fallback only when data-layout="desktop") -->
-            <header class="app-desktop-header" id="app-desktop-header">
-              <div class="desktop-header-left">
-                <div class="desktop-header-brand">
-                  <span class="desktop-brand-title">ExpenseTracker</span>
-                  <span class="realtime-status-dot connecting" id="realtime-dot-desktop-header" title="실시간 동기화 연결 중..."></span>
-                </div>
-              </div>
-
-              <div class="desktop-header-center">
-                <button type="button" class="btn-desktop-add" id="btn-open-add-desktop" title="새 지출 추가 [Shift+Enter]">
-                  <svg class="mode-tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <line x1="12" y1="5" x2="12" y2="19"></line>
-                    <line x1="5" y1="12" x2="19" y2="12"></line>
-                  </svg>
-                  <span>추가</span>
-                </button>
-              </div>
-
-              <div class="desktop-header-tools">
-                <button type="button" class="btn-layout-switch" id="btn-switch-unified-layout" title="통합 화면(Unified UX)으로 전환">📱 통합 UI</button>
-                <button type="button" class="btn-header-action" id="btn-toggle-stats-desktop" title="지출 분석 통계 (Stats)">📊</button>
-                <button type="button" class="btn-header-action" id="btn-open-options-desktop" title="옵션 및 사용자 설정 (Settings)">⚙️</button>
-                <button type="button" class="theme-pill-switch is-dark" id="theme-toggle-switch-desktop" role="switch" aria-checked="true" aria-label="다크/라이트 모드 전환" title="테마 전환 [Alt+L]">
-                  <span class="switch-track">
-                    <span class="switch-icon switch-sun" aria-hidden="true">☀️</span>
-                    <span class="switch-thumb"></span>
-                    <span class="switch-icon switch-moon" aria-hidden="true">🌙</span>
-                  </span>
-                </button>
-              </div>
-            </header>
-
             <!-- Loading Progress Bar -->
             <loading-progress-bar id="loading-progress-bar"></loading-progress-bar>
 
@@ -166,7 +133,7 @@ export class ExpenseApp extends HTMLElement {
             <!-- Mobile Bottom Sheet Backdrop -->
             <div class="mobile-sheet-backdrop" id="mobile-sheet-backdrop"></div>
 
-            <!-- Search Control Strip (Inline on Desktop fallback, Bottom Sheet on Unified) -->
+            <!-- Search Control Strip (Spotlight Floating Overlay) -->
             <section class="controls-section">
               <div class="mode-container mode-search" id="search-section">
                 <expense-search id="expense-search"></expense-search>
@@ -367,17 +334,8 @@ export class ExpenseApp extends HTMLElement {
     );
 
     this._unsubs.push(
-      store.subscribe('layoutMode', () => {
-        this.updateMobileDock(store.getState().mobileActiveSheet);
-        this.syncMobileOverlayLock();
-        this.closeMonthPicker();
-      })
-    );
-
-    this._unsubs.push(
       store.subscribe('isAddModalOpen', (isOpen) => {
         const open = Boolean(isOpen);
-        this.querySelector('#btn-open-add-desktop')?.classList.toggle('active', open);
         this.querySelector('#dock-btn-add')?.classList.toggle('active', open);
         this.updateMobileDock(store.getState().mobileActiveSheet);
         this.syncMobileOverlayLock();
@@ -407,7 +365,6 @@ export class ExpenseApp extends HTMLElement {
     // Stats active button state
     this._unsubs.push(
       store.subscribe('isStatsOpen', (isOpen) => {
-        this.querySelector('#btn-toggle-stats-desktop')?.classList.toggle('active', isOpen);
         this.querySelector('#btn-toggle-stats-mobile')?.classList.toggle('active', isOpen);
       })
     );
@@ -425,50 +382,10 @@ export class ExpenseApp extends HTMLElement {
         this.updateRealtimeIndicator(status);
       })
     );
-
-    this._unsubs.push(
-      store.subscribe('activeTheme', (activeTheme) => {
-        const sw = this.querySelector('#theme-toggle-switch-desktop');
-        if (sw) {
-          const isDark = activeTheme === 'dark';
-          sw.classList.toggle('is-dark', isDark);
-          sw.setAttribute('aria-checked', String(isDark));
-        }
-      })
-    );
   }
 
   bindEvents() {
-    // Unified Add Expense Modal trigger (Classic Desktop header)
-    this.querySelector('#btn-open-add-desktop')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      store.openAddModal();
-    });
-
-    // Options Modal trigger (Classic Desktop header)
-    this.querySelector('#btn-open-options-desktop')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      store.openOptionsModal();
-    });
-
-    // Pilot layout switcher (Desktop -> Unified)
-    this.querySelector('#btn-switch-unified-layout')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      store.setLayoutMode('unified');
-      this.querySelector('#mode-toast')?.showMessage('📱 통합 UX 화면으로 전환');
-    });
-
-    this.querySelector('#theme-toggle-switch-desktop')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.handleThemeToggle();
-    });
-
-    // Stats Toggle triggers
-    const toggleStats = (e) => {
-      if (e) e.stopPropagation();
-      store.toggleStats();
-    };
-    this.querySelector('#btn-toggle-stats-desktop')?.addEventListener('click', toggleStats);
+    // Stats Toggle trigger
     this.querySelector('#btn-toggle-stats-mobile')?.addEventListener('click', () => {
       const { isStatsOpen, isOptionsOpen, isAddModalOpen, mobileActiveSheet } = store.getState();
       if (isOptionsOpen) store.closeOptionsModal();
@@ -575,8 +492,7 @@ export class ExpenseApp extends HTMLElement {
       if (!this._isMonthPickerOpen) return;
       if (
         e.target.closest('#mobile-month-picker') ||
-        e.target.closest('#mobile-month-label') ||
-        e.target.closest('#month-label')
+        e.target.closest('#mobile-month-label')
       ) {
         return;
       }
@@ -606,13 +522,10 @@ export class ExpenseApp extends HTMLElement {
       }
     });
 
-    // Reset mobile sheet state when resizing back to classic desktop
+    // Sync scroll lock when viewport media query changes
     if (typeof window !== 'undefined' && window.matchMedia) {
       this._mobileMql = window.matchMedia('(max-width: 768px)');
-      this._onViewportChange = (e) => {
-        if (!e.matches && !store.isUnifiedLayout() && store.getState().mobileActiveSheet !== 'none') {
-          store.setState({ isMobileFormOpen: false, mobileActiveSheet: 'none' });
-        }
+      this._onViewportChange = () => {
         this.syncMobileOverlayLock();
       };
       this._mobileMql.addEventListener?.('change', this._onViewportChange);
@@ -701,9 +614,7 @@ export class ExpenseApp extends HTMLElement {
       const { type, value } = e.detail;
       const searchEl = this.querySelector('#expense-search');
       if (searchEl) {
-        if (store.isUnifiedLayout()) {
-          store.closeMobileSheets();
-        }
+        store.closeMobileSheets();
         searchEl.setFilter(type, value);
         this.updateMobileContextStrip();
       }
@@ -827,7 +738,7 @@ export class ExpenseApp extends HTMLElement {
       return;
     }
 
-    // 0. Spotlight Search Shortcut (Unified) or inline search focus (Classic Desktop)
+    // 0. Spotlight Search Shortcut
     if (
       !editItem &&
       !isOptionsOpen &&
@@ -837,10 +748,6 @@ export class ExpenseApp extends HTMLElement {
       )
     ) {
       e.preventDefault();
-      if (!store.isUnifiedLayout()) {
-        this.querySelector('#search-memo')?.focus?.();
-        return;
-      }
       if (store.getState().mobileActiveSheet === 'search') {
         store.closeMobileSheets();
       } else {
@@ -929,9 +836,8 @@ export class ExpenseApp extends HTMLElement {
 
   syncMobileOverlayLock() {
     if (typeof document === 'undefined') return;
-    const useUnified = store.isUnifiedLayout();
     const state = store.getState();
-    const hasOverlay = useUnified && (
+    const hasOverlay = (
       state.mobileActiveSheet !== 'none' ||
       Boolean(state.editItem) ||
       Boolean(state.isOptionsOpen) ||
@@ -1163,7 +1069,6 @@ export class ExpenseApp extends HTMLElement {
 
   updateRealtimeIndicator(status) {
     const dotDesktop = this.querySelector('#realtime-dot-desktop');
-    const dotDesktopHeader = this.querySelector('#realtime-dot-desktop-header');
     const textDesktop = this.querySelector('#realtime-text-desktop');
     const indicatorDesktop = this.querySelector('#realtime-indicator-desktop');
 
@@ -1193,12 +1098,11 @@ export class ExpenseApp extends HTMLElement {
     const tooltip = getTooltip(activeClass);
     const label = getLabel(activeClass);
 
-    [dotDesktop, dotDesktopHeader].forEach(dot => {
-      if (!dot) return;
-      statusClasses.forEach(cls => dot.classList.remove(cls));
-      dot.classList.add(activeClass);
-      dot.setAttribute('title', tooltip);
-    });
+    if (dotDesktop) {
+      statusClasses.forEach(cls => dotDesktop.classList.remove(cls));
+      dotDesktop.classList.add(activeClass);
+      dotDesktop.setAttribute('title', tooltip);
+    }
 
     if (indicatorDesktop) {
       indicatorDesktop.setAttribute('title', tooltip);

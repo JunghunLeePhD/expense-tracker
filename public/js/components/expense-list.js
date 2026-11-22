@@ -277,14 +277,6 @@ export class ExpenseList extends HTMLElement {
       })
     );
 
-    this._unsubs.push(
-      store.subscribe('layoutMode', () => {
-        if (this.items.length > 0) {
-          this.render();
-        }
-      })
-    );
-
     if (this._mobileMql) {
       this._onViewportChange = () => {
         if (this.items.length > 0) {
@@ -326,16 +318,7 @@ export class ExpenseList extends HTMLElement {
     if (this._mobileMql && !this._mobileMql.addEventListener && !this._mobileMql.addListener) {
       return this._mobileMql.matches;
     }
-    if (store.getState().layoutMode !== 'desktop') {
-      return true;
-    }
-    if (this._mobileMql) {
-      return this._mobileMql.matches;
-    }
-    if (typeof window !== 'undefined') {
-      return window.innerWidth <= 768;
-    }
-    return false;
+    return true;
   }
 
   setPreviousMonthTarget(target) {
