@@ -28,17 +28,12 @@ export class ExpenseSearch extends HTMLElement {
           </div>
         </div>
 
-        <!-- Month / Period Navigator Bar (Desktop) -->
+        <!-- Month / Period Navigator Bar (Classic Desktop only) -->
         <div class="period-navigator-bar">
           <div class="month-controls">
             <button type="button" class="btn-month-nav" id="btn-prev-month" title="이전 달">◀</button>
-            <span class="month-label" id="month-label">${this.currentYear}년 ${this.currentMonth}월</span>
+            <button type="button" class="month-label btn-month-label" id="month-label" title="월 선택" aria-haspopup="dialog">${this.currentYear}년 ${this.currentMonth}월</button>
             <button type="button" class="btn-month-nav" id="btn-next-month" title="다음 달">▶</button>
-          </div>
-          <div class="period-pills">
-            <button type="button" class="btn-period-pill active" data-period="this-month">이번 달</button>
-            <button type="button" class="btn-period-pill" data-period="last-month">지난 달</button>
-            <button type="button" class="btn-period-pill" data-period="all">전체</button>
           </div>
         </div>
 
@@ -48,7 +43,7 @@ export class ExpenseSearch extends HTMLElement {
         <!-- Single Responsive Search Form -->
         <form class="expense-form search-form" id="search-form">
           <div class="mobile-sheet-body">
-            <!-- Mobile Sort Selector (< 768px only) -->
+            <!-- Mobile Sort Selector -->
             <div class="mobile-sort-section">
               <span class="field-label">정렬 순서</span>
               <div class="mobile-sort-pills">
@@ -66,7 +61,10 @@ export class ExpenseSearch extends HTMLElement {
                 <div class="mobile-chip-picker mobile-filter-chips" id="search-chips-currency" data-input-id="search-currency"></div>
               </div>
               <div class="field-cell col-date">
-                <label class="field-label" for="search-date">날짜</label>
+                <div class="field-label-row">
+                  <label class="field-label" for="search-date">날짜</label>
+                  <button type="button" class="btn-search-all-period" id="btn-search-all-period" title="날짜 범위를 비우고 전체 기간에서 검색">전체 기간</button>
+                </div>
                 <input type="text" id="search-date" placeholder="YYYY-MM-DD" />
               </div>
               <div class="field-cell col-kind">
@@ -142,13 +140,22 @@ export class ExpenseSearch extends HTMLElement {
     // Month navigation
     this.querySelector('#btn-prev-month').addEventListener('click', () => this.navigateMonth(-1));
     this.querySelector('#btn-next-month').addEventListener('click', () => this.navigateMonth(1));
+    this.querySelector('#month-label')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.dispatchEvent(new CustomEvent('toggle-month-picker', {
+        bubbles: true,
+        composed: true,
+        detail: { source: 'desktop' }
+      }));
+    });
 
-    // Period pills
-    this.querySelectorAll('.btn-period-pill').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const period = btn.dataset.period;
-        if (period) this.applyPeriod(period);
-      });
+    // All-period toggle inside Search form
+    this.querySelector('#btn-search-all-period')?.addEventListener('click', () => {
+      if (this.activePeriod === 'all') {
+        this.setYearMonth(this.currentYear, this.currentMonth, false);
+      } else {
+        this.applyPeriod('all', false);
+      }
     });
 
     // Form submit triggers search
@@ -156,7 +163,7 @@ export class ExpenseSearch extends HTMLElement {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       this.triggerSearch();
-      if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+      if (store.isUnifiedLayout()) {
         store.closeMobileSheets();
       }
     });
@@ -208,15 +215,17 @@ export class ExpenseSearch extends HTMLElement {
       if (e.key === 'Enter') {
         e.preventDefault();
         this.triggerSearch();
-        if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+        if (store.isUnifiedLayout()) {
           store.closeMobileSheets();
         }
       }
     });
 
-    // Detect manual date typing and update pills
-    this.querySelector('#search-date').addEventListener('input', () => {
-      this.activePeriod = 'custom';
+    // Detect manual date typing and update period state
+    this.querySelector('#search-date').addEventListener('input', (e) => {
+      const val = (e.target?.value || '').trim();
+      this.activePeriod = val === '' ? 'all' : 'custom';
+      this.updateMonthLabel();
       this.updatePillUI();
       this.emitSearchStateChanged();
     });
@@ -245,6 +254,35 @@ export class ExpenseSearch extends HTMLElement {
     return `${start} ${end}`;
   }
 
+  getPreviousMonth(year, month) {
+    let newMonth = Number(month) - 1;
+    let newYear = Number(year);
+    if (newMonth < 1) {
+      newMonth = 12;
+      newYear -= 1;
+    }
+    return { year: newYear, month: newMonth };
+  }
+
+  setYearMonth(year, month, trigger = true) {
+    const y = Number(year);
+    const m = Number(month);
+    if (!Number.isInteger(y) || !Number.isInteger(m) || m < 1 || m > 12) return;
+    this.currentYear = y;
+    this.currentMonth = m;
+    this.activePeriod = 'month';
+
+    const range = this.getMonthRange(this.currentYear, this.currentMonth);
+    this.setDateInputs(range);
+    this.updateMonthLabel();
+    this.updatePillUI();
+    this.emitSearchStateChanged();
+
+    if (trigger) {
+      this.triggerSearch();
+    }
+  }
+
   navigateMonth(delta) {
     let newMonth = this.currentMonth + delta;
     let newYear = this.currentYear;
@@ -255,15 +293,7 @@ export class ExpenseSearch extends HTMLElement {
       newMonth = 1;
       newYear += 1;
     }
-    this.currentYear = newYear;
-    this.currentMonth = newMonth;
-    this.activePeriod = 'month';
-
-    const range = this.getMonthRange(this.currentYear, this.currentMonth);
-    this.setDateInputs(range);
-    this.updateMonthLabel();
-    this.updatePillUI();
-    this.triggerSearch();
+    this.setYearMonth(newYear, newMonth, true);
   }
 
   applyPeriod(period, trigger = true) {
@@ -367,14 +397,17 @@ export class ExpenseSearch extends HTMLElement {
   updateMonthLabel() {
     const label = this.querySelector('#month-label');
     if (label) {
-      label.textContent = `${this.currentYear}년 ${this.currentMonth}월`;
+      label.textContent = this.activePeriod === 'all'
+        ? '전체 기간'
+        : `${this.currentYear}년 ${this.currentMonth}월`;
     }
   }
 
   updatePillUI() {
-    this.querySelectorAll('.btn-period-pill').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.period === this.activePeriod);
-    });
+    const allBtn = this.querySelector('#btn-search-all-period');
+    if (allBtn) {
+      allBtn.classList.toggle('active', this.activePeriod === 'all');
+    }
   }
 
   getFilters() {
