@@ -1696,12 +1696,25 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       'Holding an OFF option draws all categories in the chart'
     );
 
-    // Turning off all categories displays empty selection prompt cleanly
+    // Turning off all categories shows all data in that month while keeping toggle buttons OFF
     statsInst.excludedChartKinds.add('Food');
     statsInst.excludedChartKinds.add('Shopping');
     statsInst.excludedChartKinds.add('Transport');
     statsInst.render();
-    assert.ok(statsInst.innerHTML.includes('표시할 분류를 1개 이상 선택해 주세요'), 'Unchecking all categories shows helpful prompt');
+    assert.ok(!statsInst.innerHTML.includes('표시할 분류를 1개 이상 선택해 주세요'), 'Unchecking all categories does not block chart with empty selection prompt');
+    assert.ok(
+      /daily-chart-toggle-btn is-unchecked"[^>]*data-kind="Food"[^>]*aria-pressed="false"/.test(statsInst.innerHTML) &&
+      /daily-chart-toggle-btn is-unchecked"[^>]*data-kind="Shopping"[^>]*aria-pressed="false"/.test(statsInst.innerHTML) &&
+      /daily-chart-toggle-btn is-unchecked"[^>]*data-kind="Transport"[^>]*aria-pressed="false"/.test(statsInst.innerHTML),
+      'All category toggle buttons remain OFF when nothing is selected'
+    );
+    assert.ok(
+      statsInst.innerHTML.includes('data-kind="Food"') &&
+      statsInst.innerHTML.includes('data-kind="Shopping"') &&
+      statsInst.innerHTML.includes('data-kind="Transport"'),
+      'Chart displays all categories for the month when nothing is selected'
+    );
+    assert.equal(store.getState().chartSelectedKinds, null, 'Selecting nothing keeps chartSelectedKinds null so table shows all data');
 
     statsInst.selectedCurrencyKey = 'sym:$';
     statsInst.render();
@@ -1787,11 +1800,19 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
 
     statsInst.excludedChartKinds = new Set(['Food', 'Shopping', 'Transport']);
     statsInst.render();
-    assert.deepEqual(store.getState().chartSelectedKinds, [], 'Unchecking all chart categories sets empty chartSelectedKinds array');
-    assert.equal(syncDesktopTbody.innerHTML, '', 'Data table hides all rows when zero chart categories are selected');
-    assert.equal(syncEmptyState.style.display, 'block', 'Data table shows empty prompt when chart selection is empty');
-    assert.ok(syncEmptyState.innerHTML.includes('그래프에서 선택된 분류에 해당하는 지출 내역이 없습니다'), 'Empty state explains active empty chart category selection');
+    assert.equal(store.getState().chartSelectedKinds, null, 'Unchecking all chart categories shows all data instead of filtering to empty');
+    assert.ok(
+      syncDesktopTbody.innerHTML.includes('data-id="st1"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st2"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st2b"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st3"'),
+      'Data table shows all rows when zero chart categories are selected'
+    );
 
+    assert.equal(statsInst.toggleSoloChartKind('Food'), true, 'Holding OFF option when none selected turns all ON; isolate Food via excluded set first');
+    statsInst.excludedChartKinds = new Set(['Shopping', 'Transport']);
+    statsInst.render();
+    assert.deepEqual(store.getState().chartSelectedKinds, ['Food'], 'Subset filter active before closing stats window');
     store.setStatsOpen(false);
     assert.equal(store.getState().chartSelectedKinds, null, 'Closing stats/graph window automatically turns off chart-to-table filtering');
     assert.ok(
@@ -1801,8 +1822,6 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       syncDesktopTbody.innerHTML.includes('data-id="st3"'),
       'Data table automatically restores all rows when graph window is closed'
     );
-    assert.equal(syncEmptyState.style.display, 'block', 'Data table shows empty prompt when chart selection is empty');
-    assert.ok(syncEmptyState.innerHTML.includes('그래프에서 선택된 분류에 해당하는 지출 내역이 없습니다'), 'Empty state explains active empty chart category selection');
 
     unsubChartSync();
     store.setChartSelectedKinds(null);
