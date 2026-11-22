@@ -2598,7 +2598,8 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.ok(mockMobileCards.innerHTML.includes('card-btn-delete') && !mockMobileCards.innerHTML.includes('data-action="edit"'), 'Redesigned card keeps delete button and removes duplicate edit button');
     assert.ok(!mockMobileCards.innerHTML.includes('badge-country'), 'Redesigned card omits redundant currency badge since price displays currency symbol');
     const noMemoCardHtml = listInst.renderMobileCard({ id: 'r_nomemo', currency: 'JPY', date: '2026-11-04', kind: '집 - 주거', method: '자동 결제', owner: '차차', price: 2450000, memo: '' });
-    assert.ok(!noMemoCardHtml.includes('card-memo') && noMemoCardHtml.includes('badge-kind') && noMemoCardHtml.includes('card-prop-left') && noMemoCardHtml.includes('card-prop-right'), 'Card highlights date, omits empty memo, and groups Kind/Method left and Price/Owner right with SVG icons');
+    assert.ok(!noMemoCardHtml.includes('card-memo') && noMemoCardHtml.includes('badge-kind') && noMemoCardHtml.includes('card-prop-left') && noMemoCardHtml.includes('card-prop-right'), 'Card highlights date, omits empty memo, and renders card-prop-left / card-prop-right with SVG icons');
+    assert.ok(noMemoCardHtml.indexOf('badge-owner') < noMemoCardHtml.indexOf('badge-kind') && noMemoCardHtml.indexOf('badge-kind') < noMemoCardHtml.indexOf('badge-method'), 'Card places Owner before Kind and Method in card-prop-left');
     const withMemoHtml = listInst.renderMobileCard({ id: 'r_withmemo', currency: 'JPY', date: '2026-11-04', kind: '외식', method: 'CASH', owner: '차차', price: 1200, memo: '라멘' });
     assert.ok(withMemoHtml.includes('card-top-memo') && withMemoHtml.indexOf('card-date') < withMemoHtml.indexOf('card-memo') && withMemoHtml.indexOf('card-memo') < withMemoHtml.indexOf('card-btn-delete'), 'Top row renders Date | Memo | Delete in order');
     assert.equal(mockSentinel.style.display, 'flex', 'Scroll sentinel uses flex display for centering');

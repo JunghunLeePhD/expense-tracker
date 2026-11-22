@@ -797,12 +797,12 @@ export class ExpenseList extends HTMLElement {
         </div>
         <div class="card-bottom-row">
           <div class="card-prop-left">
+            ${ownerBadgeHtml}
             ${kindBadgeHtml}
             ${methodBadgeHtml}
           </div>
           <div class="card-prop-right">
             ${this.renderCopyPriceButton(item, curr, 'card-price', true)}
-            ${ownerBadgeHtml}
           </div>
         </div>
       </div>
