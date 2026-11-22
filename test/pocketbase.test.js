@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { api, buildFilterClauses, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, filterItemsByKinds, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, filterItemsByKinds, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -1864,7 +1864,58 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       ["kind ~ 'A\\\\B \\'C\\''"],
       'buildFilterClauses escapes backslashes and single quotes safely'
     );
-    console.log('✓ buildFilterClauses unit assertions verified');
+    assert.deepEqual(
+      buildFilterClauses({ query: '스타벅스 9.1' }),
+      [
+        "(memo ~ '스타벅스' || kind ~ '스타벅스' || method ~ '스타벅스' || owner ~ '스타벅스' || currency ~ '스타벅스' || country ~ '스타벅스' || date ~ '스타벅스')",
+        "(memo ~ '9.1' || kind ~ '9.1' || method ~ '9.1' || owner ~ '9.1' || currency ~ '9.1' || country ~ '9.1' || date ~ '9.1' || price = 9.1)"
+      ],
+      'buildFilterClauses expands Spotlight free-text query across text fields and exact numeric price'
+    );
+    assert.deepEqual(
+      buildFilterClauses({ query: '20261121, 20261122' }),
+      [
+        "((memo ~ '20261121' || kind ~ '20261121' || method ~ '20261121' || owner ~ '20261121' || currency ~ '20261121' || country ~ '20261121' || date ~ '20261121' || date ~ '2026-11-21' || price = 20261121) || (memo ~ '20261122' || kind ~ '20261122' || method ~ '20261122' || owner ~ '20261122' || currency ~ '20261122' || country ~ '20261122' || date ~ '20261122' || date ~ '2026-11-22' || price = 20261122))"
+      ],
+      'buildFilterClauses supports comma-separated single/multiple compact dates in Spotlight query'
+    );
+    assert.equal(
+      normalizeDateRangeValue('20271101~20271131'),
+      '2027-11-01 2027-11-31',
+      'normalizeDateRangeValue still normalizes custom #search-date ranges to ISO bounds'
+    );
+    assert.deepEqual(
+      parseSpotlightSyntax('분류:빵 소유자:"차차" >=5000 라멘'),
+      { filters: { kind: '빵', owner: '차차', price: '5000' }, freeText: '라멘' },
+      'parseSpotlightSyntax extracts prefix filters and price bounds while preserving freeText'
+    );
+    assert.deepEqual(
+      parseSpotlightSyntax('20261121, 20261122'),
+      { filters: {}, freeText: '20261121, 20261122' },
+      'parseSpotlightSyntax keeps single or comma-separated dates in freeText for multi-date Spotlight matching'
+    );
+    assert.deepEqual(
+      parseSpotlightSyntax('20271101~20271131'),
+      { filters: {}, freeText: '20271101~20271131' },
+      'parseSpotlightSyntax does not treat tilde (~) expressions in Spotlight as date ranges'
+    );
+    assert.equal(
+      matchesSpotlightItem(
+        { date: '2026-11-22', kind: '커피', method: '자동 결제', owner: '차차', currency: '유로', price: 4.5, memo: '라떼' },
+        { query: '20261121, 20261122' }
+      ),
+      true,
+      'matchesSpotlightItem matches comma-separated multiple compact dates'
+    );
+    assert.equal(
+      matchesSpotlightItem(
+        { date: '2026-11-23', kind: '커피', method: '자동 결제', owner: '차차', currency: '유로', price: 4.5, memo: '라떼' },
+        { query: '20261121, 20261122' }
+      ),
+      false,
+      'matchesSpotlightItem rejects items not matching single or comma-separated dates'
+    );
+    console.log('✓ buildFilterClauses & Spotlight query helpers verified');
 
     // 31.2 Live PocketBase end-to-end filtering assertions
     const filterSeedItems = [
@@ -2450,7 +2501,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
 
     addInst.close(false);
 
-    // 35. Issue 14: Redesigned ExpenseModal matching Add Dialog & Owner Stepper
+    // 35. Issue 14 & Issue 17: Detail View ExpenseModal, Edit Confirmation & Unified Cards/Sentinel
     const { ExpenseModal } = await import('../public/js/components/expense-modal.js');
     const modalInst = new ExpenseModal();
     modalInst.classList = makeClassList();
@@ -2470,6 +2521,11 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       '#modal-installment-convert': makeElMock(),
       '#modal-btn-toggle-installment': makeElMock(),
       '#modal-btn-save': makeElMock(),
+      '#modal-edit-confirm': makeElMock(),
+      '#modal-confirm-title': makeElMock(),
+      '#modal-confirm-desc': makeElMock(),
+      '#modal-confirm-summary': makeElMock(),
+      '#modal-btn-confirm-submit': makeElMock(),
       '#modal-installment-months': makeElMock(),
       '#modal-installment-first': makeElMock(),
       '#modal-installment-monthly': makeElMock(),
@@ -2509,10 +2565,11 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     }, modalSharedOpts);
 
     assert.equal(modalInst.classList.contains('open'), true, 'ExpenseModal.open adds open class');
-    assert.equal(modalMockEls['#modal-currency'].value, 'USD', 'Edit modal sets currency');
-    assert.equal(modalMockEls['#modal-price-currency-symbol'].textContent, '$', 'Edit modal updates currency symbol badge');
-    assert.equal(modalMockEls['#modal-owner'].value, 'Dad', 'Edit modal sets owner value');
-    assert.equal(modalMockEls['#modal-price'].value, '25.5', 'Edit modal sets formatted price');
+    assert.equal(modalMockEls['#modal-currency'].value, 'USD', 'Detail modal sets currency');
+    assert.equal(modalMockEls['#modal-price-currency-symbol'].textContent, '$', 'Detail modal updates currency symbol badge');
+    assert.equal(modalMockEls['#modal-owner'].value, 'Dad', 'Detail modal sets owner value');
+    assert.equal(modalMockEls['#modal-price'].value, '25.5', 'Detail modal sets formatted price');
+    assert.equal(modalMockEls['#modal-btn-save'].textContent, '수정', 'Detail modal shows 수정 CTA by default');
     assert.equal(modalMockEls['#modal-installment-convert'].style.display, 'block', 'Installment convert switch shown for non-installment item');
     assert.equal(modalMockEls['#modal-installment-banner'].style.display, 'none', 'Installment banner hidden for non-installment item');
 
@@ -2533,8 +2590,8 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
 
     modalInst.handleSave();
     assert.equal(modalInst.step, 2, 'handleSave advances to Step 2 when convert mode is ON');
-    assert.equal(modalMockEls['#modal-header-step2'].style.display, 'flex', 'Step 2 header shown in edit modal');
-    assert.equal(modalMockEls['#modal-step2-form'].style.display, 'flex', 'Step 2 installment form shown in edit modal');
+    assert.equal(modalMockEls['#modal-header-step2'].style.display, 'flex', 'Step 2 header shown in detail modal');
+    assert.equal(modalMockEls['#modal-step2-form'].style.display, 'flex', 'Step 2 installment form shown in detail modal');
 
     modalInst.goToStep(1);
     assert.equal(modalInst.step, 1, 'ExpenseModal.goToStep(1) returns cleanly to Step 1');
@@ -2544,8 +2601,13 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     modalInst.setConvertMode(false);
     modalMockEls['#modal-memo'].value = 'Updated Lunch';
     modalInst.handleSave();
+    assert.equal(modalInst.isConfirmingSave, true, 'handleSave opens save confirmation step first');
+    assert.equal(modalMockEls['#modal-edit-confirm'].style.display, 'flex', 'Confirmation overlay shown before saving');
+    assert.equal(modalEvents.some((e) => e.type === 'save-item'), false, 'save-item not dispatched until confirmed');
+
+    modalInst.confirmSave();
     const saveEvt = modalEvents.find((e) => e.type === 'save-item');
-    assert.ok(saveEvt, 'handleSave dispatches save-item when convert mode is OFF');
+    assert.ok(saveEvt, 'confirmSave dispatches save-item after confirmation');
     assert.equal(saveEvt.detail.id, 'item_edit_1');
     assert.equal(saveEvt.detail.memo, 'Updated Lunch');
     assert.equal(saveEvt.detail.ai_input, undefined, 'save-item payload has no ai_input field');
@@ -2567,11 +2629,55 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(modalMockEls['#modal-installment-first'].value, '50,000');
     assert.equal(modalMockEls['#modal-installment-monthly'].value, '50,000');
     modalInst.submitInstallment();
+    assert.equal(modalInst.isConfirmingSave, true, 'submitInstallment requires confirmation step');
+    modalInst.confirmSave();
     const convertEvt = modalEvents.find((e) => e.type === 'convert-to-installment');
-    assert.ok(convertEvt, 'submitInstallment dispatches convert-to-installment');
+    assert.ok(convertEvt, 'confirmSave dispatches convert-to-installment');
     assert.equal(convertEvt.detail.replaceItemId, 'item_edit_1');
     assert.equal(convertEvt.detail.months, 2);
     assert.equal(convertEvt.detail.totalPrice, 100000);
+
+    // Verify ExpenseList redesigned card, centered scroll sentinel & prev-month loader
+    listInst._mobileMql = { matches: true };
+    listInst.setPreviousMonthTarget({ year: 2026, month: 10 });
+    store.setPagination({ totalItems: 2, hasMore: false, isLoadingMore: false });
+    listInst.setItems([
+      ...sampleRenderItems,
+      { id: 'r_nomemo', currency: 'JPY', date: '2026-11-04', kind: '집 - 주거', method: '자동 결제', owner: '차차', price: 2450000, memo: '' }
+    ]);
+    assert.ok(mockMobileCards.innerHTML.includes('card-top-row') && mockMobileCards.innerHTML.includes('card-bottom-row'), 'Redesigned card uses card-top-row and card-bottom-row');
+    assert.ok(mockMobileCards.innerHTML.includes('card-btn-delete') && !mockMobileCards.innerHTML.includes('data-action="edit"'), 'Redesigned card keeps delete button and removes duplicate edit button');
+    assert.ok(!mockMobileCards.innerHTML.includes('badge-country'), 'Redesigned card omits redundant currency badge since price displays currency symbol');
+    const noMemoCardHtml = listInst.renderMobileCard({ id: 'r_nomemo', currency: 'JPY', date: '2026-11-04', kind: '집 - 주거', method: '자동 결제', owner: '차차', price: 2450000, memo: '' });
+    assert.ok(!noMemoCardHtml.includes('card-memo') && noMemoCardHtml.includes('badge-kind') && noMemoCardHtml.includes('card-prop-left'), 'Card highlights date, omits empty memo, and renders property badges in card-prop-left');
+    assert.ok(noMemoCardHtml.includes('class="card-date clickable-badge"') && noMemoCardHtml.includes('data-filter-type="date"') && noMemoCardHtml.includes('data-filter-val="2026-11-04 2026-11-04"'), 'Card date element is clickable to filter strictly by that item date');
+    assert.ok(noMemoCardHtml.indexOf('badge-owner') < noMemoCardHtml.indexOf('badge-kind') && noMemoCardHtml.indexOf('badge-kind') < noMemoCardHtml.indexOf('badge-method'), 'Card places Owner before Kind and Method in card-prop-left');
+    const withMemoHtml = listInst.renderMobileCard({ id: 'r_withmemo', currency: 'JPY', date: '2026-11-04', kind: '외식', method: 'CASH', owner: '차차', price: 1200, memo: '라멘' });
+    assert.ok(withMemoHtml.includes('card-main-band') && withMemoHtml.includes('card-content-col') && withMemoHtml.includes('card-memo-row') && withMemoHtml.indexOf('card-bottom-row') < withMemoHtml.indexOf('btn-copy-price') && withMemoHtml.indexOf('btn-copy-price') < withMemoHtml.indexOf('card-btn-delete') && withMemoHtml.indexOf('card-btn-delete') < withMemoHtml.indexOf('card-memo-row'), 'Card places Price and Delete spanning rows 1-2 beside Date/Props and puts optional Memo in row 3');
+    assert.equal(mockSentinel.style.display, 'flex', 'Scroll sentinel uses flex display for centering');
+    assert.ok(mockSentinel.innerHTML.includes('sentinel-end-message') && mockSentinel.innerHTML.includes('btn-load-prev-month'), 'Sentinel centers end message and provides previous month load button');
+
+    // Verify ExpenseSearch clickable month selection & Search all-period toggle
+    const { ExpenseSearch } = await import('../public/js/components/expense-search.js');
+    const searchInst = new ExpenseSearch();
+    const mockSearchDate = { value: '' };
+    const mockMonthLabel = { textContent: '' };
+    const mockAllPeriodBtn = { classList: makeClassList() };
+    searchInst.querySelector = (sel) => {
+      if (sel === '#search-date') return mockSearchDate;
+      if (sel === '#month-label') return mockMonthLabel;
+      if (sel === '#btn-search-all-period') return mockAllPeriodBtn;
+      return null;
+    };
+    searchInst.querySelectorAll = () => [];
+    assert.deepEqual(searchInst.getPreviousMonth(2026, 1), { year: 2025, month: 12 }, 'getPreviousMonth wraps January to previous December');
+    searchInst.setYearMonth(2026, 11, false);
+    assert.equal(mockSearchDate.value, '2026-11-01 2026-11-30', 'setYearMonth populates search date range');
+    assert.equal(mockMonthLabel.textContent, '2026년 11월', 'setYearMonth updates month label');
+    assert.equal(mockAllPeriodBtn.classList.contains('active'), false, 'Search all-period toggle inactive for monthly view');
+    searchInst.applyPeriod('all', false);
+    assert.equal(mockSearchDate.value, '', 'applyPeriod("all") clears search date range');
+    assert.equal(mockAllPeriodBtn.classList.contains('active'), true, 'Search all-period toggle active when all-period chosen in Search');
 
     modalInst.open({
       id: 'item_inst_1',

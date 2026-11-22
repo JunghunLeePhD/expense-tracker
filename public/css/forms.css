@@ -19,25 +19,8 @@
 }
 
 /* ==========================================================================
-   Period Navigator Bar (Month navigation & pills)
+   Month Nav & Period Controls
    ========================================================================== */
-
-.period-navigator-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  padding: 0.5rem 1rem;
-  background: #f8fafc;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.month-controls {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
 
 .btn-month-nav {
   background: #ffffff;
@@ -58,36 +41,24 @@
   background: #e2e8f0;
 }
 
-.month-label {
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: var(--color-text-main);
-  min-width: 100px;
-  text-align: center;
-}
-
-.period-pills {
-  display: flex;
-  gap: 0.35rem;
-}
-
-.btn-period-pill {
-  padding: 0.3rem 0.7rem;
+.btn-search-all-period {
+  padding: 0.22rem 0.62rem;
   border-radius: 9999px;
   border: 1px solid var(--color-border);
   background: #ffffff;
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 700;
   color: var(--color-text-muted);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.16s ease;
 }
 
-.btn-period-pill:hover {
+.btn-search-all-period:hover {
   border-color: #94a3b8;
+  color: var(--color-text-main);
 }
 
-.btn-period-pill.active {
+.btn-search-all-period.active {
   background: var(--color-search-btn);
   color: #ffffff;
   border-color: var(--color-search-btn);
@@ -96,17 +67,6 @@
 /* ==========================================================================
    Dynamic Filter Chips Strip
    ========================================================================== */
-
-.active-chips-bar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  padding: 0.5rem 1rem;
-  background: #f8fafc;
-  border-bottom: 1px solid var(--color-border);
-  font-size: 0.84rem;
-}
 
 .chips-title {
   font-weight: 700;
@@ -170,8 +130,7 @@
 .mobile-sheet-header,
 .mobile-sheet-footer,
 .mobile-chip-picker,
-.mobile-date-shortcuts,
-.mobile-sort-section {
+.mobile-date-shortcuts {
   display: none;
 }
 
@@ -457,45 +416,59 @@
 }
 
 /* ==========================================================================
-   Mobile Responsive Transformation (< 768px)
+   Unified macOS Spotlight Command Overlay
    ========================================================================== */
 
-@media (max-width: 768px) {
   .controls-section {
     position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    top: auto;
+    left: 50%;
+    right: auto;
+    top: max(10px, env(safe-area-inset-top));
+    bottom: auto;
+    width: min(680px, calc(100vw - 1rem));
     z-index: 220;
-    background: var(--color-card-bg);
-    border-radius: 20px 20px 0 0;
-    max-height: 90vh;
-    max-height: 90dvh;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(22px) saturate(1.4);
+    -webkit-backdrop-filter: blur(22px) saturate(1.4);
+    border-radius: 20px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    max-height: min(82vh, 640px);
+    max-height: min(82dvh, 640px);
     overflow: hidden;
-    box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.22);
-    border-bottom: none;
-    transform: translateY(105%);
+    box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28), 0 4px 16px rgba(15, 23, 42, 0.08);
+    transform: translateX(-50%) translateY(-14px) scale(0.97);
     opacity: 0;
     pointer-events: none;
-    transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease;
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease;
   }
 
   .controls-section.mobile-expanded {
-    transform: translateY(0);
+    transform: translateX(-50%) translateY(0) scale(1);
     opacity: 1;
     pointer-events: auto;
-    max-height: 90dvh;
+    max-height: min(82dvh, 640px);
+  }
+
+  .expense-form .field-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    margin-bottom: 0.3rem;
+  }
+
+  .expense-form .field-label-row .field-label {
+    margin-bottom: 0;
   }
 
   .add-form-shell,
   .search-container {
     display: flex;
     flex-direction: column;
-    max-height: 90vh;
-    max-height: 90dvh;
+    max-height: min(82vh, 640px);
+    max-height: min(82dvh, 640px);
     overflow: hidden;
-    background: var(--color-card-bg);
+    background: transparent;
   }
 
   .expense-form.search-form {
@@ -505,12 +478,523 @@
     min-height: 0;
     max-height: none;
     overflow: hidden;
-    background: var(--color-card-bg);
+    background: transparent;
   }
 
-  .search-container > .period-navigator-bar,
-  .search-container > .active-chips-bar {
-    display: none !important;
+  /* Spotlight Command Header */
+  .spotlight-bar-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    padding: 0.85rem 0.95rem 0.7rem;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+    background: transparent;
+    flex-shrink: 0;
+  }
+
+  .spotlight-input-row {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+  }
+
+  .spotlight-search-icon {
+    width: 22px;
+    height: 22px;
+    color: var(--color-search-btn);
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .spotlight-search-icon svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .spotlight-inline-bar {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.38rem;
+  }
+
+  .spotlight-active-tokens {
+    display: contents;
+  }
+
+  .spotlight-token {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 9999px;
+    background: rgba(244, 63, 94, 0.12);
+    border: 1px solid rgba(244, 63, 94, 0.28);
+    color: #be123c;
+    font-size: 0.78rem;
+    font-weight: 600;
+    max-width: 100%;
+  }
+
+  .spotlight-token-remove {
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: 0.95rem;
+    line-height: 1;
+    padding: 0 0.1rem;
+    cursor: pointer;
+    opacity: 0.78;
+  }
+
+  .spotlight-token-remove:hover {
+    opacity: 1;
+  }
+
+  .search-form input[type="text"].spotlight-input {
+    flex: 1 1 160px;
+    min-width: 120px;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none;
+    padding: 0.3rem 0.1rem;
+    min-height: 36px;
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--color-text-main);
+  }
+
+  .search-form input[type="text"].spotlight-input::placeholder {
+    color: var(--color-text-muted);
+    font-weight: 500;
+    opacity: 0.78;
+  }
+
+  .spotlight-clear-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 9999px;
+    border: none;
+    background: rgba(148, 163, 184, 0.22);
+    color: var(--color-text-main);
+    font-size: 1.05rem;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .spotlight-close-btn {
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: rgba(148, 163, 184, 0.12);
+    color: var(--color-text-muted);
+    border-radius: 7px;
+    padding: 0.22rem 0.48rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    font-family: var(--font-mono);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .spotlight-scope-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .spotlight-scope-pills {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+  }
+
+  .spotlight-scope-pill,
+  .spotlight-advanced-toggle {
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    background: rgba(248, 250, 252, 0.85);
+    color: var(--color-text-main);
+    border-radius: 9999px;
+    padding: 0.24rem 0.65rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+  }
+
+  .spotlight-scope-pill.active {
+    background: var(--color-search-btn);
+    border-color: var(--color-search-btn);
+    color: #ffffff;
+  }
+
+  .spotlight-scope-summary {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--color-text-muted);
+    padding-left: 0.15rem;
+  }
+
+  .spotlight-date-range-panel {
+    display: none;
+    flex-direction: column;
+    gap: 0.55rem;
+    padding-top: 0.55rem;
+    border-top: 1px dashed rgba(148, 163, 184, 0.28);
+  }
+
+  .spotlight-date-range-panel.is-open {
+    display: flex;
+  }
+
+  .spotlight-date-controls-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .spotlight-date-inputs {
+    flex: 1 1 220px;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .spotlight-date-input {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 38px;
+    padding: 0.38rem 0.65rem;
+    font-size: 0.88rem;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    border-radius: 9px;
+    border: 1.5px solid #cbd5e1;
+    background: #f8fafc;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    text-align: center;
+    white-space: nowrap;
+    transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+  }
+
+  .spotlight-date-input.has-value {
+    color: var(--color-text-main);
+  }
+
+  .spotlight-date-input.is-focused {
+    border-color: var(--color-search-btn);
+    background: #ffffff;
+    color: var(--color-search-btn);
+  }
+
+  .spotlight-date-sep {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--color-text-muted);
+    flex-shrink: 0;
+  }
+
+  .spotlight-date-apply-btn {
+    border: none;
+    border-radius: 9px;
+    background: var(--color-search-btn);
+    color: #ffffff;
+    font-size: 0.82rem;
+    font-weight: 700;
+    padding: 0.45rem 0.9rem;
+    min-height: 38px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: opacity 0.15s;
+  }
+
+  .spotlight-date-apply-btn:hover {
+    opacity: 0.92;
+  }
+
+  /* Custom Calendar Popover inside Spotlight (mirrors #mobile-month-picker aesthetics) */
+  .spotlight-calendar-popover {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 16px;
+    padding: 0.8rem;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+    width: 100%;
+    max-height: 48dvh;
+    overflow-y: auto;
+    box-sizing: border-box;
+  }
+
+  .btn-cal-month-switch {
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    padding: 0.2rem 0.55rem;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+  }
+
+  .btn-cal-month-switch:hover {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+  }
+
+  .calendar-weekdays-row {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.25rem;
+    margin-bottom: 0.3rem;
+    text-align: center;
+  }
+
+  .cal-weekday {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--color-text-muted);
+  }
+
+  .cal-weekday.is-sun {
+    color: #e11d48;
+  }
+
+  .cal-weekday.is-sat {
+    color: #2563eb;
+  }
+
+  .calendar-days-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.25rem;
+  }
+
+  .btn-picker-day {
+    min-height: 34px;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    background: #f8fafc;
+    color: var(--color-text-main);
+    font-size: 0.8rem;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+
+  .btn-picker-day:hover {
+    background: #e2e8f0;
+  }
+
+  .btn-picker-day.is-other-month {
+    opacity: 0.38;
+  }
+
+  .btn-picker-day.is-today {
+    border-color: #93c5fd;
+    color: #1d4ed8;
+  }
+
+  .btn-picker-day.is-in-range {
+    background: rgba(244, 63, 94, 0.12);
+    border-color: rgba(244, 63, 94, 0.32);
+    color: #be123c;
+  }
+
+  .btn-picker-day.active {
+    background: var(--color-search-btn);
+    border-color: var(--color-search-btn);
+    color: #ffffff;
+  }
+
+  .spotlight-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    padding: 0.8rem 0.95rem;
+  }
+
+  .spotlight-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.42rem;
+  }
+
+  .spotlight-section-title {
+    font-size: 0.76rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    color: var(--color-text-muted);
+  }
+
+  .spotlight-section-hint {
+    font-size: 0.72rem;
+    color: var(--color-text-muted);
+    opacity: 0.82;
+  }
+
+  .spotlight-quick-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.38rem;
+  }
+
+  .spotlight-quick-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.3rem 0.62rem;
+    border-radius: 9999px;
+    border: 1px solid var(--color-border);
+    background: #f8fafc;
+    color: var(--color-text-main);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.12s, background-color 0.15s, border-color 0.15s;
+  }
+
+  .spotlight-quick-chip:active {
+    transform: scale(0.97);
+  }
+
+  .spotlight-chip-cat {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--color-text-muted);
+  }
+
+  .spotlight-quick-chip.active {
+    background: var(--color-search-btn);
+    border-color: var(--color-search-btn);
+    color: #ffffff;
+  }
+
+  .spotlight-quick-chip.active .spotlight-chip-cat {
+    color: rgba(255, 255, 255, 0.86);
+  }
+
+  .spotlight-suggestion-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .spotlight-suggestion-row {
+    width: 100%;
+    text-align: left;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    background: rgba(248, 250, 252, 0.72);
+    color: var(--color-text-main);
+    padding: 0.52rem 0.68rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    cursor: pointer;
+    transition: background-color 0.12s, border-color 0.12s;
+  }
+
+  .spotlight-suggestion-row:hover,
+  .spotlight-suggestion-row.is-active {
+    background: rgba(244, 63, 94, 0.1);
+    border-color: rgba(244, 63, 94, 0.35);
+  }
+
+  .spotlight-row-badge {
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 0.16rem 0.46rem;
+    border-radius: 6px;
+    background: rgba(244, 63, 94, 0.14);
+    color: #e11d48;
+    flex-shrink: 0;
+  }
+
+  .spotlight-row-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 0.88rem;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .spotlight-row-action {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--color-text-muted);
+    flex-shrink: 0;
+  }
+
+  .search-form .spotlight-advanced-panel:not(.is-open) {
+    display: none;
+  }
+
+  .search-form .spotlight-advanced-panel.is-open {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+  }
+
+  .spotlight-kbd-hints {
+    display: none;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.74rem;
+    color: var(--color-text-muted);
+  }
+
+  .spotlight-kbd-hints kbd {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.1rem 0.35rem;
+    border-radius: 5px;
+    border: 1px solid var(--color-border);
+    background: rgba(148, 163, 184, 0.12);
+  }
+
+  .spotlight-footer {
+    justify-content: space-between;
+  }
+
+  .spotlight-footer-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex: 1 1 auto;
+  }
+
+  @media (min-width: 769px) {
+    .spotlight-kbd-hints {
+      display: inline-flex;
+    }
+
+    .spotlight-footer-actions {
+      flex: 0 0 auto;
+    }
   }
 
   .mobile-sheet-header {
@@ -849,36 +1333,7 @@
     box-shadow: 0 2px 8px rgba(225, 29, 72, 0.22);
   }
 
-  /* Search sheet fields & sort controls */
-  .mobile-sort-section {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-  }
-
-  .mobile-sort-pills {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.45rem;
-  }
-
-  .mobile-sort-pill {
-    min-height: 38px;
-    padding: 0.35rem 0.65rem;
-    border-radius: 10px;
-    border: 1.5px solid #e2e8f0;
-    background: #f8fafc;
-    color: var(--color-text-main);
-    font-size: 0.82rem;
-    font-weight: 700;
-    cursor: pointer;
-  }
-
-  .mobile-sort-pill.active {
-    background: var(--color-search-btn);
-    border-color: var(--color-search-btn);
-    color: #ffffff;
-  }
+  /* Search sheet fields */
 
   .search-fields-row .col-memo,
   .search-fields-row .col-kind,
@@ -920,6 +1375,19 @@
     min-width: unset;
     width: 100%;
   }
+
+@media (min-width: 769px) {
+  .controls-section {
+    left: 50%;
+    right: auto;
+    top: min(11vh, 88px);
+    width: min(680px, calc(100vw - 2rem));
+    transform: translateX(-50%) translateY(-14px) scale(0.97);
+  }
+
+  .controls-section.mobile-expanded {
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
 }
 
 @media (max-width: 400px) {
@@ -950,38 +1418,30 @@
    Dark Mode Overrides
    ========================================================================== */
 
-[data-theme="dark"] .search-container,
-[data-theme="dark"] .period-navigator-bar,
-[data-theme="dark"] .active-chips-bar {
+[data-theme="dark"] .search-container {
   background: #0f172a;
   border-bottom-color: #1e293b;
   color: #ffffff !important;
 }
 
-[data-theme="dark"] .current-month-display,
-[data-theme="dark"] .month-label {
-  color: #ffffff !important;
-}
-
 [data-theme="dark"] .btn-month-nav,
-[data-theme="dark"] .btn-period-pill {
+[data-theme="dark"] .btn-search-all-period {
   background: #0b1120;
   color: #ffffff !important;
   border-color: #1e293b;
 }
 
 [data-theme="dark"] .btn-month-nav:hover,
-[data-theme="dark"] .btn-period-pill:hover {
+[data-theme="dark"] .btn-search-all-period:hover {
   background: #1e293b;
   color: #ffffff !important;
   border-color: #334155;
 }
 
-[data-theme="dark"] .btn-period-pill.active {
-  background: #1e293b;
+[data-theme="dark"] .btn-search-all-period.active {
+  background: #f43f5e;
   color: #ffffff !important;
-  border-color: #38bdf8;
-  box-shadow: 0 0 0 1px #38bdf8;
+  border-color: #f43f5e;
 }
 
 [data-theme="dark"] .active-filter-chip {
@@ -1070,20 +1530,134 @@
   border-color: #1e293b;
 }
 
-@media (max-width: 768px) {
-  [data-theme="dark"] .controls-section {
-    background: #0f172a;
-    border-color: #1e293b;
-  }
+[data-theme="dark"] .controls-section {
+  background: rgba(15, 23, 42, 0.94);
+  border-color: rgba(148, 163, 184, 0.22);
+  box-shadow: 0 28px 72px rgba(2, 6, 23, 0.65);
+}
 
-  [data-theme="dark"] .expense-form select,
-  [data-theme="dark"] .expense-form input[type="text"],
-  [data-theme="dark"] .expense-form input[type="date"],
-  [data-theme="dark"] .installment-field input {
-    background: #080d19 !important;
-    border-color: #334155;
-    color: #ffffff !important;
-  }
+[data-theme="dark"] .spotlight-bar-wrap,
+[data-theme="dark"] .spotlight-date-range-panel,
+[data-theme="dark"] .spotlight-advanced-panel.is-open {
+  border-color: #1e293b !important;
+}
+
+[data-theme="dark"] .search-form input[type="text"].spotlight-input {
+  background: transparent !important;
+  border: none !important;
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .search-form input[type="text"].spotlight-input::placeholder {
+  color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .spotlight-token {
+  background: rgba(244, 63, 94, 0.22);
+  border-color: rgba(244, 63, 94, 0.45);
+  color: #fda4af;
+}
+
+[data-theme="dark"] .spotlight-clear-btn,
+[data-theme="dark"] .spotlight-close-btn,
+[data-theme="dark"] .spotlight-scope-pill,
+[data-theme="dark"] .spotlight-advanced-toggle,
+[data-theme="dark"] .spotlight-quick-chip {
+  background: #1e293b;
+  border-color: #334155;
+  color: #e2e8f0;
+}
+
+[data-theme="dark"] .spotlight-scope-pill.active,
+[data-theme="dark"] .spotlight-quick-chip.active {
+  background: #f43f5e;
+  border-color: #f43f5e;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .spotlight-suggestion-row {
+  background: rgba(30, 41, 59, 0.65);
+  color: #f8fafc;
+}
+
+[data-theme="dark"] .spotlight-suggestion-row:hover,
+[data-theme="dark"] .spotlight-suggestion-row.is-active {
+  background: rgba(244, 63, 94, 0.2);
+  border-color: rgba(244, 63, 94, 0.5);
+}
+
+[data-theme="dark"] .spotlight-row-badge {
+  background: rgba(244, 63, 94, 0.25);
+  color: #fda4af;
+}
+
+[data-theme="dark"] .spotlight-date-input {
+  background: #080d19;
+  border-color: #334155;
+  color: #94a3b8;
+}
+
+[data-theme="dark"] .spotlight-date-input.has-value {
+  color: #ffffff;
+}
+
+[data-theme="dark"] .spotlight-date-input.is-focused {
+  border-color: #f43f5e;
+  background: #0f172a;
+  color: #fda4af;
+}
+
+[data-theme="dark"] .spotlight-calendar-popover {
+  background: #0f172a;
+  border-color: #334155;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+[data-theme="dark"] .btn-cal-month-switch:hover {
+  background: #1e293b;
+  border-color: #334155;
+}
+
+[data-theme="dark"] .btn-picker-day {
+  background: #1e293b;
+  border-color: #334155;
+  color: #f8fafc;
+}
+
+[data-theme="dark"] .btn-picker-day:hover {
+  background: #334155;
+}
+
+[data-theme="dark"] .btn-picker-day.is-today {
+  border-color: #38bdf8;
+  color: #7dd3fc;
+}
+
+[data-theme="dark"] .btn-picker-day.is-in-range {
+  background: rgba(244, 63, 94, 0.22);
+  border-color: rgba(244, 63, 94, 0.48);
+  color: #fda4af;
+}
+
+[data-theme="dark"] .btn-picker-day.active {
+  background: #f43f5e;
+  border-color: #f43f5e;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .spotlight-kbd-hints kbd {
+  background: #1e293b;
+  border-color: #334155;
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .expense-form select,
+[data-theme="dark"] .expense-form input[type="text"],
+[data-theme="dark"] .expense-form input[type="date"],
+[data-theme="dark"] .installment-field input {
+  background: #080d19 !important;
+  border-color: #334155;
+  color: #ffffff !important;
 }
 
 [data-theme="dark"] .sheet-drag-handle {
@@ -1100,8 +1674,7 @@
 }
 
 [data-theme="dark"] .btn-date-quick,
-[data-theme="dark"] .mobile-option-chip,
-[data-theme="dark"] .mobile-sort-pill {
+[data-theme="dark"] .mobile-option-chip {
   background: #1e293b;
   border-color: #334155;
   color: #e2e8f0;
@@ -1119,8 +1692,7 @@
   color: #ffffff;
 }
 
-[data-theme="dark"] .search-form .mobile-option-chip.active,
-[data-theme="dark"] .mobile-sort-pill.active {
+[data-theme="dark"] .search-form .mobile-option-chip.active {
   background: #f43f5e;
   border-color: #f43f5e;
   color: #ffffff;
@@ -1196,38 +1768,30 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .search-container,
-  :root:not([data-theme="light"]) .period-navigator-bar,
-  :root:not([data-theme="light"]) .active-chips-bar {
+  :root:not([data-theme="light"]) .search-container {
     background: #0f172a;
     border-bottom-color: #1e293b;
     color: #ffffff !important;
   }
 
-  :root:not([data-theme="light"]) .current-month-display,
-  :root:not([data-theme="light"]) .month-label {
-    color: #ffffff !important;
-  }
-
   :root:not([data-theme="light"]) .btn-month-nav,
-  :root:not([data-theme="light"]) .btn-period-pill {
+  :root:not([data-theme="light"]) .btn-search-all-period {
     background: #0b1120;
     color: #ffffff !important;
     border-color: #1e293b;
   }
 
   :root:not([data-theme="light"]) .btn-month-nav:hover,
-  :root:not([data-theme="light"]) .btn-period-pill:hover {
+  :root:not([data-theme="light"]) .btn-search-all-period:hover {
     background: #1e293b;
     color: #ffffff !important;
     border-color: #334155;
   }
 
-  :root:not([data-theme="light"]) .btn-period-pill.active {
-    background: #1e293b;
+  :root:not([data-theme="light"]) .btn-search-all-period.active {
+    background: #f43f5e;
     color: #ffffff !important;
-    border-color: #38bdf8;
-    box-shadow: 0 0 0 1px #38bdf8;
+    border-color: #f43f5e;
   }
 
   :root:not([data-theme="light"]) .active-filter-chip {
@@ -1382,8 +1946,7 @@
   }
 
   :root:not([data-theme="light"]) .btn-date-quick,
-  :root:not([data-theme="light"]) .mobile-option-chip,
-  :root:not([data-theme="light"]) .mobile-sort-pill {
+  :root:not([data-theme="light"]) .mobile-option-chip {
     background: #1e293b;
     border-color: #334155;
     color: #e2e8f0;
@@ -1401,8 +1964,7 @@
     color: #ffffff;
   }
 
-  :root:not([data-theme="light"]) .search-form .mobile-option-chip.active,
-  :root:not([data-theme="light"]) .mobile-sort-pill.active {
+  :root:not([data-theme="light"]) .search-form .mobile-option-chip.active {
     background: #f43f5e;
     border-color: #f43f5e;
     color: #ffffff;
@@ -1414,10 +1976,126 @@
   }
 }
 
-@media (prefers-color-scheme: dark) and (max-width: 768px) {
+@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .controls-section {
-    background: #0f172a;
+    background: rgba(15, 23, 42, 0.94);
+    border-color: rgba(148, 163, 184, 0.22);
+    box-shadow: 0 28px 72px rgba(2, 6, 23, 0.65);
+  }
+
+  :root:not([data-theme="light"]) .spotlight-bar-wrap,
+  :root:not([data-theme="light"]) .spotlight-date-range-panel,
+  :root:not([data-theme="light"]) .spotlight-advanced-panel.is-open {
     border-color: #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .search-form input[type="text"].spotlight-input {
+    background: transparent !important;
+    border: none !important;
+    color: #ffffff !important;
+  }
+
+  :root:not([data-theme="light"]) .search-form input[type="text"].spotlight-input::placeholder {
+    color: #94a3b8 !important;
+  }
+
+  :root:not([data-theme="light"]) .spotlight-token {
+    background: rgba(244, 63, 94, 0.22);
+    border-color: rgba(244, 63, 94, 0.45);
+    color: #fda4af;
+  }
+
+  :root:not([data-theme="light"]) .spotlight-clear-btn,
+  :root:not([data-theme="light"]) .spotlight-close-btn,
+  :root:not([data-theme="light"]) .spotlight-scope-pill,
+  :root:not([data-theme="light"]) .spotlight-advanced-toggle,
+  :root:not([data-theme="light"]) .spotlight-quick-chip {
+    background: #1e293b;
+    border-color: #334155;
+    color: #e2e8f0;
+  }
+
+  :root:not([data-theme="light"]) .spotlight-scope-pill.active,
+  :root:not([data-theme="light"]) .spotlight-quick-chip.active {
+    background: #f43f5e;
+    border-color: #f43f5e;
+    color: #ffffff;
+  }
+
+  :root:not([data-theme="light"]) .spotlight-suggestion-row {
+    background: rgba(30, 41, 59, 0.65);
+    color: #f8fafc;
+  }
+
+  :root:not([data-theme="light"]) .spotlight-suggestion-row:hover,
+  :root:not([data-theme="light"]) .spotlight-suggestion-row.is-active {
+    background: rgba(244, 63, 94, 0.2);
+    border-color: rgba(244, 63, 94, 0.5);
+  }
+
+  :root:not([data-theme="light"]) .spotlight-row-badge {
+    background: rgba(244, 63, 94, 0.25);
+    color: #fda4af;
+  }
+
+  :root:not([data-theme="light"]) .spotlight-date-input {
+    background: #080d19;
+    border-color: #334155;
+    color: #94a3b8;
+  }
+
+  :root:not([data-theme="light"]) .spotlight-date-input.has-value {
+    color: #ffffff;
+  }
+
+  :root:not([data-theme="light"]) .spotlight-date-input.is-focused {
+    border-color: #f43f5e;
+    background: #0f172a;
+    color: #fda4af;
+  }
+
+  :root:not([data-theme="light"]) .spotlight-calendar-popover {
+    background: #0f172a;
+    border-color: #334155;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  }
+
+  :root:not([data-theme="light"]) .btn-cal-month-switch:hover {
+    background: #1e293b;
+    border-color: #334155;
+  }
+
+  :root:not([data-theme="light"]) .btn-picker-day {
+    background: #1e293b;
+    border-color: #334155;
+    color: #f8fafc;
+  }
+
+  :root:not([data-theme="light"]) .btn-picker-day:hover {
+    background: #334155;
+  }
+
+  :root:not([data-theme="light"]) .btn-picker-day.is-today {
+    border-color: #38bdf8;
+    color: #7dd3fc;
+  }
+
+  :root:not([data-theme="light"]) .btn-picker-day.is-in-range {
+    background: rgba(244, 63, 94, 0.22);
+    border-color: rgba(244, 63, 94, 0.48);
+    color: #fda4af;
+  }
+
+  :root:not([data-theme="light"]) .btn-picker-day.active {
+    background: #f43f5e;
+    border-color: #f43f5e;
+    color: #ffffff;
+  }
+
+  :root:not([data-theme="light"]) .spotlight-kbd-hints kbd {
+    background: #1e293b;
+    border-color: #334155;
+    color: #cbd5e1;
   }
 
   :root:not([data-theme="light"]) .expense-form select,

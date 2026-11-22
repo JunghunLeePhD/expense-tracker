@@ -15,6 +15,7 @@ export class ExpenseList extends HTMLElement {
       : null;
     this.sortField = null; // 'date' | 'price' | null
     this.sortOrder = 'desc'; // 'asc' | 'desc'
+    this._previousMonthTarget = null;
     this._unsubs = [];
     this._mobileMql = typeof window !== 'undefined' && window.matchMedia
       ? window.matchMedia('(max-width: 768px)')
@@ -116,13 +117,20 @@ export class ExpenseList extends HTMLElement {
         return;
       }
 
-      // Load More / Load All action buttons
+      // Load More / Load All / Load Previous Month action buttons
       if (e.target.closest('#btn-load-more')) {
         this.triggerLoadMore();
         return;
       }
       if (e.target.closest('#btn-load-all')) {
         this.dispatchEvent(new CustomEvent('load-all-items', {
+          bubbles: true,
+          composed: true
+        }));
+        return;
+      }
+      if (e.target.closest('#btn-load-prev-month') || e.target.closest('#btn-load-prev-month-empty')) {
+        this.dispatchEvent(new CustomEvent('load-prev-month', {
           bubbles: true,
           composed: true
         }));
@@ -307,13 +315,21 @@ export class ExpenseList extends HTMLElement {
   }
 
   isMobileViewport() {
-    if (this._mobileMql) {
+    if (this._mobileMql && !this._mobileMql.addEventListener && !this._mobileMql.addListener) {
       return this._mobileMql.matches;
     }
-    if (typeof window !== 'undefined') {
-      return window.innerWidth <= 768;
+    return true;
+  }
+
+  setPreviousMonthTarget(target) {
+    this._previousMonthTarget = target && target.year && target.month
+      ? { year: Number(target.year), month: Number(target.month) }
+      : null;
+    if (this.items.length === 0) {
+      this.render();
+    } else {
+      this.renderSentinel();
     }
-    return false;
   }
 
   setupObserver() {
@@ -625,10 +641,13 @@ export class ExpenseList extends HTMLElement {
     }
   }
 
-  renderCopyPriceButton(item, curr, extraClass = '') {
+  renderCopyPriceButton(item, curr, extraClass = '', showLeadingIcon = false) {
     const formattedPrice = formatCurrency(item.price, curr);
     const copyValue = formatCopyablePrice(item.price);
     const cls = extraClass ? `btn-copy-price ${extraClass}` : 'btn-copy-price';
+    const leadingIconHtml = showLeadingIcon
+      ? `<svg class="card-prop-icon price-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"></rect><circle cx="12" cy="12" r="2.5"></circle></svg>`
+      : '';
     return `
       <button
         type="button"
@@ -639,6 +658,7 @@ export class ExpenseList extends HTMLElement {
         title="클릭하여 숫자 복사 (${this.escape(copyValue)})"
         aria-label="금액 ${this.escape(copyValue)} 복사"
       >
+        ${leadingIconHtml}
         <span class="price-text">${this.escape(formattedPrice)}</span>
         <svg class="copy-price-icon copy-icon-default" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
           <rect x="9" y="9" width="13" height="13" rx="2" ry="2" stroke-width="2"></rect>
@@ -723,43 +743,59 @@ export class ExpenseList extends HTMLElement {
     `;
   }
 
+  renderCardPropertyBadge(cls, filterType, value, svgPathHtml) {
+    if (!value) return '';
+    return `<span class="badge ${cls} clickable-badge card-prop-badge" data-filter-type="${filterType}" data-filter-val="${this.escape(value)}" title="'${this.escape(value)}' 필터링"><svg class="card-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${svgPathHtml}</svg><span>${this.escape(value)}</span></span>`;
+  }
+
   renderMobileCard(item) {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
-    const titleText = displayMemo || item.kind || '지출';
+    const hasMemo = Boolean(displayMemo && displayMemo.trim());
     const shortDate = item.date && item.date.length >= 10 ? item.date.slice(2) : (item.date || '');
+    const dateSvg = '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>';
+    const kindSvg = '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line>';
+    const methodSvg = '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line>';
+    const ownerSvg = '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>';
+    const memoSvg = '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line>';
+
+    const kindBadgeHtml = this.renderCardPropertyBadge('badge-kind', 'kind', item.kind, kindSvg);
+    const methodBadgeHtml = this.renderCardPropertyBadge('badge-method', 'method', item.method, methodSvg);
+    const ownerBadgeHtml = this.renderCardPropertyBadge('badge-owner', 'owner', item.owner, ownerSvg);
+    const memoRowHtml = hasMemo
+      ? `<div class="card-memo-row"><svg class="card-prop-icon card-memo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${memoSvg}</svg><span class="card-memo">${this.escape(displayMemo)}</span></div>`
+      : '';
+
+    const fullDate = String(item.date || '').trim();
+    const dateFilterAttrs = fullDate
+      ? ` data-filter-type="date" data-filter-val="${this.escape(`${fullDate} ${fullDate}`)}" title="'${this.escape(fullDate)}' 필터링"`
+      : '';
     return `
       <div class="expense-card" data-id="${item.id}">
-        <div class="card-main-row">
-          <div class="card-primary-info">
-            <div class="card-title-line">
-              <span class="card-memo">${this.escape(titleText)}</span>
-              ${badgeHtml}
+        <div class="card-main-band">
+          <div class="card-content-col">
+            <div class="card-top-row">
+              <div class="card-top-left">
+                <span class="card-date${fullDate ? ' clickable-badge' : ''}"${dateFilterAttrs}><svg class="card-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dateSvg}</svg><span>${this.escape(shortDate)}</span></span>
+                ${badgeHtml}
+              </div>
             </div>
-            <div class="card-meta-line">
-              <span class="card-date">${this.escape(shortDate)}</span>
-              <span class="badge badge-kind clickable-badge" data-filter-type="kind" data-filter-val="${this.escape(item.kind)}" title="'${this.escape(item.kind)}' 필터링">${this.escape(item.kind)}</span>
-              <span class="badge badge-method clickable-badge" data-filter-type="method" data-filter-val="${this.escape(item.method)}" title="'${this.escape(item.method)}' 필터링">${this.escape(item.method)}</span>
-              <span class="badge badge-owner clickable-badge" data-filter-type="owner" data-filter-val="${this.escape(item.owner)}" title="'${this.escape(item.owner)}' 필터링">${this.escape(item.owner)}</span>
-              <span class="badge badge-country clickable-badge" data-filter-type="currency" data-filter-val="${this.escape(curr)}" title="'${this.escape(curr)}' 필터링">${this.escape(curr)}</span>
-            </div>
-          </div>
-          <div class="card-right-col">
-            ${this.renderCopyPriceButton(item, curr, 'card-price')}
-            <div class="row-actions">
-              <button type="button" class="btn-action btn-edit" data-action="edit" data-id="${item.id}" title="수정" aria-label="수정">
-                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                </svg>
-              </button>
-              <button type="button" class="btn-action btn-delete" data-action="delete" data-id="${item.id}" title="삭제" aria-label="삭제">
-                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-              </button>
+            <div class="card-bottom-row">
+              <div class="card-prop-left">
+                ${ownerBadgeHtml}
+                ${kindBadgeHtml}
+                ${methodBadgeHtml}
+              </div>
             </div>
           </div>
+          ${this.renderCopyPriceButton(item, curr, 'card-price', true)}
+          <button type="button" class="btn-action btn-delete card-btn-delete" data-action="delete" data-id="${item.id}" title="삭제" aria-label="삭제">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+          </button>
         </div>
+        ${memoRowHtml}
       </div>
     `;
   }
@@ -775,6 +811,14 @@ export class ExpenseList extends HTMLElement {
     const total = pagination.totalItems || this.items.length;
     const hasMore = Boolean(pagination.hasMore);
     const isLoadingMore = Boolean(pagination.isLoadingMore);
+    const prevTarget = this._previousMonthTarget;
+    const prevMonthBtnHtml = prevTarget
+      ? `
+        <button type="button" class="btn btn-secondary btn-sm btn-load-prev-month" id="btn-load-prev-month" title="${prevTarget.year}년 ${prevTarget.month}월 내역 불러오기">
+          📅 ${prevTarget.year}년 ${prevTarget.month}월 내역 불러오기
+        </button>
+      `
+      : '';
 
     if (itemsCount === 0) {
       sentinel.innerHTML = '';
@@ -782,13 +826,13 @@ export class ExpenseList extends HTMLElement {
       return;
     }
 
-    sentinel.style.display = 'block';
+    sentinel.style.display = 'flex';
 
     if (isLoadingMore) {
       sentinel.innerHTML = `
         <div class="sentinel-card sentinel-loading">
           <span class="sentinel-spinner"></span>
-          <span class="sentinel-text">다음 1,000개 불러오는 중... (${itemsCount.toLocaleString()} / ${total.toLocaleString()})</span>
+          <span class="sentinel-text">내역을 불러오는 중... (${itemsCount.toLocaleString()} / ${total.toLocaleString()})</span>
         </div>
       `;
     } else if (hasMore) {
@@ -813,15 +857,21 @@ export class ExpenseList extends HTMLElement {
     } else if (hasChartFilter) {
       sentinel.innerHTML = `
         <div class="sentinel-card sentinel-end">
-          <span>✓</span>
-          <span>그래프 분류 필터 적용: <strong>${itemsCount.toLocaleString()}</strong>건 표시 중 (전체 <strong>${this.items.length.toLocaleString()}</strong>건)</span>
+          <div class="sentinel-end-message">
+            <span>✓</span>
+            <span>그래프 분류 필터 적용: <strong>${itemsCount.toLocaleString()}</strong>건 표시 중 (전체 <strong>${this.items.length.toLocaleString()}</strong>건)</span>
+          </div>
+          ${prevMonthBtnHtml}
         </div>
       `;
     } else {
       sentinel.innerHTML = `
         <div class="sentinel-card sentinel-end">
-          <span>✓</span>
-          <span>전체 <strong>${total.toLocaleString()}</strong>건의 지출 내역을 모두 불러왔습니다.</span>
+          <div class="sentinel-end-message">
+            <span>✓</span>
+            <span>전체 <strong>${total.toLocaleString()}</strong>건의 지출 내역을 모두 불러왔습니다.</span>
+          </div>
+          ${prevMonthBtnHtml}
         </div>
       `;
     }
@@ -858,12 +908,27 @@ export class ExpenseList extends HTMLElement {
 
       const filters = store.getState().filters || {};
       const hasFilter = Object.entries(filters).some(([k, v]) => k !== 'limit' && Boolean(v && String(v).trim()));
-      if (hasFilter) {
+      const hasNonDateFilter = Object.entries(filters).some(([k, v]) => k !== 'limit' && k !== 'date' && Boolean(v && String(v).trim()));
+      const prevTarget = this._previousMonthTarget;
+      const prevMonthBtnHtml = prevTarget
+        ? `
+          <button type="button" class="btn btn-primary btn-sm btn-load-prev-month" id="btn-load-prev-month-empty" style="margin-top: 0.6rem;">
+            📅 ${prevTarget.year}년 ${prevTarget.month}월 내역 불러오기
+          </button>
+        `
+        : '';
+
+      if (hasFilter || prevTarget) {
         emptyState.innerHTML = `
           <p>선택된 기간 또는 조건에 일치하는 지출 내역이 없습니다.</p>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-show-all-empty" style="margin-top: 0.6rem;">
-            🔍 전체 기간 내역 보기 (Show All)
-          </button>
+          <div class="empty-state-actions">
+            ${prevMonthBtnHtml}
+            ${(hasNonDateFilter || !prevTarget) ? `
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-show-all-empty" style="margin-top: 0.6rem;">
+                🔄 필터 초기화
+              </button>
+            ` : ''}
+          </div>
         `;
         emptyState.querySelector('#btn-show-all-empty')?.addEventListener('click', () => {
           this.dispatchEvent(new CustomEvent('reset-filters', { bubbles: true, composed: true }));

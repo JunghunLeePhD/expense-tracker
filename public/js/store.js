@@ -7,7 +7,7 @@ import { getCurrentMonthRange } from './api.js';
 class ExpenseStore {
   constructor() {
     const savedSummaryHidden = typeof localStorage !== 'undefined' ? localStorage.getItem('expense_summary_hidden') === 'true' : false;
-    const savedThemePreference = typeof localStorage !== 'undefined' ? localStorage.getItem('expense_theme') || 'dark' : 'dark';
+    const { themePreference: savedThemePreference } = this.loadUserSettings();
     const prefersDark = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : true;
     const initialActiveTheme = savedThemePreference === 'light' ? 'light' : (savedThemePreference === 'system' ? (prefersDark ? 'dark' : 'light') : 'dark');
 
@@ -66,6 +66,41 @@ class ExpenseStore {
     if (typeof document !== 'undefined') {
       this.applyTheme(savedThemePreference, initialActiveTheme);
     }
+  }
+
+  loadUserSettings() {
+    let parsed = null;
+    if (typeof localStorage !== 'undefined') {
+      try {
+        const raw = localStorage.getItem('expense_user_settings');
+        if (raw) {
+          parsed = JSON.parse(raw);
+        }
+      } catch (_) {
+        parsed = null;
+      }
+    }
+    const rawTheme = parsed?.themePreference || (typeof localStorage !== 'undefined' ? localStorage.getItem('expense_theme') : null) || 'dark';
+    return {
+      themePreference: ['light', 'dark', 'system'].includes(rawTheme) ? rawTheme : 'dark'
+    };
+  }
+
+  saveUserSettings({ themePreference } = {}) {
+    const resolvedTheme = ['light', 'dark', 'system'].includes(themePreference)
+      ? themePreference
+      : (this.state?.themePreference || 'dark');
+
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem('expense_theme', resolvedTheme);
+        localStorage.setItem('expense_user_settings', JSON.stringify({
+          themePreference: resolvedTheme
+        }));
+      } catch (_) {}
+    }
+
+    return { themePreference: resolvedTheme };
   }
 
   getState() {
@@ -187,16 +222,16 @@ class ExpenseStore {
 
   setStatsOpen(isOpen) {
     const open = Boolean(isOpen);
-    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
-    if (isMobile) {
+    if (open) {
       this.setState({
-        isStatsOpen: open,
-        isAddModalOpen: open ? false : this.state.isAddModalOpen,
-        isMobileFormOpen: open ? false : this.state.isMobileFormOpen,
-        mobileActiveSheet: open ? 'stats' : (this.state.isMobileFormOpen ? 'search' : 'none')
+        isStatsOpen: true,
+        isAddModalOpen: false,
+        isOptionsOpen: false,
+        isMobileFormOpen: false,
+        mobileActiveSheet: 'none'
       });
     } else {
-      this.setState({ isStatsOpen: open });
+      this.setState({ isStatsOpen: false });
     }
   }
 
@@ -209,7 +244,12 @@ class ExpenseStore {
   }
 
   openOptionsModal() {
-    this.setState({ isOptionsOpen: true });
+    this.setState({
+      isOptionsOpen: true,
+      isMobileFormOpen: false,
+      isAddModalOpen: false,
+      mobileActiveSheet: 'none'
+    });
   }
 
   closeOptionsModal() {
@@ -217,17 +257,12 @@ class ExpenseStore {
   }
 
   openAddModal() {
-    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
-    if (isMobile) {
-      this.setState({
-        isAddModalOpen: true,
-        isMobileFormOpen: false,
-        isStatsOpen: false,
-        mobileActiveSheet: 'none'
-      });
-    } else {
-      this.setState({ isAddModalOpen: true });
-    }
+    this.setState({
+      isAddModalOpen: true,
+      isMobileFormOpen: false,
+      isOptionsOpen: false,
+      mobileActiveSheet: 'none'
+    });
   }
 
   closeAddModal() {
@@ -244,14 +279,13 @@ class ExpenseStore {
 
   setMobileFormOpen(isOpen) {
     const open = Boolean(isOpen);
-    const nextSheet = open ? 'search' : (this.state.isStatsOpen ? 'stats' : 'none');
     const partial = {
       isMobileFormOpen: open,
-      mobileActiveSheet: nextSheet
+      mobileActiveSheet: open ? 'search' : 'none'
     };
-    if (open && typeof window !== 'undefined' && window.innerWidth <= 768) {
-      partial.isStatsOpen = false;
+    if (open) {
       partial.isAddModalOpen = false;
+      partial.isOptionsOpen = false;
     }
     this.setState(partial);
   }
@@ -262,19 +296,9 @@ class ExpenseStore {
 
   openMobileSheet(sheet) {
     if (sheet === 'search') {
-      this.setState({
-        isMobileFormOpen: true,
-        isStatsOpen: false,
-        isAddModalOpen: false,
-        mobileActiveSheet: 'search'
-      });
+      this.setMobileFormOpen(true);
     } else if (sheet === 'stats') {
-      this.setState({
-        isStatsOpen: true,
-        isMobileFormOpen: false,
-        isAddModalOpen: false,
-        mobileActiveSheet: 'stats'
-      });
+      this.setStatsOpen(true);
     } else {
       this.closeMobileSheets();
     }
@@ -283,7 +307,6 @@ class ExpenseStore {
   closeMobileSheets() {
     this.setState({
       isMobileFormOpen: false,
-      isStatsOpen: false,
       mobileActiveSheet: 'none'
     });
   }
@@ -358,9 +381,7 @@ class ExpenseStore {
 
   setTheme(preference) {
     const pref = ['light', 'dark', 'system'].includes(preference) ? preference : 'dark';
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('expense_theme', pref);
-    }
+    this.saveUserSettings({ themePreference: pref });
     const prefersDark = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : true;
     const effectiveTheme = pref === 'light' ? 'light' : (pref === 'system' ? (prefersDark ? 'dark' : 'light') : 'dark');
     this.applyTheme(pref, effectiveTheme);

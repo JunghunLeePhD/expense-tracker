@@ -23,6 +23,8 @@ export class ExpenseModal extends HTMLElement {
     this.options = { countries: [], currencies: [], kinds: [], methods: [], owners: [] };
     this.step = 1; // 1 | 2
     this.isConvertingToInstallment = false;
+    this.isConfirmingSave = false;
+    this._pendingSavePayload = null;
     this._lastStep2TotalPrice = null;
     this._unsubs = [];
   }
@@ -33,7 +35,7 @@ export class ExpenseModal extends HTMLElement {
       <div class="modal-dialog modal-add-dialog modal-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-edit-title">
         <!-- Step 1 Header -->
         <div class="modal-header" id="modal-header-step1">
-          <h3 class="modal-title" id="modal-edit-title">✏️ 지출 내역 수정</h3>
+          <h3 class="modal-title" id="modal-edit-title">📋 지출 상세보기</h3>
           <button type="button" class="btn-close" data-action="close" id="btn-modal-close-x" aria-label="Close">&times;</button>
         </div>
 
@@ -184,8 +186,8 @@ export class ExpenseModal extends HTMLElement {
           </div>
 
           <div class="add-footer-actions">
-            <button type="button" class="btn btn-secondary" data-action="close">취소</button>
-            <button type="submit" form="edit-item-form" class="btn btn-primary" id="modal-btn-save">저장</button>
+            <button type="button" class="btn btn-secondary" data-action="close">닫기</button>
+            <button type="submit" form="edit-item-form" class="btn btn-primary" id="modal-btn-save">수정</button>
           </div>
         </div>
 
@@ -220,6 +222,20 @@ export class ExpenseModal extends HTMLElement {
             <button type="submit" class="btn btn-primary" id="modal-btn-step2-submit">💳 할부로 저장</button>
           </div>
         </form>
+
+        <!-- Edit Confirmation Overlay (Double-check before applying modifications) -->
+        <div class="modal-edit-confirm" id="modal-edit-confirm" style="display: none;" role="alertdialog" aria-modal="true" aria-labelledby="modal-confirm-title">
+          <div class="modal-confirm-card">
+            <div class="modal-confirm-icon" aria-hidden="true">✏️</div>
+            <h4 class="modal-confirm-title" id="modal-confirm-title">수정사항을 저장할까요?</h4>
+            <p class="modal-confirm-desc" id="modal-confirm-desc">입력한 내용으로 내역을 수정합니다.</p>
+            <div class="modal-confirm-summary" id="modal-confirm-summary"></div>
+            <div class="modal-confirm-actions">
+              <button type="button" class="btn btn-secondary" id="modal-btn-confirm-cancel">돌아가기</button>
+              <button type="button" class="btn btn-primary" id="modal-btn-confirm-submit">수정 확인</button>
+            </div>
+          </div>
+        </div>
       </div>
     `;
 
@@ -268,6 +284,14 @@ export class ExpenseModal extends HTMLElement {
 
     this.querySelector('#modal-btn-step2-back')?.addEventListener('click', () => {
       this.goToStep(1);
+    });
+
+    this.querySelector('#modal-btn-confirm-cancel')?.addEventListener('click', () => {
+      this.closeSaveConfirmation();
+    });
+
+    this.querySelector('#modal-btn-confirm-submit')?.addEventListener('click', () => {
+      this.confirmSave();
     });
 
     this.querySelectorAll('.btn-date-step').forEach((btn) => {
@@ -342,11 +366,20 @@ export class ExpenseModal extends HTMLElement {
       if (!this.classList.contains('open')) return;
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
+        if (this.isConfirmingSave) {
+          e.stopPropagation();
+          this.closeSaveConfirmation();
+          return;
+        }
         this.close();
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
         e.preventDefault();
+        if (this.isConfirmingSave) {
+          this.confirmSave();
+          return;
+        }
         if (this.step === 2) {
           this.submitInstallment();
         } else {
@@ -530,9 +563,19 @@ export class ExpenseModal extends HTMLElement {
       this.options = groupedOptions;
     }
 
+    this.closeSaveConfirmation();
     this.step = 1;
     this._lastStep2TotalPrice = null;
     this.renderDropdowns(item);
+
+    const titleEl = this.querySelector('#modal-edit-title');
+    if (titleEl) {
+      titleEl.textContent = '📋 지출 상세보기';
+    }
+    const cancelBtn = this.querySelector('#modal-step1-footer [data-action="close"]');
+    if (cancelBtn) {
+      cancelBtn.textContent = '닫기';
+    }
 
     const currVal = item.currency || item.country || '';
     const dateEl = this.querySelector('#modal-date');
@@ -660,7 +703,7 @@ export class ExpenseModal extends HTMLElement {
     if (priceLabel) priceLabel.textContent = on ? '총 금액 (Total)' : '금액 (Price)';
     if (saveBtn) {
       saveBtn.classList.toggle('is-next-step', on);
-      saveBtn.textContent = on ? '다음 →' : '저장';
+      saveBtn.textContent = on ? '다음 →' : '수정';
     }
   }
 
@@ -824,10 +867,78 @@ export class ExpenseModal extends HTMLElement {
   }
 
   close(syncStore = true) {
+    this.closeSaveConfirmation();
     this.classList.remove('open');
     if (syncStore && store.getState().editItem) {
       store.closeEditModal();
     }
+  }
+
+  openSaveConfirmation(actionType, payload) {
+    const confirmOverlay = this.querySelector('#modal-edit-confirm');
+    const summaryEl = this.querySelector('#modal-confirm-summary');
+    const titleEl = this.querySelector('#modal-confirm-title');
+    const descEl = this.querySelector('#modal-confirm-desc');
+    const submitBtn = this.querySelector('#modal-btn-confirm-submit');
+
+    this._pendingSavePayload = { actionType, payload };
+    this.isConfirmingSave = true;
+
+    if (actionType === 'convert-to-installment') {
+      if (titleEl) titleEl.textContent = '💳 할부로 전환하여 저장할까요?';
+      if (descEl) descEl.textContent = '기존 단일 내역이 할부 내역으로 대체됩니다.';
+      if (submitBtn) submitBtn.textContent = '할부 저장 확인';
+      if (summaryEl) {
+        const curr = payload.currency || payload.country || '';
+        const memoLine = payload.memo ? `<div class="confirm-summary-memo">${this.escape(payload.memo)}</div>` : '';
+        summaryEl.innerHTML = `
+          <div class="confirm-summary-main">${this.escape(payload.date)} · ${this.escape(formatCurrency(payload.totalPrice, curr))}</div>
+          <div class="confirm-summary-sub">${this.escape(String(payload.months))}개월 할부 · ${this.escape(payload.kind)} · ${this.escape(payload.method)} · ${this.escape(payload.owner)}</div>
+          ${memoLine}
+        `;
+      }
+    } else {
+      if (titleEl) titleEl.textContent = '수정사항을 저장할까요?';
+      if (descEl) descEl.textContent = '입력한 내용으로 내역을 수정합니다.';
+      if (submitBtn) submitBtn.textContent = '수정 확인';
+      if (summaryEl) {
+        const curr = payload.currency || payload.country || '';
+        const memoLine = payload.memo ? `<div class="confirm-summary-memo">${this.escape(payload.memo)}</div>` : '';
+        summaryEl.innerHTML = `
+          <div class="confirm-summary-main">${this.escape(payload.date)} · ${this.escape(formatCurrency(parsePrice(payload.price), curr))}</div>
+          <div class="confirm-summary-sub">${this.escape(payload.kind)} · ${this.escape(payload.method)} · ${this.escape(payload.owner)}</div>
+          ${memoLine}
+        `;
+      }
+    }
+
+    if (confirmOverlay) {
+      confirmOverlay.style.display = 'flex';
+    }
+    submitBtn?.focus?.();
+  }
+
+  closeSaveConfirmation() {
+    this.isConfirmingSave = false;
+    this._pendingSavePayload = null;
+    const confirmOverlay = this.querySelector('#modal-edit-confirm');
+    if (confirmOverlay) {
+      confirmOverlay.style.display = 'none';
+    }
+  }
+
+  confirmSave() {
+    if (!this._pendingSavePayload) return;
+    const { actionType, payload } = this._pendingSavePayload;
+    this.closeSaveConfirmation();
+
+    this.dispatchEvent(new CustomEvent(actionType, {
+      bubbles: true,
+      composed: true,
+      detail: payload
+    }));
+
+    this.close();
   }
 
   handleSave() {
@@ -845,23 +956,19 @@ export class ExpenseModal extends HTMLElement {
       return;
     }
 
-    this.dispatchEvent(new CustomEvent('save-item', {
-      bubbles: true,
-      composed: true,
-      detail: {
-        id: this.item.id,
-        currency: data.currency,
-        country: data.country,
-        date: data.date,
-        kind: data.kind,
-        method: data.method,
-        owner: data.owner,
-        price: data.price,
-        memo: data.memo
-      }
-    }));
+    const payload = {
+      id: this.item.id,
+      currency: data.currency,
+      country: data.country,
+      date: data.date,
+      kind: data.kind,
+      method: data.method,
+      owner: data.owner,
+      price: data.price,
+      memo: data.memo
+    };
 
-    this.close();
+    this.openSaveConfirmation('save-item', payload);
   }
 
   submitInstallment() {
@@ -883,26 +990,22 @@ export class ExpenseModal extends HTMLElement {
       return;
     }
 
-    this.dispatchEvent(new CustomEvent('convert-to-installment', {
-      bubbles: true,
-      composed: true,
-      detail: {
-        replaceItemId: this.item.id,
-        currency: data.currency,
-        country: data.country,
-        date: data.date,
-        kind: data.kind,
-        method: data.method,
-        owner: data.owner,
-        totalPrice: res.totalPrice,
-        firstMonthPrice: res.firstMonthPrice,
-        monthlyPrice: res.monthlyPrice,
-        months: res.months,
-        memo: data.memo
-      }
-    }));
+    const payload = {
+      replaceItemId: this.item.id,
+      currency: data.currency,
+      country: data.country,
+      date: data.date,
+      kind: data.kind,
+      method: data.method,
+      owner: data.owner,
+      totalPrice: res.totalPrice,
+      firstMonthPrice: res.firstMonthPrice,
+      monthlyPrice: res.monthlyPrice,
+      months: res.months,
+      memo: data.memo
+    };
 
-    this.close();
+    this.openSaveConfirmation('convert-to-installment', payload);
   }
 }
 

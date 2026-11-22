@@ -871,7 +871,7 @@ expense-options.open .modal-options {
 }
 
 .modal-options .modal-tabs {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
 .modal-add-dialog .btn-modal-tab,
@@ -964,7 +964,7 @@ expense-options.open .modal-options {
   }
 
   .modal-options .modal-tabs {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
   .modal-add-dialog .btn-modal-tab,
@@ -3092,6 +3092,209 @@ expense-options.open .modal-options {
   border-color: #1e293b;
 }
 
+/* ==========================================================================
+   User Settings (#pane-user) & Detail View Edit Confirmation (#modal-edit-confirm)
+   ========================================================================== */
+
+.user-settings-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.user-settings-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.user-option-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.user-option-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0.48rem 0.6rem;
+  border-radius: 11px;
+  border: 1.5px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.user-option-btn:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.user-option-btn.active {
+  background: #eff6ff;
+  border-color: #2563eb;
+  color: #1d4ed8;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.14);
+}
+
+.user-settings-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 768px) {
+  .user-option-pills {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Detail View Edit Confirmation Overlay */
+.modal-edit-dialog {
+  height: auto;
+  max-height: min(620px, 88vh);
+  max-height: min(620px, 88dvh);
+}
+
+.modal-edit-confirm {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  border-radius: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+}
+
+.modal-confirm-card {
+  width: min(380px, 100%);
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 1.25rem 1.2rem 1.1rem;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.24);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.55rem;
+}
+
+.modal-confirm-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #eff6ff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+}
+
+.modal-confirm-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.modal-confirm-desc {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #64748b;
+}
+
+.modal-confirm-summary {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0.25rem 0 0.35rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+}
+
+.confirm-summary-main {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.confirm-summary-sub,
+.confirm-summary-memo {
+  font-size: 0.8rem;
+  color: #475569;
+  word-break: break-word;
+}
+
+.modal-confirm-actions {
+  display: flex;
+  width: 100%;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.modal-confirm-actions .btn {
+  flex: 1 1 0;
+  min-height: 42px;
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+[data-theme="dark"] .user-option-btn {
+  background: #080d19;
+  border-color: #1e293b;
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .user-option-btn:hover {
+  background: #1e293b;
+  border-color: #334155;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .user-option-btn.active {
+  background: rgba(37, 99, 235, 0.22);
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .modal-confirm-card {
+  background: #0f172a;
+  border-color: #1e293b;
+}
+
+[data-theme="dark"] .modal-confirm-icon {
+  background: rgba(56, 189, 248, 0.16);
+}
+
+[data-theme="dark"] .modal-confirm-title,
+[data-theme="dark"] .confirm-summary-main {
+  color: #ffffff;
+}
+
+[data-theme="dark"] .modal-confirm-desc,
+[data-theme="dark"] .confirm-summary-sub,
+[data-theme="dark"] .confirm-summary-memo {
+  color: #94a3b8;
+}
+
+[data-theme="dark"] .modal-confirm-summary {
+  background: #080d19;
+  border-color: #1e293b;
+}
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .modal-dialog {
@@ -3705,6 +3908,49 @@ expense-options.open .modal-options {
   }
 
   :root:not([data-theme="light"]) .add-step2-panel {
+    border-color: #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .user-option-btn {
+    background: #080d19;
+    border-color: #1e293b;
+    color: #cbd5e1;
+  }
+
+  :root:not([data-theme="light"]) .user-option-btn:hover {
+    background: #1e293b;
+    border-color: #334155;
+    color: #ffffff;
+  }
+
+  :root:not([data-theme="light"]) .user-option-btn.active {
+    background: rgba(37, 99, 235, 0.22);
+    border-color: #38bdf8;
+    color: #ffffff;
+  }
+
+  :root:not([data-theme="light"]) .modal-confirm-card {
+    background: #0f172a;
+    border-color: #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .modal-confirm-icon {
+    background: rgba(56, 189, 248, 0.16);
+  }
+
+  :root:not([data-theme="light"]) .modal-confirm-title,
+  :root:not([data-theme="light"]) .confirm-summary-main {
+    color: #ffffff;
+  }
+
+  :root:not([data-theme="light"]) .modal-confirm-desc,
+  :root:not([data-theme="light"]) .confirm-summary-sub,
+  :root:not([data-theme="light"]) .confirm-summary-memo {
+    color: #94a3b8;
+  }
+
+  :root:not([data-theme="light"]) .modal-confirm-summary {
+    background: #080d19;
     border-color: #1e293b;
   }
 

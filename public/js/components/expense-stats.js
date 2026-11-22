@@ -235,6 +235,20 @@ export class ExpenseStats extends HTMLElement {
 
     const descendingTicks = [...chartSeries.ticks].reverse();
     const minColWidth = chartSeries.singleMonthLabels ? '18px' : '32px';
+    const dayCount = chartSeries.days.length;
+    const lastDayIdx = dayCount - 1;
+    const mobileMultiMonthStep = dayCount > 15 ? Math.max(1, Math.ceil(dayCount / 5)) : 2;
+    const isMobileTickIndex = (day, idx) => {
+      if (dayCount <= 8) return true;
+      if (chartSeries.singleMonthLabels && dayCount <= 35) {
+        const dayNum = Number(day.shortLabel);
+        if (Number.isInteger(dayNum)) {
+          return dayNum === 1 || dayNum % 5 === 0 || (idx === lastDayIdx && dayNum % 5 >= 2);
+        }
+      }
+      if (idx === 0 || idx === lastDayIdx) return true;
+      return idx % mobileMultiMonthStep === 0 && (lastDayIdx - idx) >= Math.ceil(mobileMultiMonthStep * 0.55);
+    };
     let filterTagLabel = '';
     if (!showAllKinds) {
       filterTagLabel = selectedKinds.length <= 2
@@ -300,7 +314,7 @@ export class ExpenseStats extends HTMLElement {
                   `).join('')}
                 </div>
                 <div class="daily-chart-bars" role="list" aria-label="날짜별 지출 막대 그래프">
-                  ${chartSeries.days.map((day) => {
+                  ${chartSeries.days.map((day, idx) => {
                     const segSummary = day.segments
                       .map((seg) => `${seg.kind} ${formatCurrency(seg.amount, activeCurrency)}`)
                       .join(', ');
@@ -308,11 +322,12 @@ export class ExpenseStats extends HTMLElement {
                       ? `${day.date} · 합계 ${formatCurrency(day.total, activeCurrency)}${segSummary ? ` (${segSummary})` : ''}`
                       : `${day.date} · 지출 없음`;
                     const isSelected = selectedDay?.date === day.date;
+                    const isMobileTick = isMobileTickIndex(day, idx);
                     return `
                       <button
                         type="button"
                         role="listitem"
-                        class="daily-bar-col ${day.total > 0 ? 'has-data' : 'is-empty'} ${isSelected ? 'is-selected' : ''}"
+                        class="daily-bar-col ${day.total > 0 ? 'has-data' : 'is-empty'} ${isSelected ? 'is-selected' : ''} ${isMobileTick ? 'is-mobile-tick' : ''}"
                         data-chart-date="${this.escape(day.date)}"
                         title="${this.escape(barTitle)}"
                         aria-label="${this.escape(barTitle)}"
