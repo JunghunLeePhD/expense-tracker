@@ -733,7 +733,8 @@ expense-add.open {
 }
 
 .modal-add-dialog,
-.modal-ai-input {
+.modal-ai-input,
+.modal-options {
   max-width: 580px;
 }
 
@@ -741,9 +742,6 @@ expense-add.open {
 .modal-options {
   height: min(590px, 85vh);
   overflow: hidden;
-}
-
-.modal-add-dialog {
   border-radius: 22px;
   padding: 1.15rem 1.4rem;
   border: 1px solid rgba(148, 163, 184, 0.28);
@@ -755,23 +753,22 @@ expense-add.open {
 }
 
 expense-add.open .modal-add-dialog,
-expense-modal.open .modal-add-dialog {
+expense-modal.open .modal-add-dialog,
+expense-options.open .modal-options {
   animation: addDialogPopIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .modal-add-dialog .modal-header,
 .modal-options .modal-header {
   flex-shrink: 0;
-}
-
-.modal-add-dialog .modal-header {
   padding-bottom: 0.75rem;
   margin-bottom: 0.85rem;
   gap: 0.75rem;
   border-bottom-color: rgba(226, 232, 240, 0.85);
 }
 
-.modal-add-dialog .modal-tabs {
+.modal-add-dialog .modal-tabs,
+.modal-options .modal-tabs {
   flex: 1;
   min-width: 0;
   display: grid;
@@ -783,7 +780,12 @@ expense-modal.open .modal-add-dialog {
   gap: 4px;
 }
 
-.modal-add-dialog .btn-modal-tab {
+.modal-options .modal-tabs {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.modal-add-dialog .btn-modal-tab,
+.modal-options .btn-modal-tab {
   min-width: 0;
   display: inline-flex;
   align-items: center;
@@ -793,20 +795,22 @@ expense-modal.open .modal-add-dialog {
   border: 1px solid transparent;
   background: transparent;
   border-radius: 10px;
-  padding: 0.45rem 0.65rem;
-  font-size: 0.85rem;
+  padding: 0.45rem 0.55rem;
+  font-size: 0.84rem;
   font-weight: 700;
   color: #64748b;
   transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.modal-add-dialog .btn-modal-tab:hover {
+.modal-add-dialog .btn-modal-tab:hover,
+.modal-options .btn-modal-tab:hover {
   background: rgba(255, 255, 255, 0.65);
   color: #1e293b;
   border-color: transparent;
 }
 
-.modal-add-dialog .btn-modal-tab.active {
+.modal-add-dialog .btn-modal-tab.active,
+.modal-options .btn-modal-tab.active {
   background: #ffffff;
   color: #1d4ed8;
   border-color: rgba(191, 219, 254, 0.9);
@@ -815,7 +819,23 @@ expense-modal.open .modal-add-dialog {
     0 1px 2px rgba(37, 99, 235, 0.08);
 }
 
-.modal-add-dialog .btn-close {
+.modal-options .btn-modal-tab-danger:hover {
+  background: rgba(254, 242, 242, 0.9);
+  color: #dc2626;
+  border-color: transparent;
+}
+
+.modal-options .btn-modal-tab-danger.active {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: rgba(252, 165, 165, 0.9);
+  box-shadow:
+    0 2px 8px rgba(220, 38, 38, 0.1),
+    0 1px 2px rgba(220, 38, 38, 0.08);
+}
+
+.modal-add-dialog .btn-close,
+.modal-options .btn-close {
   width: 34px;
   height: 34px;
   border-radius: 50%;
@@ -829,7 +849,8 @@ expense-modal.open .modal-add-dialog {
   transition: all 0.16s ease;
 }
 
-.modal-add-dialog .btn-close:hover {
+.modal-add-dialog .btn-close:hover,
+.modal-options .btn-close:hover {
   background: #f1f5f9;
   color: #0f172a;
   transform: scale(1.04);
@@ -845,13 +866,19 @@ expense-modal.open .modal-add-dialog {
 }
 
 @media (min-width: 769px) {
-  .modal-add-dialog .modal-tabs {
+  .modal-add-dialog .modal-tabs,
+  .modal-options .modal-tabs {
     flex: 1;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .modal-add-dialog .btn-modal-tab {
+  .modal-options .modal-tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .modal-add-dialog .btn-modal-tab,
+  .modal-options .btn-modal-tab {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1934,11 +1961,13 @@ expense-modal.open .modal-add-dialog {
   }
 
   expense-add.open .modal-add-dialog,
-  expense-modal.open .modal-add-dialog {
+  expense-modal.open .modal-add-dialog,
+  expense-options.open .modal-options {
     animation: addSheetSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .modal-add-dialog {
+  .modal-add-dialog,
+  .modal-options {
     border-radius: 22px 22px 0 0;
     padding: 0.65rem 1rem calc(1rem + env(safe-area-inset-bottom));
   }
@@ -1980,27 +2009,31 @@ expense-modal.open .modal-add-dialog {
     white-space: nowrap;
   }
 
-  .modal-add-dialog .modal-header {
+  .modal-add-dialog .modal-header,
+  .modal-options .modal-header {
     gap: 0.45rem;
     padding-bottom: 0.65rem;
     margin-bottom: 0.75rem;
   }
 
-  .modal-add-dialog .modal-tabs {
+  .modal-add-dialog .modal-tabs,
+  .modal-options .modal-tabs {
     overflow-x: visible;
     padding: 3px;
     gap: 3px;
     border-radius: 12px;
   }
 
-  .modal-add-dialog .btn-modal-tab {
+  .modal-add-dialog .btn-modal-tab,
+  .modal-options .btn-modal-tab {
     flex-shrink: 1;
     padding: 0.4rem 0.35rem;
     font-size: 0.78rem;
     border-radius: 9px;
   }
 
-  .modal-add-dialog .btn-close {
+  .modal-add-dialog .btn-close,
+  .modal-options .btn-close {
     width: 30px;
     height: 30px;
     font-size: 1.2rem;
@@ -2164,13 +2197,15 @@ expense-modal.open .modal-add-dialog {
 }
 
 @media (max-width: 480px) {
-  .modal-add-dialog .btn-modal-tab {
+  .modal-add-dialog .btn-modal-tab,
+  .modal-options .btn-modal-tab {
     height: 40px;
     padding: 0.35rem 0.5rem;
     gap: 0;
   }
 
-  .modal-add-dialog .btn-modal-tab .tab-icon {
+  .modal-add-dialog .btn-modal-tab .tab-icon,
+  .modal-options .btn-modal-tab .tab-icon {
     font-size: 1.2rem;
     line-height: 1;
     display: inline-flex;
@@ -2178,7 +2213,8 @@ expense-modal.open .modal-add-dialog {
     justify-content: center;
   }
 
-  .modal-add-dialog .btn-modal-tab .tab-text {
+  .modal-add-dialog .btn-modal-tab .tab-text,
+  .modal-options .btn-modal-tab .tab-text {
     display: none;
   }
 
@@ -2660,7 +2696,8 @@ expense-modal.open .modal-add-dialog {
   color: #ffffff !important;
 }
 
-[data-theme="dark"] .modal-add-dialog {
+[data-theme="dark"] .modal-add-dialog,
+[data-theme="dark"] .modal-options {
   background: linear-gradient(180deg, #0f172a 0%, #0b1120 100%);
   border-color: rgba(56, 189, 248, 0.22);
   box-shadow:
@@ -2668,7 +2705,8 @@ expense-modal.open .modal-add-dialog {
     0 0 0 1px rgba(255, 255, 255, 0.05) inset;
 }
 
-[data-theme="dark"] .modal-add-dialog .modal-header {
+[data-theme="dark"] .modal-add-dialog .modal-header,
+[data-theme="dark"] .modal-options .modal-header {
   border-bottom-color: #1e293b;
 }
 
@@ -2676,36 +2714,56 @@ expense-modal.open .modal-add-dialog {
   border-top-color: #1e293b;
 }
 
-[data-theme="dark"] .modal-add-dialog .modal-tabs {
+[data-theme="dark"] .modal-add-dialog .modal-tabs,
+[data-theme="dark"] .modal-options .modal-tabs {
   background: #080d19;
   border-color: #1e293b;
 }
 
-[data-theme="dark"] .modal-add-dialog .btn-modal-tab {
+[data-theme="dark"] .modal-add-dialog .btn-modal-tab,
+[data-theme="dark"] .modal-options .btn-modal-tab {
   background: transparent;
   border-color: transparent;
   color: #94a3b8 !important;
 }
 
-[data-theme="dark"] .modal-add-dialog .btn-modal-tab:hover {
+[data-theme="dark"] .modal-add-dialog .btn-modal-tab:hover,
+[data-theme="dark"] .modal-options .btn-modal-tab:hover {
   background: rgba(30, 41, 59, 0.7);
   color: #ffffff !important;
+  border-color: transparent;
 }
 
-[data-theme="dark"] .modal-add-dialog .btn-modal-tab.active {
+[data-theme="dark"] .modal-add-dialog .btn-modal-tab.active,
+[data-theme="dark"] .modal-options .btn-modal-tab.active {
   background: linear-gradient(135deg, #1e293b 0%, #172554 100%);
   color: #ffffff !important;
   border-color: rgba(56, 189, 248, 0.55);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
 }
 
-[data-theme="dark"] .modal-add-dialog .btn-close {
+[data-theme="dark"] .modal-options .btn-modal-tab-danger:hover {
+  background: rgba(239, 68, 68, 0.16);
+  color: #fecaca !important;
+  border-color: transparent;
+}
+
+[data-theme="dark"] .modal-options .btn-modal-tab-danger.active {
+  background: rgba(239, 68, 68, 0.24);
+  color: #ffffff !important;
+  border-color: #ef4444;
+  box-shadow: 0 2px 10px rgba(239, 68, 68, 0.28);
+}
+
+[data-theme="dark"] .modal-add-dialog .btn-close,
+[data-theme="dark"] .modal-options .btn-close {
   background: #1e293b;
   border-color: #334155;
   color: #cbd5e1;
 }
 
-[data-theme="dark"] .modal-add-dialog .btn-close:hover {
+[data-theme="dark"] .modal-add-dialog .btn-close:hover,
+[data-theme="dark"] .modal-options .btn-close:hover {
   background: #334155;
   color: #ffffff;
 }
@@ -3242,7 +3300,8 @@ expense-modal.open .modal-add-dialog {
     border-color: #334155;
   }
 
-  :root:not([data-theme="light"]) .modal-add-dialog {
+  :root:not([data-theme="light"]) .modal-add-dialog,
+  :root:not([data-theme="light"]) .modal-options {
     background: linear-gradient(180deg, #0f172a 0%, #0b1120 100%);
     border-color: rgba(56, 189, 248, 0.22);
     box-shadow:
@@ -3250,7 +3309,8 @@ expense-modal.open .modal-add-dialog {
       0 0 0 1px rgba(255, 255, 255, 0.05) inset;
   }
 
-  :root:not([data-theme="light"]) .modal-add-dialog .modal-header {
+  :root:not([data-theme="light"]) .modal-add-dialog .modal-header,
+  :root:not([data-theme="light"]) .modal-options .modal-header {
     border-bottom-color: #1e293b;
   }
 
@@ -3258,30 +3318,49 @@ expense-modal.open .modal-add-dialog {
     border-top-color: #1e293b;
   }
 
-  :root:not([data-theme="light"]) .modal-add-dialog .modal-tabs {
+  :root:not([data-theme="light"]) .modal-add-dialog .modal-tabs,
+  :root:not([data-theme="light"]) .modal-options .modal-tabs {
     background: #080d19;
     border-color: #1e293b;
   }
 
-  :root:not([data-theme="light"]) .modal-add-dialog .btn-modal-tab {
+  :root:not([data-theme="light"]) .modal-add-dialog .btn-modal-tab,
+  :root:not([data-theme="light"]) .modal-options .btn-modal-tab {
     background: transparent;
     border-color: transparent;
     color: #94a3b8 !important;
   }
 
-  :root:not([data-theme="light"]) .modal-add-dialog .btn-modal-tab:hover {
+  :root:not([data-theme="light"]) .modal-add-dialog .btn-modal-tab:hover,
+  :root:not([data-theme="light"]) .modal-options .btn-modal-tab:hover {
     background: rgba(30, 41, 59, 0.7);
     color: #ffffff !important;
+    border-color: transparent;
   }
 
-  :root:not([data-theme="light"]) .modal-add-dialog .btn-modal-tab.active {
+  :root:not([data-theme="light"]) .modal-add-dialog .btn-modal-tab.active,
+  :root:not([data-theme="light"]) .modal-options .btn-modal-tab.active {
     background: linear-gradient(135deg, #1e293b 0%, #172554 100%);
     color: #ffffff !important;
     border-color: rgba(56, 189, 248, 0.55);
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
   }
 
-  :root:not([data-theme="light"]) .modal-add-dialog .btn-close {
+  :root:not([data-theme="light"]) .modal-options .btn-modal-tab-danger:hover {
+    background: rgba(239, 68, 68, 0.16);
+    color: #fecaca !important;
+    border-color: transparent;
+  }
+
+  :root:not([data-theme="light"]) .modal-options .btn-modal-tab-danger.active {
+    background: rgba(239, 68, 68, 0.24);
+    color: #ffffff !important;
+    border-color: #ef4444;
+    box-shadow: 0 2px 10px rgba(239, 68, 68, 0.28);
+  }
+
+  :root:not([data-theme="light"]) .modal-add-dialog .btn-close,
+  :root:not([data-theme="light"]) .modal-options .btn-close {
     background: #1e293b;
     border-color: #334155;
     color: #cbd5e1;

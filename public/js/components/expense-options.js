@@ -21,13 +21,13 @@ export class ExpenseOptions extends HTMLElement {
       <div class="modal-backdrop" data-action="close"></div>
       <div class="modal-dialog modal-options" role="dialog" aria-modal="true">
         <div class="modal-header">
-          <div class="modal-tabs">
-            <button type="button" class="btn-modal-tab active" data-tab="categories">⚙️ 카테고리 관리</button>
-            <button type="button" class="btn-modal-tab" data-tab="ai">✨ AI 설정</button>
-            <button type="button" class="btn-modal-tab" data-tab="migration">📦 마이그레이션 & 백업</button>
-            <button type="button" class="btn-modal-tab btn-modal-tab-danger" data-tab="reset">⚠️ 초기화</button>
+          <div class="modal-tabs" role="tablist" aria-label="설정 탭">
+            <button type="button" class="btn-modal-tab active" data-tab="categories" role="tab" aria-selected="true" aria-label="카테고리 관리" title="카테고리 관리"><span class="tab-icon" aria-hidden="true">⚙️</span><span class="tab-text">카테고리</span></button>
+            <button type="button" class="btn-modal-tab" data-tab="ai" role="tab" aria-selected="false" aria-label="AI 설정" title="AI 설정"><span class="tab-icon" aria-hidden="true">✨</span><span class="tab-text">AI 설정</span></button>
+            <button type="button" class="btn-modal-tab" data-tab="migration" role="tab" aria-selected="false" aria-label="마이그레이션 & 백업" title="마이그레이션 & 백업"><span class="tab-icon" aria-hidden="true">📦</span><span class="tab-text">백업·이관</span></button>
+            <button type="button" class="btn-modal-tab btn-modal-tab-danger" data-tab="reset" role="tab" aria-selected="false" aria-label="초기화" title="초기화"><span class="tab-icon" aria-hidden="true">⚠️</span><span class="tab-text">초기화</span></button>
           </div>
-          <button type="button" class="btn-close" data-action="close" aria-label="Close">&times;</button>
+          <button type="button" class="btn-close" data-action="close" aria-label="Close" title="닫기">&times;</button>
         </div>
 
         <div class="modal-body">
@@ -301,6 +301,25 @@ export class ExpenseOptions extends HTMLElement {
           }));
         }
       }
+    });
+
+    this.querySelector('.modal-tabs')?.addEventListener('keydown', (e) => {
+      const tabs = Array.from(this.querySelectorAll('.modal-tabs .btn-modal-tab'));
+      if (tabs.length === 0) return;
+      const currentIdx = tabs.indexOf(e.target.closest('.btn-modal-tab'));
+      if (currentIdx === -1) return;
+
+      let nextIdx = -1;
+      if (e.key === 'ArrowRight') nextIdx = (currentIdx + 1) % tabs.length;
+      else if (e.key === 'ArrowLeft') nextIdx = (currentIdx - 1 + tabs.length) % tabs.length;
+      else if (e.key === 'Home') nextIdx = 0;
+      else if (e.key === 'End') nextIdx = tabs.length - 1;
+      else return;
+
+      e.preventDefault();
+      const targetTab = tabs[nextIdx];
+      this.switchTab(targetTab.dataset.tab);
+      targetTab.focus();
     });
 
     // Add option form
@@ -585,7 +604,9 @@ export class ExpenseOptions extends HTMLElement {
   switchTab(tabName) {
     this.activeTab = tabName;
     this.querySelectorAll('.btn-modal-tab').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.tab === tabName);
+      const isActive = btn.dataset.tab === tabName;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
     });
 
     const panes = {

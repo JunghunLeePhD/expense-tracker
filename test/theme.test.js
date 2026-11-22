@@ -222,6 +222,19 @@ assert.ok(
   modalsCss.includes('min-height: 0;'),
   'modals.css contains .ai-key-input-shell input inside mobile height constraints'
 );
+assert.ok(
+  expenseOptionsJs.includes('class="tab-icon"') &&
+  expenseOptionsJs.includes('class="tab-text"') &&
+  expenseOptionsJs.includes('ArrowLeft') &&
+  expenseOptionsJs.includes('aria-selected'),
+  'expense-options wraps segmented tab icons/labels and supports keyboard navigation'
+);
+assert.ok(
+  modalsCss.includes('.modal-options .modal-tabs') &&
+  modalsCss.includes('grid-template-columns: repeat(4, minmax(0, 1fr));') &&
+  modalsCss.includes('.modal-options .btn-modal-tab .tab-text'),
+  'modals.css renders 4-column segmented options header tabs with mobile icon-only collapse'
+);
 
 // 9. CSS Grammar Syntax Verification (No trailing comma before @media)
 console.log('9. Verifying CSS syntax (Zero commas preceding @media)...');
