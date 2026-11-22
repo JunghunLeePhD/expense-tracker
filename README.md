@@ -13,8 +13,7 @@ Designed for family access across **MacBook**, **iPad**, and **iPhone**.
 - **Reactive Unidirectional Store**: Lightweight pub/sub state manager (`store.js`) coordinating data across all autonomous components without framework overhead.
 - **Realtime Multi-Device Sync**: Built-in Server-Sent Events (SSE). When Dad adds a receipt on his MacBook, Mom's iPhone immediately displays the new item without refreshing!
 - **Month & Period Navigator**: One-click cycling (`◀ 2026년 11월 ▶`) and quick presets (`이번 달`, `지난 달`, `전체`) with auto-scoped date filtering.
-- **Monthly Budget & Spending Target Gauge**: Set custom monthly budgets in `<expense-stats>` with live visual progress bars, percentage alerts, and daily recommended spending calculations.
-- **Visual Spending Breakdown**: Collapsible `<expense-stats>` analytics panel detailing spending by Category (`Kind`) and Family Member (`Owner`) with interactive proportion bars.
+- **Daily Category Spending Chart**: Collapsible `<expense-stats>` analytics panel displaying a chronological stacked daily bar chart per currency aggregated across all owners, with proportion-ordered multi-select category toggles (plus long-press isolation) synced live to the expense list while open.
 - **Synology NAS Hyper Backup & Snapshot Ready**: PocketBase는 모든 데이터와 컬렉션을 단일 폴더(`pb_data/`)에 SQLite 파일로 보관하므로, Synology Hyper Backup이나 Btrfs 스냅샷으로 완벽하게 자동 백업됩니다. 별도의 번거로운 인앱 백업 작업 없이 NAS 레벨에서 전체 복구가 보장됩니다.
 - **1-Click Excel/CSV Export**: Direct client-side UTF-8 BOM CSV generation formatted for instant opening in Microsoft Excel and Apple Numbers.
 - **PWA Offline Service Worker**: Built-in service worker (`sw.js`) caching assets for instant loading even on spotty Wi-Fi or offline environments.
@@ -188,7 +187,7 @@ ExpenseTracker provides a full suite of desktop productivity shortcuts designed 
 | :--- | :--- | :--- | :--- |
 | `Shift + Enter` | `Shift + Enter` | **추가 창 열기/닫기 (Toggle Add Dialog)** | Open or close the unified Add Expense modal dialog |
 | `Cmd + Enter` | `Ctrl + Enter` | **저장 / 검색 (Submit / Search)** | Submit expense item or AI extraction (in Add dialog) or execute search query |
-| `Alt + S` | `Alt + S` | **예산/통계 패널 (Stats & Budget)** | Expand or collapse `<expense-stats>` spending breakdown |
+| `Alt + S` | `Alt + S` | **통계 그래프 패널 (Daily Chart)** | Expand or collapse `<expense-stats>` daily stacked category bar chart |
 | `Alt + E` | `Alt + E` | **엑셀 CSV 내보내기 (Export CSV)** | 1-Click instant UTF-8 BOM CSV download |
 | `Alt + D` | `Alt + D` | **SQLite DB 내보내기 (Export DB)** | 1-Click instant standalone SQLite database (.db) download |
 | `Alt + H` | `Alt + H` | **지출 합계 창 숨김/표시 (Toggle Total Bar)** | Toggle hide / show for bottom total amount bar |
@@ -288,7 +287,7 @@ git push origin --delete v2.1.1
 │   │   ├── layout.css       # App shell, responsive sidebars & headers
 │   │   ├── forms.css        # Single-DOM Add/Search forms & price math badges
 │   │   ├── table.css        # Desktop table & mobile card layouts
-│   │   ├── stats.css        # Monthly budget gauge, category & owner breakdown
+│   │   ├── stats.css        # Daily stacked category bar chart & toggle pills
 │   │   └── modals.css       # Edit modal, options manager & Drag & Drop migration UI
 │   └── js/
 │       ├── api.js           # PocketBase REST & SSE Realtime client
@@ -298,7 +297,7 @@ git push origin --delete v2.1.1
 │           ├── expense-add.js     # <expense-add> unified tabbed add modal (manual + AI image/text)
 │           ├── expense-search.js  # <expense-search> filter & month navigator
 │           ├── expense-list.js    # <expense-list> table (MacBook) & cards (iPhone)
-│           ├── expense-stats.js   # <expense-stats> budget gauge & spending analytics
+│           ├── expense-stats.js   # <expense-stats> daily stacked chart & category toggles
 │           ├── expense-modal.js   # <expense-modal> item edit dialog
 │           ├── expense-options.js # <expense-options> category manager & Drag & Drop migration
 │           └── mode-toast.js      # <mode-toast> mode indicator alert

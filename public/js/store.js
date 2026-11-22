@@ -6,7 +6,6 @@ import { getCurrentMonthRange } from './api.js';
  */
 class ExpenseStore {
   constructor() {
-    const savedBudget = typeof localStorage !== 'undefined' ? Number(localStorage.getItem('expense_monthly_budget')) || 0 : 0;
     const savedSummaryHidden = typeof localStorage !== 'undefined' ? localStorage.getItem('expense_summary_hidden') === 'true' : false;
     const savedThemePreference = typeof localStorage !== 'undefined' ? localStorage.getItem('expense_theme') || 'dark' : 'dark';
     const prefersDark = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : true;
@@ -19,7 +18,7 @@ class ExpenseStore {
       filters: {
         date: getCurrentMonthRange()
       },
-      monthlyBudget: savedBudget,
+      chartSelectedKinds: null,
       isOnline: typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
       realtimeStatus: 'connecting', // 'connected' | 'connecting' | 'disconnected'
       isStatsOpen: false,
@@ -93,6 +92,9 @@ class ExpenseStore {
   }
 
   setState(partialState) {
+    if (partialState && partialState.isStatsOpen === false && this.state.chartSelectedKinds !== null) {
+      partialState = { ...partialState, chartSelectedKinds: null };
+    }
     const changes = {};
     let hasChanges = false;
 
@@ -148,20 +150,27 @@ class ExpenseStore {
     this.setState({ options: list, groupedOptions: grouped });
   }
 
-  setBudget(amount) {
-    const num = Number(amount) || 0;
-    if (typeof localStorage !== 'undefined') {
-      if (num > 0) {
-        localStorage.setItem('expense_monthly_budget', String(num));
-      } else {
-        localStorage.removeItem('expense_monthly_budget');
-      }
-    }
-    this.setState({ monthlyBudget: num });
-  }
-
   setFilters(filters) {
     this.setState({ filters: filters || {} });
+  }
+
+  setChartSelectedKinds(kinds) {
+    if (!Array.isArray(kinds)) {
+      if (this.state.chartSelectedKinds !== null) {
+        this.setState({ chartSelectedKinds: null });
+      }
+      return;
+    }
+    const next = kinds.map((k) => String(k || '').trim() || '미지정');
+    const prev = this.state.chartSelectedKinds;
+    if (
+      Array.isArray(prev) &&
+      prev.length === next.length &&
+      prev.every((val, idx) => val === next[idx])
+    ) {
+      return;
+    }
+    this.setState({ chartSelectedKinds: next });
   }
 
   setIsOnline(isOnline) {

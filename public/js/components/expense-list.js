@@ -1,5 +1,5 @@
 import { store } from '../store.js';
-import { formatCurrency, formatCopyablePrice, copyTextToClipboard } from '../api.js';
+import { formatCurrency, formatCopyablePrice, copyTextToClipboard, filterItemsByKinds } from '../api.js';
 
 /**
  * <expense-list>
@@ -10,6 +10,9 @@ export class ExpenseList extends HTMLElement {
   constructor() {
     super();
     this.items = [];
+    this.chartSelectedKinds = Array.isArray(store.getState().chartSelectedKinds)
+      ? [...store.getState().chartSelectedKinds]
+      : null;
     this.sortField = null; // 'date' | 'price' | null
     this.sortOrder = 'desc'; // 'asc' | 'desc'
     this._unsubs = [];
@@ -106,8 +109,13 @@ export class ExpenseList extends HTMLElement {
       </div>
     `;
 
-    // Click handler for Delete, Edit, Sorting, Load More, and Badge Filtering
+    // Click handler for Delete, Edit, Sorting, Load More, Chart Filter Reset, and Badge Filtering
     this.addEventListener('click', (e) => {
+      if (e.target.closest('#btn-clear-chart-filter-empty')) {
+        store.setChartSelectedKinds(null);
+        return;
+      }
+
       // Load More / Load All action buttons
       if (e.target.closest('#btn-load-more')) {
         this.triggerLoadMore();
@@ -254,6 +262,13 @@ export class ExpenseList extends HTMLElement {
       })
     );
 
+    this._unsubs.push(
+      store.subscribe('chartSelectedKinds', (kinds) => {
+        this.chartSelectedKinds = Array.isArray(kinds) ? [...kinds] : null;
+        this.render();
+      })
+    );
+
     if (this._mobileMql) {
       this._onViewportChange = () => {
         if (this.items.length > 0) {
@@ -363,10 +378,14 @@ export class ExpenseList extends HTMLElement {
     return true;
   }
 
+  getVisibleItems() {
+    return filterItemsByKinds(this.items, this.chartSelectedKinds);
+  }
+
   handleStoreItemsUpdate(items) {
     const nextItems = Array.isArray(items) ? items : [];
-    // Only append incrementally when nextItems is a strict suffix extension of rendered items
-    if (this.isSequentialAppend(this.items, nextItems)) {
+    // Only append incrementally when no chart category filter is active and nextItems strictly extends rendered items
+    if (this.chartSelectedKinds === null && this.isSequentialAppend(this.items, nextItems)) {
       const newChunk = nextItems.slice(this.items.length);
       this.appendRows(newChunk);
       this.items = nextItems;
@@ -594,8 +613,9 @@ export class ExpenseList extends HTMLElement {
   }
 
   deleteLatest() {
-    if (this.items && this.items.length > 0) {
-      this.confirmAndDelete(this.items[0]);
+    const visibleItems = this.getVisibleItems();
+    if (visibleItems.length > 0) {
+      this.confirmAndDelete(visibleItems[0]);
     }
   }
 
@@ -758,9 +778,11 @@ export class ExpenseList extends HTMLElement {
     const sentinel = this.querySelector('#scroll-sentinel');
     if (!sentinel) return;
 
+    const visibleItems = this.getVisibleItems();
+    const hasChartFilter = Array.isArray(this.chartSelectedKinds);
     const pagination = store.getState().pagination || {};
-    const itemsCount = this.items.length;
-    const total = pagination.totalItems || itemsCount;
+    const itemsCount = visibleItems.length;
+    const total = pagination.totalItems || this.items.length;
     const hasMore = Boolean(pagination.hasMore);
     const isLoadingMore = Boolean(pagination.isLoadingMore);
 
@@ -785,7 +807,7 @@ export class ExpenseList extends HTMLElement {
           <div class="sentinel-info">
             <span class="sentinel-icon">⏬</span>
             <span class="sentinel-text">
-              현재 <strong>${itemsCount.toLocaleString()}</strong>건 표시 중 (전체 <strong>${total.toLocaleString()}</strong>건)
+              현재 <strong>${itemsCount.toLocaleString()}</strong>건 표시 중 (${hasChartFilter ? '로드됨' : '전체'} <strong>${(hasChartFilter ? this.items.length : total).toLocaleString()}</strong>건)
             </span>
           </div>
           <div class="sentinel-actions">
@@ -796,6 +818,13 @@ export class ExpenseList extends HTMLElement {
               ⚡ 전체 한 번에 불러오기
             </button>
           </div>
+        </div>
+      `;
+    } else if (hasChartFilter) {
+      sentinel.innerHTML = `
+        <div class="sentinel-card sentinel-end">
+          <span>✓</span>
+          <span>그래프 분류 필터 적용: <strong>${itemsCount.toLocaleString()}</strong>건 표시 중 (전체 <strong>${this.items.length.toLocaleString()}</strong>건)</span>
         </div>
       `;
     } else {
@@ -816,6 +845,9 @@ export class ExpenseList extends HTMLElement {
     if (!desktopTbody || !mobileContainer) return;
 
     this.updateSortIcons();
+
+    const visibleItems = this.getVisibleItems();
+    const hasChartFilter = Array.isArray(this.chartSelectedKinds);
 
     if (this.items.length === 0) {
       desktopTbody.innerHTML = '';
@@ -853,14 +885,28 @@ export class ExpenseList extends HTMLElement {
       return;
     }
 
+    if (visibleItems.length === 0 && hasChartFilter) {
+      desktopTbody.innerHTML = '';
+      mobileContainer.innerHTML = '';
+      emptyState.style.display = 'block';
+      emptyState.innerHTML = `
+        <p>그래프에서 선택된 분류에 해당하는 지출 내역이 없습니다.</p>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-chart-filter-empty" style="margin-top: 0.6rem;">
+          🔄 전체 분류 표시
+        </button>
+      `;
+      this.renderSentinel();
+      return;
+    }
+
     emptyState.style.display = 'none';
 
     if (this.isMobileViewport()) {
       desktopTbody.innerHTML = '';
-      mobileContainer.innerHTML = this.items.map(item => this.renderMobileCard(item)).join('');
+      mobileContainer.innerHTML = visibleItems.map(item => this.renderMobileCard(item)).join('');
     } else {
       mobileContainer.innerHTML = '';
-      desktopTbody.innerHTML = this.items.map(item => this.renderDesktopRow(item)).join('');
+      desktopTbody.innerHTML = visibleItems.map(item => this.renderDesktopRow(item)).join('');
     }
 
     this.renderSentinel();

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Visual Spending Analytics & Monthly Budget Goals
+   Visual Spending Analytics & Daily Category Charts
    ========================================================================== */
 
 .expense-stats-panel {
@@ -106,28 +106,19 @@
   opacity: 0.9;
 }
 
-.budget-period-note {
-  font-size: 0.76rem;
-  color: var(--color-text-muted);
-}
-
 /* ==========================================================================
-   Monthly Budget Section
+   Daily Stacked Bar Chart Section
    ========================================================================== */
 
-.budget-card-section {
+.daily-chart-section {
   background: #f8fafc;
   border: 1px solid var(--color-border);
   border-radius: 10px;
-  padding: 0.85rem 1rem;
-  margin-bottom: 1.25rem;
+  padding: 0.9rem 1rem;
+  margin-bottom: 0;
 }
 
-.budget-card-section.budget-empty {
-  background: #fafaf9;
-}
-
-.budget-card-header {
+.daily-chart-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -136,131 +127,332 @@
   margin-bottom: 0.65rem;
 }
 
-.budget-header-left {
+.daily-chart-title-wrap {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
+  gap: 0.45rem;
   min-width: 0;
-  gap: 0.5rem;
 }
 
-.budget-icon {
-  font-size: 1.2rem;
+.daily-chart-icon {
+  font-size: 1.05rem;
 }
 
-.budget-title {
+.daily-chart-title {
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--color-text-main);
+  margin: 0;
 }
 
-.budget-status-pill {
-  font-size: 0.8rem;
+.daily-chart-currency-badge {
+  font-size: 0.76rem;
   font-weight: 700;
-  padding: 0.15rem 0.55rem;
+  padding: 0.14rem 0.5rem;
   border-radius: 9999px;
-  border: 1px solid transparent;
+  background: #ede9fe;
+  color: #5b21b6;
 }
 
-.btn-budget-action {
-  background: #ffffff;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  padding: 0.25rem 0.6rem;
-  font-size: 0.82rem;
-  font-weight: 600;
+.daily-chart-scope-note {
+  font-size: 0.76rem;
   color: var(--color-text-muted);
-  cursor: pointer;
-  transition: all 0.15s;
 }
 
-.btn-budget-action:hover {
+.daily-chart-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--color-text-main);
+}
+
+.daily-chart-filter-tag {
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.1rem 0.45rem;
+  border-radius: 9999px;
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.daily-chart-days-count {
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+
+.daily-chart-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.42rem;
+  margin-bottom: 0.8rem;
+}
+
+.daily-chart-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 9999px;
+  border: 1px solid var(--color-border);
+  background: #ffffff;
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: 0.79rem;
+  font-weight: 600;
+  line-height: 1.2;
+  appearance: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.daily-chart-toggle-btn.is-holding {
+  transform: scale(0.95);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.28);
+}
+
+.daily-chart-toggle-btn:hover {
   background: #f1f5f9;
   color: var(--color-text-main);
   border-color: #94a3b8;
 }
 
-.budget-progress-container {
+.daily-chart-toggle-btn:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 1px;
+}
+
+.daily-chart-toggle-btn.is-checked {
+  background: #ede9fe;
+  color: #5b21b6;
+  border-color: #8b5cf6;
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.daily-chart-toggle-btn.is-unchecked {
+  opacity: 0.5;
+  border-style: dashed;
+  background: transparent;
+}
+
+.daily-chart-toggle-btn.is-unchecked .legend-dot {
+  opacity: 0.45;
+}
+
+.daily-chart-toggle-text {
+  line-height: 1.2;
+}
+
+.daily-chart-empty {
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  padding: 1.5rem 0.75rem;
+}
+
+.daily-chart-frame {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.daily-chart-yaxis {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
-}
-
-.budget-progress-track {
-  height: 10px;
-  background: #e2e8f0;
-  border-radius: 9999px;
-  overflow: hidden;
-}
-
-.budget-progress-fill {
-  height: 100%;
-  border-radius: 9999px;
-  transition: width 0.4s ease, background-color 0.4s ease;
-}
-
-.budget-stats-row {
-  display: flex;
   justify-content: space-between;
+  align-items: flex-end;
+  height: 196px;
+  padding-bottom: 24px;
+  flex-shrink: 0;
+  min-width: 44px;
+  user-select: none;
+}
+
+.daily-chart-ytick {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  line-height: 1;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.daily-chart-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+.daily-chart-plot {
+  position: relative;
+  height: 196px;
+  min-width: max(100%, calc(var(--day-count, 1) * var(--bar-min-col, 18px)));
+}
+
+.daily-chart-grid {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 24px;
+  pointer-events: none;
+}
+
+.daily-chart-gridline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed #cbd5e1;
+}
+
+.daily-chart-gridline:first-child {
+  border-top-style: solid;
+  border-top-color: #94a3b8;
+}
+
+.daily-chart-bars {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  width: 100%;
+}
+
+.daily-bar-col {
+  flex: 1 1 0;
+  min-width: var(--bar-min-col, 18px);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  font-size: 0.84rem;
+  background: transparent;
+  border: none;
+  padding: 0 1px;
+  margin: 0;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: background-color 0.12s ease;
+}
+
+.daily-bar-col.is-empty {
+  cursor: default;
+}
+
+.daily-bar-col.has-data:hover,
+.daily-bar-col.is-selected {
+  background: rgba(59, 130, 246, 0.08);
+}
+
+.daily-bar-track {
+  flex: 1 1 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 0;
+}
+
+.daily-bar-pillar {
+  width: clamp(8px, 68%, 22px);
+  min-height: 3px;
+  display: flex;
+  flex-direction: column-reverse;
+  border-radius: 4px 4px 1px 1px;
+  overflow: hidden;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.daily-bar-col.has-data:hover .daily-bar-pillar,
+.daily-bar-col.is-selected .daily-bar-pillar {
+  transform: scaleX(1.1);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.45);
+}
+
+.daily-bar-segment {
+  width: 100%;
+  display: block;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.daily-bar-xlabel {
+  height: 24px;
+  line-height: 24px;
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.daily-bar-col.is-selected .daily-bar-xlabel {
+  color: #2563eb;
+  font-weight: 700;
+}
+
+.daily-chart-detail {
+  margin-top: 0.7rem;
+  padding-top: 0.65rem;
+  border-top: 1px dashed var(--color-border);
+  font-size: 0.82rem;
   color: var(--color-text-main);
 }
 
-.budget-daily-tip {
-  color: var(--color-text-muted);
+.daily-chart-detail-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.45rem;
 }
 
-.budget-empty-desc {
-  font-size: 0.86rem;
-  color: var(--color-text-muted);
-  margin: 0.25rem 0;
-}
-
-/* ==========================================================================
-   Breakdown Grid (Category & Owner)
-   ========================================================================== */
-
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 1.5rem;
-}
-
-.stats-section-title {
-  font-size: 0.92rem;
+.daily-chart-detail-date {
+  font-family: var(--font-mono);
   font-weight: 700;
-  color: var(--color-text-muted);
-  margin-bottom: 0.6rem;
 }
 
-.stats-progress-bar {
+.daily-chart-detail-sum {
+  font-family: var(--font-mono);
+}
+
+.daily-chart-detail-chips {
   display: flex;
-  height: 14px;
-  border-radius: 9999px;
-  overflow: hidden;
-  background: #e2e8f0;
-  margin-bottom: 0.85rem;
-}
-
-.stats-bar-segment {
-  height: 100%;
-  transition: width 0.4s ease;
-}
-
-.stats-legend {
-  display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 0.4rem;
 }
 
-.stats-legend-item {
-  display: flex;
+.daily-chart-detail-chip {
+  display: inline-flex;
   align-items: center;
-  font-size: 0.88rem;
-  gap: 0.5rem;
+  gap: 0.3rem;
+  padding: 0.18rem 0.5rem;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  font-size: 0.78rem;
+}
+
+.daily-chart-detail-pct {
+  color: var(--color-text-muted);
+  font-size: 0.73rem;
+}
+
+.daily-chart-hint {
+  color: var(--color-text-muted);
+  font-size: 0.79rem;
 }
 
 .legend-dot {
@@ -270,95 +462,10 @@
   flex-shrink: 0;
 }
 
-.legend-label {
-  font-weight: 600;
-  color: var(--color-text-main);
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.legend-amount {
-  font-family: var(--font-mono);
-  font-weight: 700;
-  color: var(--color-text-main);
-  margin-left: auto;
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.legend-percent {
-  color: var(--color-text-muted);
-  font-size: 0.8rem;
-  min-width: 48px;
-  text-align: right;
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.clickable-filter {
-  cursor: pointer;
-  padding: 0.2rem 0.4rem;
-  border-radius: 6px;
-  transition: background-color 0.15s;
-}
-
-.clickable-filter:hover {
-  background-color: #f1f5f9;
-}
-
 .stats-empty {
   text-align: center;
   color: var(--color-text-muted);
   padding: 1.5rem;
-}
-
-/* Inline Monthly Budget Editor (Desktop & Mobile) */
-.budget-inline-editor {
-  margin-top: 0.75rem;
-  padding-top: 0.75rem;
-  border-top: 1px dashed var(--color-border);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.55rem;
-}
-
-.budget-input-wrap {
-  flex: 1 1 200px;
-  min-width: 0;
-}
-
-#budget-amount-input {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  box-sizing: border-box;
-  min-height: 42px;
-  padding: 0.45rem 0.75rem;
-  font-size: 1rem;
-  font-family: var(--font-mono);
-  font-weight: 700;
-  border-radius: 10px;
-  border: 1.5px solid #cbd5e1;
-  background: #ffffff;
-  color: var(--color-text-main);
-  outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-
-#budget-amount-input:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
-}
-
-.budget-editor-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  flex-wrap: wrap;
 }
 
 .btn-sm {
@@ -367,16 +474,6 @@
   min-height: 38px;
   border-radius: 9px;
   font-weight: 700;
-}
-
-.btn-danger-outline {
-  background: transparent;
-  color: #ef4444;
-  border: 1px solid rgba(239, 68, 68, 0.45);
-}
-
-.btn-danger-outline:hover {
-  background: rgba(239, 68, 68, 0.08);
 }
 
 /* ==========================================================================
@@ -434,9 +531,23 @@
     display: none;
   }
 
-  .stats-grid {
-    grid-template-columns: 1fr;
-    gap: 1rem;
+  .daily-chart-section {
+    padding: 0.75rem 0.8rem;
+    margin-bottom: 0;
+  }
+
+  .daily-chart-yaxis {
+    height: 172px;
+    min-width: 38px;
+  }
+
+  .daily-chart-plot {
+    height: 172px;
+  }
+
+  .daily-chart-ytick,
+  .daily-bar-xlabel {
+    font-size: 0.65rem;
   }
 }
 
@@ -453,26 +564,6 @@
   color: #ffffff !important;
 }
 
-[data-theme="dark"] .stats-progress-bar,
-[data-theme="dark"] .budget-progress-track {
-  background: #1e293b;
-}
-
-[data-theme="dark"] .budget-card-section {
-  background: #0b1120;
-  border-color: #1e293b;
-}
-
-[data-theme="dark"] .budget-card-section.budget-empty {
-  background: #0b1120;
-}
-
-[data-theme="dark"] .btn-budget-action {
-  background: #0b1120;
-  color: #ffffff !important;
-  border-color: #1e293b;
-}
-
 [data-theme="dark"] .stats-total-badge {
   background: rgba(168, 85, 247, 0.35);
   color: #ffffff !important;
@@ -486,26 +577,6 @@
 [data-theme="dark"] .btn-close-stats:hover {
   color: #ffffff !important;
   background: #1e293b;
-}
-
-[data-theme="dark"] .btn-budget-action:hover {
-  background: #1e293b;
-  color: #ffffff !important;
-  border-color: #334155;
-}
-
-[data-theme="dark"] .legend-label,
-[data-theme="dark"] .legend-amount,
-[data-theme="dark"] .legend-percent,
-[data-theme="dark"] .budget-title,
-[data-theme="dark"] .budget-stats-row,
-[data-theme="dark"] .budget-daily-tip,
-[data-theme="dark"] .budget-empty-desc {
-  color: #ffffff !important;
-}
-
-[data-theme="dark"] .clickable-filter:hover {
-  background-color: #1e293b;
 }
 
 [data-theme="dark"] .stats-currency-pill {
@@ -526,27 +597,88 @@
   border-color: rgba(167, 139, 250, 0.75);
 }
 
-[data-theme="dark"] .budget-period-note {
-  color: #cbd5e1 !important;
+[data-theme="dark"] .daily-chart-section {
+  background: #0b1120;
+  border-color: #1e293b;
 }
 
-[data-theme="dark"] .budget-inline-editor {
-  border-top-color: #1e293b;
-}
-
-[data-theme="dark"] #budget-amount-input {
-  background: #080d19 !important;
-  border-color: #334155;
+[data-theme="dark"] .daily-chart-title,
+[data-theme="dark"] .daily-chart-total,
+[data-theme="dark"] .daily-chart-detail,
+[data-theme="dark"] .daily-chart-detail-date,
+[data-theme="dark"] .daily-chart-detail-sum {
   color: #ffffff !important;
 }
 
-[data-theme="dark"] .btn-danger-outline {
-  color: #f87171;
-  border-color: rgba(248, 113, 113, 0.5);
+[data-theme="dark"] .daily-chart-scope-note,
+[data-theme="dark"] .daily-chart-days-count,
+[data-theme="dark"] .daily-chart-ytick,
+[data-theme="dark"] .daily-bar-xlabel,
+[data-theme="dark"] .daily-chart-detail-pct,
+[data-theme="dark"] .daily-chart-hint,
+[data-theme="dark"] .daily-chart-empty {
+  color: #cbd5e1 !important;
 }
 
-[data-theme="dark"] .btn-danger-outline:hover {
-  background: rgba(239, 68, 68, 0.16);
+[data-theme="dark"] .daily-chart-currency-badge {
+  background: rgba(139, 92, 246, 0.28);
+  color: #e9d5ff;
+}
+
+[data-theme="dark"] .daily-chart-filter-tag {
+  background: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc;
+}
+
+[data-theme="dark"] .daily-chart-toggle-btn {
+  background: #0f172a;
+  color: #cbd5e1 !important;
+  border-color: #1e293b;
+}
+
+[data-theme="dark"] .daily-chart-toggle-btn:hover {
+  background: #1e293b;
+  color: #ffffff !important;
+  border-color: #334155;
+}
+
+[data-theme="dark"] .daily-chart-toggle-btn.is-checked {
+  background: rgba(139, 92, 246, 0.28);
+  color: #ffffff !important;
+  border-color: rgba(167, 139, 250, 0.75);
+}
+
+[data-theme="dark"] .daily-chart-toggle-btn.is-unchecked {
+  background: rgba(15, 23, 42, 0.45);
+  border-style: dashed;
+  opacity: 0.52;
+}
+
+[data-theme="dark"] .daily-chart-gridline {
+  border-top-color: #1e293b;
+}
+
+[data-theme="dark"] .daily-chart-gridline:first-child {
+  border-top-color: #475569;
+}
+
+[data-theme="dark"] .daily-bar-col.has-data:hover,
+[data-theme="dark"] .daily-bar-col.is-selected {
+  background: rgba(96, 165, 250, 0.14);
+}
+
+[data-theme="dark"] .daily-bar-col.is-selected .daily-bar-xlabel {
+  color: #60a5fa !important;
+}
+
+[data-theme="dark"] .daily-chart-detail {
+  border-top-color: #1e293b;
+}
+
+[data-theme="dark"] .daily-chart-detail-chip {
+  background: #0f172a;
+  border-color: #1e293b;
+  color: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -557,26 +689,6 @@
 
   :root:not([data-theme="light"]) .stats-title {
     color: #ffffff !important;
-  }
-
-  :root:not([data-theme="light"]) .stats-progress-bar,
-  :root:not([data-theme="light"]) .budget-progress-track {
-    background: #1e293b;
-  }
-
-  :root:not([data-theme="light"]) .budget-card-section {
-    background: #0b1120;
-    border-color: #1e293b;
-  }
-
-  :root:not([data-theme="light"]) .budget-card-section.budget-empty {
-    background: #0b1120;
-  }
-
-  :root:not([data-theme="light"]) .btn-budget-action {
-    background: #0b1120;
-    color: #ffffff !important;
-    border-color: #1e293b;
   }
 
   :root:not([data-theme="light"]) .stats-total-badge {
@@ -592,26 +704,6 @@
   :root:not([data-theme="light"]) .btn-close-stats:hover {
     color: #ffffff !important;
     background: #1e293b;
-  }
-
-  :root:not([data-theme="light"]) .btn-budget-action:hover {
-    background: #1e293b;
-    color: #ffffff !important;
-    border-color: #334155;
-  }
-
-  :root:not([data-theme="light"]) .legend-label,
-  :root:not([data-theme="light"]) .legend-amount,
-  :root:not([data-theme="light"]) .legend-percent,
-  :root:not([data-theme="light"]) .budget-title,
-  :root:not([data-theme="light"]) .budget-stats-row,
-  :root:not([data-theme="light"]) .budget-daily-tip,
-  :root:not([data-theme="light"]) .budget-empty-desc {
-    color: #ffffff !important;
-  }
-
-  :root:not([data-theme="light"]) .clickable-filter:hover {
-    background-color: #1e293b;
   }
 
   :root:not([data-theme="light"]) .stats-currency-pill {
@@ -632,26 +724,87 @@
     border-color: rgba(167, 139, 250, 0.75);
   }
 
-  :root:not([data-theme="light"]) .budget-period-note {
-    color: #cbd5e1 !important;
+  :root:not([data-theme="light"]) .daily-chart-section {
+    background: #0b1120;
+    border-color: #1e293b;
   }
 
-  :root:not([data-theme="light"]) .budget-inline-editor {
-    border-top-color: #1e293b;
-  }
-
-  :root:not([data-theme="light"]) #budget-amount-input {
-    background: #080d19 !important;
-    border-color: #334155;
+  :root:not([data-theme="light"]) .daily-chart-title,
+  :root:not([data-theme="light"]) .daily-chart-total,
+  :root:not([data-theme="light"]) .daily-chart-detail,
+  :root:not([data-theme="light"]) .daily-chart-detail-date,
+  :root:not([data-theme="light"]) .daily-chart-detail-sum {
     color: #ffffff !important;
   }
 
-  :root:not([data-theme="light"]) .btn-danger-outline {
-    color: #f87171;
-    border-color: rgba(248, 113, 113, 0.5);
+  :root:not([data-theme="light"]) .daily-chart-scope-note,
+  :root:not([data-theme="light"]) .daily-chart-days-count,
+  :root:not([data-theme="light"]) .daily-chart-ytick,
+  :root:not([data-theme="light"]) .daily-bar-xlabel,
+  :root:not([data-theme="light"]) .daily-chart-detail-pct,
+  :root:not([data-theme="light"]) .daily-chart-hint,
+  :root:not([data-theme="light"]) .daily-chart-empty {
+    color: #cbd5e1 !important;
   }
 
-  :root:not([data-theme="light"]) .btn-danger-outline:hover {
-    background: rgba(239, 68, 68, 0.16);
+  :root:not([data-theme="light"]) .daily-chart-currency-badge {
+    background: rgba(139, 92, 246, 0.28);
+    color: #e9d5ff;
+  }
+
+  :root:not([data-theme="light"]) .daily-chart-filter-tag {
+    background: rgba(56, 189, 248, 0.2);
+    color: #7dd3fc;
+  }
+
+  :root:not([data-theme="light"]) .daily-chart-toggle-btn {
+    background: #0f172a;
+    color: #cbd5e1 !important;
+    border-color: #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .daily-chart-toggle-btn:hover {
+    background: #1e293b;
+    color: #ffffff !important;
+    border-color: #334155;
+  }
+
+  :root:not([data-theme="light"]) .daily-chart-toggle-btn.is-checked {
+    background: rgba(139, 92, 246, 0.28);
+    color: #ffffff !important;
+    border-color: rgba(167, 139, 250, 0.75);
+  }
+
+  :root:not([data-theme="light"]) .daily-chart-toggle-btn.is-unchecked {
+    background: rgba(15, 23, 42, 0.45);
+    border-style: dashed;
+    opacity: 0.52;
+  }
+
+  :root:not([data-theme="light"]) .daily-chart-gridline {
+    border-top-color: #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .daily-chart-gridline:first-child {
+    border-top-color: #475569;
+  }
+
+  :root:not([data-theme="light"]) .daily-bar-col.has-data:hover,
+  :root:not([data-theme="light"]) .daily-bar-col.is-selected {
+    background: rgba(96, 165, 250, 0.14);
+  }
+
+  :root:not([data-theme="light"]) .daily-bar-col.is-selected .daily-bar-xlabel {
+    color: #60a5fa !important;
+  }
+
+  :root:not([data-theme="light"]) .daily-chart-detail {
+    border-top-color: #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .daily-chart-detail-chip {
+    background: #0f172a;
+    border-color: #1e293b;
+    color: #ffffff;
   }
 }

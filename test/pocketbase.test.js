@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { api, buildFilterClauses, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, buildFilterClauses, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, filterItemsByKinds, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -1188,6 +1188,76 @@ conn.close()
     assert.equal(futurePeriod.kind, 'future-month');
     const allPeriod = analyzeStatsPeriod('', refNow);
     assert.equal(allPeriod.kind, 'all');
+
+    // 26.1 Daily Category Stacked Chart Helpers (Owner-agnostic, Category Filter, Per-Currency Scale)
+    assert.equal(computeNiceChartMax(0), 1, 'computeNiceChartMax handles zero cleanly');
+    assert.equal(computeNiceChartMax(1.49), 1.6, 'computeNiceChartMax rounds small decimals cleanly');
+    assert.equal(computeNiceChartMax(72000), 80000, 'computeNiceChartMax rounds 72k up to 80k');
+    assert.equal(computeNiceChartMax(135000), 160000, 'computeNiceChartMax rounds 135k up to 160k');
+    assert.equal(formatChartAxisTick(80000, 'KRW'), '₩8만', 'Formats KRW chart ticks compactly');
+    assert.equal(formatChartAxisTick(1200, 'USD'), '$1.2k', 'Formats USD chart ticks compactly');
+
+    const chartKrwItems = [
+      { currency: 'KRW', date: '2026-11-05', kind: 'Food', owner: 'Dad', price: 20000 },
+      { currency: 'KRW', date: '2026-11-05', kind: 'Food', owner: 'Mom', price: 10000 },
+      { currency: 'KRW', date: '2026-11-05', kind: 'Transport', owner: 'Dad', price: 10000 },
+      { currency: 'KRW', date: '2026-11-12', kind: 'Shopping', owner: 'Mom', price: 60000 }
+    ];
+    const monthlySeries = computeDailyCategorySeries(chartKrwItems, {
+      dateFilter: '2026-11-01 2026-11-30',
+      categoryOrder: ['Shopping', 'Food', 'Transport']
+    });
+    assert.equal(monthlySeries.days.length, 30, 'Monthly chart generates all 30 days in chronological order');
+    assert.equal(monthlySeries.days[0].date, '2026-11-01');
+    assert.equal(monthlySeries.days[29].date, '2026-11-30');
+    const nov5 = monthlySeries.days.find((d) => d.date === '2026-11-05');
+    assert.equal(nov5.total, 40000, 'Aggregates all owners into a single daily bar total');
+    assert.deepEqual(
+      nov5.segments.map((s) => ({ kind: s.kind, amount: s.amount, percentOfDay: s.percentOfDay })),
+      [
+        { kind: 'Food', amount: 30000, percentOfDay: 75 },
+        { kind: 'Transport', amount: 10000, percentOfDay: 25 }
+      ],
+      'Splits each day bar by category shares regardless of owner'
+    );
+    assert.equal(monthlySeries.yMax, 60000, 'Y-axis max scales to peak daily total');
+    assert.deepEqual(monthlySeries.ticks, [0, 15000, 30000, 45000, 60000], 'Produces 4 equal Y-axis intervals');
+
+    const foodOnlySeries = computeDailyCategorySeries(chartKrwItems, {
+      dateFilter: '2026-11-01 2026-11-30',
+      kindFilter: 'Food',
+      categoryOrder: ['Shopping', 'Food', 'Transport']
+    });
+    assert.equal(foodOnlySeries.days.length, 30, 'Category filter keeps full date timeline');
+    assert.equal(foodOnlySeries.days.find((d) => d.date === '2026-11-05').total, 30000, 'Filtered series keeps only selected category amounts');
+    assert.equal(foodOnlySeries.days.find((d) => d.date === '2026-11-12').total, 0, 'Other categories become 0 when filtered');
+    assert.equal(foodOnlySeries.yMax, 32000, 'Y-axis rescales to filtered category peak');
+    assert.equal(foodOnlySeries.activeDaysCount, 1);
+
+    const multiKindSeries = computeDailyCategorySeries(chartKrwItems, {
+      dateFilter: '2026-11-01 2026-11-30',
+      kindFilters: ['Food', 'Shopping'],
+      categoryOrder: ['Shopping', 'Food', 'Transport']
+    });
+    assert.equal(multiKindSeries.days.find((d) => d.date === '2026-11-05').total, 30000, 'Multi-choice filter includes Food on Nov 5 while excluding Transport');
+    assert.equal(multiKindSeries.days.find((d) => d.date === '2026-11-12').total, 60000, 'Multi-choice filter includes Shopping on Nov 12');
+    assert.equal(multiKindSeries.activeDaysCount, 2);
+
+    const emptyKindSeries = computeDailyCategorySeries(chartKrwItems, {
+      dateFilter: '2026-11-01 2026-11-30',
+      kindFilters: [],
+      categoryOrder: ['Shopping', 'Food', 'Transport']
+    });
+    assert.equal(emptyKindSeries.totalAmount, 0, 'Empty multi-select filter renders zero spending');
+    assert.equal(emptyKindSeries.yMax, 0, 'Empty multi-select filter resets Y-axis scale');
+
+    const allRangeUsdSeries = computeDailyCategorySeries([
+      { currency: 'USD', date: '2026-10-15', kind: 'Food', owner: 'Dad', price: 25 },
+      { currency: 'USD', date: '2026-12-03', kind: 'Shopping', owner: 'Mom', price: 75 }
+    ], { dateFilter: '' });
+    assert.deepEqual(allRangeUsdSeries.days.map((d) => d.date), ['2026-10-15', '2026-12-03'], 'All-period series sorts active expense dates ascending');
+    assert.deepEqual(allRangeUsdSeries.days.map((d) => d.shortLabel), ['10/15', '12/3'], 'Multi-month chart labels include month/day');
+    assert.equal(allRangeUsdSeries.yMax, 80, 'USD series scales independently for USD amounts');
     console.log('✓ Multi-currency stats isolation & period-aware analytics verified');
 
     // 27. Backup & Migration Round-Trip Fidelity (Comma Prices, Installments in .db & .csv)
@@ -1535,6 +1605,227 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       api.getItemsPage = origGetItemsPage;
     }
     console.log('✓ Synchronization integrity across ExpenseList rendering and ExpenseApp concurrency verified');
+
+    // 30.5 ExpenseStats Daily Stacked Bar Chart Rendering, Category Filtering, & Currency Isolation
+    const { ExpenseStats } = await import('../public/js/components/expense-stats.js');
+    const statsInst = new ExpenseStats();
+    statsInst.isOpen = true;
+    statsInst.filters = { date: '2026-11-01 2026-11-30' };
+    statsInst.items = [
+      { id: 'st2', currency: 'KRW', date: '2026-11-05', kind: 'Transport', owner: 'Mom', price: 10000 },
+      { id: 'st2b', currency: 'KRW', date: '2026-11-05', kind: 'Shopping', owner: 'Dad', price: 15000 },
+      { id: 'st1', currency: 'KRW', date: '2026-11-05', kind: 'Food', owner: 'Dad', price: 20000 },
+      { id: 'st3', currency: 'USD', date: '2026-11-06', kind: 'Travel', owner: 'Dad', price: 50 }
+    ];
+    statsInst.render();
+    assert.ok(!statsInst.innerHTML.includes('budget-card-section') && !statsInst.innerHTML.includes('btn-edit-budget'), 'ExpenseStats does not render removed monthly budget section');
+    assert.ok(!statsInst.innerHTML.includes('stats-grid') && !statsInst.innerHTML.includes('분류별 지출') && !statsInst.innerHTML.includes('소유자별 지출'), 'ExpenseStats omits removed category/owner breakdown grid');
+    assert.ok(statsInst.innerHTML.includes('id="daily-chart-section"'), 'ExpenseStats renders daily stacked bar chart section');
+    assert.ok(statsInst.innerHTML.includes('daily-chart-toggle-btn') && !statsInst.innerHTML.includes('type="checkbox"') && !statsInst.innerHTML.includes('daily-chart-toggle-input'), 'Chart renders checkbox-free multi-select category toggle buttons');
+    assert.ok(!statsInst.innerHTML.includes('daily-chart-toggle-all'), 'Chart omits toggle-all button');
+    assert.ok(
+      /daily-chart-toggle-btn[^"]*is-checked"[^>]*data-kind="Food"[^>]*aria-pressed="true"/.test(statsInst.innerHTML) &&
+      /daily-chart-toggle-btn[^"]*is-checked"[^>]*data-kind="Transport"[^>]*aria-pressed="true"/.test(statsInst.innerHTML) &&
+      /daily-chart-toggle-btn[^"]*is-checked"[^>]*data-kind="Shopping"[^>]*aria-pressed="true"/.test(statsInst.innerHTML),
+      'All category toggle buttons default to active (aria-pressed="true")'
+    );
+    const filtersHtml = statsInst.innerHTML.slice(
+      statsInst.innerHTML.indexOf('class="daily-chart-filters"'),
+      statsInst.innerHTML.indexOf('daily-chart-plot')
+    );
+    assert.ok(
+      filtersHtml.indexOf('data-kind="Food"') < filtersHtml.indexOf('data-kind="Shopping"') &&
+      filtersHtml.indexOf('data-kind="Shopping"') < filtersHtml.indexOf('data-kind="Transport"'),
+      'Category toggle buttons are ordered by descending spending proportion'
+    );
+    assert.ok(statsInst.innerHTML.includes('data-chart-date="2026-11-05"'), 'Chart includes date bar on X-axis');
+    assert.ok(statsInst.innerHTML.includes('data-kind="Food"') && statsInst.innerHTML.includes('data-kind="Transport"'), 'Stacked bar renders distinct category segments');
+    assert.ok(!statsInst.innerHTML.includes('data-kind="Travel"'), 'Primary KRW chart excludes USD Travel items');
+
+    // Multiple-choice subset: turn OFF Transport while keeping Food + Shopping ON
+    statsInst.excludedChartKinds.add('Transport');
+    statsInst.selectedChartDate = '2026-11-05';
+    statsInst.render();
+    assert.ok(statsInst.innerHTML.includes('daily-chart-filter-tag">Food, Shopping<'), 'Header tag lists selected multiple-choice categories');
+    assert.ok(
+      /daily-chart-toggle-btn is-checked"[^>]*data-kind="Food"[^>]*aria-pressed="true"/.test(statsInst.innerHTML) &&
+      /daily-chart-toggle-btn is-checked"[^>]*data-kind="Shopping"[^>]*aria-pressed="true"/.test(statsInst.innerHTML),
+      'Selected category toggle buttons remain active'
+    );
+    assert.ok(/daily-chart-toggle-btn is-unchecked"[^>]*data-kind="Transport"[^>]*aria-pressed="false"/.test(statsInst.innerHTML), 'Turned-off category toggle button is marked inactive');
+    assert.ok(statsInst.innerHTML.includes('data-kind="Food"') && statsInst.innerHTML.includes('data-kind="Shopping"') && !statsInst.innerHTML.includes('data-kind="Transport"'), 'Filtered stacked bar renders only active categories');
+    assert.ok(statsInst.innerHTML.includes('daily-chart-detail-date">2026-11-05<'), 'Selected day bar renders detailed breakdown');
+
+    // Long-press strict ON/OFF rule:
+    // - Holding an ON option isolates only that option (even if already soloed)
+    // - Holding an OFF option restores all options in the list
+    statsInst.excludedChartKinds = new Set(['Transport']);
+    statsInst.render();
+    assert.equal(statsInst.toggleSoloChartKind('Food'), true, 'Long-pressing an ON option selects only that category');
+    assert.ok(
+      /daily-chart-toggle-btn is-checked"[^>]*data-kind="Food"[^>]*aria-pressed="true"/.test(statsInst.innerHTML) &&
+      /daily-chart-toggle-btn is-unchecked"[^>]*data-kind="Shopping"[^>]*aria-pressed="false"/.test(statsInst.innerHTML) &&
+      /daily-chart-toggle-btn is-unchecked"[^>]*data-kind="Transport"[^>]*aria-pressed="false"/.test(statsInst.innerHTML),
+      'Solo mode activates only the held ON category'
+    );
+    assert.ok(
+      statsInst.innerHTML.includes('data-kind="Food"') &&
+      !statsInst.innerHTML.includes('data-kind="Shopping"') &&
+      !statsInst.innerHTML.includes('data-kind="Transport"'),
+      'Solo mode draws only the held ON category in the chart'
+    );
+    assert.equal(statsInst.toggleSoloChartKind('Food'), true, 'Long-pressing an already-soloed ON option keeps only that option selected');
+    assert.ok(
+      /daily-chart-toggle-btn is-checked"[^>]*data-kind="Food"[^>]*aria-pressed="true"/.test(statsInst.innerHTML) &&
+      /daily-chart-toggle-btn is-unchecked"[^>]*data-kind="Shopping"[^>]*aria-pressed="false"/.test(statsInst.innerHTML) &&
+      /daily-chart-toggle-btn is-unchecked"[^>]*data-kind="Transport"[^>]*aria-pressed="false"/.test(statsInst.innerHTML),
+      'Repeating long-press on an ON button still keeps only that category ON'
+    );
+    assert.equal(statsInst.toggleSoloChartKind('Transport'), true, 'Long-pressing an OFF option activates all categories in the list');
+    assert.equal(statsInst.excludedChartKinds.size, 0, 'Holding an OFF option clears excludedChartKinds');
+    assert.ok(
+      /daily-chart-toggle-btn is-checked"[^>]*data-kind="Food"[^>]*aria-pressed="true"/.test(statsInst.innerHTML) &&
+      /daily-chart-toggle-btn is-checked"[^>]*data-kind="Shopping"[^>]*aria-pressed="true"/.test(statsInst.innerHTML) &&
+      /daily-chart-toggle-btn is-checked"[^>]*data-kind="Transport"[^>]*aria-pressed="true"/.test(statsInst.innerHTML),
+      'Holding an OFF option turns all category toggle buttons ON'
+    );
+    assert.ok(
+      statsInst.innerHTML.includes('data-kind="Food"') &&
+      statsInst.innerHTML.includes('data-kind="Shopping"') &&
+      statsInst.innerHTML.includes('data-kind="Transport"'),
+      'Holding an OFF option draws all categories in the chart'
+    );
+
+    // Turning off all categories shows all data in that month while keeping toggle buttons OFF
+    statsInst.excludedChartKinds.add('Food');
+    statsInst.excludedChartKinds.add('Shopping');
+    statsInst.excludedChartKinds.add('Transport');
+    statsInst.render();
+    assert.ok(!statsInst.innerHTML.includes('표시할 분류를 1개 이상 선택해 주세요'), 'Unchecking all categories does not block chart with empty selection prompt');
+    assert.ok(
+      /daily-chart-toggle-btn is-unchecked"[^>]*data-kind="Food"[^>]*aria-pressed="false"/.test(statsInst.innerHTML) &&
+      /daily-chart-toggle-btn is-unchecked"[^>]*data-kind="Shopping"[^>]*aria-pressed="false"/.test(statsInst.innerHTML) &&
+      /daily-chart-toggle-btn is-unchecked"[^>]*data-kind="Transport"[^>]*aria-pressed="false"/.test(statsInst.innerHTML),
+      'All category toggle buttons remain OFF when nothing is selected'
+    );
+    assert.ok(
+      statsInst.innerHTML.includes('data-kind="Food"') &&
+      statsInst.innerHTML.includes('data-kind="Shopping"') &&
+      statsInst.innerHTML.includes('data-kind="Transport"'),
+      'Chart displays all categories for the month when nothing is selected'
+    );
+    assert.equal(store.getState().chartSelectedKinds, null, 'Selecting nothing keeps chartSelectedKinds null so table shows all data');
+
+    statsInst.selectedCurrencyKey = 'sym:$';
+    statsInst.render();
+    assert.equal(statsInst.excludedChartKinds.size, 0, 'Switching currency clears stale excluded categories cleanly');
+    assert.equal(store.getState().chartSelectedKinds, null, 'Switching currency resets active chart-to-table filter');
+    assert.ok(statsInst.innerHTML.includes('data-kind="Travel"') && !statsInst.innerHTML.includes('data-kind="Food"'), 'Switching currency tab updates daily chart to selected currency');
+
+    // Pure filterItemsByKinds unit assertions + Stats-to-Table reactive filtering verification
+    assert.equal(filterItemsByKinds(statsInst.items, null).length, 4, 'filterItemsByKinds returns all items when selection is null');
+    assert.deepEqual(
+      filterItemsByKinds(statsInst.items, ['Food', 'Shopping']).map((i) => i.id),
+      ['st2b', 'st1'],
+      'filterItemsByKinds filters items by selected category list'
+    );
+    assert.deepEqual(filterItemsByKinds(statsInst.items, []), [], 'filterItemsByKinds returns empty list when selection array is empty');
+    assert.deepEqual(
+      filterItemsByKinds([{ id: 'u1', kind: ' ' }, { id: 'u2', kind: 'Food' }], ['미지정']).map((i) => i.id),
+      ['u1'],
+      'filterItemsByKinds normalizes blank kind to 미지정'
+    );
+
+    const listSyncInst = new ExpenseList();
+    listSyncInst._mobileMql = { matches: false };
+    const syncDesktopTbody = { innerHTML: '' };
+    const syncMobileCards = { innerHTML: '' };
+    const syncEmptyState = { style: { display: '' }, innerHTML: '' };
+    const syncSentinel = { style: { display: '' }, innerHTML: '' };
+    listSyncInst.querySelector = (sel) => {
+      if (sel === '#desktop-tbody') return syncDesktopTbody;
+      if (sel === '#mobile-cards') return syncMobileCards;
+      if (sel === '#empty-state') return syncEmptyState;
+      if (sel === '#scroll-sentinel') return syncSentinel;
+      return null;
+    };
+    listSyncInst.items = [...statsInst.items];
+    const unsubChartSync = store.subscribe('chartSelectedKinds', (kinds) => {
+      listSyncInst.chartSelectedKinds = Array.isArray(kinds) ? [...kinds] : null;
+      listSyncInst.render();
+    });
+
+    store.setStatsOpen(true);
+    statsInst.selectedCurrencyKey = null;
+    statsInst.excludedChartKinds.clear();
+    statsInst.render();
+    assert.equal(store.getState().chartSelectedKinds, null, 'All graph categories ON keeps store chartSelectedKinds null');
+    assert.ok(
+      syncDesktopTbody.innerHTML.includes('data-id="st1"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st2"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st2b"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st3"'),
+      'Data table shows all rows when all chart categories are active'
+    );
+
+    statsInst.excludedChartKinds.add('Transport');
+    statsInst.render();
+    assert.deepEqual(store.getState().chartSelectedKinds, ['Food', 'Shopping'], 'Toggling off Transport syncs active kinds to store');
+    assert.ok(
+      syncDesktopTbody.innerHTML.includes('data-id="st1"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st2b"') &&
+      !syncDesktopTbody.innerHTML.includes('data-id="st2"') &&
+      !syncDesktopTbody.innerHTML.includes('data-id="st3"'),
+      'Data table filters rows to match multi-selected chart categories'
+    );
+
+    assert.equal(statsInst.toggleSoloChartKind('Food'), true, 'Holding Food isolates Food in chart and table');
+    assert.deepEqual(store.getState().chartSelectedKinds, ['Food'], 'Soloing ON option updates store chartSelectedKinds');
+    assert.ok(
+      syncDesktopTbody.innerHTML.includes('data-id="st1"') &&
+      !syncDesktopTbody.innerHTML.includes('data-id="st2"') &&
+      !syncDesktopTbody.innerHTML.includes('data-id="st2b"'),
+      'Data table renders only soloed category rows'
+    );
+
+    assert.equal(statsInst.toggleSoloChartKind('Transport'), true, 'Holding OFF option clears chart filter across chart and table');
+    assert.equal(store.getState().chartSelectedKinds, null, 'Holding OFF option clears store chartSelectedKinds');
+    assert.ok(
+      syncDesktopTbody.innerHTML.includes('data-id="st1"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st2"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st2b"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st3"'),
+      'Data table restores all rows when chart filter clears'
+    );
+
+    statsInst.excludedChartKinds = new Set(['Food', 'Shopping', 'Transport']);
+    statsInst.render();
+    assert.equal(store.getState().chartSelectedKinds, null, 'Unchecking all chart categories shows all data instead of filtering to empty');
+    assert.ok(
+      syncDesktopTbody.innerHTML.includes('data-id="st1"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st2"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st2b"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st3"'),
+      'Data table shows all rows when zero chart categories are selected'
+    );
+
+    assert.equal(statsInst.toggleSoloChartKind('Food'), true, 'Holding OFF option when none selected turns all ON; isolate Food via excluded set first');
+    statsInst.excludedChartKinds = new Set(['Shopping', 'Transport']);
+    statsInst.render();
+    assert.deepEqual(store.getState().chartSelectedKinds, ['Food'], 'Subset filter active before closing stats window');
+    store.setStatsOpen(false);
+    assert.equal(store.getState().chartSelectedKinds, null, 'Closing stats/graph window automatically turns off chart-to-table filtering');
+    assert.ok(
+      syncDesktopTbody.innerHTML.includes('data-id="st1"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st2"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st2b"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st3"'),
+      'Data table automatically restores all rows when graph window is closed'
+    );
+
+    unsubChartSync();
+    store.setChartSelectedKinds(null);
+    console.log('✓ ExpenseStats daily category stacked bar chart rendering, table sync, & filtering verified');
 
     // 31. Filtering Accuracy Verification (Space & Hyphen Categories, Comma OR, Escaping, Safari IME Guard)
     // 31.1 Pure unit assertions for buildFilterClauses
