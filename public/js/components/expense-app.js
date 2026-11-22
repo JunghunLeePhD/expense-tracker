@@ -1,4 +1,4 @@
-import { api, exportToCsv, exportDb, formatCurrencyTotalsHtml, getTodayLocalDate, fetchAllItemsForExport } from '../api.js';
+import { api, exportToCsv, exportDb, formatCurrencyTotalsHtml, getTodayLocalDate, fetchAllItemsForExport, filterItemsByKinds } from '../api.js';
 import { store } from '../store.js';
 import './mode-toast.js';
 import './loading-progress-bar.js';
@@ -371,6 +371,7 @@ export class ExpenseApp extends HTMLElement {
     const onSummaryChange = () => this.updateSummaryBar();
     this._unsubs.push(store.subscribe('items', onSummaryChange));
     this._unsubs.push(store.subscribe('pagination', onSummaryChange));
+    this._unsubs.push(store.subscribe('chartSelectedKinds', onSummaryChange));
 
     // Stats active button state
     this._unsubs.push(
@@ -921,24 +922,33 @@ export class ExpenseApp extends HTMLElement {
     const mobileCount = this.querySelector('#mobile-summary-count');
     const mobileAmount = this.querySelector('#mobile-summary-amount');
 
-    const { items, pagination } = store.getState();
-    const total = pagination?.totalItems || items.length;
+    const { items, pagination, chartSelectedKinds } = store.getState();
+    const hasChartFilter = Array.isArray(chartSelectedKinds);
+    const displayItems = hasChartFilter ? filterItemsByKinds(items, chartSelectedKinds) : items;
+    const total = hasChartFilter ? displayItems.length : (pagination?.totalItems || items.length);
 
     if (mobileCount && mobileAmount) {
-      mobileCount.textContent = total > items.length && items.length > 0
-        ? `${items.length.toLocaleString()}/${total.toLocaleString()}건`
-        : `${total.toLocaleString()}건`;
-      mobileAmount.innerHTML = formatCurrencyTotalsHtml(items);
+      if (hasChartFilter) {
+        mobileCount.textContent = `${displayItems.length.toLocaleString()}/${items.length.toLocaleString()}건`;
+      } else {
+        mobileCount.textContent = total > items.length && items.length > 0
+          ? `${items.length.toLocaleString()}/${total.toLocaleString()}건`
+          : `${total.toLocaleString()}건`;
+      }
+      mobileAmount.innerHTML = formatCurrencyTotalsHtml(displayItems);
     }
 
     if (!label || !amount) return;
 
-    if (total > items.length && items.length > 0) {
+    if (hasChartFilter) {
+      label.innerHTML = `지출 합계 <span class="summary-page-note">(분류 필터 · ${displayItems.length.toLocaleString()} / ${items.length.toLocaleString()}건)</span>:`;
+      amount.innerHTML = formatCurrencyTotalsHtml(displayItems);
+    } else if (total > items.length && items.length > 0) {
       label.innerHTML = `지출 합계 <span class="summary-page-note">(${items.length.toLocaleString()} / ${total.toLocaleString()}건)</span>:`;
-      amount.innerHTML = formatCurrencyTotalsHtml(items);
+      amount.innerHTML = formatCurrencyTotalsHtml(displayItems);
     } else {
       label.textContent = total > 0 ? `지출 합계 (${total.toLocaleString()}건):` : '지출 합계 (Total):';
-      amount.innerHTML = formatCurrencyTotalsHtml(items);
+      amount.innerHTML = formatCurrencyTotalsHtml(displayItems);
     }
   }
 

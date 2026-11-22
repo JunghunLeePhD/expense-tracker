@@ -485,6 +485,7 @@ export class ExpenseSearch extends HTMLElement {
     inputs.forEach(input => input.value = '');
     this.syncFilterChipsSelection();
     this.renderActiveChips();
+    store.setChartSelectedKinds(null);
     this.applyPeriod('this-month', true);
   }
 }
