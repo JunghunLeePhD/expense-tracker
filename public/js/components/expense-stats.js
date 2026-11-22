@@ -22,7 +22,6 @@ export class ExpenseStats extends HTMLElement {
     this.selectedCurrencyKey = null;
     this.excludedChartKinds = new Set();
     this.selectedChartDate = null;
-    this._soloRestoreExcluded = null;
     this._holdTimer = null;
     this._pendingLongPressRelease = false;
     this._unsubs = [];
@@ -79,6 +78,11 @@ export class ExpenseStats extends HTMLElement {
       .map((g) => g.name);
   }
 
+  /**
+   * Handles long-press on a category filter toggle button:
+   * - If the held option is ON, isolate the chart to only that option.
+   * - If the held option is OFF, show all options in the list.
+   */
   toggleSoloChartKind(kind, allKinds = null) {
     const target = String(kind || '').trim();
     if (!target) return false;
@@ -87,26 +91,13 @@ export class ExpenseStats extends HTMLElement {
       ? allKinds
       : this.getActiveCurrencyKindNames();
 
-    if (available.length <= 1 || !available.includes(target)) {
+    if (available.length === 0 || !available.includes(target)) {
       return false;
     }
 
-    const activeKinds = available.filter((name) => !this.excludedChartKinds.has(name));
-    const isCurrentlySolo = activeKinds.length === 1 && activeKinds[0] === target;
-
-    if (isCurrentlySolo) {
-      if (this._soloRestoreExcluded instanceof Set) {
-        this.excludedChartKinds = new Set(this._soloRestoreExcluded);
-      } else {
-        this.excludedChartKinds.clear();
-      }
-      this._soloRestoreExcluded = null;
+    if (this.excludedChartKinds.has(target)) {
+      this.excludedChartKinds.clear();
     } else {
-      if (!(this._soloRestoreExcluded instanceof Set)) {
-        this._soloRestoreExcluded = new Set(
-          Array.from(this.excludedChartKinds).filter((name) => available.includes(name))
-        );
-      }
       this.excludedChartKinds = new Set(available.filter((name) => name !== target));
     }
 
@@ -234,6 +225,7 @@ export class ExpenseStats extends HTMLElement {
           <div class="daily-chart-filters" role="group" aria-label="그래프 표시 분류 선택">
             ${orderedKindGroups.map((g) => {
               const isChecked = !this.excludedChartKinds.has(g.name);
+              const holdHint = isChecked ? '길게 누르기: 이 분류만 보기' : '길게 누르기: 전체 분류 보기';
               return `
                 <button
                   type="button"
@@ -241,7 +233,7 @@ export class ExpenseStats extends HTMLElement {
                   data-kind="${this.escape(g.name)}"
                   aria-pressed="${isChecked ? 'true' : 'false'}"
                   style="${isChecked ? `border-color: ${g.color}; background-color: ${g.color}1c;` : ''}"
-                  title="${this.escape(`${g.name} (${g.percent}%) · 클릭: 켜기/끄기 · 길게 누르기: 단독 보기/해제`)}"
+                  title="${this.escape(`${g.name} (${g.percent}%) · 클릭: 켜기/끄기 · ${holdHint}`)}"
                 >
                   <span class="legend-dot" style="background-color: ${g.color};"></span>
                   <span class="daily-chart-toggle-text">${this.escape(g.name)}</span>
@@ -489,7 +481,6 @@ export class ExpenseStats extends HTMLElement {
         if (key && key !== this.selectedCurrencyKey) {
           this.selectedCurrencyKey = key;
           this.excludedChartKinds.clear();
-          this._soloRestoreExcluded = null;
           this.selectedChartDate = null;
           this.render();
         }
@@ -516,7 +507,6 @@ export class ExpenseStats extends HTMLElement {
           e.stopPropagation();
           return;
         }
-        this._soloRestoreExcluded = null;
         if (this.excludedChartKinds.has(kind)) {
           this.excludedChartKinds.delete(kind);
         } else {
