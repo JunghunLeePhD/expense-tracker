@@ -1873,17 +1873,16 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       'buildFilterClauses expands Spotlight free-text query across text fields and exact numeric price'
     );
     assert.deepEqual(
-      buildFilterClauses({ query: '빵, 커피', date: '20271101~20271131' }),
+      buildFilterClauses({ query: '20261121, 20261122' }),
       [
-        "date >= '2027-11-01' && date <= '2027-11-31'",
-        "((memo ~ '빵' || kind ~ '빵' || method ~ '빵' || owner ~ '빵' || currency ~ '빵' || country ~ '빵' || date ~ '빵') || (memo ~ '커피' || kind ~ '커피' || method ~ '커피' || owner ~ '커피' || currency ~ '커피' || country ~ '커피' || date ~ '커피'))"
+        "((memo ~ '20261121' || kind ~ '20261121' || method ~ '20261121' || owner ~ '20261121' || currency ~ '20261121' || country ~ '20261121' || date ~ '20261121' || date ~ '2026-11-21' || price = 20261121) || (memo ~ '20261122' || kind ~ '20261122' || method ~ '20261122' || owner ~ '20261122' || currency ~ '20261122' || country ~ '20261122' || date ~ '20261122' || date ~ '2026-11-22' || price = 20261122))"
       ],
-      'buildFilterClauses supports comma-separated OR keywords in Spotlight query and YYYYMMDD~YYYYMMDD date ranges'
+      'buildFilterClauses supports comma-separated single/multiple compact dates in Spotlight query'
     );
     assert.equal(
       normalizeDateRangeValue('20271101~20271131'),
       '2027-11-01 2027-11-31',
-      'normalizeDateRangeValue converts compact 20271101~20271131 to ISO date bounds'
+      'normalizeDateRangeValue still normalizes custom #search-date ranges to ISO bounds'
     );
     assert.deepEqual(
       parseSpotlightSyntax('분류:빵 소유자:"차차" >=5000 라멘'),
@@ -1891,25 +1890,30 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       'parseSpotlightSyntax extracts prefix filters and price bounds while preserving freeText'
     );
     assert.deepEqual(
-      parseSpotlightSyntax('20271101~20271131 빵, 커피'),
-      { filters: { date: '2027-11-01 2027-11-31' }, freeText: '빵, 커피' },
-      'parseSpotlightSyntax extracts compact tilde date range alongside comma-separated keywords'
+      parseSpotlightSyntax('20261121, 20261122'),
+      { filters: {}, freeText: '20261121, 20261122' },
+      'parseSpotlightSyntax keeps single or comma-separated dates in freeText for multi-date Spotlight matching'
+    );
+    assert.deepEqual(
+      parseSpotlightSyntax('20271101~20271131'),
+      { filters: {}, freeText: '20271101~20271131' },
+      'parseSpotlightSyntax does not treat tilde (~) expressions in Spotlight as date ranges'
     );
     assert.equal(
       matchesSpotlightItem(
-        { date: '2027-11-30', kind: '커피', method: '자동 결제', owner: '차차', currency: '유로', price: 4.5, memo: '라떼' },
-        { date: '20271101~20271131', query: '빵, 커피' }
+        { date: '2026-11-22', kind: '커피', method: '자동 결제', owner: '차차', currency: '유로', price: 4.5, memo: '라떼' },
+        { query: '20261121, 20261122' }
       ),
       true,
-      'matchesSpotlightItem matches comma-separated OR keywords within YYYYMMDD~YYYYMMDD date range'
+      'matchesSpotlightItem matches comma-separated multiple compact dates'
     );
     assert.equal(
       matchesSpotlightItem(
-        { date: '2027-12-01', kind: '커피', method: '자동 결제', owner: '차차', currency: '유로', price: 4.5, memo: '라떼' },
-        { date: '20271101~20271131', query: '빵, 커피' }
+        { date: '2026-11-23', kind: '커피', method: '자동 결제', owner: '차차', currency: '유로', price: 4.5, memo: '라떼' },
+        { query: '20261121, 20261122' }
       ),
       false,
-      'matchesSpotlightItem rejects items outside YYYYMMDD~YYYYMMDD date range'
+      'matchesSpotlightItem rejects items not matching single or comma-separated dates'
     );
     console.log('✓ buildFilterClauses & Spotlight query helpers verified');
 

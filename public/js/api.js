@@ -1014,12 +1014,20 @@ export function normalizeDateRangeValue(rawDate) {
   return trimmed;
 }
 
-function isDateExpressionToken(tok) {
-  const s = String(tok || '').trim();
-  if (!s) return false;
-  if (/^\d{4}[-./]?\d{1,2}[-./]?\d{1,2}~\d{4}[-./]?\d{1,2}[-./]?\d{1,2}$/.test(s)) return true;
-  if (/^(19\d{2}|20\d{2})(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])$/.test(s)) return true;
-  return false;
+function getSpotlightDateSearchVariants(term) {
+  const s = String(term || '').trim();
+  const variants = [];
+  const isoSingle = normalizeSingleDateToken(s);
+  if (isoSingle && isoSingle !== s) {
+    variants.push(isoSingle);
+  }
+  if (/^(19\d{2}|20\d{2})(0[1-9]|1[0-2])$/.test(s)) {
+    variants.push(`${s.slice(0, 4)}-${s.slice(4, 6)}`);
+  }
+  if (/^\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/.test(s)) {
+    variants.push(`${s.slice(0, 2)}-${s.slice(2, 4)}-${s.slice(4, 6)}`);
+  }
+  return variants;
 }
 
 function buildSingleTermBranches(term) {
@@ -1033,6 +1041,9 @@ function buildSingleTermBranches(term) {
     `country ~ '${escaped}'`,
     `date ~ '${escaped}'`
   ];
+  for (const dateVariant of getSpotlightDateSearchVariants(term)) {
+    branches.push(`date ~ '${escapeFilterValue(dateVariant)}'`);
+  }
   const numericCandidate = term.replace(/,/g, '');
   if (/^-?\d+(\.\d+)?$/.test(numericCandidate)) {
     const num = Number(numericCandidate);
@@ -1147,20 +1158,14 @@ const SPOTLIGHT_PREFIX_MAP = {
 };
 
 /**
- * Parse macOS Spotlight-style prefix tokens, date range expressions (e.g. '20271101~20271131'),
- * and price expressions out of a single search string.
- * Remaining unmatched words/comma-keywords stay in `freeText` for universal cross-field matching.
+ * Parse macOS Spotlight-style prefix tokens and price bounds (>=N) out of a single search string.
+ * Date ranges are chosen via the period picker UI rather than '~' syntax; single or comma-separated
+ * dates (e.g. '20261121' or '20261121, 20261122') stay in `freeText` for universal matching.
  */
 export function parseSpotlightSyntax(rawInput = '') {
-  let input = String(rawInput || '').trim();
+  const input = String(rawInput || '').trim();
   const parsed = {};
   if (!input) return { filters: parsed, freeText: '' };
-
-  // Keep '20271101 ~ 20271131' together as a single token even with spaces around '~'
-  input = input.replace(
-    /(\d{4}[-./]?\d{1,2}[-./]?\d{1,2})\s*~\s*(\d{4}[-./]?\d{1,2}[-./]?\d{1,2})/g,
-    '$1~$2'
-  );
 
   const tokenRegex = /(?:[^\s"']+|"[^"]*"|'[^']*')+/g;
   const rawTokens = input.match(tokenRegex) || [];
@@ -1176,10 +1181,11 @@ export function parseSpotlightSyntax(rawInput = '') {
       if (mappedField) {
         if (val) {
           if (mappedField === 'date') {
-            parsed.date = normalizeDateRangeValue(val);
+            const singleNorm = normalizeSingleDateToken(val);
+            parsed.date = singleNorm ? `${singleNorm} ${singleNorm}` : val;
           } else if (mappedField === 'price') {
-            const cleanRange = val.replace(/~/g, ' ').replace(/,/g, '').trim();
-            if (cleanRange) parsed.price = cleanRange;
+            const cleanPrice = val.replace(/,/g, '').trim();
+            if (cleanPrice) parsed.price = cleanPrice;
           } else if (parsed[mappedField] && ['kind', 'method', 'owner', 'currency'].includes(mappedField)) {
             parsed[mappedField] = `${parsed[mappedField]}, ${val}`;
           } else {
@@ -1190,20 +1196,9 @@ export function parseSpotlightSyntax(rawInput = '') {
       }
     }
 
-    if (isDateExpressionToken(cleanTok)) {
-      parsed.date = normalizeDateRangeValue(cleanTok);
-      continue;
-    }
-
     const gteMatch = /^(?:>=|이상)(\d[\d,]*(?:\.\d+)?)$/.exec(cleanTok);
     if (gteMatch) {
       parsed.price = gteMatch[1].replace(/,/g, '');
-      continue;
-    }
-
-    const rangeMatch = /^(\d[\d,]*(?:\.\d+)?)~(\d[\d,]*(?:\.\d+)?)$/.exec(cleanTok);
-    if (rangeMatch && !isDateExpressionToken(cleanTok)) {
-      parsed.price = `${rangeMatch[1].replace(/,/g, '')} ${rangeMatch[2].replace(/,/g, '')}`;
       continue;
     }
 
@@ -1281,11 +1276,13 @@ export function matchesSpotlightItem(item, filters = {}) {
       const matchesGroup = (terms) => terms.every((term) => {
         const textHit = [item.memo, item.kind, item.method, item.owner, item.currency, item.country, item.date]
           .some((v) => includesCI(v, term));
+        const dateVariantHit = getSpotlightDateSearchVariants(term)
+          .some((dv) => includesCI(item.date, dv));
         const numericCandidate = term.replace(/,/g, '');
         const numHit = /^-?\d+(\.\d+)?$/.test(numericCandidate) &&
           Number.isFinite(Number(numericCandidate)) &&
           Number(item.price) === Number(numericCandidate);
-        return textHit || numHit;
+        return textHit || dateVariantHit || numHit;
       });
       if (!orGroups.some(matchesGroup)) return false;
     }

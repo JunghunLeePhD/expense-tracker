@@ -90,7 +90,7 @@ export class ExpenseSearch extends HTMLElement {
                   type="text"
                   id="spotlight-input"
                   class="spotlight-input"
-                  placeholder="다중 검색 (빵, 커피), 날짜 (20271101~20271131)... (⌘K)"
+                  placeholder="다중 검색 (빵, 커피 또는 20261121, 20261122)... (⌘K)"
                   autocomplete="off"
                   autocapitalize="off"
                   spellcheck="false"
@@ -658,18 +658,6 @@ export class ExpenseSearch extends HTMLElement {
     const segmentForMatch = activeSegment || draft;
     const lowerDraft = segmentForMatch.toLowerCase();
 
-    // Check if the full draft contains a date-range expression such as 20271101~20271131
-    const { filters: parsedFromDraft } = parseSpotlightSyntax(draft);
-    if (parsedFromDraft.date) {
-      const normalized = normalizeDateRangeValue(parsedFromDraft.date);
-      suggestions.push({
-        type: 'set-date-range',
-        label: '날짜',
-        value: normalized,
-        displayValue: normalized.includes(' ') ? normalized.replace(' ', ' ~ ') : normalized
-      });
-    }
-
     const colonIdx = segmentForMatch.indexOf(':');
     if (colonIdx > 0) {
       const prefix = segmentForMatch.slice(0, colonIdx).toLowerCase();
@@ -835,26 +823,6 @@ export class ExpenseSearch extends HTMLElement {
       if (spotlightInput) spotlightInput.value = '';
       this.syncClearButtonUI();
       this.applyPeriod(period, true);
-      this.renderSpotlightSuggestions();
-      this.focusSpotlightInput();
-      return;
-    }
-
-    if (action === 'set-date-range') {
-      const rangeVal = el.dataset.value || '';
-      const spotlightInput = this.querySelector('#spotlight-input');
-      if (spotlightInput) {
-        const { freeText } = parseSpotlightSyntax(spotlightInput.value);
-        spotlightInput.value = freeText;
-        this._committedQuery = freeText;
-      }
-      this.setDateInputs(rangeVal);
-      this.activePeriod = rangeVal ? 'custom' : 'all';
-      this.updateMonthLabel();
-      this.updatePillUI();
-      this.syncClearButtonUI();
-      this.renderSpotlightTokens();
-      this.triggerSearch();
       this.renderSpotlightSuggestions();
       this.focusSpotlightInput();
       return;
