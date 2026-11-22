@@ -105,7 +105,8 @@ assert.ok(
   expenseOptionsJs.includes('ai-section-card') &&
   expenseOptionsJs.includes('ai-key-input-shell') &&
   expenseOptionsJs.includes('ai-modern-select') &&
-  expenseOptionsJs.includes('ai-status-banner'),
+  expenseOptionsJs.includes('ai-status-banner') &&
+  !expenseOptionsJs.includes('btn-clear-ai-key'),
   'expense-options uses redesigned harmonious AI settings layout classes'
 );
 assert.ok(expenseOptionsJs.includes('data-tab="migration"'), 'expense-options has migration tab button');

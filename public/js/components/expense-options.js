@@ -77,7 +77,6 @@ export class ExpenseOptions extends HTMLElement {
                         rel="noopener noreferrer"
                         class="ai-studio-link"
                       >AI Studio 키 발급 ↗</a>
-                      <button type="button" class="btn btn-danger btn-sm" id="btn-clear-ai-key" style="display: none;" title="저장된 API Key 삭제">키 삭제</button>
                     </div>
                   </div>
                   <div class="ai-key-input-row">
@@ -104,6 +103,7 @@ export class ExpenseOptions extends HTMLElement {
                     </div>
                     <button type="button" class="btn btn-secondary ai-btn-test-conn" id="btn-ai-test-connection" title="AI 서버 연결 상태 확인">🔌 연결 테스트</button>
                   </div>
+                  <div id="ai-settings-status" class="migration-status ai-status-banner"></div>
                   <div class="ai-settings-hint">
                     API Key는 서버에 안전하게 저장되며 브라우저로 다시 노출되지 않습니다.
                   </div>
@@ -152,8 +152,6 @@ export class ExpenseOptions extends HTMLElement {
                     </div>
                   </div>
                 </div>
-
-                <div id="ai-settings-status" class="migration-status ai-status-banner"></div>
 
                 <div class="ai-settings-actions">
                   <button type="button" class="btn btn-secondary" id="btn-ai-settings-reset-default">↺ 기본값 복원</button>
@@ -372,9 +370,6 @@ export class ExpenseOptions extends HTMLElement {
       if (!input) return;
       const show = input.type === 'password';
       this.setAiKeyVisibility(show);
-    });
-    this.querySelector('#btn-clear-ai-key')?.addEventListener('click', () => {
-      this.handleClearAiKey();
     });
     this.querySelector('#btn-ai-test-connection')?.addEventListener('click', () => {
       this.handleTestAiConnection();
@@ -722,7 +717,6 @@ export class ExpenseOptions extends HTMLElement {
 
   updateAiKeyStatusUi(data) {
     const badge = this.querySelector('#ai-key-status-badge');
-    const clearBtn = this.querySelector('#btn-clear-ai-key');
     const keyInput = this.querySelector('#ai-api-key-input');
 
     const hasKey = Boolean(data?.hasApiKey);
@@ -730,9 +724,6 @@ export class ExpenseOptions extends HTMLElement {
       badge.textContent = hasKey ? '저장됨' : '미설정';
       badge.classList.toggle('is-set', hasKey);
       badge.classList.toggle('is-unset', !hasKey);
-    }
-    if (clearBtn) {
-      clearBtn.style.display = hasKey ? 'inline-flex' : 'none';
     }
     if (keyInput) {
       keyInput.value = '';
@@ -793,24 +784,6 @@ export class ExpenseOptions extends HTMLElement {
       }
     } finally {
       if (saveBtn) saveBtn.disabled = false;
-    }
-  }
-
-  async handleClearAiKey() {
-    if (!confirm('저장된 Gemini API Key를 삭제하시겠습니까?')) return;
-    const statusEl = this.querySelector('#ai-settings-status');
-    try {
-      const res = await api.saveAiSettings({ clearApiKey: true });
-      this.updateAiKeyStatusUi(res);
-      if (statusEl) {
-        statusEl.className = 'migration-status success';
-        statusEl.textContent = '✓ 저장된 Gemini API Key가 삭제되었습니다.';
-      }
-    } catch (err) {
-      if (statusEl) {
-        statusEl.className = 'migration-status error';
-        statusEl.textContent = `❌ 키 삭제 실패: ${err.message}`;
-      }
     }
   }
 
