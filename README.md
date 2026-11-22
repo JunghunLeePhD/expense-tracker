@@ -231,12 +231,7 @@ git push origin main
 4. Click **"릴리즈 노트 자동 생성 (Generate Release Notes)"** — Forgejo will automatically parse commit messages since the previous tag into a clean Markdown changelog!
 5. Click **"릴리즈 배포 (Publish Release)"**.
 
-#### 4. Automated CI/CD (Forgejo Actions)
-A pre-configured Forgejo Actions workflow is included at [`.forgejo/workflows/release.yml`](.forgejo/workflows/release.yml):
-- On any push or pull request to `main`: runs the PocketBase integration test suite (`npm test`).
-- On any `v*` tag push: verifies tests and builds the production Docker container.
-
-#### 5. Useful Git Tag Commands
+#### 4. Useful Git Tag Commands
 ```bash
 # List all tags with release annotations
 git tag -l -n
@@ -257,13 +252,11 @@ git push origin --delete v2.1.1
 
 ```
 .
-├── .forgejo/                # Forgejo Actions & Issue Templates
-│   ├── ISSUE_TEMPLATE/      # Structured issue forms (Bug, Feature, Migration)
-│   │   ├── bug_report.md
-│   │   ├── feature_request.md
-│   │   └── data_migration.md
-│   └── workflows/
-│       └── release.yml      # Automated integration testing & Docker verification
+├── .forgejo/                # Forgejo Issue Templates
+│   └── ISSUE_TEMPLATE/      # Structured issue forms (Bug, Feature, Migration)
+│       ├── bug_report.md
+│       ├── feature_request.md
+│       └── data_migration.md
 ├── .devcontainer/           # VS Code / Cursor Dev Container configuration
 │   ├── devcontainer.json    # Container definitions & extension recommendations
 │   ├── Dockerfile           # Multi-arch development container

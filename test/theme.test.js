@@ -66,7 +66,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(indexHtml.includes('localStorage.getItem(\'expense_theme\') || \'dark\''), 'index.html defaults to dark mode');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets default data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=2.12.1'), 'index.html references app.css v=2.12.1');
+assert.ok(indexHtml.includes('app.css?v=2.12.2'), 'index.html references app.css v=2.12.2');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js
@@ -119,11 +119,11 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v2.12.1'), 'sw.js cache name updated to v2.12.1');
+assert.ok(swJs.includes('expense-tracker-v2.12.2'), 'sw.js cache name updated to v2.12.2');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '2.12.1', 'package.json version is 2.12.1');
+assert.equal(pkgJson.version, '2.12.2', 'package.json version is 2.12.2');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
 // 8. Dark Mode Contrast, Pure White Text & All-Dark Backgrounds
@@ -370,5 +370,15 @@ const templateNames = templateFiles.map((file) => {
 });
 assert.equal(new Set(templateNames).size, templateNames.length, 'Forgejo issue template names are unique');
 console.log('✓ Unique Forgejo issue templates verified');
+
+// 14. Forgejo Workflow Removal Verification
+console.log('14. Verifying Forgejo Actions workflows are removed...');
+assert.equal(fs.existsSync(path.join(ROOT_DIR, '.forgejo/workflows')), false, '.forgejo/workflows directory does not exist');
+assert.equal(fs.existsSync(path.join(ROOT_DIR, '.forgejo/workflows/release.yml')), false, '.forgejo/workflows/release.yml does not exist');
+assert.equal(fs.existsSync(path.join(ROOT_DIR, '.github/workflows')), false, '.github/workflows directory does not exist');
+assert.equal(fs.existsSync(path.join(ROOT_DIR, '.gitea/workflows')), false, '.gitea/workflows directory does not exist');
+const readmeMd = fs.readFileSync(path.join(ROOT_DIR, 'README.md'), 'utf-8');
+assert.ok(!readmeMd.includes('.forgejo/workflows') && !readmeMd.includes('release.yml'), 'README.md does not document removed Forgejo workflows');
+console.log('✓ Forgejo workflow removal verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');
