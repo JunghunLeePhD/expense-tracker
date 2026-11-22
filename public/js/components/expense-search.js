@@ -624,7 +624,11 @@ export class ExpenseSearch extends HTMLElement {
     if (this.activePeriod === 'custom') {
       const dateVal = this.querySelector('#search-date')?.value.trim();
       if (dateVal) {
-        tokens.push({ key: 'date', label: '날짜', val: dateVal, cls: FIELD_META.date.badgeCls });
+        const parts = dateVal.split(/\s+/).filter(Boolean);
+        const displayDate = parts.length >= 2 && parts[0] === parts[1]
+          ? parts[0]
+          : (parts.length >= 2 ? `${parts[0]} ~ ${parts[1]}` : dateVal);
+        tokens.push({ key: 'date', label: '날짜', val: displayDate, cls: FIELD_META.date.badgeCls });
       }
     }
 
@@ -1185,6 +1189,12 @@ export class ExpenseSearch extends HTMLElement {
       this._committedQuery = value || '';
       const spotlightInput = this.querySelector('#spotlight-input');
       if (spotlightInput) spotlightInput.value = this._committedQuery;
+    } else if (type === 'date') {
+      const normalized = normalizeDateRangeValue(value || '');
+      this.setDateInputs(normalized);
+      this.activePeriod = normalized ? 'custom' : 'all';
+      this.updateMonthLabel();
+      this.updatePillUI();
     } else {
       const targetType = (type === 'country') ? 'currency' : type;
       const input = this.querySelector(`#search-${targetType}`) || this.querySelector(`#search-${type}`);
@@ -1242,7 +1252,11 @@ export class ExpenseSearch extends HTMLElement {
     if (this.activePeriod === 'custom') {
       const dateVal = this.querySelector('#search-date')?.value.trim();
       if (dateVal) {
-        chips.push({ key: 'date', label: labels.date, val: dateVal.includes(' ') ? dateVal.replace(' ', ' ~ ') : dateVal });
+        const parts = dateVal.split(/\s+/).filter(Boolean);
+        const displayDate = parts.length >= 2 && parts[0] === parts[1]
+          ? parts[0]
+          : (parts.length >= 2 ? `${parts[0]} ~ ${parts[1]}` : dateVal);
+        chips.push({ key: 'date', label: labels.date, val: displayDate });
       }
     }
     return chips;

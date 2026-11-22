@@ -783,13 +783,17 @@ export class ExpenseList extends HTMLElement {
       ? `<div class="card-memo-row"><svg class="card-prop-icon card-memo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${memoSvg}</svg><span class="card-memo">${this.escape(displayMemo)}</span></div>`
       : '';
 
+    const fullDate = String(item.date || '').trim();
+    const dateFilterAttrs = fullDate
+      ? ` data-filter-type="date" data-filter-val="${this.escape(`${fullDate} ${fullDate}`)}" title="'${this.escape(fullDate)}' 필터링"`
+      : '';
     return `
       <div class="expense-card" data-id="${item.id}">
         <div class="card-main-band">
           <div class="card-content-col">
             <div class="card-top-row">
               <div class="card-top-left">
-                <span class="card-date"><svg class="card-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dateSvg}</svg><span>${this.escape(shortDate)}</span></span>
+                <span class="card-date${fullDate ? ' clickable-badge' : ''}"${dateFilterAttrs}><svg class="card-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dateSvg}</svg><span>${this.escape(shortDate)}</span></span>
                 ${badgeHtml}
               </div>
             </div>
