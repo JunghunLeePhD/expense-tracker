@@ -999,7 +999,182 @@ export function buildFilterClauses(filters = {}) {
     }
   }
 
+  // Free-text Spotlight query across text & exact numeric price fields (whitespace tokens = AND)
+  if (filters.query && String(filters.query).trim()) {
+    const queryTerms = String(filters.query).trim().split(/\s+/).filter(Boolean);
+    for (const term of queryTerms) {
+      const escaped = escapeFilterValue(term);
+      const branches = [
+        `memo ~ '${escaped}'`,
+        `kind ~ '${escaped}'`,
+        `method ~ '${escaped}'`,
+        `owner ~ '${escaped}'`,
+        `currency ~ '${escaped}'`,
+        `country ~ '${escaped}'`,
+        `date ~ '${escaped}'`
+      ];
+      const numericCandidate = term.replace(/,/g, '');
+      if (/^-?\d+(\.\d+)?$/.test(numericCandidate)) {
+        const num = Number(numericCandidate);
+        if (Number.isFinite(num)) {
+          branches.push(`price = ${num}`);
+        }
+      }
+      filterClauses.push(`(${branches.join(' || ')})`);
+    }
+  }
+
   return filterClauses;
+}
+
+const SPOTLIGHT_PREFIX_MAP = {
+  분류: 'kind',
+  kind: 'kind',
+  k: 'kind',
+  소유자: 'owner',
+  owner: 'owner',
+  o: 'owner',
+  결제: 'method',
+  결제수단: 'method',
+  method: 'method',
+  m: 'method',
+  통화: 'currency',
+  화폐: 'currency',
+  currency: 'currency',
+  country: 'currency',
+  c: 'currency',
+  메모: 'memo',
+  memo: 'memo',
+  날짜: 'date',
+  date: 'date',
+  d: 'date',
+  금액: 'price',
+  price: 'price',
+  p: 'price'
+};
+
+/**
+ * Parse macOS Spotlight-style prefix tokens and price expressions out of a single search string.
+ * Remaining unmatched words stay in `freeText` for universal cross-field matching.
+ */
+export function parseSpotlightSyntax(rawInput = '') {
+  const input = String(rawInput || '').trim();
+  const parsed = {};
+  if (!input) return { filters: parsed, freeText: '' };
+
+  const tokenRegex = /(?:[^\s"']+|"[^"]*"|'[^']*')+/g;
+  const rawTokens = input.match(tokenRegex) || [];
+  const remaining = [];
+
+  for (const rawTok of rawTokens) {
+    const colonIdx = rawTok.indexOf(':');
+    if (colonIdx > 0) {
+      const prefixKey = rawTok.slice(0, colonIdx).toLowerCase();
+      const mappedField = SPOTLIGHT_PREFIX_MAP[prefixKey];
+      const val = rawTok.slice(colonIdx + 1).replace(/^['"]|['"]$/g, '').trim();
+      if (mappedField) {
+        if (val) {
+          if (mappedField === 'date' && /^\d{4}-\d{2}$/.test(val)) {
+            const [y, m] = val.split('-').map(Number);
+            const lastDay = new Date(y, m, 0).getDate();
+            parsed.date = `${val}-01 ${val}-${String(lastDay).padStart(2, '0')}`;
+          } else if (mappedField === 'price') {
+            const cleanRange = val.replace(/~/g, ' ').replace(/,/g, '').trim();
+            if (cleanRange) parsed.price = cleanRange;
+          } else if (parsed[mappedField] && ['kind', 'method', 'owner', 'currency'].includes(mappedField)) {
+            parsed[mappedField] = `${parsed[mappedField]}, ${val}`;
+          } else {
+            parsed[mappedField] = val;
+          }
+        }
+        continue;
+      }
+    }
+
+    const gteMatch = /^(?:>=|이상)(\d[\d,]*(?:\.\d+)?)$/.exec(rawTok);
+    if (gteMatch) {
+      parsed.price = gteMatch[1].replace(/,/g, '');
+      continue;
+    }
+
+    const rangeMatch = /^(\d[\d,]*(?:\.\d+)?)~(\d[\d,]*(?:\.\d+)?)$/.exec(rawTok);
+    if (rangeMatch) {
+      parsed.price = `${rangeMatch[1].replace(/,/g, '')} ${rangeMatch[2].replace(/,/g, '')}`;
+      continue;
+    }
+
+    remaining.push(rawTok.replace(/^['"]|['"]$/g, ''));
+  }
+
+  return {
+    filters: parsed,
+    freeText: remaining.join(' ').trim()
+  };
+}
+
+/**
+ * Fast client-side item matcher mirroring `buildFilterClauses` for instant Spotlight live previews.
+ */
+export function matchesSpotlightItem(item, filters = {}) {
+  if (!item || typeof item !== 'object') return false;
+
+  const includesCI = (fieldVal, query) =>
+    String(fieldVal || '').toLowerCase().includes(String(query || '').toLowerCase());
+
+  const currencyFilter = filters.currency || filters.country;
+  const categoricalChecks = [
+    { raw: currencyFilter, getters: [(it) => it.currency, (it) => it.country], allowCommaOr: true },
+    { raw: filters.kind, getters: [(it) => it.kind], allowCommaOr: true },
+    { raw: filters.method, getters: [(it) => it.method], allowCommaOr: true },
+    { raw: filters.owner, getters: [(it) => it.owner], allowCommaOr: true },
+    { raw: filters.memo, getters: [(it) => it.memo], allowCommaOr: false }
+  ];
+
+  for (const { raw, getters, allowCommaOr } of categoricalChecks) {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) continue;
+    const terms = allowCommaOr ? splitFilterOrTerms(trimmed) : [trimmed];
+    if (terms.length === 0) continue;
+    const anyTermMatches = terms.some((t) => getters.some((g) => includesCI(g(item), t)));
+    if (!anyTermMatches) return false;
+  }
+
+  if (filters.date && String(filters.date).trim()) {
+    const dateParts = String(filters.date).trim().split(/\s+/);
+    const itemDate = String(item.date || '');
+    if (dateParts.length === 1) {
+      if (itemDate < dateParts[0]) return false;
+    } else if (dateParts.length >= 2) {
+      if (itemDate < dateParts[0] || itemDate > dateParts[1]) return false;
+    }
+  }
+
+  if (filters.price !== undefined && String(filters.price).trim() !== '') {
+    const priceParts = String(filters.price).trim().split(/\s+/).map((p) => p.replace(/,/g, ''));
+    const itemPrice = Number(item.price) || 0;
+    if (priceParts.length === 1 && !isNaN(Number(priceParts[0]))) {
+      if (itemPrice < Number(priceParts[0])) return false;
+    } else if (priceParts.length >= 2) {
+      const pMin = Number(priceParts[0]) || 0;
+      const pMax = Number(priceParts[1]) || 999999999;
+      if (itemPrice < pMin || itemPrice > pMax) return false;
+    }
+  }
+
+  if (filters.query && String(filters.query).trim()) {
+    const queryTerms = String(filters.query).trim().split(/\s+/).filter(Boolean);
+    for (const term of queryTerms) {
+      const textHit = [item.memo, item.kind, item.method, item.owner, item.currency, item.country, item.date]
+        .some((v) => includesCI(v, term));
+      const numericCandidate = term.replace(/,/g, '');
+      const numHit = /^-?\d+(\.\d+)?$/.test(numericCandidate) &&
+        Number.isFinite(Number(numericCandidate)) &&
+        Number(item.price) === Number(numericCandidate);
+      if (!textHit && !numHit) return false;
+    }
+  }
+
+  return true;
 }
 
 export function fileToBase64(file) {

@@ -328,8 +328,7 @@ export class ExpenseApp extends HTMLElement {
       store.subscribe('mobileActiveSheet', (sheet) => {
         this.updateMobileDock(sheet);
         if (sheet === 'search') {
-          const sheetBody = this.querySelector('#search-section .mobile-sheet-body');
-          if (sheetBody) sheetBody.scrollTop = 0;
+          this.querySelector('#expense-search')?.onSpotlightOpen?.();
         }
         this.syncMobileOverlayLock();
       })
@@ -783,6 +782,24 @@ export class ExpenseApp extends HTMLElement {
         e.preventDefault();
         store.closeAddModal();
         return;
+      }
+      return;
+    }
+
+    // 0. Spotlight Search Shortcut: Cmd/Ctrl + K (anywhere) or '/' (outside text inputs)
+    if (
+      !editItem &&
+      !isOptionsOpen &&
+      (
+        ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) ||
+        (!isInput && !e.metaKey && !e.ctrlKey && !e.altKey && e.key === '/')
+      )
+    ) {
+      e.preventDefault();
+      if (store.getState().mobileActiveSheet === 'search') {
+        store.closeMobileSheets();
+      } else {
+        store.openMobileSheet('search');
       }
       return;
     }

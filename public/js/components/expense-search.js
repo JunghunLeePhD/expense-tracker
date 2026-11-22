@@ -1,10 +1,44 @@
 import { store } from '../store.js';
-import { formatInputElementWithCommas } from '../api.js';
+import {
+  api,
+  formatCurrency,
+  formatInputElementWithCommas,
+  matchesSpotlightItem,
+  parseSpotlightSyntax
+} from '../api.js';
+
+const FIELD_META = {
+  query: { label: '검색', badgeCls: 'token-query' },
+  currency: { label: '통화', badgeCls: 'token-currency' },
+  kind: { label: '분류', badgeCls: 'token-kind' },
+  method: { label: '결제', badgeCls: 'token-method' },
+  owner: { label: '소유자', badgeCls: 'token-owner' },
+  price: { label: '금액', badgeCls: 'token-price' },
+  memo: { label: '메모', badgeCls: 'token-memo' },
+  date: { label: '날짜', badgeCls: 'token-date' }
+};
+
+const PREFIX_CATEGORY_MAP = {
+  분류: 'kind',
+  kind: 'kind',
+  k: 'kind',
+  소유자: 'owner',
+  owner: 'owner',
+  o: 'owner',
+  결제: 'method',
+  결제수단: 'method',
+  method: 'method',
+  m: 'method',
+  통화: 'currency',
+  화폐: 'currency',
+  currency: 'currency',
+  c: 'currency'
+};
 
 /**
  * <expense-search>
- * Single-DOM responsive form for searching expense items with Month & Period navigation.
- * Emits 'search-items' and updates store filters.
+ * Hybrid macOS Spotlight command/search modal for Unified layout,
+ * preserving classic structured filter strip for Classic Desktop fallback.
  */
 export class ExpenseSearch extends HTMLElement {
   constructor() {
@@ -12,23 +46,23 @@ export class ExpenseSearch extends HTMLElement {
     const now = new Date();
     this.currentYear = now.getFullYear();
     this.currentMonth = now.getMonth() + 1; // 1-12
-    this.activePeriod = 'this-month'; // 'this-month' | 'last-month' | 'all' | 'custom'
+    this.activePeriod = 'this-month'; // 'this-month' | 'last-month' | 'all' | 'custom' | 'month'
     this.options = { countries: [], currencies: [], kinds: [], methods: [], owners: [] };
+    this._committedQuery = '';
+    this._liveResults = [];
+    this._liveTotalCount = 0;
+    this._isLoadingLive = false;
+    this._activeNavIndex = -1;
+    this._isAdvancedOpen = false;
+    this._previewDebounceTimer = null;
+    this._previewAbortController = null;
     this._unsubs = [];
   }
 
   connectedCallback() {
     this.innerHTML = `
-      <div class="search-container">
-        <div class="mobile-sheet-header">
-          <div class="sheet-drag-handle" aria-hidden="true"></div>
-          <div class="sheet-header-row">
-            <h3 class="sheet-title">🔍 검색</h3>
-            <button type="button" class="btn-sheet-close" id="btn-close-search-sheet" aria-label="닫기">&times;</button>
-          </div>
-        </div>
-
-        <!-- Month / Period Navigator Bar (Classic Desktop only) -->
+      <div class="search-container spotlight-shell" role="dialog" aria-modal="true" aria-label="Spotlight 지출 검색">
+        <!-- Month / Period Navigator Bar (Classic Desktop fallback only) -->
         <div class="period-navigator-bar">
           <div class="month-controls">
             <button type="button" class="btn-month-nav" id="btn-prev-month" title="이전 달">◀</button>
@@ -37,13 +71,64 @@ export class ExpenseSearch extends HTMLElement {
           </div>
         </div>
 
-        <!-- Dynamic Filter Chips Strip (Desktop) -->
+        <!-- Dynamic Filter Chips Strip (Classic Desktop fallback) -->
         <div class="active-chips-bar" id="active-chips-bar" style="display: none;"></div>
 
-        <!-- Single Responsive Search Form -->
+        <!-- Hybrid Search Form (Spotlight in Unified, Inline Bar in Classic Desktop) -->
         <form class="expense-form search-form" id="search-form">
-          <div class="mobile-sheet-body">
-            <div class="search-fields-row">
+          <!-- macOS Spotlight Header Command Bar (Unified Layout) -->
+          <div class="spotlight-bar-wrap">
+            <div class="spotlight-input-row">
+              <span class="spotlight-search-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="7"></circle>
+                  <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+                </svg>
+              </span>
+              <div class="spotlight-inline-bar" id="spotlight-inline-bar">
+                <div class="spotlight-active-tokens" id="spotlight-active-tokens"></div>
+                <input
+                  type="text"
+                  id="spotlight-input"
+                  class="spotlight-input"
+                  placeholder="메모, 분류, 소유자, 금액, 분류:빵 등 검색... (⌘K)"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  aria-label="Spotlight 검색어 입력"
+                />
+              </div>
+              <button type="button" class="spotlight-clear-btn" id="btn-spotlight-clear" title="입력 지우기" aria-label="입력 지우기" style="display: none;">&times;</button>
+              <button type="button" class="spotlight-close-btn" id="btn-close-search-sheet" aria-label="검색 닫기" title="닫기 (Esc)">ESC</button>
+            </div>
+
+            <div class="spotlight-scope-bar">
+              <div class="spotlight-scope-pills">
+                <button type="button" class="spotlight-scope-pill active" id="btn-spotlight-this-month">이번 달</button>
+                <button type="button" class="spotlight-scope-pill" id="btn-spotlight-all-period">전체 기간</button>
+                <span class="spotlight-scope-summary" id="spotlight-scope-summary">${this.currentYear}년 ${this.currentMonth}월</span>
+              </div>
+              <button type="button" class="spotlight-advanced-toggle" id="btn-spotlight-advanced" aria-expanded="false">
+                상세 필터 ▾
+              </button>
+            </div>
+          </div>
+
+          <div class="mobile-sheet-body spotlight-body">
+            <!-- Smart Autocomplete & Quick Filter Suggestions -->
+            <div class="spotlight-suggestions-section" id="spotlight-suggestions-section"></div>
+
+            <!-- Live Spotlight Expense Preview -->
+            <div class="spotlight-results-section" id="spotlight-results-section">
+              <div class="spotlight-section-header">
+                <span class="spotlight-section-title" id="spotlight-results-title">최근 지출</span>
+                <button type="button" class="spotlight-expand-all-btn" id="btn-spotlight-search-all-months" style="display: none;">전체 기간에서 찾기</button>
+              </div>
+              <div class="spotlight-results-list" id="spotlight-results-list" role="listbox" aria-label="실시간 검색 결과"></div>
+            </div>
+
+            <!-- Collapsible Structured Filter Fields (Also used directly in Classic Desktop layout) -->
+            <div class="search-fields-row spotlight-advanced-panel" id="spotlight-advanced-panel">
               <div class="field-cell col-currency col-country">
                 <label class="field-label" for="search-currency">통화</label>
                 <input type="text" id="search-currency" placeholder="Currency" />
@@ -94,9 +179,14 @@ export class ExpenseSearch extends HTMLElement {
             </div>
           </div>
 
-          <div class="mobile-sheet-footer">
-            <button type="button" class="btn btn-secondary btn-sheet-cancel" id="btn-mobile-reset-filters">초기화</button>
-            <button type="submit" class="btn btn-search-submit-mobile" id="btn-mobile-apply-filters">필터 적용하기</button>
+          <div class="mobile-sheet-footer spotlight-footer">
+            <span class="spotlight-kbd-hints" aria-hidden="true">
+              <kbd>↑↓</kbd> 이동 · <kbd>↵</kbd> 상세/적용 · <kbd>ESC</kbd> 닫기
+            </span>
+            <div class="spotlight-footer-actions">
+              <button type="button" class="btn btn-secondary btn-sheet-cancel" id="btn-mobile-reset-filters">초기화</button>
+              <button type="submit" class="btn btn-search-submit-mobile" id="btn-mobile-apply-filters">목록에 적용</button>
+            </div>
           </div>
         </form>
       </div>
@@ -108,6 +198,14 @@ export class ExpenseSearch extends HTMLElement {
         if (grouped) {
           this.options = grouped;
           this.renderFilterChips();
+          this.renderSpotlightSuggestions();
+        }
+      })
+    );
+    this._unsubs.push(
+      store.subscribe('items', () => {
+        if (store.getState().mobileActiveSheet === 'search') {
+          this.refreshSpotlightResults({ remote: false });
         }
       })
     );
@@ -116,14 +214,20 @@ export class ExpenseSearch extends HTMLElement {
   }
 
   disconnectedCallback() {
-    this._unsubs.forEach(unsub => unsub());
+    if (this._previewDebounceTimer) {
+      clearTimeout(this._previewDebounceTimer);
+      this._previewDebounceTimer = null;
+    }
+    this._previewAbortController?.abort();
+    this._previewAbortController = null;
+    this._unsubs.forEach((unsub) => unsub());
     this._unsubs = [];
   }
 
   bindEvents() {
-    // Month navigation
-    this.querySelector('#btn-prev-month').addEventListener('click', () => this.navigateMonth(-1));
-    this.querySelector('#btn-next-month').addEventListener('click', () => this.navigateMonth(1));
+    // Classic Desktop Month navigation
+    this.querySelector('#btn-prev-month')?.addEventListener('click', () => this.navigateMonth(-1));
+    this.querySelector('#btn-next-month')?.addEventListener('click', () => this.navigateMonth(1));
     this.querySelector('#month-label')?.addEventListener('click', (e) => {
       e.stopPropagation();
       this.dispatchEvent(new CustomEvent('toggle-month-picker', {
@@ -133,23 +237,44 @@ export class ExpenseSearch extends HTMLElement {
       }));
     });
 
-    // All-period toggle inside Search form
+    // All-period toggle inside Advanced / Classic form
     this.querySelector('#btn-search-all-period')?.addEventListener('click', () => {
       if (this.activePeriod === 'all') {
         this.setYearMonth(this.currentYear, this.currentMonth, false);
       } else {
         this.applyPeriod('all', false);
       }
+      this.refreshSpotlightResults({ remote: true });
     });
 
-    // Form submit triggers search
+    // Spotlight scope pills (이번 달 / 전체 기간)
+    this.querySelector('#btn-spotlight-this-month')?.addEventListener('click', () => {
+      this.applyPeriod('this-month', true);
+      this.refreshSpotlightResults({ remote: true });
+      this.focusSpotlightInput();
+    });
+    this.querySelector('#btn-spotlight-all-period')?.addEventListener('click', () => {
+      this.applyPeriod('all', true);
+      this.refreshSpotlightResults({ remote: true });
+      this.focusSpotlightInput();
+    });
+    this.querySelector('#btn-spotlight-search-all-months')?.addEventListener('click', () => {
+      this.applyPeriod('all', true);
+      this.refreshSpotlightResults({ remote: true });
+      this.focusSpotlightInput();
+    });
+
+    // Collapsible advanced structured filters toggle
+    this.querySelector('#btn-spotlight-advanced')?.addEventListener('click', () => {
+      this._isAdvancedOpen = !this._isAdvancedOpen;
+      this.syncAdvancedPanelUI();
+    });
+
+    // Form submit applies Spotlight + structured filters to the main list
     const form = this.querySelector('#search-form');
-    form.addEventListener('submit', (e) => {
+    form?.addEventListener('submit', (e) => {
       e.preventDefault();
-      this.triggerSearch();
-      if (store.isUnifiedLayout()) {
-        store.closeMobileSheets();
-      }
+      this.applyAndCloseSpotlight();
     });
 
     const closeSheet = () => store.closeMobileSheets();
@@ -158,64 +283,659 @@ export class ExpenseSearch extends HTMLElement {
 
     this.querySelector('#btn-mobile-reset-filters')?.addEventListener('click', () => {
       this.resetFilters();
+      this.refreshSpotlightResults({ remote: true });
+      this.focusSpotlightInput();
     });
 
-    // Mobile filter quick-tap chip clicks
+    // Spotlight main command input typing
+    const spotlightInput = this.querySelector('#spotlight-input');
+    spotlightInput?.addEventListener('input', () => {
+      this._activeNavIndex = -1;
+      this.syncClearButtonUI();
+      this.renderSpotlightSuggestions();
+      this.scheduleLiveSpotlightSearch();
+    });
+
+    spotlightInput?.addEventListener('keydown', (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        this.moveSpotlightNav(1);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        this.moveSpotlightNav(-1);
+        return;
+      }
+      if (e.key === 'Backspace' && !spotlightInput.value) {
+        if (this.removeLastActiveToken()) {
+          e.preventDefault();
+        }
+        return;
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const navItems = this.getSpotlightNavItems();
+        if (this._activeNavIndex >= 0 && navItems[this._activeNavIndex]) {
+          this.activateSpotlightElement(navItems[this._activeNavIndex]);
+          return;
+        }
+        this.applyAndCloseSpotlight();
+      }
+    });
+
+    this.querySelector('#btn-spotlight-clear')?.addEventListener('click', () => {
+      if (spotlightInput) spotlightInput.value = '';
+      this._committedQuery = '';
+      this._activeNavIndex = -1;
+      this.syncClearButtonUI();
+      this.renderSpotlightSuggestions();
+      this.refreshSpotlightResults({ remote: true });
+      this.focusSpotlightInput();
+    });
+
+    // Click inside Spotlight token strip / suggestions / live results / advanced quick chips
     this.addEventListener('click', (e) => {
-      const chipBtn = e.target.closest('.mobile-filter-chips .mobile-option-chip');
-      if (!chipBtn) return;
-      const picker = chipBtn.closest('.mobile-filter-chips');
-      const inputId = picker?.dataset.inputId;
-      const inputEl = inputId ? this.querySelector(`#${inputId}`) : null;
-      if (!inputEl) return;
+      const tokenRemove = e.target.closest('.spotlight-token-remove');
+      if (tokenRemove) {
+        const key = tokenRemove.dataset.type;
+        if (key) {
+          this.clearFilter(key);
+          this.refreshSpotlightResults({ remote: true });
+          this.focusSpotlightInput();
+        }
+        return;
+      }
 
-      const val = chipBtn.dataset.value || '';
-      inputEl.value = (inputEl.value.trim() === val) ? '' : val;
-      this.syncFilterChipsSelection(inputId);
+      const navActionEl = e.target.closest('[data-spotlight-action]');
+      if (navActionEl) {
+        this.activateSpotlightElement(navActionEl);
+        return;
+      }
+
+      const chipBtn = e.target.closest('.mobile-filter-chips .mobile-option-chip');
+      if (chipBtn) {
+        const picker = chipBtn.closest('.mobile-filter-chips');
+        const inputId = picker?.dataset.inputId;
+        const inputEl = inputId ? this.querySelector(`#${inputId}`) : null;
+        if (!inputEl) return;
+
+        const val = chipBtn.dataset.value || '';
+        inputEl.value = (inputEl.value.trim() === val) ? '' : val;
+        this.syncFilterChipsSelection(inputId);
+        this.renderSpotlightTokens();
+        this.triggerSearch();
+        this.refreshSpotlightResults({ remote: true });
+      }
     });
 
+    // Sync structured inputs -> chips & Spotlight preview
     ['search-currency', 'search-kind', 'search-method', 'search-owner'].forEach((id) => {
       this.querySelector(`#${id}`)?.addEventListener('input', () => {
         this.syncFilterChipsSelection(id);
+        this.renderSpotlightTokens();
+        this.scheduleLiveSpotlightSearch();
       });
     });
 
-    // Enter key triggers search on any text input (skip during Korean/CJK IME composition in Safari)
-    this.addEventListener('keydown', (e) => {
+    // Enter key triggers search inside advanced/classic text inputs (guard CJK IME composition)
+    this.querySelector('#spotlight-advanced-panel')?.addEventListener('keydown', (e) => {
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Enter') {
         e.preventDefault();
-        this.triggerSearch();
-        if (store.isUnifiedLayout()) {
-          store.closeMobileSheets();
-        }
+        this.applyAndCloseSpotlight();
       }
     });
 
     // Detect manual date typing and update period state
-    this.querySelector('#search-date').addEventListener('input', (e) => {
+    this.querySelector('#search-date')?.addEventListener('input', (e) => {
       const val = (e.target?.value || '').trim();
       this.activePeriod = val === '' ? 'all' : 'custom';
       this.updateMonthLabel();
       this.updatePillUI();
+      this.renderSpotlightTokens();
       this.emitSearchStateChanged();
+      this.scheduleLiveSpotlightSearch();
     });
 
     const searchPriceInput = this.querySelector('#search-price');
     searchPriceInput?.addEventListener('input', () => {
       formatInputElementWithCommas(searchPriceInput);
+      this.renderSpotlightTokens();
+      this.scheduleLiveSpotlightSearch();
     });
 
-    // Active filter chips dismiss handler
-    this.querySelector('#active-chips-bar').addEventListener('click', (e) => {
+    this.querySelector('#search-memo')?.addEventListener('input', () => {
+      this.renderSpotlightTokens();
+      this.scheduleLiveSpotlightSearch();
+    });
+
+    // Classic Desktop active filter chips dismiss handler
+    this.querySelector('#active-chips-bar')?.addEventListener('click', (e) => {
       const chipClose = e.target.closest('.btn-chip-remove');
-      if (chipClose) {
-        const type = chipClose.dataset.type;
-        if (type) {
-          this.clearFilter(type);
-        }
+      if (chipClose?.dataset.type) {
+        this.clearFilter(chipClose.dataset.type);
       }
     });
+  }
+
+  onSpotlightOpen() {
+    this._activeNavIndex = -1;
+    const spotlightInput = this.querySelector('#spotlight-input');
+    if (spotlightInput) {
+      spotlightInput.value = this._committedQuery || '';
+    }
+    const body = this.querySelector('.spotlight-body');
+    if (body) body.scrollTop = 0;
+
+    this.syncClearButtonUI();
+    this.syncSpotlightScopeUI();
+    this.syncAdvancedPanelUI();
+    this.renderSpotlightTokens();
+    this.renderSpotlightSuggestions();
+    this.refreshSpotlightResults({ remote: true });
+    this.focusSpotlightInput(true);
+  }
+
+  focusSpotlightInput(moveCursorToEnd = false) {
+    const spotlightInput = this.querySelector('#spotlight-input');
+    if (!spotlightInput || typeof spotlightInput.focus !== 'function') return;
+    setTimeout(() => {
+      try {
+        spotlightInput.focus({ preventScroll: true });
+        if (moveCursorToEnd && typeof spotlightInput.setSelectionRange === 'function') {
+          const len = spotlightInput.value.length;
+          spotlightInput.setSelectionRange(len, len);
+        }
+      } catch (_) {}
+    }, 35);
+  }
+
+  syncClearButtonUI() {
+    const spotlightInput = this.querySelector('#spotlight-input');
+    const clearBtn = this.querySelector('#btn-spotlight-clear');
+    if (!clearBtn) return;
+    const hasVal = Boolean(spotlightInput?.value);
+    clearBtn.style.display = hasVal ? 'inline-flex' : 'none';
+  }
+
+  syncAdvancedPanelUI() {
+    const panel = this.querySelector('#spotlight-advanced-panel');
+    const toggleBtn = this.querySelector('#btn-spotlight-advanced');
+    if (panel) {
+      panel.classList.toggle('is-open', this._isAdvancedOpen);
+    }
+    if (toggleBtn) {
+      toggleBtn.setAttribute('aria-expanded', String(this._isAdvancedOpen));
+      toggleBtn.textContent = this._isAdvancedOpen ? '상세 필터 ▲' : '상세 필터 ▾';
+    }
+  }
+
+  syncSpotlightScopeUI() {
+    const now = new Date();
+    const isCurrentCalendarMonth =
+      this.activePeriod !== 'all' &&
+      this.activePeriod !== 'custom' &&
+      this.currentYear === now.getFullYear() &&
+      this.currentMonth === (now.getMonth() + 1);
+
+    this.querySelector('#btn-spotlight-this-month')?.classList.toggle('active', isCurrentCalendarMonth);
+    this.querySelector('#btn-spotlight-all-period')?.classList.toggle('active', this.activePeriod === 'all');
+
+    const summaryEl = this.querySelector('#spotlight-scope-summary');
+    if (summaryEl) {
+      if (this.activePeriod === 'all') {
+        summaryEl.textContent = '전체 기간';
+      } else if (this.activePeriod === 'custom') {
+        summaryEl.textContent = '직접 지정';
+      } else {
+        summaryEl.textContent = `${this.currentYear}년 ${this.currentMonth}월`;
+      }
+    }
+  }
+
+  applyAndCloseSpotlight() {
+    this.commitSpotlightDraftTokens();
+    this.triggerSearch();
+    if (store.isUnifiedLayout()) {
+      store.closeMobileSheets();
+    }
+  }
+
+  commitSpotlightDraftTokens() {
+    const spotlightInput = this.querySelector('#spotlight-input');
+    if (!spotlightInput) return;
+    const raw = spotlightInput.value.trim();
+    if (!raw) {
+      this._committedQuery = '';
+      return;
+    }
+
+    const { filters: parsedFilters, freeText } = parseSpotlightSyntax(raw);
+    for (const [key, val] of Object.entries(parsedFilters)) {
+      if (key === 'date') {
+        this.setDateInputs(val);
+        this.activePeriod = val ? 'custom' : 'all';
+        this.updateMonthLabel();
+        this.updatePillUI();
+      } else {
+        const input = this.querySelector(`#search-${key}`);
+        if (input) input.value = val;
+      }
+    }
+    this._committedQuery = freeText;
+    spotlightInput.value = freeText;
+    this.syncClearButtonUI();
+    this.syncFilterChipsSelection();
+    this.renderSpotlightTokens();
+  }
+
+  getLivePreviewFilters() {
+    const base = this.getFilters();
+    const spotlightInput = this.querySelector('#spotlight-input');
+    const draftRaw = spotlightInput ? spotlightInput.value.trim() : (this._committedQuery || '');
+    if (!draftRaw) {
+      return { ...base, query: '' };
+    }
+
+    const { filters: parsedFilters, freeText } = parseSpotlightSyntax(draftRaw);
+    const merged = { ...base, query: freeText };
+    for (const [key, val] of Object.entries(parsedFilters)) {
+      merged[key] = val;
+      if (key === 'currency') merged.country = val;
+    }
+    return merged;
+  }
+
+  scheduleLiveSpotlightSearch() {
+    this.refreshSpotlightResults({ remote: false });
+    if (this._previewDebounceTimer) {
+      clearTimeout(this._previewDebounceTimer);
+    }
+    this._previewDebounceTimer = setTimeout(() => {
+      this.refreshSpotlightResults({ remote: true });
+    }, 170);
+  }
+
+  async refreshSpotlightResults({ remote = true } = {}) {
+    const previewFilters = this.getLivePreviewFilters();
+    const storeItems = Array.isArray(store.getState().items) ? store.getState().items : [];
+    const localMatches = storeItems.filter((item) => matchesSpotlightItem(item, previewFilters));
+
+    this._liveResults = localMatches.slice(0, 12);
+    this._liveTotalCount = localMatches.length;
+    this.renderSpotlightResults();
+
+    if (!remote || store.getState().mobileActiveSheet !== 'search') return;
+
+    if (this._previewAbortController) {
+      this._previewAbortController.abort();
+    }
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    this._previewAbortController = controller;
+    this._isLoadingLive = true;
+    this.renderSpotlightResultsHeader();
+
+    try {
+      const res = await api.getItemsPage(
+        previewFilters,
+        1,
+        12,
+        '-date,-id',
+        controller ? controller.signal : null
+      );
+      if (this._previewAbortController !== controller) return;
+      this._liveResults = Array.isArray(res.items) ? res.items : [];
+      this._liveTotalCount = res.totalItems ?? this._liveResults.length;
+      this._isLoadingLive = false;
+      this.renderSpotlightResults();
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      if (this._previewAbortController !== controller) return;
+      this._isLoadingLive = false;
+      this.renderSpotlightResultsHeader();
+    }
+  }
+
+  renderSpotlightTokens() {
+    const container = this.querySelector('#spotlight-active-tokens');
+    if (!container) return;
+
+    const tokenFields = ['currency', 'kind', 'method', 'owner', 'price', 'memo'];
+    const tokens = [];
+    for (const key of tokenFields) {
+      const val = this.querySelector(`#search-${key}`)?.value.trim();
+      if (val) {
+        tokens.push({ key, label: FIELD_META[key]?.label || key, val, cls: FIELD_META[key]?.badgeCls || '' });
+      }
+    }
+    if (this.activePeriod === 'custom') {
+      const dateVal = this.querySelector('#search-date')?.value.trim();
+      if (dateVal) {
+        tokens.push({ key: 'date', label: '날짜', val: dateVal, cls: FIELD_META.date.badgeCls });
+      }
+    }
+
+    container.innerHTML = tokens.map((t) => `
+      <span class="spotlight-token ${t.cls}">
+        <span class="spotlight-token-text">${t.label}: <strong>${this.escape(t.val)}</strong></span>
+        <button type="button" class="spotlight-token-remove" data-type="${t.key}" title="${t.label} 필터 제거" aria-label="${t.label} 필터 제거">&times;</button>
+      </span>
+    `).join('');
+  }
+
+  removeLastActiveToken() {
+    const tokenOrder = ['memo', 'price', 'owner', 'method', 'kind', 'currency'];
+    if (this.activePeriod === 'custom') tokenOrder.unshift('date');
+    for (const key of tokenOrder) {
+      const el = this.querySelector(`#search-${key}`);
+      if (el && el.value.trim()) {
+        this.clearFilter(key);
+        this.refreshSpotlightResults({ remote: true });
+        return true;
+      }
+    }
+    return false;
+  }
+
+  computeSpotlightSuggestions() {
+    const spotlightInput = this.querySelector('#spotlight-input');
+    const draft = (spotlightInput?.value || '').trim();
+    const suggestions = [];
+
+    if (!draft) {
+      const quickGroups = [
+        { field: 'owner', label: '소유자', list: this.options.owners || [] },
+        { field: 'kind', label: '분류', list: this.options.kinds || [] },
+        { field: 'currency', label: '통화', list: this.options.currencies || this.options.countries || [] },
+        { field: 'method', label: '결제', list: this.options.methods || [] }
+      ];
+      for (const g of quickGroups) {
+        const currentVal = this.querySelector(`#search-${g.field}`)?.value.trim() || '';
+        for (const opt of g.list.slice(0, 6)) {
+          suggestions.push({
+            type: 'chip',
+            field: g.field,
+            label: g.label,
+            value: opt,
+            active: opt === currentVal
+          });
+        }
+      }
+      return { mode: 'quick-chips', items: suggestions.slice(0, 14) };
+    }
+
+    const lowerDraft = draft.toLowerCase();
+    const colonIdx = draft.indexOf(':');
+    if (colonIdx > 0) {
+      const prefix = draft.slice(0, colonIdx).toLowerCase();
+      const targetField = PREFIX_CATEGORY_MAP[prefix];
+      const subQuery = draft.slice(colonIdx + 1).trim().toLowerCase();
+      if (targetField) {
+        const pool = targetField === 'currency'
+          ? (this.options.currencies || this.options.countries || [])
+          : (this.options[`${targetField}s`] || []);
+        const matched = pool
+          .filter((opt) => !subQuery || opt.toLowerCase().includes(subQuery))
+          .slice(0, 8);
+        for (const opt of matched) {
+          suggestions.push({
+            type: 'add-filter',
+            field: targetField,
+            label: FIELD_META[targetField]?.label || targetField,
+            value: opt
+          });
+        }
+        return { mode: 'autocomplete', items: suggestions };
+      }
+    }
+
+    // Period command suggestions
+    if (this.activePeriod !== 'all' && ('전체'.includes(lowerDraft) || 'all'.includes(lowerDraft))) {
+      suggestions.push({ type: 'set-period', period: 'all', label: '기간', value: '전체 기간 검색으로 전환' });
+    } else if ('이번'.includes(lowerDraft) || 'today'.includes(lowerDraft) || 'month'.includes(lowerDraft)) {
+      suggestions.push({ type: 'set-period', period: 'this-month', label: '기간', value: '이번 달만 보기' });
+    } else if ('지난'.includes(lowerDraft)) {
+      suggestions.push({ type: 'set-period', period: 'last-month', label: '기간', value: '지난 달 보기' });
+    }
+
+    // Numeric amount filter suggestion
+    const numMatch = /^(?:>=)?(\d[\d,]*(?:\.\d+)?)$/.exec(draft);
+    if (numMatch) {
+      const cleaned = numMatch[1].replace(/,/g, '');
+      const formatted = Number(cleaned).toLocaleString();
+      suggestions.push({
+        type: 'add-filter',
+        field: 'price',
+        label: '금액',
+        value: cleaned,
+        displayValue: `${formatted} 이상`
+      });
+    }
+
+    // Matching categorical options
+    const optionPools = [
+      { field: 'kind', label: '분류', list: this.options.kinds || [] },
+      { field: 'owner', label: '소유자', list: this.options.owners || [] },
+      { field: 'method', label: '결제', list: this.options.methods || [] },
+      { field: 'currency', label: '통화', list: this.options.currencies || this.options.countries || [] }
+    ];
+
+    const ranked = [];
+    for (const pool of optionPools) {
+      for (const opt of pool.list) {
+        const lowerOpt = opt.toLowerCase();
+        if (lowerOpt.includes(lowerDraft)) {
+          ranked.push({
+            score: lowerOpt.startsWith(lowerDraft) ? 0 : 1,
+            suggestion: {
+              type: 'add-filter',
+              field: pool.field,
+              label: pool.label,
+              value: opt
+            }
+          });
+        }
+      }
+    }
+    ranked.sort((a, b) => a.score - b.score);
+    for (const r of ranked.slice(0, 6)) {
+      suggestions.push(r.suggestion);
+    }
+
+    return { mode: 'autocomplete', items: suggestions.slice(0, 8) };
+  }
+
+  renderSpotlightSuggestions() {
+    const container = this.querySelector('#spotlight-suggestions-section');
+    if (!container) return;
+
+    const { mode, items } = this.computeSpotlightSuggestions();
+    if (items.length === 0) {
+      container.innerHTML = '';
+      container.style.display = 'none';
+      return;
+    }
+
+    container.style.display = 'block';
+    if (mode === 'quick-chips') {
+      container.innerHTML = `
+        <div class="spotlight-section-header">
+          <span class="spotlight-section-title">빠른 필터</span>
+          <span class="spotlight-section-hint">탭하여 추가 · 다시 탭하면 해제</span>
+        </div>
+        <div class="spotlight-quick-chips">
+          ${items.map((item) => `
+            <button
+              type="button"
+              class="spotlight-quick-chip ${item.active ? 'active' : ''}"
+              data-spotlight-action="toggle-chip"
+              data-field="${item.field}"
+              data-value="${this.escape(item.value)}"
+            >
+              <span class="spotlight-chip-cat">${item.label}</span>
+              <span class="spotlight-chip-val">${this.escape(item.value)}</span>
+            </button>
+          `).join('')}
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="spotlight-section-header">
+        <span class="spotlight-section-title">추천 필터</span>
+      </div>
+      <div class="spotlight-suggestion-list" role="listbox" aria-label="추천 검색 필터">
+        ${items.map((item) => `
+          <button
+            type="button"
+            class="spotlight-suggestion-row"
+            data-spotlight-nav
+            data-spotlight-action="${item.type === 'set-period' ? 'set-period' : 'add-filter'}"
+            data-field="${item.field || ''}"
+            data-period="${item.period || ''}"
+            data-value="${this.escape(item.value)}"
+          >
+            <span class="spotlight-row-badge">${item.label}</span>
+            <span class="spotlight-row-text">${this.escape(item.displayValue || item.value)}</span>
+            <span class="spotlight-row-action">필터 추가 ↵</span>
+          </button>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  renderSpotlightResultsHeader() {
+    const titleEl = this.querySelector('#spotlight-results-title');
+    const allMonthsBtn = this.querySelector('#btn-spotlight-search-all-months');
+    const draft = (this.querySelector('#spotlight-input')?.value || '').trim();
+    const hasCriteria = Boolean(draft) || this.getActiveChips().length > 0;
+
+    if (titleEl) {
+      const scopeText = this.activePeriod === 'all' ? '전체 기간' : `${this.currentYear}년 ${this.currentMonth}월`;
+      const baseTitle = hasCriteria ? `검색 결과 · ${this._liveTotalCount.toLocaleString()}건` : `최근 지출 (${scopeText})`;
+      titleEl.textContent = this._isLoadingLive ? `${baseTitle} · 조회 중...` : baseTitle;
+    }
+
+    if (allMonthsBtn) {
+      const showExpand = this.activePeriod !== 'all' && hasCriteria;
+      allMonthsBtn.style.display = showExpand ? 'inline-flex' : 'none';
+    }
+  }
+
+  renderSpotlightResults() {
+    this.renderSpotlightResultsHeader();
+    const listEl = this.querySelector('#spotlight-results-list');
+    if (!listEl) return;
+
+    if (this._liveResults.length === 0) {
+      const draft = (this.querySelector('#spotlight-input')?.value || '').trim();
+      const emptyMsg = this._isLoadingLive
+        ? '지출 내역을 검색하고 있습니다...'
+        : (draft || this.getActiveChips().length > 0
+          ? '일치하는 지출 내역이 없습니다. 전체 기간으로 넓혀서 찾아보세요.'
+          : '표시할 지출 내역이 없습니다.');
+      listEl.innerHTML = `<div class="spotlight-empty-state">${this.escape(emptyMsg)}</div>`;
+      return;
+    }
+
+    listEl.innerHTML = this._liveResults.map((item) => {
+      const curr = item.currency || item.country || '';
+      const priceText = formatCurrency(item.price, curr);
+      const shortDate = item.date && item.date.length >= 10 ? item.date.slice(2) : (item.date || '');
+      const titleText = (item.memo && item.memo.trim()) ? item.memo.trim() : (item.kind || '지출 내역');
+      const metaParts = [shortDate, item.owner, item.kind, item.method].filter(Boolean);
+      return `
+        <button
+          type="button"
+          class="spotlight-result-item"
+          data-spotlight-nav
+          data-spotlight-action="open-item"
+          data-id="${this.escape(item.id)}"
+        >
+          <div class="spotlight-result-main">
+            <div class="spotlight-result-title">${this.escape(titleText)}</div>
+            <div class="spotlight-result-sub">${metaParts.map((m) => `<span>${this.escape(m)}</span>`).join('<span class="spotlight-dot">·</span>')}</div>
+          </div>
+          <div class="spotlight-result-right">
+            <span class="spotlight-result-price">${this.escape(priceText)}</span>
+            <span class="spotlight-result-enter" aria-hidden="true">↵</span>
+          </div>
+        </button>
+      `;
+    }).join('');
+  }
+
+  getSpotlightNavItems() {
+    return Array.from(this.querySelectorAll('[data-spotlight-nav]'));
+  }
+
+  moveSpotlightNav(delta) {
+    const items = this.getSpotlightNavItems();
+    if (items.length === 0) {
+      this._activeNavIndex = -1;
+      return;
+    }
+    this._activeNavIndex = (this._activeNavIndex + delta + items.length) % items.length;
+    items.forEach((el, idx) => el.classList.toggle('is-active', idx === this._activeNavIndex));
+    items[this._activeNavIndex]?.scrollIntoView?.({ block: 'nearest' });
+  }
+
+  activateSpotlightElement(el) {
+    if (!el) return;
+    const action = el.dataset.spotlightAction;
+
+    if (action === 'open-item') {
+      const id = el.dataset.id;
+      const target = this._liveResults.find((it) => String(it.id) === String(id));
+      if (target) {
+        store.closeMobileSheets();
+        store.setEditItem(target);
+      }
+      return;
+    }
+
+    if (action === 'set-period') {
+      const period = el.dataset.period || 'all';
+      const spotlightInput = this.querySelector('#spotlight-input');
+      if (spotlightInput) spotlightInput.value = '';
+      this.syncClearButtonUI();
+      this.applyPeriod(period, true);
+      this.renderSpotlightSuggestions();
+      this.refreshSpotlightResults({ remote: true });
+      this.focusSpotlightInput();
+      return;
+    }
+
+    if (action === 'add-filter' || action === 'toggle-chip') {
+      const field = el.dataset.field;
+      const val = el.dataset.value || '';
+      const inputEl = this.querySelector(`#search-${field}`);
+      if (!inputEl) return;
+
+      if (action === 'toggle-chip' && inputEl.value.trim() === val) {
+        inputEl.value = '';
+      } else {
+        inputEl.value = val;
+      }
+
+      if (action === 'add-filter') {
+        const spotlightInput = this.querySelector('#spotlight-input');
+        if (spotlightInput) spotlightInput.value = '';
+        this.syncClearButtonUI();
+      }
+
+      this._activeNavIndex = -1;
+      this.syncFilterChipsSelection();
+      this.renderSpotlightTokens();
+      this.triggerSearch();
+      this.renderSpotlightSuggestions();
+      this.refreshSpotlightResults({ remote: true });
+      this.focusSpotlightInput();
+    }
   }
 
   getMonthRange(year, month) {
@@ -247,6 +967,7 @@ export class ExpenseSearch extends HTMLElement {
     this.setDateInputs(range);
     this.updateMonthLabel();
     this.updatePillUI();
+    this.renderSpotlightTokens();
     this.emitSearchStateChanged();
 
     if (trigger) {
@@ -293,6 +1014,7 @@ export class ExpenseSearch extends HTMLElement {
 
     this.updateMonthLabel();
     this.updatePillUI();
+    this.renderSpotlightTokens();
     this.emitSearchStateChanged();
 
     if (trigger) {
@@ -322,7 +1044,7 @@ export class ExpenseSearch extends HTMLElement {
         return;
       }
 
-      picker.innerHTML = items.map(opt => `
+      picker.innerHTML = items.map((opt) => `
         <button type="button" class="mobile-option-chip ${opt === currentVal ? 'active' : ''}" data-value="${this.escape(opt)}">
           ${this.escape(opt)}
         </button>
@@ -338,14 +1060,14 @@ export class ExpenseSearch extends HTMLElement {
 
   syncFilterChipsSelection(inputId) {
     if (!inputId) {
-      ['search-currency', 'search-kind', 'search-method', 'search-owner'].forEach(id => this.syncFilterChipsSelection(id));
+      ['search-currency', 'search-kind', 'search-method', 'search-owner'].forEach((id) => this.syncFilterChipsSelection(id));
       return;
     }
     const inputEl = this.querySelector(`#${inputId}`);
     const picker = this.querySelector(`.mobile-filter-chips[data-input-id="${inputId}"]`);
     if (!inputEl || !picker) return;
     const val = inputEl.value.trim();
-    picker.querySelectorAll('.mobile-option-chip').forEach(btn => {
+    picker.querySelectorAll('.mobile-option-chip').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.value === val);
     });
   }
@@ -362,6 +1084,7 @@ export class ExpenseSearch extends HTMLElement {
         ? '전체 기간'
         : `${this.currentYear}년 ${this.currentMonth}월`;
     }
+    this.syncSpotlightScopeUI();
   }
 
   updatePillUI() {
@@ -369,11 +1092,13 @@ export class ExpenseSearch extends HTMLElement {
     if (allBtn) {
       allBtn.classList.toggle('active', this.activePeriod === 'all');
     }
+    this.syncSpotlightScopeUI();
   }
 
   getFilters() {
     const currVal = this.querySelector('#search-currency')?.value.trim() || this.querySelector('#search-country')?.value.trim() || '';
     return {
+      query: this._committedQuery || '',
       currency: currVal,
       country: currVal,
       date: this.querySelector('#search-date')?.value.trim() || '',
@@ -397,25 +1122,45 @@ export class ExpenseSearch extends HTMLElement {
   }
 
   setFilter(type, value) {
-    const targetType = (type === 'country') ? 'currency' : type;
-    const input = this.querySelector(`#search-${targetType}`) || this.querySelector(`#search-${type}`);
-    if (input) input.value = value;
+    if (type === 'query') {
+      this._committedQuery = value || '';
+      const spotlightInput = this.querySelector('#spotlight-input');
+      if (spotlightInput) spotlightInput.value = this._committedQuery;
+    } else {
+      const targetType = (type === 'country') ? 'currency' : type;
+      const input = this.querySelector(`#search-${targetType}`) || this.querySelector(`#search-${type}`);
+      if (input) input.value = value;
+    }
+    this.syncClearButtonUI();
     this.syncFilterChipsSelection();
+    this.renderSpotlightTokens();
     this.renderActiveChips();
     this.triggerSearch();
   }
 
   clearFilter(type) {
-    const targetType = (type === 'country') ? 'currency' : type;
-    const input = this.querySelector(`#search-${targetType}`) || this.querySelector(`#search-${type}`);
-    if (input) input.value = '';
+    if (type === 'query') {
+      this._committedQuery = '';
+      const spotlightInput = this.querySelector('#spotlight-input');
+      if (spotlightInput) spotlightInput.value = '';
+    } else if (type === 'date') {
+      this.applyPeriod('this-month', false);
+    } else {
+      const targetType = (type === 'country') ? 'currency' : type;
+      const input = this.querySelector(`#search-${targetType}`) || this.querySelector(`#search-${type}`);
+      if (input) input.value = '';
+    }
+    this.syncClearButtonUI();
     this.syncFilterChipsSelection();
+    this.renderSpotlightTokens();
     this.renderActiveChips();
+    this.renderSpotlightSuggestions();
     this.triggerSearch();
   }
 
   getActiveChips() {
     const labels = {
+      query: '검색',
       currency: '통화',
       kind: '분류',
       method: '결제',
@@ -425,10 +1170,13 @@ export class ExpenseSearch extends HTMLElement {
     };
 
     const chips = [];
-    for (const [key, label] of Object.entries(labels)) {
+    if (this._committedQuery && this._committedQuery.trim()) {
+      chips.push({ key: 'query', label: labels.query, val: this._committedQuery.trim() });
+    }
+    for (const key of ['currency', 'kind', 'method', 'owner', 'price', 'memo']) {
       const val = this.querySelector(`#search-${key}`)?.value.trim();
       if (val) {
-        chips.push({ key, label, val });
+        chips.push({ key, label: labels[key], val });
       }
     }
     return chips;
@@ -446,7 +1194,7 @@ export class ExpenseSearch extends HTMLElement {
         chipsBar.style.display = 'flex';
         chipsBar.innerHTML = `
           <span class="chips-title">적용된 필터:</span>
-          ${chips.map(c => `
+          ${chips.map((c) => `
             <span class="active-filter-chip">
               <span class="chip-label">${c.label}: <strong>${this.escape(c.val)}</strong></span>
               <button type="button" class="btn-chip-remove" data-type="${c.key}" title="필터 삭제">&times;</button>
@@ -475,10 +1223,16 @@ export class ExpenseSearch extends HTMLElement {
   }
 
   resetFilters() {
-    const inputs = this.querySelectorAll('input[type="text"]');
-    inputs.forEach(input => input.value = '');
+    this._committedQuery = '';
+    const spotlightInput = this.querySelector('#spotlight-input');
+    if (spotlightInput) spotlightInput.value = '';
+    const inputs = this.querySelectorAll('#spotlight-advanced-panel input[type="text"]');
+    inputs.forEach((input) => { input.value = ''; });
+    this.syncClearButtonUI();
     this.syncFilterChipsSelection();
+    this.renderSpotlightTokens();
     this.renderActiveChips();
+    this.renderSpotlightSuggestions();
     store.setChartSelectedKinds(null);
     this.applyPeriod('this-month', true);
   }

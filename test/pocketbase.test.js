@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { api, buildFilterClauses, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, filterItemsByKinds, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, buildFilterClauses, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, filterItemsByKinds, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -1864,7 +1864,28 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       ["kind ~ 'A\\\\B \\'C\\''"],
       'buildFilterClauses escapes backslashes and single quotes safely'
     );
-    console.log('✓ buildFilterClauses unit assertions verified');
+    assert.deepEqual(
+      buildFilterClauses({ query: '스타벅스 9.1' }),
+      [
+        "(memo ~ '스타벅스' || kind ~ '스타벅스' || method ~ '스타벅스' || owner ~ '스타벅스' || currency ~ '스타벅스' || country ~ '스타벅스' || date ~ '스타벅스')",
+        "(memo ~ '9.1' || kind ~ '9.1' || method ~ '9.1' || owner ~ '9.1' || currency ~ '9.1' || country ~ '9.1' || date ~ '9.1' || price = 9.1)"
+      ],
+      'buildFilterClauses expands Spotlight free-text query across text fields and exact numeric price'
+    );
+    assert.deepEqual(
+      parseSpotlightSyntax('분류:빵 소유자:"차차" >=5000 라멘'),
+      { filters: { kind: '빵', owner: '차차', price: '5000' }, freeText: '라멘' },
+      'parseSpotlightSyntax extracts prefix filters and price bounds while preserving freeText'
+    );
+    assert.equal(
+      matchesSpotlightItem(
+        { date: '2026-11-21', kind: '빵', method: '자동 결제', owner: '차차', currency: '유로', price: 9.1, memo: '크루아상' },
+        { kind: '빵', query: '크루아상 9.1' }
+      ),
+      true,
+      'matchesSpotlightItem matches combined categorical and free-text Spotlight queries'
+    );
+    console.log('✓ buildFilterClauses & Spotlight query helpers verified');
 
     // 31.2 Live PocketBase end-to-end filtering assertions
     const filterSeedItems = [

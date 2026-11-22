@@ -408,8 +408,9 @@ assert.ok(expenseModalJs.includes('지출 상세보기') && expenseModalJs.inclu
 
 const expenseSearchJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-search.js'), 'utf-8');
 assert.ok(!expenseSearchJs.includes('btn-period-pill') && expenseSearchJs.includes('btn-search-all-period'), 'expense-search moves all-period toggle inside search form and removes permanent period pills');
-assert.ok(!expenseSearchJs.includes('mobile-sort-section') && expenseSearchJs.includes('🔍 검색<'), 'expense-search omits mobile-sort-section and uses concise search title');
+assert.ok(!expenseSearchJs.includes('mobile-sort-section') && expenseSearchJs.includes('spotlight-shell') && expenseSearchJs.includes('spotlight-input') && expenseSearchJs.includes('spotlight-results-list'), 'expense-search implements hybrid macOS Spotlight command overlay without mobile-sort-section');
 assert.ok(expenseSearchJs.includes('setYearMonth') && expenseSearchJs.includes('getPreviousMonth') && expenseSearchJs.includes('toggle-month-picker'), 'expense-search supports clickable month selection and previous month calculation');
+assert.ok(formsCss.includes('.spotlight-bar-wrap') && formsCss.includes('.spotlight-result-item') && formsCss.includes('[data-theme="dark"] .search-form input[type="text"].spotlight-input'), 'forms.css styles Spotlight overlay for both light and dark modes');
 assert.ok(indexHtml.includes('data-layout="unified"') && indexHtml.includes('expense_user_settings'), 'index.html defaults to unified layout and restores saved user settings pre-paint');
 assert.ok(expenseOptionsJs.includes('btn-ai-test-connection') && expenseOptionsJs.includes('handleTestAiConnection') && apiJs.includes('testAiConnection'), 'AI settings includes connection test UI and API helper');
 

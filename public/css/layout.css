@@ -710,14 +710,14 @@
   flex-shrink: 0;
 }
 
-/* Dimmed backdrop for bottom sheets */
+/* Dimmed backdrop for floating Spotlight & overlay sheets */
 .mobile-sheet-backdrop {
   display: block;
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.5);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
+  background: rgba(15, 23, 42, 0.46);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   z-index: 210;
   opacity: 0;
   pointer-events: none;
