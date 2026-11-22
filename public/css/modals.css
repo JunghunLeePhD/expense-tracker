@@ -752,6 +752,11 @@ expense-add.open {
   background: linear-gradient(180deg, #ffffff 0%, #fcfdff 100%);
 }
 
+.modal-options {
+  height: min(680px, 88vh);
+  max-height: 88vh;
+}
+
 expense-add.open .modal-add-dialog,
 expense-modal.open .modal-add-dialog,
 expense-options.open .modal-options {
@@ -1959,6 +1964,11 @@ expense-options.open .modal-options {
     height: 85vh;
     height: 85dvh;
     overflow: hidden;
+  }
+
+  .modal-options {
+    height: 90vh;
+    height: 90dvh;
   }
 
   expense-add.open .modal-add-dialog,

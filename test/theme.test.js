@@ -235,7 +235,8 @@ assert.ok(
 assert.ok(
   modalsCss.includes('.modal-options .modal-tabs') &&
   modalsCss.includes('grid-template-columns: repeat(4, minmax(0, 1fr));') &&
-  modalsCss.includes('.modal-options .btn-modal-tab .tab-text'),
+  modalsCss.includes('.modal-options .btn-modal-tab .tab-text') &&
+  modalsCss.includes('height: min(680px, 88vh);'),
   'modals.css renders 4-column segmented options header tabs with mobile icon-only collapse'
 );
 

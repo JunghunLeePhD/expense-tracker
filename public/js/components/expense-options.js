@@ -130,7 +130,7 @@ export class ExpenseOptions extends HTMLElement {
                     <textarea
                       id="ai-prompt-input"
                       class="ai-textarea ai-prompt-textarea"
-                      rows="8"
+                      rows="6"
                       placeholder="Gemini AI 분석 프롬프트"
                     ></textarea>
                     <div class="ai-settings-hint ai-prompt-callout">
