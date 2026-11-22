@@ -1729,13 +1729,11 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     const syncMobileCards = { innerHTML: '' };
     const syncEmptyState = { style: { display: '' }, innerHTML: '' };
     const syncSentinel = { style: { display: '' }, innerHTML: '' };
-    const syncBanner = { style: { display: '' }, innerHTML: '' };
     listSyncInst.querySelector = (sel) => {
       if (sel === '#desktop-tbody') return syncDesktopTbody;
       if (sel === '#mobile-cards') return syncMobileCards;
       if (sel === '#empty-state') return syncEmptyState;
       if (sel === '#scroll-sentinel') return syncSentinel;
-      if (sel === '#list-chart-filter-banner') return syncBanner;
       return null;
     };
     listSyncInst.items = [...statsInst.items];
@@ -1744,6 +1742,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       listSyncInst.render();
     });
 
+    store.setStatsOpen(true);
     statsInst.selectedCurrencyKey = null;
     statsInst.excludedChartKinds.clear();
     statsInst.render();
@@ -1755,7 +1754,6 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       syncDesktopTbody.innerHTML.includes('data-id="st3"'),
       'Data table shows all rows when all chart categories are active'
     );
-    assert.equal(syncBanner.style.display, 'none', 'Table filter banner hidden when no chart filter is active');
 
     statsInst.excludedChartKinds.add('Transport');
     statsInst.render();
@@ -1767,8 +1765,6 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       !syncDesktopTbody.innerHTML.includes('data-id="st3"'),
       'Data table filters rows to match multi-selected chart categories'
     );
-    assert.equal(syncBanner.style.display, 'flex', 'Table displays active chart filter banner');
-    assert.ok(syncBanner.innerHTML.includes('Food, Shopping'), 'Table filter banner lists selected chart categories');
 
     assert.equal(statsInst.toggleSoloChartKind('Food'), true, 'Holding Food isolates Food in chart and table');
     assert.deepEqual(store.getState().chartSelectedKinds, ['Food'], 'Soloing ON option updates store chartSelectedKinds');
@@ -1793,6 +1789,18 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     statsInst.render();
     assert.deepEqual(store.getState().chartSelectedKinds, [], 'Unchecking all chart categories sets empty chartSelectedKinds array');
     assert.equal(syncDesktopTbody.innerHTML, '', 'Data table hides all rows when zero chart categories are selected');
+    assert.equal(syncEmptyState.style.display, 'block', 'Data table shows empty prompt when chart selection is empty');
+    assert.ok(syncEmptyState.innerHTML.includes('그래프에서 선택된 분류에 해당하는 지출 내역이 없습니다'), 'Empty state explains active empty chart category selection');
+
+    store.setStatsOpen(false);
+    assert.equal(store.getState().chartSelectedKinds, null, 'Closing stats/graph window automatically turns off chart-to-table filtering');
+    assert.ok(
+      syncDesktopTbody.innerHTML.includes('data-id="st1"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st2"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st2b"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st3"'),
+      'Data table automatically restores all rows when graph window is closed'
+    );
     assert.equal(syncEmptyState.style.display, 'block', 'Data table shows empty prompt when chart selection is empty');
     assert.ok(syncEmptyState.innerHTML.includes('그래프에서 선택된 분류에 해당하는 지출 내역이 없습니다'), 'Empty state explains active empty chart category selection');
 
