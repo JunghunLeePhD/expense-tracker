@@ -4,16 +4,13 @@ import {
   formatCurrencyTotals,
   groupItemsByCurrency,
   computeStatsBreakdown,
-  analyzeStatsPeriod,
   computeDailyCategorySeries,
-  formatChartAxisTick,
-  formatNumberWithCommas,
-  formatInputElementWithCommas
+  formatChartAxisTick
 } from '../api.js';
 
 /**
  * <expense-stats>
- * Visual spending analytics component displaying monthly budget & category & member breakdown.
+ * Visual spending analytics component displaying daily category charts & category/member breakdown.
  * Subscribes autonomously to the reactive store.
  */
 export class ExpenseStats extends HTMLElement {
@@ -22,31 +19,10 @@ export class ExpenseStats extends HTMLElement {
     this.items = [];
     this.filters = store.getState().filters || {};
     this.isOpen = false;
-    this.monthlyBudget = typeof localStorage !== 'undefined' ? Number(localStorage.getItem('expense_monthly_budget')) || 0 : 0;
-    this.currencyBudgets = this.loadCurrencyBudgets();
     this.selectedCurrencyKey = null;
     this.selectedChartKind = null;
     this.selectedChartDate = null;
-    this.isEditingBudget = false;
     this._unsubs = [];
-  }
-
-  loadCurrencyBudgets() {
-    if (typeof localStorage === 'undefined') return {};
-    try {
-      const raw = localStorage.getItem('expense_currency_budgets');
-      const parsed = raw ? JSON.parse(raw) : {};
-      return parsed && typeof parsed === 'object' ? parsed : {};
-    } catch (_) {
-      return {};
-    }
-  }
-
-  saveCurrencyBudgets() {
-    if (typeof localStorage === 'undefined') return;
-    try {
-      localStorage.setItem('expense_currency_budgets', JSON.stringify(this.currencyBudgets));
-    } catch (_) {}
   }
 
   connectedCallback() {
@@ -67,18 +43,8 @@ export class ExpenseStats extends HTMLElement {
     );
 
     this._unsubs.push(
-      store.subscribe('monthlyBudget', (b) => {
-        this.monthlyBudget = Number(b) || 0;
-        if (this.isOpen) this.render();
-      })
-    );
-
-    this._unsubs.push(
       store.subscribe('isStatsOpen', (open) => {
         this.isOpen = Boolean(open);
-        if (!this.isOpen) {
-          this.isEditingBudget = false;
-        }
         this.classList.toggle('open', this.isOpen);
         this.render();
       })
@@ -96,52 +62,6 @@ export class ExpenseStats extends HTMLElement {
     this.items = items || [];
     if (this.isOpen) {
       this.render();
-    }
-  }
-
-  getMonthlyBudget() {
-    return this.monthlyBudget;
-  }
-
-  setMonthlyBudget(amount) {
-    store.setBudget(amount);
-  }
-
-  getBudgetForGroup(group, isPrimaryGroup) {
-    if (isPrimaryGroup || !group) {
-      return this.monthlyBudget;
-    }
-    return Number(this.currencyBudgets[group.key]) || 0;
-  }
-
-  setBudgetForGroup(group, isPrimaryGroup, amount) {
-    const num = Number(amount) || 0;
-    if (isPrimaryGroup || !group) {
-      this.setMonthlyBudget(num);
-      return;
-    }
-    if (num > 0) {
-      this.currencyBudgets[group.key] = num;
-    } else {
-      delete this.currencyBudgets[group.key];
-    }
-    this.saveCurrencyBudgets();
-    if (this.isOpen) this.render();
-  }
-
-  promptSetBudget() {
-    this.openBudgetEditor();
-  }
-
-  openBudgetEditor() {
-    this.isEditingBudget = !this.isEditingBudget;
-    this.render();
-    if (this.isEditingBudget) {
-      const input = this.querySelector('#budget-amount-input');
-      if (input) {
-        input.focus();
-        input.select?.();
-      }
     }
   }
 
@@ -185,7 +105,7 @@ export class ExpenseStats extends HTMLElement {
     };
   }
 
-  renderDailyChartSection(activeGroup, scopedItems, kindBreakdown, budgetCurrency) {
+  renderDailyChartSection(activeGroup, scopedItems, kindBreakdown, activeCurrency) {
     const kindColorMap = new Map(kindBreakdown.groups.map((g) => [g.name, g.color]));
     if (this.selectedChartKind && !kindColorMap.has(this.selectedChartKind)) {
       this.selectedChartKind = null;
@@ -229,7 +149,7 @@ export class ExpenseStats extends HTMLElement {
           </div>
           <div class="daily-chart-total">
             ${this.selectedChartKind ? `<span class="daily-chart-filter-tag">${this.escape(this.selectedChartKind)}</span>` : ''}
-            <strong>${this.escape(formatCurrency(chartSeries.totalAmount, budgetCurrency))}</strong>
+            <strong>${this.escape(formatCurrency(chartSeries.totalAmount, activeCurrency))}</strong>
             <span class="daily-chart-days-count">(${chartSeries.activeDaysCount}일)</span>
           </div>
         </div>
@@ -269,7 +189,7 @@ export class ExpenseStats extends HTMLElement {
           <div class="daily-chart-frame">
             <div class="daily-chart-yaxis" aria-hidden="true">
               ${descendingTicks.map((tick) => `
-                <span class="daily-chart-ytick">${this.escape(formatChartAxisTick(tick, budgetCurrency))}</span>
+                <span class="daily-chart-ytick">${this.escape(formatChartAxisTick(tick, activeCurrency))}</span>
               `).join('')}
             </div>
             <div class="daily-chart-scroll" id="daily-chart-scroll">
@@ -285,10 +205,10 @@ export class ExpenseStats extends HTMLElement {
                 <div class="daily-chart-bars" role="list" aria-label="날짜별 지출 막대 그래프">
                   ${chartSeries.days.map((day) => {
                     const segSummary = day.segments
-                      .map((seg) => `${seg.kind} ${formatCurrency(seg.amount, budgetCurrency)}`)
+                      .map((seg) => `${seg.kind} ${formatCurrency(seg.amount, activeCurrency)}`)
                       .join(', ');
                     const barTitle = day.total > 0
-                      ? `${day.date} · 합계 ${formatCurrency(day.total, budgetCurrency)}${segSummary ? ` (${segSummary})` : ''}`
+                      ? `${day.date} · 합계 ${formatCurrency(day.total, activeCurrency)}${segSummary ? ` (${segSummary})` : ''}`
                       : `${day.date} · 지출 없음`;
                     const isSelected = selectedDay?.date === day.date;
                     return `
@@ -309,7 +229,7 @@ export class ExpenseStats extends HTMLElement {
                                   class="daily-bar-segment"
                                   data-kind="${this.escape(seg.kind)}"
                                   style="height: ${seg.heightPercent.toFixed(3)}%; background-color: ${kindColorMap.get(seg.kind) || this.getColorForIndex(0)};"
-                                  title="${this.escape(`${day.date} · ${seg.kind}: ${formatCurrency(seg.amount, budgetCurrency)} (${seg.percentOfDay}%)`)}"
+                                  title="${this.escape(`${day.date} · ${seg.kind}: ${formatCurrency(seg.amount, activeCurrency)} (${seg.percentOfDay}%)`)}"
                                 ></span>
                               `).join('')}
                             </span>
@@ -328,7 +248,7 @@ export class ExpenseStats extends HTMLElement {
             ${selectedDay ? `
               <div class="daily-chart-detail-top">
                 <span class="daily-chart-detail-date">${this.escape(selectedDay.date)}</span>
-                <span class="daily-chart-detail-sum">합계 <strong>${this.escape(formatCurrency(selectedDay.total, budgetCurrency))}</strong></span>
+                <span class="daily-chart-detail-sum">합계 <strong>${this.escape(formatCurrency(selectedDay.total, activeCurrency))}</strong></span>
               </div>
               <div class="daily-chart-detail-chips">
                 ${selectedDay.segments.map((seg) => {
@@ -337,7 +257,7 @@ export class ExpenseStats extends HTMLElement {
                     <span class="daily-chart-detail-chip">
                       <span class="legend-dot" style="background-color: ${color};"></span>
                       <span>${this.escape(seg.kind)}</span>
-                      <strong>${this.escape(formatCurrency(seg.amount, budgetCurrency))}</strong>
+                      <strong>${this.escape(formatCurrency(seg.amount, activeCurrency))}</strong>
                       <span class="daily-chart-detail-pct">(${seg.percentOfDay}%)</span>
                     </span>
                   `;
@@ -345,7 +265,7 @@ export class ExpenseStats extends HTMLElement {
               </div>
             ` : `
               <span class="daily-chart-hint">
-                💡 막대를 클릭하면 날짜별 분류 내역을 볼 수 있습니다${peakDay ? ` · 최고 지출일: <strong>${this.escape(peakDay.date)}</strong> (${this.escape(formatCurrency(peakDay.total, budgetCurrency))})` : ''}
+                💡 막대를 클릭하면 날짜별 분류 내역을 볼 수 있습니다${peakDay ? ` · 최고 지출일: <strong>${this.escape(peakDay.date)}</strong> (${this.escape(formatCurrency(peakDay.total, activeCurrency))})` : ''}
               </span>
             `}
           </div>
@@ -393,73 +313,26 @@ export class ExpenseStats extends HTMLElement {
       activeGroup = currencyGroups[0];
       this.selectedCurrencyKey = activeGroup.key;
     }
-    const isPrimaryGroup = currencyGroups.length <= 1 || activeGroup.key === currencyGroups[0].key;
 
     const scopedItems = activeGroup.items;
-    const totalSpending = activeGroup.total;
-    const budgetCurrency = activeGroup.currency;
-    const activeBudget = this.getBudgetForGroup(activeGroup, isPrimaryGroup);
+    const activeCurrency = activeGroup.currency;
 
     const kindBreakdown = this.computeBreakdown('kind', scopedItems);
     const ownerBreakdown = this.computeBreakdown('owner', scopedItems);
-    const dailyChartHtml = this.renderDailyChartSection(activeGroup, scopedItems, kindBreakdown, budgetCurrency);
-
-    // Budget & Period Calculations
-    const hasBudget = activeBudget > 0;
-    const budgetPercent = hasBudget ? Math.min(100, (totalSpending / activeBudget) * 100) : 0;
-    const rawBudgetPercentNum = hasBudget ? (totalSpending / activeBudget) * 100 : 0;
-    const rawBudgetPercent = hasBudget ? rawBudgetPercentNum.toFixed(1) : '0';
-    const remainingBudget = activeBudget - totalSpending;
-    const isOverBudget = remainingBudget < 0;
-
-    const periodInfo = analyzeStatsPeriod(this.filters?.date);
-    let budgetTipHtml = '';
-    if (periodInfo.kind === 'current-month') {
-      if (remainingBudget > 0) {
-        const dailyAllowance = Math.round(remainingBudget / periodInfo.daysRemaining);
-        budgetTipHtml = `남은 ${periodInfo.daysRemaining}일 · 하루 권장: <strong>${formatCurrency(dailyAllowance, budgetCurrency)}</strong>`;
-      } else {
-        const dailyAvg = Math.round(totalSpending / periodInfo.daysElapsed);
-        budgetTipHtml = `예산 소진 · 일평균: <strong>${formatCurrency(dailyAvg, budgetCurrency)}</strong>`;
-      }
-    } else if (periodInfo.kind === 'past-month') {
-      const dailyAvg = Math.round(totalSpending / periodInfo.daysInMonth);
-      budgetTipHtml = `기간 일평균: <strong>${formatCurrency(dailyAvg, budgetCurrency)}</strong> (${periodInfo.daysInMonth}일)`;
-    } else if (periodInfo.kind === 'future-month') {
-      const dailyBudget = Math.round(activeBudget / periodInfo.daysInMonth);
-      budgetTipHtml = `예정 기간 (${periodInfo.daysInMonth}일 · 일 예산: <strong>${formatCurrency(dailyBudget, budgetCurrency)}</strong>)`;
-    } else {
-      const perItemAvg = Math.round(totalSpending / Math.max(1, activeGroup.count));
-      budgetTipHtml = `조회 ${activeGroup.count}건 · 건당 평균: <strong>${formatCurrency(perItemAvg, budgetCurrency)}</strong>`;
-    }
-
-    const periodScopeNote = (periodInfo.kind === 'all' || periodInfo.kind === 'custom')
-      ? `<span class="budget-period-note">(월간 예산 대비 조회 기간 합계)</span>`
-      : '';
-
-    let budgetColor = '#10b981'; // green
-    if (rawBudgetPercentNum >= 90) {
-      budgetColor = '#ef4444'; // red
-    } else if (rawBudgetPercentNum >= 75) {
-      budgetColor = '#f59e0b'; // amber
-    }
-
-    const fallbackDefaultBudget = (!activeGroup || activeGroup.symbol === '₩' || isPrimaryGroup) ? 2500000 : 1000;
-    const editorSeedBudget = activeBudget > 0 ? activeBudget : fallbackDefaultBudget;
-    const formattedEditorSeed = formatNumberWithCommas(String(editorSeedBudget));
+    const dailyChartHtml = this.renderDailyChartSection(activeGroup, scopedItems, kindBreakdown, activeCurrency);
 
     this.innerHTML = `
       <div class="stats-card">
         <div class="mobile-sheet-header">
           <div class="sheet-drag-handle" aria-hidden="true"></div>
           <div class="sheet-header-row">
-            <h3 class="sheet-title">📊 지출 분석 & 예산</h3>
+            <h3 class="sheet-title">📊 지출 분석</h3>
             <button type="button" class="btn-sheet-close" id="btn-close-stats-sheet" aria-label="닫기">&times;</button>
           </div>
         </div>
         <div class="stats-header">
           <div class="stats-title-group">
-            <h3 class="stats-title">📊 지출 분석 & 월간 예산</h3>
+            <h3 class="stats-title">📊 지출 분석 (Spending Analytics)</h3>
             <span class="stats-total-badge">총 ${formatCurrencyTotals(this.items)} (${this.items.length}건)</span>
           </div>
           <button type="button" class="btn-close-stats" id="btn-close-stats" title="닫기">&times;</button>
@@ -479,63 +352,6 @@ export class ExpenseStats extends HTMLElement {
             `).join('')}
           </div>
         ` : ''}
-
-        <!-- Monthly Budget Section -->
-        <div class="budget-card-section ${hasBudget ? '' : 'budget-empty'}">
-          <div class="budget-card-header">
-            <div class="budget-header-left">
-              <span class="budget-icon">🎯</span>
-              <span class="budget-title">월간 목표 예산${currencyGroups.length > 1 ? ` (${this.escape(activeGroup.label)})` : ''}</span>
-              ${periodScopeNote}
-              ${hasBudget ? `
-                <span class="budget-status-pill" style="background-color: ${budgetColor}18; color: ${budgetColor}; border-color: ${budgetColor}40;">
-                  ${isOverBudget ? `예산 초과 (+${formatCurrency(Math.abs(remainingBudget), budgetCurrency)})` : `잔여 ${formatCurrency(remainingBudget, budgetCurrency)}`}
-                </span>
-              ` : ''}
-            </div>
-            <button type="button" class="btn-budget-action" id="btn-edit-budget" title="예산 설정/변경">
-              ${this.isEditingBudget ? '닫기' : (hasBudget ? '✏️ 예산 수정' : '+ 예산 설정')}
-            </button>
-          </div>
-
-          ${this.isEditingBudget ? `
-            <div class="budget-inline-editor" id="budget-inline-editor">
-              <div class="budget-input-wrap">
-                <input
-                  type="text"
-                  id="budget-amount-input"
-                  inputmode="decimal"
-                  value="${this.escape(formattedEditorSeed)}"
-                  placeholder="목표 예산 금액 (0 입력 시 해제)"
-                  aria-label="월간 목표 예산 금액"
-                />
-              </div>
-              <div class="budget-editor-actions">
-                <button type="button" class="btn btn-primary btn-sm" id="btn-save-budget">저장</button>
-                ${hasBudget ? '<button type="button" class="btn btn-danger-outline btn-sm" id="btn-clear-budget">예산 해제</button>' : ''}
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-cancel-budget">취소</button>
-              </div>
-            </div>
-          ` : ''}
-
-          ${hasBudget ? `
-            <div class="budget-progress-container">
-              <div class="budget-progress-track">
-                <div class="budget-progress-fill" style="width: ${budgetPercent}%; background-color: ${budgetColor};"></div>
-              </div>
-              <div class="budget-stats-row">
-                <span class="budget-stat-item">
-                  <strong>${formatCurrency(totalSpending, budgetCurrency)}</strong> / ${formatCurrency(activeBudget, budgetCurrency)} (${rawBudgetPercent}%)
-                </span>
-                <span class="budget-stat-item budget-daily-tip">
-                  ${budgetTipHtml}
-                </span>
-              </div>
-            </div>
-          ` : `
-            <p class="budget-empty-desc">이번 달 목표 예산을 설정하여 지출 속도와 일일 권장 지출액을 관리해보세요.</p>
-          `}
-        </div>
 
         ${dailyChartHtml}
 
@@ -595,37 +411,6 @@ export class ExpenseStats extends HTMLElement {
 
     this.querySelector('#btn-close-stats')?.addEventListener('click', () => this.toggle());
     this.querySelector('#btn-close-stats-sheet')?.addEventListener('click', () => this.close());
-    this.querySelector('#btn-edit-budget')?.addEventListener('click', () => this.openBudgetEditor());
-
-    const budgetInput = this.querySelector('#budget-amount-input');
-    const saveInlineBudget = () => {
-      if (!budgetInput) return;
-      const num = Number(String(budgetInput.value || '').replace(/[^0-9.]/g, '')) || 0;
-      this.isEditingBudget = false;
-      this.setBudgetForGroup(activeGroup, isPrimaryGroup, num);
-    };
-    if (budgetInput) {
-      budgetInput.addEventListener('input', () => formatInputElementWithCommas(budgetInput));
-      budgetInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          saveInlineBudget();
-        } else if (e.key === 'Escape') {
-          e.preventDefault();
-          this.isEditingBudget = false;
-          this.render();
-        }
-      });
-    }
-    this.querySelector('#btn-save-budget')?.addEventListener('click', saveInlineBudget);
-    this.querySelector('#btn-clear-budget')?.addEventListener('click', () => {
-      this.isEditingBudget = false;
-      this.setBudgetForGroup(activeGroup, isPrimaryGroup, 0);
-    });
-    this.querySelector('#btn-cancel-budget')?.addEventListener('click', () => {
-      this.isEditingBudget = false;
-      this.render();
-    });
 
     this.querySelectorAll('.stats-currency-pill').forEach(btn => {
       btn.addEventListener('click', () => {

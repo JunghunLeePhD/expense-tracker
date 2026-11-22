@@ -967,7 +967,7 @@ export class ExpenseOptions extends HTMLElement {
     const total = await api.getItemCount();
 
     const promptText = prompt(
-      `🚨 [위험: 전체 데이터 공장 초기화]\n\n1. 모든 지출 내역(총 ${total.toLocaleString()}건)이 영구 삭제됩니다.\n2. 추가한 모든 카테고리 옵션이 삭제되고 기본값으로 복원됩니다.\n3. 월간 목표 예산 설정이 초기화됩니다.\n\n정말 초기화하시려면 아래에 "초기화"를 정확히 입력하세요:`
+      `🚨 [위험: 전체 데이터 공장 초기화]\n\n1. 모든 지출 내역(총 ${total.toLocaleString()}건)이 영구 삭제됩니다.\n2. 추가한 모든 카테고리 옵션이 삭제되고 기본값으로 복원됩니다.\n\n정말 초기화하시려면 아래에 "초기화"를 정확히 입력하세요:`
     );
 
     if (promptText === null) return;
@@ -988,9 +988,6 @@ export class ExpenseOptions extends HTMLElement {
         statusEl.className = 'migration-status success';
         statusEl.textContent = `✓ ${res.message || '전체 데이터가 초기화되었습니다.'}`;
       }
-
-      // Reset monthly budget in store
-      store.setBudget(0);
 
       // Reload options from backend
       const options = await api.getOptions();
