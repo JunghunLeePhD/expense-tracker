@@ -33,7 +33,7 @@ export class ExpenseAdd extends HTMLElement {
     this.step = 1; // 1 | 2
     this.isSubmitting = false;
     this.isInstallment = false;
-    this.pendingAiInput = null;
+    this.isAiPrefilled = false;
     this.pendingInstallmentMonths = '';
     this._lastStep2TotalPrice = null;
     this.selectedImageFile = null;
@@ -71,11 +71,6 @@ export class ExpenseAdd extends HTMLElement {
         <div class="tab-pane active" id="add-pane-manual">
           <form class="modal-body" id="add-form">
             <div class="add-dialog-scroll add-manual-scroll">
-              <div class="ai-prefill-banner" id="ai-prefill-banner" style="display: none;">
-                <span class="ai-prefill-info" id="ai-prefill-info"></span>
-                <button type="button" class="btn-clear-ai-prefill" id="btn-clear-ai-prefill">첨부 해제</button>
-              </div>
-
               <!-- Hero Amount & Currency Card -->
               <section class="add-hero-card" aria-label="금액 및 통화 입력">
                 <div class="add-hero-top">
@@ -145,7 +140,38 @@ export class ExpenseAdd extends HTMLElement {
 
                 <div class="form-group add-meta-field">
                   <label for="add-owner">👤 소유자</label>
-                  <select id="add-owner" name="owner" required></select>
+                  <div class="add-owner-stepper">
+                    <button
+                      type="button"
+                      class="btn-owner-step btn-owner-step-prev"
+                      id="btn-owner-prev"
+                      data-owner-step="-1"
+                      aria-label="이전 소유자"
+                      title="이전 소유자"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                    </button>
+                    <input
+                      type="text"
+                      id="add-owner"
+                      name="owner"
+                      class="add-owner-input"
+                      value=""
+                      placeholder="선택하세요"
+                      readonly
+                      required
+                    />
+                    <button
+                      type="button"
+                      class="btn-owner-step btn-owner-step-next"
+                      id="btn-owner-next"
+                      data-owner-step="1"
+                      aria-label="다음 소유자"
+                      title="다음 소유자"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    </button>
+                  </div>
                 </div>
 
                 <div class="form-group add-meta-field full-width add-memo-field">
@@ -423,15 +449,35 @@ export class ExpenseAdd extends HTMLElement {
       });
     });
 
+    // Previous / Next owner stepper arrows flanking #add-owner
+    this.querySelectorAll('.btn-owner-step').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const delta = Number(btn.dataset.ownerStep) || 0;
+        this.stepOwner(delta);
+      });
+    });
+
+    const ownerInput = this.querySelector('#add-owner');
+    if (ownerInput && String(ownerInput.tagName || '').toUpperCase() !== 'SELECT') {
+      ownerInput.addEventListener('click', () => {
+        this.stepOwner(1);
+      });
+      ownerInput.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          this.stepOwner(-1);
+        } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          this.stepOwner(1);
+        }
+      });
+    }
+
     const toggleInstallment = () => {
       if (this.isAnalyzing || this.isSubmitting) return;
       this.setInstallmentMode(!this.isInstallment);
     };
     this.querySelector('#btn-toggle-installment')?.addEventListener('click', toggleInstallment);
-
-    this.querySelector('#btn-clear-ai-prefill')?.addEventListener('click', () => {
-      this.clearPendingAiInput();
-    });
 
     this.querySelector('#btn-go-ai-settings')?.addEventListener('click', () => {
       this.dispatchEvent(new CustomEvent('open-ai-settings', { bubbles: true, composed: true }));
@@ -526,6 +572,13 @@ export class ExpenseAdd extends HTMLElement {
       const el = this.querySelector(sel);
       if (!el) return;
       const items = Array.isArray(list) ? list : [];
+      if (!('options' in el)) {
+        const prev = el.value;
+        if (prev && !items.includes(prev)) {
+          el.value = '';
+        }
+        return;
+      }
       const prev = el.value;
       el.innerHTML = [
         '<option value="">선택하세요</option>',
@@ -550,7 +603,7 @@ export class ExpenseAdd extends HTMLElement {
     populate('#add-method', this.options.methods);
     populate('#add-owner', this.options.owners);
 
-    if (this.classList.contains('open') && !this.pendingAiInput) {
+    if (this.classList.contains('open') && !this.isAiPrefilled) {
       const latest = this.loadLatestManualInput();
       if (latest) {
         [
@@ -595,7 +648,7 @@ export class ExpenseAdd extends HTMLElement {
     this.syncCurrencySymbol();
     this.updatePriceEvalBadge(0);
     this.setInstallmentMode(false);
-    this.clearPendingAiInput();
+    this.isAiPrefilled = false;
 
     this.clearSelectedImage();
     this.clearSelectedTextFile();
@@ -863,6 +916,29 @@ export class ExpenseAdd extends HTMLElement {
     this.updateInstallmentPreview();
   }
 
+  stepOwner(delta) {
+    const ownerEl = this.querySelector('#add-owner');
+    if (!ownerEl) return;
+    const step = Number(delta) || 0;
+    if (!step) return;
+    const owners = Array.isArray(this.options?.owners) ? this.options.owners : [];
+    if (owners.length === 0) return;
+
+    const current = (ownerEl.value || '').trim();
+    const lower = current.toLowerCase();
+    const idx = current
+      ? owners.findIndex((o) => o === current || String(o).toLowerCase() === lower)
+      : -1;
+
+    let nextIdx;
+    if (idx === -1) {
+      nextIdx = step > 0 ? 0 : owners.length - 1;
+    } else {
+      nextIdx = ((idx + step) % owners.length + owners.length) % owners.length;
+    }
+    ownerEl.value = owners[nextIdx];
+  }
+
   setInstallmentMode(enabled) {
     this.isInstallment = Boolean(enabled);
     const installmentSwitch = this.querySelector('#btn-toggle-installment');
@@ -1103,17 +1179,37 @@ export class ExpenseAdd extends HTMLElement {
     return parsePrice(str);
   }
 
-  selectOptionValue(selectEl, rawVal) {
+  selectOptionValue(selectEl, rawVal, fallbackList = null) {
     if (!selectEl || !rawVal) return false;
     const target = String(rawVal).trim();
     if (!target) return false;
+    const lower = target.toLowerCase();
+
+    if (!('options' in selectEl)) {
+      const list = Array.isArray(fallbackList)
+        ? fallbackList
+        : (selectEl.id === 'add-owner' || selectEl === this.querySelector('#add-owner')
+          ? (this.options?.owners || [])
+          : []);
+      const exact = list.find((opt) => opt === target);
+      if (exact !== undefined) {
+        selectEl.value = exact;
+        return true;
+      }
+      const ci = list.find((opt) => String(opt).toLowerCase() === lower);
+      if (ci !== undefined) {
+        selectEl.value = ci;
+        return true;
+      }
+      return false;
+    }
+
     const options = Array.from(selectEl.options || []);
     const exact = options.find((opt) => opt.value === target);
     if (exact) {
       selectEl.value = exact.value;
       return true;
     }
-    const lower = target.toLowerCase();
     const ci = options.find((opt) => opt.value.toLowerCase() === lower);
     if (ci) {
       selectEl.value = ci.value;
@@ -1126,13 +1222,7 @@ export class ExpenseAdd extends HTMLElement {
     if (!result || !result.extracted) return;
     const ext = result.extracted;
 
-    this.pendingAiInput = {
-      id: result.aiInputId || '',
-      inputType: result.inputType || 'image',
-      filename: result.filename || '',
-      fileUrl: result.fileUrl || '',
-      sourceText: result.sourceText || ''
-    };
+    this.isAiPrefilled = true;
 
     const currSelect = this.querySelector('#add-currency');
     if (ext.currency) {
@@ -1182,30 +1272,12 @@ export class ExpenseAdd extends HTMLElement {
       this.setInstallmentMode(this.isInstallment);
     }
 
-    const banner = this.querySelector('#ai-prefill-banner');
-    const infoEl = this.querySelector('#ai-prefill-info');
-    if (banner && infoEl) {
-      const sourceLabel = this.pendingAiInput.inputType === 'image'
-        ? `🖼️ ${this.pendingAiInput.filename || '이미지'}`
-        : `📄 ${this.pendingAiInput.filename || '텍스트'}`;
-      infoEl.textContent = `✨ AI 분석 결과 입력됨 (${sourceLabel}) — 내용을 확인·수정한 뒤 ${this.isInstallment ? '다음으로 진행하세요.' : '추가하세요.'}`;
-      banner.style.display = 'flex';
-    }
-
     this.step = 1;
     this.switchTab('manual');
 
     if (typeof window === 'undefined' || window.innerWidth > 768) {
       priceEl?.focus?.();
     }
-  }
-
-  clearPendingAiInput() {
-    this.pendingAiInput = null;
-    const banner = this.querySelector('#ai-prefill-banner');
-    const infoEl = this.querySelector('#ai-prefill-info');
-    if (infoEl) infoEl.textContent = '';
-    if (banner) banner.style.display = 'none';
   }
 
   handleImageSelected(file) {
@@ -1466,19 +1538,15 @@ export class ExpenseAdd extends HTMLElement {
       }
     }
 
-    if (!this.pendingAiInput?.id) {
+    if (!this.isAiPrefilled) {
       this.saveLatestManualInput(data);
     }
     this.setSubmittingState(true);
-    const aiMeta = this.pendingAiInput?.id
-      ? { ai_input: this.pendingAiInput.id, ai_source_type: this.pendingAiInput.inputType }
-      : {};
     this.dispatchEvent(new CustomEvent('add-item', {
       bubbles: true,
       composed: true,
       detail: {
-        ...data,
-        ...aiMeta
+        ...data
       }
     }));
   }
@@ -1536,13 +1604,10 @@ export class ExpenseAdd extends HTMLElement {
       }
     }
 
-    if (!this.pendingAiInput?.id) {
+    if (!this.isAiPrefilled) {
       this.saveLatestManualInput(data);
     }
     this.setSubmittingState(true);
-    const aiMeta = this.pendingAiInput?.id
-      ? { ai_input: this.pendingAiInput.id, ai_source_type: this.pendingAiInput.inputType }
-      : {};
     this.dispatchEvent(new CustomEvent('add-installment', {
       bubbles: true,
       composed: true,
@@ -1557,8 +1622,7 @@ export class ExpenseAdd extends HTMLElement {
         firstMonthPrice: res.firstMonthPrice,
         monthlyPrice: res.monthlyPrice,
         months: res.months,
-        memo: data.memo,
-        ...aiMeta
+        memo: data.memo
       }
     }));
   }

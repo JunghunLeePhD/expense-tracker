@@ -21,13 +21,13 @@ export class ExpenseOptions extends HTMLElement {
       <div class="modal-backdrop" data-action="close"></div>
       <div class="modal-dialog modal-options" role="dialog" aria-modal="true">
         <div class="modal-header">
-          <div class="modal-tabs">
-            <button type="button" class="btn-modal-tab active" data-tab="categories">⚙️ 카테고리 관리</button>
-            <button type="button" class="btn-modal-tab" data-tab="ai">✨ AI 설정</button>
-            <button type="button" class="btn-modal-tab" data-tab="migration">📦 마이그레이션 & 백업</button>
-            <button type="button" class="btn-modal-tab btn-modal-tab-danger" data-tab="reset">⚠️ 초기화</button>
+          <div class="modal-tabs" role="tablist" aria-label="설정 탭">
+            <button type="button" class="btn-modal-tab active" data-tab="categories" role="tab" aria-selected="true" aria-label="카테고리 관리" title="카테고리 관리"><span class="tab-icon" aria-hidden="true">⚙️</span><span class="tab-text">카테고리</span></button>
+            <button type="button" class="btn-modal-tab" data-tab="ai" role="tab" aria-selected="false" aria-label="AI 설정" title="AI 설정"><span class="tab-icon" aria-hidden="true">✨</span><span class="tab-text">AI 설정</span></button>
+            <button type="button" class="btn-modal-tab" data-tab="migration" role="tab" aria-selected="false" aria-label="마이그레이션 & 백업" title="마이그레이션 & 백업"><span class="tab-icon" aria-hidden="true">📦</span><span class="tab-text">백업·이관</span></button>
+            <button type="button" class="btn-modal-tab btn-modal-tab-danger" data-tab="reset" role="tab" aria-selected="false" aria-label="초기화" title="초기화"><span class="tab-icon" aria-hidden="true">⚠️</span><span class="tab-text">초기화</span></button>
           </div>
-          <button type="button" class="btn-close" data-action="close" aria-label="Close">&times;</button>
+          <button type="button" class="btn-close" data-action="close" aria-label="Close" title="닫기">&times;</button>
         </div>
 
         <div class="modal-body">
@@ -51,74 +51,99 @@ export class ExpenseOptions extends HTMLElement {
 
           <!-- Tab 2: Gemini AI Settings -->
           <div class="tab-pane" id="pane-ai" style="display: none;">
-            <div class="migration-container">
-              <div class="migration-card">
-                <div class="ai-settings-header">
-                  <h4 class="migration-card-title" style="margin: 0; display: flex; align-items: center; gap: 0.45rem;">
-                    <span>🤖</span> Gemini AI 설정
-                  </h4>
-                  <span class="ai-key-status-badge is-unset" id="ai-key-status-badge">미설정</span>
-                </div>
-
-                <form id="ai-settings-form" class="ai-settings-form">
-                  <div class="form-group">
-                    <label for="ai-api-key-input">Gemini API Key</label>
-                    <div class="ai-key-input-row">
+            <div class="ai-settings-shell">
+              <form id="ai-settings-form" class="ai-settings-form">
+                <div class="ai-section-card">
+                  <div class="ai-section-header">
+                    <label for="ai-api-key-input" class="ai-section-title">🔑 Gemini API Key</label>
+                    <div class="ai-section-header-actions">
+                      <a
+                        href="https://aistudio.google.com/app/apikey"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="ai-studio-link"
+                      >AI Studio 키 발급 ↗</a>
+                    </div>
+                  </div>
+                  <div class="ai-key-input-row">
+                    <div class="ai-key-input-shell">
+                      <svg class="ai-key-leading-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>
+                      </svg>
                       <input
                         type="password"
                         id="ai-api-key-input"
                         autocomplete="off"
                         placeholder="Gemini API Key 입력"
                       />
-                      <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-ai-key-vis" title="API Key 보기/숨기기">👁️</button>
-                      <button type="button" class="btn btn-danger btn-sm" id="btn-clear-ai-key" style="display: none;" title="저장된 API Key 삭제">삭제</button>
-                    </div>
-                  </div>
-
-                  <div class="form-group">
-                    <label for="ai-model-select">모델 선택 (Model)</label>
-                    <select id="ai-model-select"></select>
-                    <input
-                      type="text"
-                      id="ai-model-custom"
-                      placeholder="예: gemini-3.5-flash-lite"
-                      style="display: none; margin-top: 0.45rem;"
-                    />
-                  </div>
-
-                  <div class="form-group ai-prompt-section">
-                    <div class="ai-prompt-toggle-row">
-                      <label for="ai-prompt-input">분석 프롬프트 (Prompt)</label>
-                      <button
-                        type="button"
-                        class="btn btn-secondary btn-sm btn-ai-prompt-toggle"
-                        id="btn-toggle-ai-prompt"
-                        aria-expanded="false"
-                        aria-controls="ai-prompt-details"
-                      >
-                        상세 보기 ▼
+                      <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-ai-key-vis" title="API Key 보기/숨기기" aria-label="API Key 보기/숨기기" aria-pressed="false">
+                        <svg class="ai-key-vis-icon icon-eye" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                          <circle cx="12" cy="12" r="3"></circle>
+                        </svg>
+                        <svg class="ai-key-vis-icon icon-eye-off" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display: none;">
+                          <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                          <line x1="1" y1="1" x2="23" y2="23"></line>
+                        </svg>
                       </button>
                     </div>
-                    <div class="ai-prompt-details" id="ai-prompt-details" style="display: none;">
-                      <textarea
-                        id="ai-prompt-input"
-                        class="ai-textarea ai-prompt-textarea"
-                        rows="7"
-                        placeholder="Gemini AI 분석 프롬프트"
-                      ></textarea>
-                      <div class="ai-settings-hint">
-                        등록된 통화·분류·결제수단·소유자 목록과 오늘 날짜는 분석 요청 시 자동으로 함께 전달됩니다.
-                      </div>
+                    <button type="button" class="btn btn-secondary ai-btn-test-conn" id="btn-ai-test-connection" title="AI 서버 연결 상태 확인">🔌 연결 테스트</button>
+                  </div>
+                  <div id="ai-settings-status" class="migration-status ai-status-banner"></div>
+                  <div class="ai-settings-hint" id="ai-key-hint">
+                    API Key는 서버에 안전하게 저장되며 브라우저로 다시 노출되지 않습니다.
+                  </div>
+                </div>
+
+                <div class="ai-section-card">
+                  <div class="ai-section-header">
+                    <label for="ai-model-select" class="ai-section-title">🧠 분석 모델 (Model)</label>
+                    <span class="ai-section-badge">속도 · 정확도 선택</span>
+                  </div>
+                  <select id="ai-model-select" class="ai-modern-select"></select>
+                  <input
+                    type="text"
+                    id="ai-model-custom"
+                    class="ai-modern-input"
+                    placeholder="예: gemini-3.5-flash-lite"
+                    style="display: none;"
+                  />
+                </div>
+
+                <div class="ai-section-card ai-prompt-section">
+                  <div class="ai-prompt-toggle-row">
+                    <div class="ai-prompt-title-group">
+                      <label for="ai-prompt-input" class="ai-section-title">📝 분석 프롬프트 (Prompt)</label>
+                      <span class="ai-section-sub">JSON 추출 항목 및 지침 커스터마이징</span>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn btn-secondary btn-sm btn-ai-prompt-toggle"
+                      id="btn-toggle-ai-prompt"
+                      aria-expanded="false"
+                      aria-controls="ai-prompt-details"
+                    >
+                      상세 보기 ▼
+                    </button>
+                  </div>
+                  <div class="ai-prompt-details" id="ai-prompt-details" style="display: none;">
+                    <textarea
+                      id="ai-prompt-input"
+                      class="ai-textarea ai-prompt-textarea"
+                      rows="6"
+                      placeholder="Gemini AI 분석 프롬프트"
+                    ></textarea>
+                    <div class="ai-settings-hint ai-prompt-callout">
+                      등록된 통화·분류·결제수단·소유자 목록과 오늘 날짜는 분석 요청 시 자동으로 함께 전달됩니다.
                     </div>
                   </div>
+                </div>
 
-                  <div class="ai-settings-actions">
-                    <button type="button" class="btn btn-secondary" id="btn-ai-settings-reset-default">기본값 복원</button>
-                    <button type="submit" class="btn btn-primary" id="btn-ai-settings-save">💾 설정 저장</button>
-                  </div>
-                  <div id="ai-settings-status" class="migration-status"></div>
-                </form>
-              </div>
+                <div class="ai-settings-actions">
+                  <button type="button" class="btn btn-secondary" id="btn-ai-settings-reset">↺ 초기화</button>
+                  <button type="submit" class="btn btn-primary" id="btn-ai-settings-save">💾 설정 저장</button>
+                </div>
+              </form>
             </div>
           </div>
 
@@ -126,7 +151,12 @@ export class ExpenseOptions extends HTMLElement {
           <div class="tab-pane" id="pane-migration" style="display: none;">
             <div class="migration-container">
               <!-- Drag & Drop SQLite DB Migration Card -->
-              <div class="migration-card migration-dropzone-card">
+              <div class="migration-card ai-section-card migration-dropzone-card">
+                <div class="ai-section-header">
+                  <span class="ai-section-title">📂 데이터 가져오기 (Import &amp; Migration)</span>
+                  <span class="ai-section-badge">SQLite · CSV</span>
+                </div>
+
                 <div class="migration-dropzone" id="db-dropzone">
                   <input type="file" id="db-file-input" accept=".sqlite,.db,.db3,.sqlite3,.csv" class="dropzone-hidden-input" />
                   
@@ -166,22 +196,25 @@ export class ExpenseOptions extends HTMLElement {
                 <div id="dropzone-progress-bar" class="migration-progress" style="display: none;">
                   <div class="progress-bar-fill"></div>
                 </div>
-                <div id="dropzone-migration-status" class="migration-status"></div>
+                <div id="dropzone-migration-status" class="migration-status ai-status-banner"></div>
               </div>
 
               <!-- Data Export & Backup Section -->
-              <div class="migration-card export-card" style="margin-top: 1.25rem;">
-                <h4 style="margin: 0 0 0.5rem 0; font-size: 0.95rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem;">
-                  <span>💾</span> 데이터 내보내기 & 백업 (Export & Backup)
-                </h4>
-                <p class="migration-card-subtitle" style="margin-bottom: 0.85rem; font-size: 0.85rem; color: var(--color-text-secondary, #666);">
+              <div class="migration-card ai-section-card export-card">
+                <div class="ai-section-header">
+                  <h4 class="ai-section-title" style="margin: 0;">
+                    <span>💾</span> 데이터 내보내기 &amp; 백업 (Export &amp; Backup)
+                  </h4>
+                  <span class="ai-section-badge">전체 내역 · 카테고리</span>
+                </div>
+                <p class="migration-card-subtitle">
                   현재 등록된 모든 지출 내역과 카테고리를 단일 SQLite 데이터베이스(<code>.db</code>) 또는 Excel 호환 CSV 파일로 내보냅니다.
                 </p>
-                <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-                  <button type="button" class="btn btn-secondary" id="btn-export-db-modal" style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; cursor: pointer;">
+                <div class="migration-export-actions">
+                  <button type="button" class="btn btn-secondary migration-export-btn" id="btn-export-db-modal">
                     <span>🗄️</span> <strong>SQLite DB 다운로드 (.db)</strong>
                   </button>
-                  <button type="button" class="btn btn-secondary" id="btn-export-csv-modal" style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; cursor: pointer;">
+                  <button type="button" class="btn btn-secondary migration-export-btn" id="btn-export-csv-modal">
                     <span>📥</span> <strong>CSV 내보내기 (.csv)</strong>
                   </button>
                 </div>
@@ -190,25 +223,28 @@ export class ExpenseOptions extends HTMLElement {
             </div>
           </div>
 
-          <!-- Tab 3: Data Initialization / Danger Zone -->
+          <!-- Tab 4: Data Initialization / Danger Zone -->
           <div class="tab-pane" id="pane-reset" style="display: none;">
             <div class="migration-container">
-              <div class="migration-card migration-card-danger">
-                <h4 class="migration-card-title danger-title" style="margin: 0 0 0.5rem 0; font-size: 0.95rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem;">
-                  <span>⚠️</span> 데이터 초기화 및 전체 삭제 (Danger Zone)
-                </h4>
-                <p class="migration-card-subtitle danger-subtitle" style="margin-bottom: 0.85rem; font-size: 0.85rem;">
+              <div class="migration-card ai-section-card migration-card-danger">
+                <div class="ai-section-header">
+                  <h4 class="migration-card-title ai-section-title danger-title" style="margin: 0;">
+                    <span>⚠️</span> 데이터 초기화 및 전체 삭제
+                  </h4>
+                  <span class="ai-section-badge danger-badge">주의 · 복구 불가</span>
+                </div>
+                <p class="migration-card-subtitle danger-subtitle">
                   등록된 모든 지출 내역을 삭제하거나, 기본 카테고리 옵션으로 공장 초기화합니다. 이 작업은 되돌릴 수 없으므로 미리 백업하는 것을 권장합니다.
                 </p>
-                <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-                  <button type="button" class="btn btn-danger" id="btn-clear-expenses" style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; cursor: pointer;">
-                    <span>🗑️</span> <strong>지출 내역 전체 삭제 (Clear Expenses)</strong>
+                <div class="reset-actions-grid">
+                  <button type="button" class="btn btn-danger reset-action-btn" id="btn-clear-expenses">
+                    <span>🗑️</span> <strong>지출 내역 전체 삭제</strong>
                   </button>
-                  <button type="button" class="btn btn-danger-dark" id="btn-reset-all-data" style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; cursor: pointer;">
-                    <span>🔄</span> <strong>전체 데이터 초기화 (Factory Reset)</strong>
+                  <button type="button" class="btn btn-danger-dark reset-action-btn" id="btn-reset-all-data">
+                    <span>🔄</span> <strong>전체 데이터 초기화</strong>
                   </button>
                 </div>
-                <div id="reset-status-feedback" class="migration-status" style="margin-top: 0.6rem;"></div>
+                <div id="reset-status-feedback" class="migration-status ai-status-banner"></div>
               </div>
             </div>
           </div>
@@ -279,6 +315,25 @@ export class ExpenseOptions extends HTMLElement {
       }
     });
 
+    this.querySelector('.modal-tabs')?.addEventListener('keydown', (e) => {
+      const tabs = Array.from(this.querySelectorAll('.modal-tabs .btn-modal-tab'));
+      if (tabs.length === 0) return;
+      const currentIdx = tabs.indexOf(e.target.closest('.btn-modal-tab'));
+      if (currentIdx === -1) return;
+
+      let nextIdx = -1;
+      if (e.key === 'ArrowRight') nextIdx = (currentIdx + 1) % tabs.length;
+      else if (e.key === 'ArrowLeft') nextIdx = (currentIdx - 1 + tabs.length) % tabs.length;
+      else if (e.key === 'Home') nextIdx = 0;
+      else if (e.key === 'End') nextIdx = tabs.length - 1;
+      else return;
+
+      e.preventDefault();
+      const targetTab = tabs[nextIdx];
+      this.switchTab(targetTab.dataset.tab);
+      targetTab.focus();
+    });
+
     // Add option form
     const form = this.querySelector('#add-option-form');
     form.addEventListener('submit', (e) => {
@@ -325,17 +380,15 @@ export class ExpenseOptions extends HTMLElement {
     });
     this.querySelector('#btn-toggle-ai-key-vis')?.addEventListener('click', () => {
       const input = this.querySelector('#ai-api-key-input');
-      const btn = this.querySelector('#btn-toggle-ai-key-vis');
       if (!input) return;
       const show = input.type === 'password';
-      input.type = show ? 'text' : 'password';
-      if (btn) btn.textContent = show ? '🙈' : '👁️';
+      this.setAiKeyVisibility(show);
     });
-    this.querySelector('#btn-clear-ai-key')?.addEventListener('click', () => {
-      this.handleClearAiKey();
+    this.querySelector('#btn-ai-test-connection')?.addEventListener('click', () => {
+      this.handleTestAiConnection();
     });
-    this.querySelector('#btn-ai-settings-reset-default')?.addEventListener('click', () => {
-      this.handleResetAiDefaults();
+    this.querySelector('#btn-ai-settings-reset')?.addEventListener('click', () => {
+      this.handleResetAiSettings();
     });
     this.querySelector('#btn-toggle-ai-prompt')?.addEventListener('click', () => {
       this.setAiPromptExpanded(!this.isPromptExpanded);
@@ -566,7 +619,9 @@ export class ExpenseOptions extends HTMLElement {
   switchTab(tabName) {
     this.activeTab = tabName;
     this.querySelectorAll('.btn-modal-tab').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.tab === tabName);
+      const isActive = btn.dataset.tab === tabName;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
     });
 
     const panes = {
@@ -646,26 +701,51 @@ export class ExpenseOptions extends HTMLElement {
     customInput.required = isCustom;
   }
 
-  updateAiKeyStatusUi(data) {
-    const badge = this.querySelector('#ai-key-status-badge');
-    const clearBtn = this.querySelector('#btn-clear-ai-key');
-    const keyInput = this.querySelector('#ai-api-key-input');
+  updateAiStudioLinkVisibility({ hasConnectionError = false } = {}) {
+    const link = this.querySelector('.ai-studio-link');
+    if (!link) return;
+    const shouldShow = !this._hasStoredAiKey || Boolean(hasConnectionError);
+    link.style.display = shouldShow ? 'inline-flex' : 'none';
+  }
 
-    const hasKey = Boolean(data?.hasApiKey);
-    if (badge) {
-      badge.textContent = hasKey ? '저장됨' : '미설정';
-      badge.classList.toggle('is-set', hasKey);
-      badge.classList.toggle('is-unset', !hasKey);
+  setAiKeyVisibility(visible) {
+    const show = Boolean(visible);
+    const input = this.querySelector('#ai-api-key-input');
+    const btn = this.querySelector('#btn-toggle-ai-key-vis');
+    if (input) {
+      input.type = show ? 'text' : 'password';
     }
-    if (clearBtn) {
-      clearBtn.style.display = hasKey ? 'inline-flex' : 'none';
+    if (btn) {
+      btn.classList.toggle('is-visible', show);
+      btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+      const eyeIcon = btn.querySelector('.icon-eye');
+      const eyeOffIcon = btn.querySelector('.icon-eye-off');
+      if (eyeIcon) eyeIcon.style.display = show ? 'none' : 'block';
+      if (eyeOffIcon) eyeOffIcon.style.display = show ? 'block' : 'none';
     }
+  }
+
+  updateAiKeyStatusUi(data) {
+    const keyInput = this.querySelector('#ai-api-key-input');
+    const hintEl = this.querySelector('#ai-key-hint');
+
+    this._hasStoredAiKey = Boolean(data?.hasApiKey);
     if (keyInput) {
       keyInput.value = '';
-      keyInput.placeholder = hasKey
+      keyInput.placeholder = this._hasStoredAiKey
+        ? `저장된 키: ${data.apiKeyMasked}`
+        : 'Gemini API Key 입력';
+      keyInput.title = this._hasStoredAiKey
         ? `현재 저장된 키: ${data.apiKeyMasked} (변경할 때만 새로 입력하세요)`
         : 'Gemini API Key 입력';
     }
+    if (hintEl) {
+      hintEl.textContent = this._hasStoredAiKey
+        ? `현재 저장된 키(${data.apiKeyMasked})가 사용 중입니다. 변경할 때만 새로 입력하세요.`
+        : 'API Key는 서버에 안전하게 저장되며 브라우저로 다시 노출되지 않습니다.';
+    }
+    this.updateAiStudioLinkVisibility({ hasConnectionError: false });
+    this.setAiKeyVisibility(false);
   }
 
   async handleSaveAiSettings() {
@@ -721,35 +801,102 @@ export class ExpenseOptions extends HTMLElement {
     }
   }
 
-  async handleClearAiKey() {
-    if (!confirm('저장된 Gemini API Key를 삭제하시겠습니까?')) return;
+  async handleResetAiSettings() {
+    if (!confirm('저장된 Gemini API Key를 비우고 기본 모델로 초기화하시겠습니까?')) return;
     const statusEl = this.querySelector('#ai-settings-status');
+    const resetBtn = this.querySelector('#btn-ai-settings-reset');
+    const saveBtn = this.querySelector('#btn-ai-settings-save');
+    const promptInput = this.querySelector('#ai-prompt-input');
+    const defaults = this._aiDefaults || { defaultModel: 'gemini-3.5-flash-lite', defaultPrompt: '', availableModels: [] };
+
+    if (resetBtn) resetBtn.disabled = true;
+    if (saveBtn) saveBtn.disabled = true;
+    if (statusEl) {
+      statusEl.className = 'migration-status info';
+      statusEl.textContent = 'AI 설정을 초기화하는 중...';
+    }
+
     try {
-      const res = await api.saveAiSettings({ clearApiKey: true });
+      const res = await api.saveAiSettings({
+        clearApiKey: true,
+        model: defaults.defaultModel,
+        prompt: defaults.defaultPrompt
+      });
+      const models = Array.isArray(res.availableModels) ? res.availableModels : defaults.availableModels;
+      const defaultModel = res.defaultModel || defaults.defaultModel;
+      const defaultPrompt = res.defaultPrompt || defaults.defaultPrompt || '';
+      this._aiDefaults = {
+        defaultModel,
+        defaultPrompt,
+        availableModels: models
+      };
+      this.populateAiModelSelect(models, res.model || defaultModel);
+      if (promptInput) {
+        promptInput.value = res.prompt || defaultPrompt;
+      }
       this.updateAiKeyStatusUi(res);
       if (statusEl) {
         statusEl.className = 'migration-status success';
-        statusEl.textContent = '✓ 저장된 Gemini API Key가 삭제되었습니다.';
+        statusEl.textContent = '✓ API Key가 비워지고 기본 모델로 초기화되었습니다.';
       }
     } catch (err) {
       if (statusEl) {
         statusEl.className = 'migration-status error';
-        statusEl.textContent = `❌ 키 삭제 실패: ${err.message}`;
+        statusEl.textContent = `❌ 초기화 실패: ${err.message}`;
       }
+    } finally {
+      if (resetBtn) resetBtn.disabled = false;
+      if (saveBtn) saveBtn.disabled = false;
     }
   }
 
-  handleResetAiDefaults() {
-    const defaults = this._aiDefaults || { defaultModel: 'gemini-3.5-flash-lite', defaultPrompt: '', availableModels: [] };
-    this.populateAiModelSelect(defaults.availableModels, defaults.defaultModel);
-    const promptInput = this.querySelector('#ai-prompt-input');
-    if (promptInput && defaults.defaultPrompt) {
-      promptInput.value = defaults.defaultPrompt;
-    }
+  async handleTestAiConnection() {
     const statusEl = this.querySelector('#ai-settings-status');
+    const testBtn = this.querySelector('#btn-ai-test-connection');
+    const keyInput = this.querySelector('#ai-api-key-input');
+    const select = this.querySelector('#ai-model-select');
+    const customInput = this.querySelector('#ai-model-custom');
+
+    const rawKey = keyInput?.value?.trim() || '';
+    const model = select?.value === '__custom__'
+      ? (customInput?.value?.trim() || '')
+      : (select?.value || '');
+
+    if (select?.value === '__custom__' && !model) {
+      if (statusEl) {
+        statusEl.className = 'migration-status error';
+        statusEl.textContent = '❌ 테스트할 Gemini 모델 이름을 입력해 주세요.';
+      }
+      customInput?.focus();
+      return;
+    }
+
+    if (testBtn) testBtn.disabled = true;
     if (statusEl) {
       statusEl.className = 'migration-status info';
-      statusEl.textContent = '기본 모델 및 프롬프트로 채워졌습니다. 적용하려면 [설정 저장]을 누르세요.';
+      statusEl.textContent = 'AI 서버 연결을 테스트하는 중...';
+    }
+
+    try {
+      const payload = { model };
+      if (rawKey) {
+        payload.apiKey = rawKey;
+      }
+      const res = await api.testAiConnection(payload);
+      this.updateAiStudioLinkVisibility({ hasConnectionError: false });
+      if (statusEl) {
+        const latencyText = Number.isFinite(res?.latencyMs) ? ` (${res.latencyMs}ms)` : '';
+        statusEl.className = 'migration-status success';
+        statusEl.textContent = `✓ ${res?.message || 'AI 서버 연결에 성공했습니다.'}${latencyText}`;
+      }
+    } catch (err) {
+      this.updateAiStudioLinkVisibility({ hasConnectionError: true });
+      if (statusEl) {
+        statusEl.className = 'migration-status error';
+        statusEl.textContent = `❌ 연결 테스트 실패: ${err.message}`;
+      }
+    } finally {
+      if (testBtn) testBtn.disabled = false;
     }
   }
 

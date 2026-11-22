@@ -1016,11 +1016,6 @@ export function fileToBase64(file) {
   });
 }
 
-export function getAiInputFileUrl(record) {
-  if (!record || !record.id || !record.source_file) return '';
-  return `${api.baseUrl}/api/files/ai_inputs/${encodeURIComponent(record.id)}/${encodeURIComponent(record.source_file)}`;
-}
-
 export const api = {
   baseUrl: '',
   // Database Export
@@ -1137,9 +1132,7 @@ export const api = {
       method: item.method || '',
       owner: item.owner || '',
       price: parsePrice(item.price),
-      memo: item.memo || '',
-      ...(item.ai_input ? { ai_input: item.ai_input } : {}),
-      ...(item.ai_source_type ? { ai_source_type: item.ai_source_type } : {})
+      memo: item.memo || ''
     };
 
     const res = await fetch(`${api.baseUrl}/api/collections/items/records`, {
@@ -1164,9 +1157,7 @@ export const api = {
       method: item.method || '',
       owner: item.owner || '',
       price: parsePrice(item.price),
-      memo: item.memo || '',
-      ...(item.ai_input ? { ai_input: item.ai_input } : {}),
-      ...(item.ai_source_type ? { ai_source_type: item.ai_source_type } : {})
+      memo: item.memo || ''
     };
 
     const res = await fetch(`${api.baseUrl}/api/collections/items/records/${id}`, {
@@ -1203,9 +1194,7 @@ export const api = {
       monthlyPrice: data.monthlyPrice,
       months: Number(data.months),
       memo: data.memo || '',
-      ...(data.replaceItemId ? { replaceItemId: data.replaceItemId } : {}),
-      ...(data.ai_input ? { ai_input: data.ai_input } : {}),
-      ...(data.ai_source_type ? { ai_source_type: data.ai_source_type } : {})
+      ...(data.replaceItemId ? { replaceItemId: data.replaceItemId } : {})
     };
 
     const res = await fetch(`${api.baseUrl}/api/installments`, {
@@ -1340,6 +1329,29 @@ export const api = {
     return data;
   },
 
+  async testAiConnection({ apiKey, model } = {}) {
+    const payload = {};
+    if (apiKey !== undefined && String(apiKey).trim() !== '') {
+      payload.apiKey = String(apiKey).trim();
+    }
+    if (model !== undefined && String(model).trim() !== '') {
+      payload.model = String(model).trim();
+    }
+
+    const res = await fetch(`${api.baseUrl}/api/ai/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data.error || data.message || `AI 연결 테스트 실패: ${res.statusText}`);
+      if (data.code) err.code = data.code;
+      throw err;
+    }
+    return data;
+  },
+
   async analyzeWithAi({ inputType = 'image', file = null, text = '' } = {}) {
     const formData = new FormData();
     formData.append('inputType', inputType);
@@ -1373,17 +1385,6 @@ export const api = {
     }
     return data;
   },
-
-  async getAiInput(id) {
-    if (!id) return null;
-    const res = await fetch(`${api.baseUrl}/api/collections/ai_inputs/records/${encodeURIComponent(id)}`);
-    if (!res.ok) {
-      throw new Error(`Failed to fetch ai_input ${id}: ${res.statusText}`);
-    }
-    return res.json();
-  },
-
-
 
   // Realtime Server-Sent Events (SSE) synchronization across multiple devices
   subscribeRealtime(onMessage, onStatusChange = null, onCatchup = null) {

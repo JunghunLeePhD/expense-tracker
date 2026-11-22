@@ -211,18 +211,6 @@ td.col-memo .badge-installment {
   margin-right: 0.45rem;
 }
 
-.badge-ai {
-  background: #ede9fe;
-  color: #6d28d9;
-  border: 1px solid #ddd6fe;
-  font-size: 0.78rem;
-  vertical-align: middle;
-}
-
-td.col-memo .badge-ai {
-  margin-right: 0.45rem;
-}
-
 .clickable-badge {
   cursor: pointer;
   transition: transform 0.15s, opacity 0.15s, box-shadow 0.15s;
@@ -541,13 +529,6 @@ td.col-memo .badge-ai {
   font-weight: 700;
 }
 
-[data-theme="dark"] .badge-ai {
-  background: rgba(139, 92, 246, 0.28);
-  color: #ddd6fe !important;
-  border: 1px solid rgba(167, 139, 250, 0.55);
-  font-weight: 700;
-}
-
 [data-theme="dark"] .expense-card {
   background: #0f172a;
   border-color: #1e293b;
@@ -658,13 +639,6 @@ td.col-memo .badge-ai {
     background: rgba(14, 165, 233, 0.28);
     color: #7dd3fc !important;
     border: 1px solid rgba(56, 189, 248, 0.55);
-    font-weight: 700;
-  }
-
-  :root:not([data-theme="light"]) .badge-ai {
-    background: rgba(139, 92, 246, 0.28);
-    color: #ddd6fe !important;
-    border: 1px solid rgba(167, 139, 250, 0.55);
     font-weight: 700;
   }
 
