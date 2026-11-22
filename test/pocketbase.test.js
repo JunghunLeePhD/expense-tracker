@@ -1612,9 +1612,9 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     statsInst.isOpen = true;
     statsInst.filters = { date: '2026-11-01 2026-11-30' };
     statsInst.items = [
-      { id: 'st1', currency: 'KRW', date: '2026-11-05', kind: 'Food', owner: 'Dad', price: 20000 },
       { id: 'st2', currency: 'KRW', date: '2026-11-05', kind: 'Transport', owner: 'Mom', price: 10000 },
       { id: 'st2b', currency: 'KRW', date: '2026-11-05', kind: 'Shopping', owner: 'Dad', price: 15000 },
+      { id: 'st1', currency: 'KRW', date: '2026-11-05', kind: 'Food', owner: 'Dad', price: 20000 },
       { id: 'st3', currency: 'USD', date: '2026-11-06', kind: 'Travel', owner: 'Dad', price: 50 }
     ];
     statsInst.render();
@@ -1627,6 +1627,11 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       /value="Transport"[^>]*\bchecked\b/.test(statsInst.innerHTML) &&
       /value="Shopping"[^>]*\bchecked\b/.test(statsInst.innerHTML),
       'All category checkboxes default to checked'
+    );
+    assert.ok(
+      statsInst.innerHTML.indexOf('value="Food"') < statsInst.innerHTML.indexOf('value="Shopping"') &&
+      statsInst.innerHTML.indexOf('value="Shopping"') < statsInst.innerHTML.indexOf('value="Transport"'),
+      'Category toggle buttons are ordered by descending spending proportion'
     );
     assert.ok(statsInst.innerHTML.includes('data-chart-date="2026-11-05"'), 'Chart includes date bar on X-axis');
     assert.ok(statsInst.innerHTML.includes('data-kind="Food"') && statsInst.innerHTML.includes('data-kind="Transport"'), 'Stacked bar renders distinct category segments');
