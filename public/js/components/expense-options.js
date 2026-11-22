@@ -70,7 +70,16 @@ export class ExpenseOptions extends HTMLElement {
                         autocomplete="off"
                         placeholder="Gemini API Key 입력"
                       />
-                      <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-ai-key-vis" title="API Key 보기/숨기기">👁️</button>
+                      <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-ai-key-vis" title="API Key 보기/숨기기" aria-label="API Key 보기/숨기기" aria-pressed="false">
+                        <svg class="ai-key-vis-icon icon-eye" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                          <circle cx="12" cy="12" r="3"></circle>
+                        </svg>
+                        <svg class="ai-key-vis-icon icon-eye-off" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display: none;">
+                          <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                          <line x1="1" y1="1" x2="23" y2="23"></line>
+                        </svg>
+                      </button>
                       <button type="button" class="btn btn-danger btn-sm" id="btn-clear-ai-key" style="display: none;" title="저장된 API Key 삭제">삭제</button>
                     </div>
                   </div>
@@ -326,11 +335,9 @@ export class ExpenseOptions extends HTMLElement {
     });
     this.querySelector('#btn-toggle-ai-key-vis')?.addEventListener('click', () => {
       const input = this.querySelector('#ai-api-key-input');
-      const btn = this.querySelector('#btn-toggle-ai-key-vis');
       if (!input) return;
       const show = input.type === 'password';
-      input.type = show ? 'text' : 'password';
-      if (btn) btn.textContent = show ? '🙈' : '👁️';
+      this.setAiKeyVisibility(show);
     });
     this.querySelector('#btn-clear-ai-key')?.addEventListener('click', () => {
       this.handleClearAiKey();
@@ -650,6 +657,23 @@ export class ExpenseOptions extends HTMLElement {
     customInput.required = isCustom;
   }
 
+  setAiKeyVisibility(visible) {
+    const show = Boolean(visible);
+    const input = this.querySelector('#ai-api-key-input');
+    const btn = this.querySelector('#btn-toggle-ai-key-vis');
+    if (input) {
+      input.type = show ? 'text' : 'password';
+    }
+    if (btn) {
+      btn.classList.toggle('is-visible', show);
+      btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+      const eyeIcon = btn.querySelector('.icon-eye');
+      const eyeOffIcon = btn.querySelector('.icon-eye-off');
+      if (eyeIcon) eyeIcon.style.display = show ? 'none' : 'block';
+      if (eyeOffIcon) eyeOffIcon.style.display = show ? 'block' : 'none';
+    }
+  }
+
   updateAiKeyStatusUi(data) {
     const badge = this.querySelector('#ai-key-status-badge');
     const clearBtn = this.querySelector('#btn-clear-ai-key');
@@ -670,6 +694,7 @@ export class ExpenseOptions extends HTMLElement {
         ? `현재 저장된 키: ${data.apiKeyMasked} (변경할 때만 새로 입력하세요)`
         : 'Gemini API Key 입력';
     }
+    this.setAiKeyVisibility(false);
   }
 
   async handleSaveAiSettings() {

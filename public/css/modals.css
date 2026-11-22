@@ -1633,6 +1633,21 @@ expense-modal.open .modal-add-dialog {
   min-width: 0;
 }
 
+#btn-toggle-ai-key-vis {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.45rem 0.6rem;
+  line-height: 1;
+}
+
+#btn-toggle-ai-key-vis .ai-key-vis-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: block;
+}
+
 .ai-settings-hint {
   font-size: 0.78rem;
   color: var(--color-text-muted);

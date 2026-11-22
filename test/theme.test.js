@@ -95,6 +95,7 @@ assert.ok(expenseOptionsJs.includes('data-tab="categories"'), 'expense-options h
 assert.ok(expenseOptionsJs.includes('data-tab="ai"'), 'expense-options has ai settings tab button');
 assert.ok(expenseOptionsJs.includes('id="pane-ai"'), 'expense-options has pane-ai tab pane');
 assert.ok(expenseOptionsJs.includes('ai-api-key-input'), 'expense-options has Gemini API key input');
+assert.ok(expenseOptionsJs.includes('btn-toggle-ai-key-vis') && expenseOptionsJs.includes('ai-key-vis-icon') && expenseOptionsJs.includes('icon-eye') && expenseOptionsJs.includes('icon-eye-off') && !expenseOptionsJs.includes('👁️'), 'expense-options uses inline SVG eye/eye-off icons for API key visibility toggle');
 assert.ok(expenseOptionsJs.includes('ai-model-select'), 'expense-options has Gemini model select');
 assert.ok(expenseOptionsJs.includes('gemini-3.5-flash-lite'), 'expense-options defaults to gemini-3.5-flash-lite');
 assert.ok(expenseOptionsJs.includes('ai-prompt-input'), 'expense-options has Gemini prompt textarea');
