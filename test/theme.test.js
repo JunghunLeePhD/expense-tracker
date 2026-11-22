@@ -188,6 +188,7 @@ assert.ok(formsCss.includes('select option') && formsCss.includes('background-co
 assert.ok(formsCss.includes('.search-container') && formsCss.includes('[data-theme="dark"] .search-container'), 'forms.css defines dark .search-container');
 assert.ok(formsCss.includes('[data-theme="dark"] .btn-search-all-period.active'), 'forms.css defines dark active search all-period pill (.btn-search-all-period.active)');
 assert.ok(formsCss.includes(':root[data-layout="desktop"] #btn-search-all-period') && formsCss.includes('.btn-period-pill'), 'forms.css restricts classic period pills to Classic Desktop fallback layout');
+assert.ok(formsCss.includes(':root[data-layout="desktop"] .expense-form.search-form {\n    display: flex;') && !formsCss.includes(':where(:root[data-layout="desktop"]) .expense-form.search-form'), 'forms.css renders classic desktop search-form as horizontal flex bar instead of stacked vertical blocks');
 
 const tableCss = fs.readFileSync(path.join(publicDir, 'css/table.css'), 'utf-8');
 assert.ok(tableCss.includes('.expense-thead th') && tableCss.includes('color: #ffffff !important'), 'table.css enforces pure white table headers');
