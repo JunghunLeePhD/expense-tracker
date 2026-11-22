@@ -84,6 +84,13 @@ export class ExpenseApp extends HTMLElement {
                 <button type="button" class="btn-layout-switch" id="btn-switch-unified-layout" title="통합 화면(Unified UX)으로 전환">📱 통합 UI</button>
                 <button type="button" class="btn-header-action" id="btn-toggle-stats-desktop" title="지출 분석 통계 (Stats)">📊</button>
                 <button type="button" class="btn-header-action" id="btn-open-options-desktop" title="옵션 및 사용자 설정 (Settings)">⚙️</button>
+                <button type="button" class="theme-pill-switch is-dark" id="theme-toggle-switch-desktop" role="switch" aria-checked="true" aria-label="다크/라이트 모드 전환" title="테마 전환 [Alt+L]">
+                  <span class="switch-track">
+                    <span class="switch-icon switch-sun" aria-hidden="true">☀️</span>
+                    <span class="switch-thumb"></span>
+                    <span class="switch-icon switch-moon" aria-hidden="true">🌙</span>
+                  </span>
+                </button>
               </div>
             </header>
 
@@ -406,6 +413,17 @@ export class ExpenseApp extends HTMLElement {
         this.updateRealtimeIndicator(status);
       })
     );
+
+    this._unsubs.push(
+      store.subscribe('activeTheme', (activeTheme) => {
+        const sw = this.querySelector('#theme-toggle-switch-desktop');
+        if (sw) {
+          const isDark = activeTheme === 'dark';
+          sw.classList.toggle('is-dark', isDark);
+          sw.setAttribute('aria-checked', String(isDark));
+        }
+      })
+    );
   }
 
   bindEvents() {
@@ -426,6 +444,11 @@ export class ExpenseApp extends HTMLElement {
       e.stopPropagation();
       store.setLayoutMode('unified');
       this.querySelector('#mode-toast')?.showMessage('📱 통합 UX 화면으로 전환');
+    });
+
+    this.querySelector('#theme-toggle-switch-desktop')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.handleThemeToggle();
     });
 
     // Stats Toggle triggers
@@ -786,7 +809,7 @@ export class ExpenseApp extends HTMLElement {
       return;
     }
 
-    // 0. Spotlight Search Shortcut: Cmd/Ctrl + K (anywhere) or '/' (outside text inputs)
+    // 0. Spotlight Search Shortcut (Unified) or inline search focus (Classic Desktop)
     if (
       !editItem &&
       !isOptionsOpen &&
@@ -796,6 +819,10 @@ export class ExpenseApp extends HTMLElement {
       )
     ) {
       e.preventDefault();
+      if (!store.isUnifiedLayout()) {
+        this.querySelector('#search-memo')?.focus?.();
+        return;
+      }
       if (store.getState().mobileActiveSheet === 'search') {
         store.closeMobileSheets();
       } else {

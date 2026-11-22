@@ -187,7 +187,7 @@ assert.ok(formsCss.includes('filter: invert(1)'), 'forms.css inverts calendar pi
 assert.ok(formsCss.includes('select option') && formsCss.includes('background-color: #0f172a !important'), 'forms.css has dark styling for native select/options');
 assert.ok(formsCss.includes('.search-container') && formsCss.includes('[data-theme="dark"] .search-container'), 'forms.css defines dark .search-container');
 assert.ok(formsCss.includes('[data-theme="dark"] .btn-search-all-period.active'), 'forms.css defines dark active search all-period pill (.btn-search-all-period.active)');
-assert.ok(!formsCss.includes('btn-period-pill'), 'forms.css removes permanent period pills styling');
+assert.ok(formsCss.includes(':root[data-layout="desktop"] #btn-search-all-period') && formsCss.includes('.btn-period-pill'), 'forms.css restricts classic period pills to Classic Desktop fallback layout');
 
 const tableCss = fs.readFileSync(path.join(publicDir, 'css/table.css'), 'utf-8');
 assert.ok(tableCss.includes('.expense-thead th') && tableCss.includes('color: #ffffff !important'), 'table.css enforces pure white table headers');
@@ -408,7 +408,7 @@ assert.ok(expenseModalJs.includes('add-date-stepper') && expenseModalJs.includes
 assert.ok(expenseModalJs.includes('지출 상세보기') && expenseModalJs.includes('modal-edit-confirm') && expenseModalJs.includes('confirmSave') && !expenseModalJs.includes('modal-btn-delete'), 'expense-modal implements Detail View UI with save confirmation step and without redundant delete button');
 
 const expenseSearchJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-search.js'), 'utf-8');
-assert.ok(!expenseSearchJs.includes('btn-period-pill') && expenseSearchJs.includes('btn-search-all-period'), 'expense-search moves all-period toggle inside search form and removes permanent period pills');
+assert.ok(expenseSearchJs.includes('btn-period-pill') && expenseSearchJs.includes('btn-search-all-period'), 'expense-search preserves classic desktop period pills while Unified Spotlight uses inline scope toggles');
 assert.ok(!expenseSearchJs.includes('mobile-sort-section') && expenseSearchJs.includes('spotlight-shell') && expenseSearchJs.includes('spotlight-input') && expenseSearchJs.includes('spotlight-results-list'), 'expense-search implements hybrid macOS Spotlight command overlay without mobile-sort-section');
 assert.ok(expenseSearchJs.includes('setYearMonth') && expenseSearchJs.includes('getPreviousMonth') && expenseSearchJs.includes('toggle-month-picker'), 'expense-search supports clickable month selection and previous month calculation');
 assert.ok(formsCss.includes('.spotlight-bar-wrap') && formsCss.includes('.spotlight-result-item') && formsCss.includes('[data-theme="dark"] .search-form input[type="text"].spotlight-input'), 'forms.css styles Spotlight overlay for both light and dark modes');

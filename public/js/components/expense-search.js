@@ -70,6 +70,11 @@ export class ExpenseSearch extends HTMLElement {
             <button type="button" class="month-label btn-month-label" id="month-label" title="월 선택" aria-haspopup="dialog">${this.currentYear}년 ${this.currentMonth}월</button>
             <button type="button" class="btn-month-nav" id="btn-next-month" title="다음 달">▶</button>
           </div>
+          <div class="period-pills">
+            <button type="button" class="btn-period-pill active" data-period="this-month">이번 달</button>
+            <button type="button" class="btn-period-pill" data-period="last-month">지난 달</button>
+            <button type="button" class="btn-period-pill" data-period="all">전체</button>
+          </div>
         </div>
 
         <!-- Dynamic Filter Chips Strip (Classic Desktop fallback) -->
@@ -226,7 +231,7 @@ export class ExpenseSearch extends HTMLElement {
   }
 
   bindEvents() {
-    // Classic Desktop Month navigation
+    // Classic Desktop Month & Period navigation
     this.querySelector('#btn-prev-month')?.addEventListener('click', () => this.navigateMonth(-1));
     this.querySelector('#btn-next-month')?.addEventListener('click', () => this.navigateMonth(1));
     this.querySelector('#month-label')?.addEventListener('click', (e) => {
@@ -236,6 +241,9 @@ export class ExpenseSearch extends HTMLElement {
         composed: true,
         detail: { source: 'desktop' }
       }));
+    });
+    this.querySelectorAll('.btn-period-pill').forEach((btn) => {
+      btn.addEventListener('click', () => this.applyPeriod(btn.dataset.period, true));
     });
 
     // All-period toggle inside Advanced / Classic form
@@ -1136,6 +1144,9 @@ export class ExpenseSearch extends HTMLElement {
   }
 
   updatePillUI() {
+    this.querySelectorAll('.btn-period-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.period === this.activePeriod);
+    });
     const allBtn = this.querySelector('#btn-search-all-period');
     if (allBtn) {
       allBtn.classList.toggle('active', this.activePeriod === 'all');
