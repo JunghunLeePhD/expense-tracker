@@ -84,7 +84,7 @@ assert.ok(expenseAppJs.indexOf('id="dock-btn-options"') < expenseAppJs.indexOf('
           expenseAppJs.indexOf('id="dock-btn-filter"') < expenseAppJs.indexOf('id="dock-btn-add"'),
           'expense-app orders bottom dock as 설정 -> 통계 -> 검색 -> 추가');
 assert.ok(expenseAppJs.includes('mobile-month-picker') && expenseAppJs.includes('handleLoadPrevMonth'), 'expense-app provides clickable month picker and previous-month loader');
-assert.ok(expenseAppJs.includes('btn-switch-classic-desktop') && expenseAppJs.includes('btn-switch-unified-layout'), 'expense-app provides pilot classic desktop toggle controls');
+assert.ok(!expenseAppJs.includes('btn-switch-classic-desktop') && expenseAppJs.includes('btn-switch-unified-layout'), 'expense-app keeps classic-header unified switcher while removing redundant inline classic toggle');
 assert.ok(expenseAppJs.includes('app-desktop-header'), 'expense-app keeps classic app-desktop-header for pilot desktop mode');
 assert.ok(expenseAppJs.includes('btn-open-add-desktop'), 'expense-app has btn-open-add-desktop button');
 assert.ok(expenseAppJs.includes('btn-desktop-add'), 'expense-app uses btn-desktop-add class');

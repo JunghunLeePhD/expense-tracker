@@ -773,8 +773,7 @@
 }
 
 @media (max-width: 768px) {
-  .desktop-sidebar,
-  .btn-desktop-only-switch {
+  .desktop-sidebar {
     display: none !important;
   }
 }

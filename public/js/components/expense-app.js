@@ -108,7 +108,6 @@ export class ExpenseApp extends HTMLElement {
                 <button type="button" class="btn-mobile-sort" id="btn-mobile-sort" title="정렬 순서 변경">
                   <span id="mobile-sort-label">↕ 최신순</span>
                 </button>
-                <button type="button" class="btn-layout-switch btn-desktop-only-switch" id="btn-switch-classic-desktop" title="기존 데스크탑 테이블 화면으로 전환 (시범단계)">🖥️ 데스크탑 UI</button>
               </div>
               <div class="mobile-active-chips-bar" id="mobile-active-chips-bar" style="display: none;"></div>
             </div>
@@ -406,11 +405,7 @@ export class ExpenseApp extends HTMLElement {
       store.openOptionsModal();
     });
 
-    // Pilot layout switchers (Desktop <-> Unified)
-    this.querySelector('#btn-switch-classic-desktop')?.addEventListener('click', () => {
-      store.setLayoutMode('desktop');
-      this.querySelector('#mode-toast')?.showMessage('🖥️ 데스크탑 테이블 화면으로 전환 (시범단계)');
-    });
+    // Pilot layout switcher (Desktop -> Unified)
     this.querySelector('#btn-switch-unified-layout')?.addEventListener('click', (e) => {
       e.stopPropagation();
       store.setLayoutMode('unified');
