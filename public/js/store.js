@@ -236,13 +236,13 @@ class ExpenseStore {
 
   setStatsOpen(isOpen) {
     const open = Boolean(isOpen);
-    if (this.isUnifiedLayout()) {
+    if (open && this.isUnifiedLayout()) {
       this.setState({
-        isStatsOpen: open,
-        isAddModalOpen: open ? false : this.state.isAddModalOpen,
-        isOptionsOpen: open ? false : this.state.isOptionsOpen,
-        isMobileFormOpen: open ? false : this.state.isMobileFormOpen,
-        mobileActiveSheet: open ? 'stats' : (this.state.isMobileFormOpen ? 'search' : 'none')
+        isStatsOpen: true,
+        isAddModalOpen: false,
+        isOptionsOpen: false,
+        isMobileFormOpen: false,
+        mobileActiveSheet: 'none'
       });
     } else {
       this.setState({ isStatsOpen: open });
@@ -262,7 +262,6 @@ class ExpenseStore {
       this.setState({
         isOptionsOpen: true,
         isMobileFormOpen: false,
-        isStatsOpen: false,
         isAddModalOpen: false,
         mobileActiveSheet: 'none'
       });
@@ -280,7 +279,6 @@ class ExpenseStore {
       this.setState({
         isAddModalOpen: true,
         isMobileFormOpen: false,
-        isStatsOpen: false,
         isOptionsOpen: false,
         mobileActiveSheet: 'none'
       });
@@ -303,13 +301,11 @@ class ExpenseStore {
 
   setMobileFormOpen(isOpen) {
     const open = Boolean(isOpen);
-    const nextSheet = open ? 'search' : (this.state.isStatsOpen ? 'stats' : 'none');
     const partial = {
       isMobileFormOpen: open,
-      mobileActiveSheet: nextSheet
+      mobileActiveSheet: open ? 'search' : 'none'
     };
     if (open && this.isUnifiedLayout()) {
-      partial.isStatsOpen = false;
       partial.isAddModalOpen = false;
       partial.isOptionsOpen = false;
     }
@@ -322,19 +318,9 @@ class ExpenseStore {
 
   openMobileSheet(sheet) {
     if (sheet === 'search') {
-      this.setState({
-        isMobileFormOpen: true,
-        isStatsOpen: false,
-        isAddModalOpen: false,
-        mobileActiveSheet: 'search'
-      });
+      this.setMobileFormOpen(true);
     } else if (sheet === 'stats') {
-      this.setState({
-        isStatsOpen: true,
-        isMobileFormOpen: false,
-        isAddModalOpen: false,
-        mobileActiveSheet: 'stats'
-      });
+      this.setStatsOpen(true);
     } else {
       this.closeMobileSheets();
     }
@@ -343,7 +329,6 @@ class ExpenseStore {
   closeMobileSheets() {
     this.setState({
       isMobileFormOpen: false,
-      isStatsOpen: false,
       mobileActiveSheet: 'none'
     });
   }

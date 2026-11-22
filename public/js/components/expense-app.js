@@ -436,12 +436,21 @@ export class ExpenseApp extends HTMLElement {
     };
     this.querySelector('#btn-toggle-stats-desktop')?.addEventListener('click', toggleStats);
     this.querySelector('#btn-toggle-stats-mobile')?.addEventListener('click', () => {
-      const { mobileActiveSheet, isOptionsOpen } = store.getState();
+      const { isStatsOpen, isOptionsOpen, isAddModalOpen, mobileActiveSheet } = store.getState();
       if (isOptionsOpen) store.closeOptionsModal();
-      if (mobileActiveSheet === 'stats') {
-        store.closeMobileSheets();
+      if (isAddModalOpen) store.closeAddModal();
+      if (mobileActiveSheet !== 'none') store.closeMobileSheets();
+
+      const scrolledFarDown = typeof window !== 'undefined' && (window.scrollY || 0) > 180;
+      if (!isStatsOpen) {
+        store.setStatsOpen(true);
+        if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      } else if (scrolledFarDown && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
-        store.openMobileSheet('stats');
+        store.setStatsOpen(false);
       }
     });
 
@@ -880,7 +889,7 @@ export class ExpenseApp extends HTMLElement {
       backdrop.classList.toggle('active', activeSheet !== 'none');
     }
 
-    this.querySelector('#btn-toggle-stats-mobile')?.classList.toggle('active', activeSheet === 'stats');
+    this.querySelector('#btn-toggle-stats-mobile')?.classList.toggle('active', Boolean(state.isStatsOpen));
     this.querySelector('#dock-btn-options')?.classList.toggle('active', isOptionsOpen);
     this.querySelector('#dock-btn-filter')?.classList.toggle('active', activeSheet === 'search');
     this.querySelector('#dock-btn-add')?.classList.toggle('active', isAddOpen);

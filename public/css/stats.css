@@ -477,103 +477,83 @@
 }
 
 /* ==========================================================================
-   Stats Bottom Sheet (Unified Default & Mobile) + Desktop Classic Inline
+   Inline Top-of-List Stats Panel (Unified Default & Classic Desktop)
    ========================================================================== */
 
 .expense-stats-panel {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 220;
-  pointer-events: none;
+  display: none;
+  width: 100%;
 }
 
 .expense-stats-panel.open {
-  pointer-events: auto;
+  display: block;
 }
 
 .stats-card {
-  margin: 0;
-  padding: 0 1rem calc(1.15rem + env(safe-area-inset-bottom));
-  border: none;
-  border-radius: 20px 20px 0 0;
-  box-shadow: 0 -10px 32px rgba(15, 23, 42, 0.22);
-  max-height: 86vh;
-  max-height: 86dvh;
-  overflow-y: auto;
+  width: calc(100% - 1.5rem);
+  max-width: 868px;
+  margin: 0.7rem auto 0.2rem;
+  padding: 0.9rem 0.95rem;
+  border-radius: 14px;
+  border: 1px solid var(--color-border);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+  box-sizing: border-box;
   overflow-x: hidden;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
 }
 
 .stats-card > .mobile-sheet-header {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  margin: 0 -1rem 0.75rem;
-  padding: 0.55rem 1rem 0.65rem;
+  display: none !important;
 }
 
 .stats-header {
-  display: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--color-border);
 }
 
-.stats-header:has(.stats-total-badge) {
+.stats-title-group {
   display: flex;
-  margin-bottom: 0.75rem;
-  padding-bottom: 0.55rem;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.7rem;
+  min-width: 0;
 }
 
 .stats-header .stats-title,
 .stats-header .btn-close-stats {
-  display: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 @media (min-width: 769px) {
-  :root:not([data-layout="desktop"]) .expense-stats-panel {
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-    width: min(820px, calc(100% - 2rem));
-  }
-
-  :root[data-layout="desktop"] .expense-stats-panel {
-    position: static;
-    left: auto;
-    right: auto;
-    bottom: auto;
-    z-index: auto;
-    pointer-events: auto;
+  .stats-card {
+    width: calc(100% - 2rem);
+    margin: 0.85rem auto 0.3rem;
+    padding: 1.1rem;
   }
 
   :where(:root[data-layout="desktop"]) .stats-card {
+    max-width: none;
+    width: auto;
     margin: 0.85rem 1rem;
     padding: 1.1rem;
     border-radius: 12px;
     border: 1px solid var(--color-border);
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
-    max-height: none;
-    overflow: visible;
-  }
-
-  :root[data-layout="desktop"] .stats-card > .mobile-sheet-header {
-    display: none !important;
-  }
-
-  :root[data-layout="desktop"] .stats-header {
-    display: flex;
-    margin-bottom: 1rem;
-    padding-bottom: 0.65rem;
-  }
-
-  :root[data-layout="desktop"] .stats-header .stats-title,
-  :root[data-layout="desktop"] .stats-header .btn-close-stats {
-    display: block;
   }
 }
 
 @media (max-width: 768px) {
+  .stats-title {
+    font-size: 0.98rem;
+  }
+
   .daily-chart-section {
     padding: 0.75rem 0.8rem;
     margin-bottom: 0;

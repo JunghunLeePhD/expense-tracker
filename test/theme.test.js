@@ -204,6 +204,12 @@ assert.ok(statsCss.includes('.stats-title') && statsCss.includes('color: #ffffff
 assert.ok(statsCss.includes('.stats-total-badge') && statsCss.includes('color: #ffffff !important'), 'stats.css defines pure white total badges');
 assert.ok(!statsCss.includes('.budget-card-section') && !statsCss.includes('.stats-grid'), 'stats.css omits removed monthly budget and category/owner breakdown grid styles');
 assert.ok(statsCss.includes('.daily-chart-section') && statsCss.includes('.daily-bar-pillar') && statsCss.includes('.daily-bar-segment') && statsCss.includes('.daily-chart-toggle-btn') && statsCss.includes('.daily-chart-toggle-btn.is-holding') && !statsCss.includes('.daily-chart-toggle-input'), 'stats.css defines daily stacked bar chart, checkbox-free multi-select toggle, and hold feedback classes');
+assert.ok(statsCss.includes('.expense-stats-panel.open') && !statsCss.includes('position: fixed;') && statsCss.includes('display: none !important;'), 'stats.css renders stats-card inline at the top of the list rather than a fixed bottom sheet');
+assert.equal(store.getState().isStatsOpen, false, 'stats panel is hidden on initial launch');
+store.setStatsOpen(true);
+assert.equal(store.getState().isStatsOpen, true, 'setStatsOpen(true) opens stats inline');
+assert.equal(store.getState().mobileActiveSheet, 'none', 'opening inline stats does not trigger modal sheet backdrop lock');
+store.setStatsOpen(false);
 assert.ok(statsCss.includes('[data-theme="dark"] .daily-chart-section') && statsCss.includes(':root:not([data-theme="light"]) .daily-chart-section'), 'stats.css defines dark mode overrides for daily chart section');
 
 const expenseStatsJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-stats.js'), 'utf-8');
