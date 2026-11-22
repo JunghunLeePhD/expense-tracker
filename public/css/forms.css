@@ -66,28 +66,24 @@
   text-align: center;
 }
 
-.period-pills {
-  display: flex;
-  gap: 0.35rem;
-}
-
-.btn-period-pill {
-  padding: 0.3rem 0.7rem;
+.btn-search-all-period {
+  padding: 0.22rem 0.62rem;
   border-radius: 9999px;
   border: 1px solid var(--color-border);
   background: #ffffff;
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 700;
   color: var(--color-text-muted);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.16s ease;
 }
 
-.btn-period-pill:hover {
+.btn-search-all-period:hover {
   border-color: #94a3b8;
+  color: var(--color-text-main);
 }
 
-.btn-period-pill.active {
+.btn-search-all-period.active {
   background: var(--color-search-btn);
   color: #ffffff;
   border-color: var(--color-search-btn);
@@ -457,10 +453,9 @@
 }
 
 /* ==========================================================================
-   Mobile Responsive Transformation (< 768px)
+   Unified Bottom Sheet Transformation (Default) + Classic Desktop Override
    ========================================================================== */
 
-@media (max-width: 768px) {
   .controls-section {
     position: fixed;
     left: 0;
@@ -488,6 +483,18 @@
     max-height: 90dvh;
   }
 
+  .expense-form .field-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    margin-bottom: 0.3rem;
+  }
+
+  .expense-form .field-label-row .field-label {
+    margin-bottom: 0;
+  }
+
   .add-form-shell,
   .search-container {
     display: flex;
@@ -508,9 +515,16 @@
     background: var(--color-card-bg);
   }
 
-  .search-container > .period-navigator-bar,
-  .search-container > .active-chips-bar {
+  :root:not([data-layout="desktop"]) .search-container > .period-navigator-bar,
+  :root:not([data-layout="desktop"]) .search-container > .active-chips-bar {
     display: none !important;
+  }
+
+  @media (max-width: 768px) {
+    .search-container > .period-navigator-bar,
+    .search-container > .active-chips-bar {
+      display: none !important;
+    }
   }
 
   .mobile-sheet-header {
@@ -920,6 +934,102 @@
     min-width: unset;
     width: 100%;
   }
+
+@media (min-width: 769px) {
+  :root:not([data-layout="desktop"]) .controls-section {
+    left: 50%;
+    right: auto;
+    width: min(680px, calc(100% - 2rem));
+    transform: translateX(-50%) translateY(105%);
+  }
+
+  :root:not([data-layout="desktop"]) .controls-section.mobile-expanded {
+    transform: translateX(-50%) translateY(0);
+  }
+
+  :root[data-layout="desktop"] .controls-section {
+    position: sticky;
+    top: 0;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    z-index: 90;
+    max-height: none;
+    overflow: visible;
+    border-radius: 0;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    border-bottom: 1px solid var(--color-border);
+    transform: none;
+    opacity: 1;
+    pointer-events: auto;
+    transition: none;
+  }
+
+  :root[data-layout="desktop"] .search-container,
+  :root[data-layout="desktop"] .expense-form.search-form {
+    display: block;
+    max-height: none;
+    overflow: visible;
+  }
+
+  :root[data-layout="desktop"] .search-container > .period-navigator-bar {
+    display: flex !important;
+  }
+
+  :root[data-layout="desktop"] .mobile-sheet-header,
+  :root[data-layout="desktop"] .mobile-sheet-footer,
+  :root[data-layout="desktop"] .mobile-sort-section,
+  :root[data-layout="desktop"] .mobile-chip-picker,
+  :root[data-layout="desktop"] .mobile-date-shortcuts {
+    display: none !important;
+  }
+
+  :root[data-layout="desktop"] .search-form .mobile-sheet-body,
+  :root[data-layout="desktop"] .search-fields-row {
+    display: contents;
+  }
+
+  :where(:root[data-layout="desktop"]) .expense-form.search-form {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+    border-bottom: 2px solid var(--color-border);
+    background: #fafafa;
+  }
+
+  :where(:root[data-layout="desktop"]) .expense-form.search-form .field-cell {
+    padding: 0.6rem 0.4rem;
+    width: auto;
+  }
+
+  :where(:root[data-layout="desktop"]) .expense-form.search-form .field-label {
+    display: none;
+  }
+
+  :where(:root[data-layout="desktop"]) .expense-form.search-form .col-date .field-label-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 0.2rem;
+  }
+
+  :where(:root[data-layout="desktop"]) .expense-form.search-form select,
+  :where(:root[data-layout="desktop"]) .expense-form.search-form input[type="text"],
+  :where(:root[data-layout="desktop"]) .expense-form.search-form input[type="date"] {
+    min-height: 38px;
+    padding: 0.48rem 0.6rem;
+    border-radius: 6px;
+    border: 1px solid var(--color-border);
+    background: #ffffff;
+    font-size: 0.92rem;
+  }
+
+  :root[data-layout="desktop"] #btn-search,
+  :root[data-layout="desktop"] #btn-hide-search-drawer,
+  :root[data-layout="desktop"] .search-form .col-actions {
+    display: flex !important;
+  }
 }
 
 @media (max-width: 400px) {
@@ -964,24 +1074,23 @@
 }
 
 [data-theme="dark"] .btn-month-nav,
-[data-theme="dark"] .btn-period-pill {
+[data-theme="dark"] .btn-search-all-period {
   background: #0b1120;
   color: #ffffff !important;
   border-color: #1e293b;
 }
 
 [data-theme="dark"] .btn-month-nav:hover,
-[data-theme="dark"] .btn-period-pill:hover {
+[data-theme="dark"] .btn-search-all-period:hover {
   background: #1e293b;
   color: #ffffff !important;
   border-color: #334155;
 }
 
-[data-theme="dark"] .btn-period-pill.active {
-  background: #1e293b;
+[data-theme="dark"] .btn-search-all-period.active {
+  background: #f43f5e;
   color: #ffffff !important;
-  border-color: #38bdf8;
-  box-shadow: 0 0 0 1px #38bdf8;
+  border-color: #f43f5e;
 }
 
 [data-theme="dark"] .active-filter-chip {
@@ -1070,20 +1179,18 @@
   border-color: #1e293b;
 }
 
-@media (max-width: 768px) {
-  [data-theme="dark"] .controls-section {
-    background: #0f172a;
-    border-color: #1e293b;
-  }
+[data-theme="dark"] .controls-section {
+  background: #0f172a;
+  border-color: #1e293b;
+}
 
-  [data-theme="dark"] .expense-form select,
-  [data-theme="dark"] .expense-form input[type="text"],
-  [data-theme="dark"] .expense-form input[type="date"],
-  [data-theme="dark"] .installment-field input {
-    background: #080d19 !important;
-    border-color: #334155;
-    color: #ffffff !important;
-  }
+[data-theme="dark"] .expense-form select,
+[data-theme="dark"] .expense-form input[type="text"],
+[data-theme="dark"] .expense-form input[type="date"],
+[data-theme="dark"] .installment-field input {
+  background: #080d19 !important;
+  border-color: #334155;
+  color: #ffffff !important;
 }
 
 [data-theme="dark"] .sheet-drag-handle {
@@ -1210,24 +1317,23 @@
   }
 
   :root:not([data-theme="light"]) .btn-month-nav,
-  :root:not([data-theme="light"]) .btn-period-pill {
+  :root:not([data-theme="light"]) .btn-search-all-period {
     background: #0b1120;
     color: #ffffff !important;
     border-color: #1e293b;
   }
 
   :root:not([data-theme="light"]) .btn-month-nav:hover,
-  :root:not([data-theme="light"]) .btn-period-pill:hover {
+  :root:not([data-theme="light"]) .btn-search-all-period:hover {
     background: #1e293b;
     color: #ffffff !important;
     border-color: #334155;
   }
 
-  :root:not([data-theme="light"]) .btn-period-pill.active {
-    background: #1e293b;
+  :root:not([data-theme="light"]) .btn-search-all-period.active {
+    background: #f43f5e;
     color: #ffffff !important;
-    border-color: #38bdf8;
-    box-shadow: 0 0 0 1px #38bdf8;
+    border-color: #f43f5e;
   }
 
   :root:not([data-theme="light"]) .active-filter-chip {
@@ -1414,7 +1520,7 @@
   }
 }
 
-@media (prefers-color-scheme: dark) and (max-width: 768px) {
+@media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .controls-section {
     background: #0f172a;
     border-color: #1e293b;

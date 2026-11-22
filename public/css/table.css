@@ -267,187 +267,212 @@ td.col-memo .badge-installment {
 }
 
 /* ==========================================================================
-   Mobile Card View (< 768px)
+   Unified Card View (Default) & Classic Desktop Table Fallback
    ========================================================================== */
 
+:root:not([data-layout="desktop"]) .desktop-table-container {
+  display: none !important;
+}
+
+.list-section {
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+}
+
 .mobile-card-container {
-  display: none;
-  padding: 0.85rem;
-  gap: 0.75rem;
+  display: flex;
+  padding: 0.7rem 0.75rem 0.35rem;
+  gap: 0.55rem;
   flex-direction: column;
+}
+
+.scroll-sentinel {
+  padding: 0.9rem 1rem 1.2rem;
+}
+
+.expense-card {
+  background: #ffffff;
+  border-radius: 14px;
+  border: 1px solid var(--color-border);
+  padding: 0.78rem 0.92rem;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 0.48rem;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.expense-card:hover {
+  border-color: #cbd5e1;
+}
+
+.expense-card:active {
+  transform: scale(0.992);
+  background: #f8fafc;
+}
+
+.card-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.card-top-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.card-top-right {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+}
+
+.card-bottom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.card-memo {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--color-text-main);
+  line-height: 1.35;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.card-memo-empty {
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.card-bottom-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.28rem;
+  flex-shrink: 0;
+}
+
+.card-date {
+  font-size: 0.76rem;
+  font-family: var(--font-mono);
+  color: var(--color-text-muted);
+  margin-right: 0.1rem;
+  white-space: nowrap;
+}
+
+.expense-card .badge {
+  font-size: 0.7rem;
+  padding: 0.14rem 0.44rem;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+.card-price {
+  font-size: 1.08rem;
+  font-weight: 800;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+.card-price.btn-copy-price {
+  margin: 0;
+  padding: 0.26rem 0.55rem;
+  min-height: 32px;
+  gap: 0.3rem;
+  border-radius: 9px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+  max-width: none;
+  flex-shrink: 0;
+}
+
+.card-price.btn-copy-price .price-text {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.card-price.btn-copy-price .copy-price-icon {
+  width: 14px;
+  height: 14px;
+  opacity: 0.68;
+}
+
+.card-price.btn-copy-price.is-copied {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #059669;
+}
+
+.card-btn-delete {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  margin-left: 0.1rem;
+  flex-shrink: 0;
+}
+
+@media (min-width: 769px) {
+  :root:not([data-layout="desktop"]) .list-section {
+    max-width: 900px;
+    width: 100%;
+    margin: 0 auto;
+    padding-bottom: 6.5rem;
+  }
+
+  :root:not([data-layout="desktop"]) .mobile-card-container {
+    padding: 0.9rem 1rem 0.45rem;
+    gap: 0.65rem;
+  }
+
+  :root[data-layout="desktop"] .list-section {
+    padding-bottom: 1.5rem;
+  }
+
+  :root[data-layout="desktop"] .mobile-card-container {
+    display: none !important;
+  }
+
+  :root[data-layout="desktop"] .desktop-table-container {
+    display: block;
+  }
 }
 
 @media (max-width: 768px) {
   .desktop-table-container {
     display: none !important;
   }
-
-  .list-section {
-    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
-  }
-
-  .mobile-card-container {
-    display: flex;
-    padding: 0.7rem 0.75rem 0.35rem;
-    gap: 0.55rem;
-  }
-
-  .scroll-sentinel {
-    padding: 0.9rem 1rem 1.2rem;
-  }
-
-  .expense-card {
-    background: #ffffff;
-    border-radius: 14px;
-    border: 1px solid var(--color-border);
-    padding: 0.72rem 0.85rem;
-    width: 100%;
-    max-width: 100%;
-    box-sizing: border-box;
-    overflow: hidden;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-    cursor: pointer;
-    transition: transform 0.12s ease, background-color 0.15s ease;
-  }
-
-  .expense-card:active {
-    transform: scale(0.992);
-    background: #f8fafc;
-  }
-
-  .card-main-row {
-    display: flex;
-    align-items: stretch;
-    justify-content: space-between;
-    width: 100%;
-    min-width: 0;
-    gap: 0.65rem;
-  }
-
-  .card-primary-info {
-    flex: 1 1 0%;
-    min-width: 0;
-    max-width: 100%;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 0.42rem;
-  }
-
-  .card-title-line {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    min-width: 0;
-    max-width: 100%;
-    gap: 0.4rem;
-  }
-
-  .card-memo {
-    font-size: 0.96rem;
-    font-weight: 700;
-    color: var(--color-text-main);
-    line-height: 1.3;
-    min-width: 0;
-    max-width: 100%;
-    word-break: break-word;
-    overflow-wrap: anywhere;
-  }
-
-  .card-meta-line {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    min-width: 0;
-    max-width: 100%;
-    gap: 0.28rem;
-  }
-
-  .card-date {
-    font-size: 0.76rem;
-    font-family: var(--font-mono);
-    color: var(--color-text-muted);
-    margin-right: 0.1rem;
-    white-space: nowrap;
-  }
-
-  .card-meta-line .badge {
-    font-size: 0.7rem;
-    padding: 0.14rem 0.44rem;
-    border-radius: 6px;
-    font-weight: 600;
-  }
-
-  .card-right-col {
-    flex: 0 0 auto;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 0.4rem;
-  }
-
-  .card-price {
-    font-size: 1.1rem;
-    font-weight: 800;
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
-    color: #0f172a;
-    white-space: nowrap;
-  }
-
-  .card-price.btn-copy-price {
-    margin: 0;
-    padding: 0.26rem 0.55rem;
-    min-height: 32px;
-    gap: 0.3rem;
-    border-radius: 9px;
-    background: #f1f5f9;
-    border: 1px solid #cbd5e1;
-    color: #0f172a;
-    max-width: none;
-    flex-shrink: 0;
-  }
-
-  .card-price.btn-copy-price .price-text {
-    overflow: visible;
-    text-overflow: clip;
-  }
-
-  .card-price.btn-copy-price .copy-price-icon {
-    width: 14px;
-    height: 14px;
-    opacity: 0.68;
-  }
-
-  .card-price.btn-copy-price.is-copied {
-    background: rgba(16, 185, 129, 0.14);
-    border-color: rgba(16, 185, 129, 0.45);
-    color: #059669;
-  }
-
-  .card-right-col .row-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-  }
-
-  .card-right-col .btn-action {
-    width: 34px;
-    height: 34px;
-    border-radius: 8px;
-  }
 }
 
 @media (max-width: 380px) {
   .expense-card {
     padding: 0.65rem 0.72rem;
-  }
-
-  .card-main-row {
-    gap: 0.5rem;
+    gap: 0.4rem;
   }
 
   .card-price {
@@ -698,6 +723,9 @@ td.col-memo .badge-installment {
   width: 100%;
   display: flex;
   justify-content: center;
+  align-items: center;
+  text-align: center;
+  box-sizing: border-box;
 }
 
 .sentinel-card {
@@ -755,10 +783,39 @@ td.col-memo .badge-installment {
   background: transparent;
   border: none;
   box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
+  text-align: center;
+  margin: 0 auto;
   font-size: 0.85rem;
   color: var(--color-text-muted);
-  gap: 0.4rem;
+  gap: 0.65rem;
+}
+
+.sentinel-end-message {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  text-align: center;
+}
+
+.btn-load-prev-month {
+  border-radius: 9999px;
+  padding: 0.42rem 0.95rem;
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
 }
 
 .summary-page-note {
@@ -795,8 +852,20 @@ td.col-memo .badge-installment {
 }
 
 [data-theme="dark"] .sentinel-info,
-[data-theme="dark"] .sentinel-card.sentinel-end {
+[data-theme="dark"] .sentinel-card.sentinel-end,
+[data-theme="dark"] .sentinel-end-message {
   color: #ffffff !important;
+}
+
+[data-theme="dark"] .btn-load-prev-month {
+  background: #1e293b;
+  border-color: #334155;
+  color: #f8fafc;
+}
+
+[data-theme="dark"] .btn-load-prev-month:hover {
+  background: #334155;
+  border-color: #475569;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -812,8 +881,15 @@ td.col-memo .badge-installment {
   }
 
   :root:not([data-theme="light"]) .sentinel-info,
-  :root:not([data-theme="light"]) .sentinel-card.sentinel-end {
+  :root:not([data-theme="light"]) .sentinel-card.sentinel-end,
+  :root:not([data-theme="light"]) .sentinel-end-message {
     color: #ffffff !important;
+  }
+
+  :root:not([data-theme="light"]) .btn-load-prev-month {
+    background: #1e293b;
+    border-color: #334155;
+    color: #f8fafc;
   }
 }
 
