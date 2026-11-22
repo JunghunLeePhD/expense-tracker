@@ -5,6 +5,8 @@ import {
   groupItemsByCurrency,
   computeStatsBreakdown,
   analyzeStatsPeriod,
+  computeDailyCategorySeries,
+  formatChartAxisTick,
   formatNumberWithCommas,
   formatInputElementWithCommas
 } from '../api.js';
@@ -23,6 +25,8 @@ export class ExpenseStats extends HTMLElement {
     this.monthlyBudget = typeof localStorage !== 'undefined' ? Number(localStorage.getItem('expense_monthly_budget')) || 0 : 0;
     this.currencyBudgets = this.loadCurrencyBudgets();
     this.selectedCurrencyKey = null;
+    this.selectedChartKind = null;
+    this.selectedChartDate = null;
     this.isEditingBudget = false;
     this._unsubs = [];
   }
@@ -181,11 +185,183 @@ export class ExpenseStats extends HTMLElement {
     };
   }
 
+  renderDailyChartSection(activeGroup, scopedItems, kindBreakdown, budgetCurrency) {
+    const kindColorMap = new Map(kindBreakdown.groups.map((g) => [g.name, g.color]));
+    if (this.selectedChartKind && !kindColorMap.has(this.selectedChartKind)) {
+      this.selectedChartKind = null;
+    }
+
+    const chartSeries = computeDailyCategorySeries(scopedItems, {
+      dateFilter: this.filters?.date || '',
+      kindFilter: this.selectedChartKind || '',
+      categoryOrder: kindBreakdown.groups.map((g) => g.name)
+    });
+
+    if (
+      this.selectedChartDate &&
+      !chartSeries.days.some((d) => d.date === this.selectedChartDate && d.total > 0)
+    ) {
+      this.selectedChartDate = null;
+    }
+
+    const selectedDay = this.selectedChartDate
+      ? chartSeries.days.find((d) => d.date === this.selectedChartDate) || null
+      : null;
+
+    let peakDay = null;
+    for (const day of chartSeries.days) {
+      if (day.total > 0 && (!peakDay || day.total > peakDay.total)) {
+        peakDay = day;
+      }
+    }
+
+    const descendingTicks = [...chartSeries.ticks].reverse();
+    const minColWidth = chartSeries.singleMonthLabels ? '18px' : '32px';
+
+    return `
+      <div class="daily-chart-section" id="daily-chart-section">
+        <div class="daily-chart-header">
+          <div class="daily-chart-title-wrap">
+            <span class="daily-chart-icon" aria-hidden="true">📈</span>
+            <h4 class="daily-chart-title">일별 지출 그래프</h4>
+            <span class="daily-chart-currency-badge">${this.escape(activeGroup.label)}</span>
+            <span class="daily-chart-scope-note">전체 소유자 합계</span>
+          </div>
+          <div class="daily-chart-total">
+            ${this.selectedChartKind ? `<span class="daily-chart-filter-tag">${this.escape(this.selectedChartKind)}</span>` : ''}
+            <strong>${this.escape(formatCurrency(chartSeries.totalAmount, budgetCurrency))}</strong>
+            <span class="daily-chart-days-count">(${chartSeries.activeDaysCount}일)</span>
+          </div>
+        </div>
+
+        ${kindBreakdown.groups.length > 0 ? `
+          <div class="daily-chart-filters" role="group" aria-label="일별 그래프 분류 필터">
+            <button
+              type="button"
+              class="daily-chart-filter-pill ${!this.selectedChartKind ? 'active' : ''}"
+              data-chart-kind="__all__"
+              aria-pressed="${!this.selectedChartKind ? 'true' : 'false'}"
+            >
+              전체
+            </button>
+            ${kindBreakdown.groups.map((g) => {
+              const isSelected = this.selectedChartKind === g.name;
+              return `
+                <button
+                  type="button"
+                  class="daily-chart-filter-pill ${isSelected ? 'active' : ''}"
+                  data-chart-kind="${this.escape(g.name)}"
+                  aria-pressed="${isSelected ? 'true' : 'false'}"
+                  style="${isSelected ? `border-color: ${g.color}; background-color: ${g.color}1c;` : ''}"
+                  title="${this.escape(g.name)}만 보기"
+                >
+                  <span class="legend-dot" style="background-color: ${g.color};"></span>
+                  <span>${this.escape(g.name)}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        ` : ''}
+
+        ${chartSeries.days.length === 0 || chartSeries.yMax <= 0 ? `
+          <div class="daily-chart-empty">선택한 조건에 표시할 일별 지출 내역이 없습니다.</div>
+        ` : `
+          <div class="daily-chart-frame">
+            <div class="daily-chart-yaxis" aria-hidden="true">
+              ${descendingTicks.map((tick) => `
+                <span class="daily-chart-ytick">${this.escape(formatChartAxisTick(tick, budgetCurrency))}</span>
+              `).join('')}
+            </div>
+            <div class="daily-chart-scroll" id="daily-chart-scroll">
+              <div
+                class="daily-chart-plot"
+                style="--day-count: ${chartSeries.days.length}; --bar-min-col: ${minColWidth};"
+              >
+                <div class="daily-chart-grid" aria-hidden="true">
+                  ${[0, 25, 50, 75, 100].map((pct) => `
+                    <div class="daily-chart-gridline" style="bottom: ${pct}%;"></div>
+                  `).join('')}
+                </div>
+                <div class="daily-chart-bars" role="list" aria-label="날짜별 지출 막대 그래프">
+                  ${chartSeries.days.map((day) => {
+                    const segSummary = day.segments
+                      .map((seg) => `${seg.kind} ${formatCurrency(seg.amount, budgetCurrency)}`)
+                      .join(', ');
+                    const barTitle = day.total > 0
+                      ? `${day.date} · 합계 ${formatCurrency(day.total, budgetCurrency)}${segSummary ? ` (${segSummary})` : ''}`
+                      : `${day.date} · 지출 없음`;
+                    const isSelected = selectedDay?.date === day.date;
+                    return `
+                      <button
+                        type="button"
+                        role="listitem"
+                        class="daily-bar-col ${day.total > 0 ? 'has-data' : 'is-empty'} ${isSelected ? 'is-selected' : ''}"
+                        data-chart-date="${this.escape(day.date)}"
+                        title="${this.escape(barTitle)}"
+                        aria-label="${this.escape(barTitle)}"
+                        ${day.total === 0 ? 'disabled' : ''}
+                      >
+                        <span class="daily-bar-track">
+                          ${day.total > 0 ? `
+                            <span class="daily-bar-pillar" style="height: ${day.heightPercent.toFixed(3)}%;">
+                              ${day.segments.map((seg) => `
+                                <span
+                                  class="daily-bar-segment"
+                                  data-kind="${this.escape(seg.kind)}"
+                                  style="height: ${seg.heightPercent.toFixed(3)}%; background-color: ${kindColorMap.get(seg.kind) || this.getColorForIndex(0)};"
+                                  title="${this.escape(`${day.date} · ${seg.kind}: ${formatCurrency(seg.amount, budgetCurrency)} (${seg.percentOfDay}%)`)}"
+                                ></span>
+                              `).join('')}
+                            </span>
+                          ` : ''}
+                        </span>
+                        <span class="daily-bar-xlabel">${this.escape(day.shortLabel)}</span>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="daily-chart-detail" id="stats-chart-detail">
+            ${selectedDay ? `
+              <div class="daily-chart-detail-top">
+                <span class="daily-chart-detail-date">${this.escape(selectedDay.date)}</span>
+                <span class="daily-chart-detail-sum">합계 <strong>${this.escape(formatCurrency(selectedDay.total, budgetCurrency))}</strong></span>
+              </div>
+              <div class="daily-chart-detail-chips">
+                ${selectedDay.segments.map((seg) => {
+                  const color = kindColorMap.get(seg.kind) || this.getColorForIndex(0);
+                  return `
+                    <span class="daily-chart-detail-chip">
+                      <span class="legend-dot" style="background-color: ${color};"></span>
+                      <span>${this.escape(seg.kind)}</span>
+                      <strong>${this.escape(formatCurrency(seg.amount, budgetCurrency))}</strong>
+                      <span class="daily-chart-detail-pct">(${seg.percentOfDay}%)</span>
+                    </span>
+                  `;
+                }).join('')}
+              </div>
+            ` : `
+              <span class="daily-chart-hint">
+                💡 막대를 클릭하면 날짜별 분류 내역을 볼 수 있습니다${peakDay ? ` · 최고 지출일: <strong>${this.escape(peakDay.date)}</strong> (${this.escape(formatCurrency(peakDay.total, budgetCurrency))})` : ''}
+              </span>
+            `}
+          </div>
+        `}
+      </div>
+    `;
+  }
+
   render() {
     if (!this.isOpen) {
       this.innerHTML = '';
       return;
     }
+
+    const prevScrollLeft = this.querySelector('#daily-chart-scroll')?.scrollLeft || 0;
+    const prevCurrencyKey = this._renderedCurrencyKey;
 
     const allTotalSpending = this.items.reduce((acc, item) => acc + (Number(item.price) || 0), 0);
 
@@ -226,6 +402,7 @@ export class ExpenseStats extends HTMLElement {
 
     const kindBreakdown = this.computeBreakdown('kind', scopedItems);
     const ownerBreakdown = this.computeBreakdown('owner', scopedItems);
+    const dailyChartHtml = this.renderDailyChartSection(activeGroup, scopedItems, kindBreakdown, budgetCurrency);
 
     // Budget & Period Calculations
     const hasBudget = activeBudget > 0;
@@ -360,6 +537,8 @@ export class ExpenseStats extends HTMLElement {
           `}
         </div>
 
+        ${dailyChartHtml}
+
         <div class="stats-grid">
           <!-- Category Breakdown -->
           <div class="stats-section">
@@ -408,6 +587,12 @@ export class ExpenseStats extends HTMLElement {
       </div>
     `;
 
+    this._renderedCurrencyKey = activeGroup.key;
+    const chartScrollEl = this.querySelector('#daily-chart-scroll');
+    if (chartScrollEl && prevScrollLeft > 0 && prevCurrencyKey === activeGroup.key) {
+      chartScrollEl.scrollLeft = prevScrollLeft;
+    }
+
     this.querySelector('#btn-close-stats')?.addEventListener('click', () => this.toggle());
     this.querySelector('#btn-close-stats-sheet')?.addEventListener('click', () => this.close());
     this.querySelector('#btn-edit-budget')?.addEventListener('click', () => this.openBudgetEditor());
@@ -447,6 +632,30 @@ export class ExpenseStats extends HTMLElement {
         const key = btn.dataset.currencyKey;
         if (key && key !== this.selectedCurrencyKey) {
           this.selectedCurrencyKey = key;
+          this.selectedChartKind = null;
+          this.selectedChartDate = null;
+          this.render();
+        }
+      });
+    });
+
+    this.querySelectorAll('.daily-chart-filter-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const kind = btn.dataset.chartKind;
+        if (kind === '__all__') {
+          this.selectedChartKind = null;
+        } else if (kind) {
+          this.selectedChartKind = this.selectedChartKind === kind ? null : kind;
+        }
+        this.render();
+      });
+    });
+
+    this.querySelectorAll('.daily-bar-col.has-data').forEach(bar => {
+      bar.addEventListener('click', () => {
+        const date = bar.dataset.chartDate;
+        if (date) {
+          this.selectedChartDate = this.selectedChartDate === date ? null : date;
           this.render();
         }
       });
