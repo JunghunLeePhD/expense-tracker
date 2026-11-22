@@ -1647,6 +1647,30 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.ok(statsInst.innerHTML.includes('data-kind="Food"') && statsInst.innerHTML.includes('data-kind="Shopping"') && !statsInst.innerHTML.includes('data-kind="Transport"'), 'Filtered stacked bar renders only checked categories');
     assert.ok(statsInst.innerHTML.includes('daily-chart-detail-date">2026-11-05<'), 'Selected day bar renders detailed breakdown');
 
+    // Long-press solo & undo restores prior multi-select state
+    statsInst.excludedChartKinds = new Set(['Transport']);
+    statsInst.render();
+    assert.equal(statsInst.toggleSoloChartKind('Food'), true, 'Long-press solo selects only target category');
+    assert.ok(
+      /value="Food"[^>]*\bchecked\b/.test(statsInst.innerHTML) &&
+      !/value="Shopping"[^>]*\bchecked\b/.test(statsInst.innerHTML) &&
+      !/value="Transport"[^>]*\bchecked\b/.test(statsInst.innerHTML),
+      'Solo mode checks only the held category'
+    );
+    assert.ok(
+      statsInst.innerHTML.includes('data-kind="Food"') &&
+      !statsInst.innerHTML.includes('data-kind="Shopping"') &&
+      !statsInst.innerHTML.includes('data-kind="Transport"'),
+      'Solo mode draws only the held category in the chart'
+    );
+    assert.equal(statsInst.toggleSoloChartKind('Food'), true, 'Repeating long-press on soloed category undoes solo');
+    assert.ok(
+      /value="Food"[^>]*\bchecked\b/.test(statsInst.innerHTML) &&
+      /value="Shopping"[^>]*\bchecked\b/.test(statsInst.innerHTML) &&
+      !/value="Transport"[^>]*\bchecked\b/.test(statsInst.innerHTML),
+      'Undoing solo restores previous multi-category selection'
+    );
+
     // Turning off all categories displays empty selection prompt cleanly
     statsInst.excludedChartKinds.add('Food');
     statsInst.excludedChartKinds.add('Shopping');
