@@ -593,7 +593,7 @@ export function computeStatsBreakdown(items = [], key = 'kind') {
         percentNum: percent
       };
     })
-    .sort((a, b) => b.amount - a.amount);
+    .sort((a, b) => (b.percentNum - a.percentNum) || (b.amount - a.amount) || a.name.localeCompare(b.name));
 
   return { total, groups };
 }

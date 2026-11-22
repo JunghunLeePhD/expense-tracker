@@ -106,14 +106,17 @@ export class ExpenseStats extends HTMLElement {
   }
 
   renderDailyChartSection(activeGroup, scopedItems, kindBreakdown, activeCurrency) {
-    const kindColorMap = new Map(kindBreakdown.groups.map((g) => [g.name, g.color]));
+    const orderedKindGroups = [...kindBreakdown.groups].sort(
+      (a, b) => (b.percentNum - a.percentNum) || (b.amount - a.amount) || a.name.localeCompare(b.name)
+    );
+    const kindColorMap = new Map(orderedKindGroups.map((g) => [g.name, g.color]));
     for (const excludedKind of Array.from(this.excludedChartKinds)) {
       if (!kindColorMap.has(excludedKind)) {
         this.excludedChartKinds.delete(excludedKind);
       }
     }
 
-    const allKindNames = kindBreakdown.groups.map((g) => g.name);
+    const allKindNames = orderedKindGroups.map((g) => g.name);
     const selectedKinds = allKindNames.filter((name) => !this.excludedChartKinds.has(name));
     const allSelected = selectedKinds.length === allKindNames.length;
     const noneSelected = selectedKinds.length === 0;
@@ -169,15 +172,15 @@ export class ExpenseStats extends HTMLElement {
           </div>
         </div>
 
-        ${kindBreakdown.groups.length > 0 ? `
+        ${orderedKindGroups.length > 0 ? `
           <div class="daily-chart-filters" role="group" aria-label="그래프 표시 분류 선택">
-            ${kindBreakdown.groups.map((g) => {
+            ${orderedKindGroups.map((g) => {
               const isChecked = !this.excludedChartKinds.has(g.name);
               return `
                 <label
                   class="daily-chart-toggle-label ${isChecked ? 'is-checked' : 'is-unchecked'}"
                   style="${isChecked ? `border-color: ${g.color}; background-color: ${g.color}1c;` : ''}"
-                  title="${this.escape(g.name)} 그래프 표시 켜기/끄기"
+                  title="${this.escape(`${g.name} (${g.percent}%) 그래프 표시 켜기/끄기`)}"
                 >
                   <input
                     type="checkbox"
