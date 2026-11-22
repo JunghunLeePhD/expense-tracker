@@ -33,7 +33,17 @@ export class ExpenseStats extends HTMLElement {
     this._unsubs.push(
       store.subscribe('items', (items) => {
         this.items = items || [];
+        this.syncChartSelection();
         if (this.isOpen) this.render();
+      })
+    );
+
+    this._unsubs.push(
+      store.subscribe('chartSelectedKinds', (kinds) => {
+        if (kinds === null && this.excludedChartKinds.size > 0) {
+          this.excludedChartKinds.clear();
+          if (this.isOpen) this.render();
+        }
       })
     );
 
@@ -79,6 +89,35 @@ export class ExpenseStats extends HTMLElement {
   }
 
   /**
+   * Prunes stale exclusions and syncs the chart's selected category filter
+   * to the shared store so the data table stays filtered in lockstep.
+   */
+  syncChartSelection(kindNames = null) {
+    const available = Array.isArray(kindNames)
+      ? kindNames
+      : this.getActiveCurrencyKindNames();
+
+    if (available.length === 0) {
+      this.excludedChartKinds.clear();
+      store.setChartSelectedKinds(null);
+      return [];
+    }
+
+    const availableSet = new Set(available);
+    for (const excludedKind of Array.from(this.excludedChartKinds)) {
+      if (!availableSet.has(excludedKind)) {
+        this.excludedChartKinds.delete(excludedKind);
+      }
+    }
+
+    const selectedKinds = available.filter((name) => !this.excludedChartKinds.has(name));
+    store.setChartSelectedKinds(
+      selectedKinds.length === available.length ? null : selectedKinds
+    );
+    return selectedKinds;
+  }
+
+  /**
    * Handles long-press on a category filter toggle button:
    * - If the held option is ON, isolate the chart to only that option.
    * - If the held option is OFF, show all options in the list.
@@ -101,6 +140,7 @@ export class ExpenseStats extends HTMLElement {
       this.excludedChartKinds = new Set(available.filter((name) => name !== target));
     }
 
+    this.syncChartSelection(available);
     if (this.isOpen) {
       this.render();
     }
@@ -159,14 +199,8 @@ export class ExpenseStats extends HTMLElement {
       (a, b) => (b.percentNum - a.percentNum) || (b.amount - a.amount) || a.name.localeCompare(b.name)
     );
     const kindColorMap = new Map(orderedKindGroups.map((g) => [g.name, g.color]));
-    for (const excludedKind of Array.from(this.excludedChartKinds)) {
-      if (!kindColorMap.has(excludedKind)) {
-        this.excludedChartKinds.delete(excludedKind);
-      }
-    }
-
     const allKindNames = orderedKindGroups.map((g) => g.name);
-    const selectedKinds = allKindNames.filter((name) => !this.excludedChartKinds.has(name));
+    const selectedKinds = this.syncChartSelection(allKindNames);
     const allSelected = selectedKinds.length === allKindNames.length;
     const noneSelected = selectedKinds.length === 0;
 
@@ -349,6 +383,7 @@ export class ExpenseStats extends HTMLElement {
     const allTotalSpending = this.items.reduce((acc, item) => acc + (Number(item.price) || 0), 0);
 
     if (this.items.length === 0 || allTotalSpending === 0) {
+      this.syncChartSelection([]);
       this.innerHTML = `
         <div class="stats-card">
           <div class="mobile-sheet-header">
