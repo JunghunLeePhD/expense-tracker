@@ -317,9 +317,9 @@ td.col-memo .badge-installment {
 
 .card-top-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 0.55rem;
+  gap: 0.65rem;
   width: 100%;
   min-width: 0;
 }
@@ -343,35 +343,37 @@ td.col-memo .badge-installment {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.6rem;
+  gap: 0.5rem;
   width: 100%;
   min-width: 0;
+  padding-top: 0.42rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
 }
 
 .card-memo {
-  font-size: 0.96rem;
+  font-size: 0.98rem;
   font-weight: 700;
   color: var(--color-text-main);
-  line-height: 1.35;
-  flex: 1 1 auto;
+  line-height: 1.42;
   min-width: 0;
   max-width: 100%;
   word-break: break-word;
   overflow-wrap: anywhere;
 }
 
-.card-memo-empty {
-  font-weight: 500;
-  color: var(--color-text-muted);
+.card-memo-fallback {
+  font-weight: 700;
+  color: var(--color-text-main);
 }
 
 .card-bottom-meta {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.28rem;
-  flex-shrink: 0;
+  justify-content: flex-start;
+  gap: 0.3rem;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .card-date {

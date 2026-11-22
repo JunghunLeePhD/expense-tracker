@@ -759,14 +759,23 @@ export class ExpenseList extends HTMLElement {
   renderMobileCard(item) {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
-    const memoText = displayMemo || '';
+    const hasMemo = Boolean(displayMemo && displayMemo.trim());
+    const titleText = hasMemo ? displayMemo : (item.kind || '지출 내역');
     const shortDate = item.date && item.date.length >= 10 ? item.date.slice(2) : (item.date || '');
+    const kindBadgeHtml = hasMemo && item.kind
+      ? `<span class="badge badge-kind clickable-badge" data-filter-type="kind" data-filter-val="${this.escape(item.kind)}" title="'${this.escape(item.kind)}' 필터링">${this.escape(item.kind)}</span>`
+      : '';
+    const methodBadgeHtml = item.method
+      ? `<span class="badge badge-method clickable-badge" data-filter-type="method" data-filter-val="${this.escape(item.method)}" title="'${this.escape(item.method)}' 필터링">${this.escape(item.method)}</span>`
+      : '';
+    const ownerBadgeHtml = item.owner
+      ? `<span class="badge badge-owner clickable-badge" data-filter-type="owner" data-filter-val="${this.escape(item.owner)}" title="'${this.escape(item.owner)}' 필터링">${this.escape(item.owner)}</span>`
+      : '';
     return `
       <div class="expense-card" data-id="${item.id}">
         <div class="card-top-row">
           <div class="card-top-left">
-            <span class="card-date">${this.escape(shortDate)}</span>
-            <span class="badge badge-kind clickable-badge" data-filter-type="kind" data-filter-val="${this.escape(item.kind)}" title="'${this.escape(item.kind)}' 필터링">${this.escape(item.kind)}</span>
+            <span class="card-memo ${hasMemo ? '' : 'card-memo-fallback'}">${this.escape(titleText)}</span>
             ${badgeHtml}
           </div>
           <div class="card-top-right">
@@ -774,17 +783,17 @@ export class ExpenseList extends HTMLElement {
           </div>
         </div>
         <div class="card-bottom-row">
-          <div class="card-memo ${memoText ? '' : 'card-memo-empty'}">${this.escape(memoText || item.kind || '지출 내역')}</div>
           <div class="card-bottom-meta">
-            <span class="badge badge-owner clickable-badge" data-filter-type="owner" data-filter-val="${this.escape(item.owner)}" title="'${this.escape(item.owner)}' 필터링">${this.escape(item.owner)}</span>
-            <span class="badge badge-method clickable-badge" data-filter-type="method" data-filter-val="${this.escape(item.method)}" title="'${this.escape(item.method)}' 필터링">${this.escape(item.method)}</span>
-            <span class="badge badge-country clickable-badge" data-filter-type="currency" data-filter-val="${this.escape(curr)}" title="'${this.escape(curr)}' 필터링">${this.escape(curr)}</span>
-            <button type="button" class="btn-action btn-delete card-btn-delete" data-action="delete" data-id="${item.id}" title="삭제" aria-label="삭제">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-              </svg>
-            </button>
+            <span class="card-date">${this.escape(shortDate)}</span>
+            ${kindBadgeHtml}
+            ${methodBadgeHtml}
+            ${ownerBadgeHtml}
           </div>
+          <button type="button" class="btn-action btn-delete card-btn-delete" data-action="delete" data-id="${item.id}" title="삭제" aria-label="삭제">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+          </button>
         </div>
       </div>
     `;

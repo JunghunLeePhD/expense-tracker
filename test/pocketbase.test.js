@@ -2591,9 +2591,15 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     listInst._mobileMql = { matches: true };
     listInst.setPreviousMonthTarget({ year: 2026, month: 10 });
     store.setPagination({ totalItems: 2, hasMore: false, isLoadingMore: false });
-    listInst.setItems(sampleRenderItems);
+    listInst.setItems([
+      ...sampleRenderItems,
+      { id: 'r_nomemo', currency: 'JPY', date: '2026-11-04', kind: '집 - 주거', method: '자동 결제', owner: '차차', price: 2450000, memo: '' }
+    ]);
     assert.ok(mockMobileCards.innerHTML.includes('card-top-row') && mockMobileCards.innerHTML.includes('card-bottom-row'), 'Redesigned card uses card-top-row and card-bottom-row');
-    assert.ok(mockMobileCards.innerHTML.includes('card-btn-delete') && !mockMobileCards.innerHTML.includes('data-action="edit"'), 'Redesigned card removes duplicate edit button (tap card opens Detail View)');
+    assert.ok(mockMobileCards.innerHTML.includes('card-btn-delete') && !mockMobileCards.innerHTML.includes('data-action="edit"'), 'Redesigned card keeps delete button and removes duplicate edit button');
+    assert.ok(!mockMobileCards.innerHTML.includes('badge-country'), 'Redesigned card omits redundant currency badge since price displays currency symbol');
+    const noMemoCardHtml = listInst.renderMobileCard({ id: 'r_nomemo', currency: 'JPY', date: '2026-11-04', kind: '집 - 주거', method: '자동 결제', owner: '차차', price: 2450000, memo: '' });
+    assert.ok(noMemoCardHtml.includes('card-memo-fallback') && !noMemoCardHtml.includes('badge-kind'), 'Card hides duplicate kind badge when memo is empty and uses kind as title');
     assert.equal(mockSentinel.style.display, 'flex', 'Scroll sentinel uses flex display for centering');
     assert.ok(mockSentinel.innerHTML.includes('sentinel-end-message') && mockSentinel.innerHTML.includes('btn-load-prev-month'), 'Sentinel centers end message and provides previous month load button');
 
