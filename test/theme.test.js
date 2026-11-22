@@ -280,13 +280,14 @@ assert.ok(expenseAddJs.includes('data-add-tab="image"'), 'expense-add has image 
 assert.ok(expenseAddJs.includes('data-add-tab="text"'), 'expense-add has text extraction tab');
 assert.ok(expenseAddJs.includes('선택하세요'), 'expense-add starts dropdowns with empty default option');
 assert.ok(expenseAddJs.includes('btn-date-prev') && expenseAddJs.includes('btn-date-next'), 'expense-add includes previous/next day arrow buttons flanking #add-date');
+assert.ok(expenseAddJs.includes('btn-owner-prev') && expenseAddJs.includes('btn-owner-next') && expenseAddJs.includes('add-owner-stepper') && expenseAddJs.includes('stepOwner'), 'expense-add converts owner selector to bidirectional arrow stepper');
 assert.ok(expenseAddJs.includes('ai-image-dropzone'), 'expense-add has image drag & drop zone');
 assert.ok(expenseAddJs.includes('ai-text-file-input'), 'expense-add supports text file upload');
 assert.ok(expenseAddJs.includes('ai-text-input'), 'expense-add has text textarea input');
 assert.ok(expenseAddJs.includes('btn-ai-submit'), 'expense-add has AI extraction submit button');
 assert.ok(expenseAddJs.includes('data-action="close"'), 'expense-add has close button');
 assert.ok(expenseAddJs.includes('applyAiResult'), 'expense-add implements applyAiResult');
-assert.ok(expenseAddJs.includes('ai-prefill-banner'), 'expense-add renders AI prefill confirmation banner');
+assert.ok(!expenseAddJs.includes('ai-prefill-banner') && !expenseAddJs.includes('btn-clear-ai-prefill'), 'expense-add removes AI prefill confirmation banner');
 assert.ok(expenseAddJs.includes('modal-add-dialog'), 'expense-add uses unified modal-add-dialog');
 assert.ok(expenseAddJs.includes('setInstallmentMode'), 'expense-add provides setInstallmentMode to sync switches across tabs');
 assert.ok(expenseAddJs.includes('add-hero-card'), 'expense-add renders hero amount & currency card in manual tab');
@@ -303,11 +304,14 @@ assert.ok(expenseAppJs.includes('ai-analysis-completed'), 'expense-app handles a
 assert.ok(expenseAppJs.includes('isAddModalOpen'), 'expense-app tracks isAddModalOpen overlay lock');
 
 const apiJs = fs.readFileSync(path.join(publicDir, 'js/api.js'), 'utf-8');
-assert.ok(expenseListJs.includes('badge-ai'), 'expense-list renders AI source badge');
+assert.ok(!expenseListJs.includes('badge-ai'), 'expense-list removes AI source badge from memo column');
 assert.ok(expenseListJs.includes('isSequentialAppend') && expenseListJs.includes('handleStoreItemsUpdate'), 'expense-list guards incremental append against mid-list insertions');
 assert.ok(expenseAppJs.includes('_silentLoadAbortController') && expenseAppJs.includes('_pendingRealtimeItemReload') && expenseAppJs.includes('_itemLoadEpoch'), 'expense-app coordinates concurrent reloads and queues SSE catch-up during in-flight queries');
 assert.ok(apiJs.includes("cache: 'no-store'") && apiJs.includes('isReconnect && onCatchup'), 'api client bypasses HTTP cache on collection reads and runs catch-up on SSE reconnect');
-assert.ok(expenseModalJs.includes('modal-ai-source'), 'expense-modal displays AI source preview');
+assert.ok(!expenseModalJs.includes('modal-ai-source'), 'expense-modal removes AI source preview');
+assert.ok(expenseModalJs.includes('modal-add-dialog') && expenseModalJs.includes('add-hero-card') && expenseModalJs.includes('add-meta-grid'), 'expense-modal matches unified add dialog layout');
+assert.ok(expenseModalJs.includes('add-date-stepper') && expenseModalJs.includes('add-owner-stepper') && expenseModalJs.includes('stepOwner'), 'expense-modal uses bidirectional date and owner steppers');
+assert.ok(expenseOptionsJs.includes('btn-ai-test-connection') && expenseOptionsJs.includes('handleTestAiConnection') && apiJs.includes('testAiConnection'), 'AI settings includes connection test UI and API helper');
 
 assert.ok(modalsCss.includes('expense-add.open'), 'modals.css defines expense-add.open');
 assert.ok(modalsCss.includes('.modal-add-dialog'), 'modals.css defines .modal-add-dialog');
@@ -315,6 +319,7 @@ assert.ok(modalsCss.includes('height: min(590px, 85vh);'), 'modals.css fixes tab
 assert.ok(modalsCss.includes('grid-template-columns: repeat(3, minmax(0, 1fr));'), 'modals.css sizes all add modal tabs equally on desktop');
 assert.ok(modalsCss.includes('.add-date-stepper'), 'modals.css defines .add-date-stepper');
 assert.ok(modalsCss.includes('.btn-date-step'), 'modals.css defines .btn-date-step arrow button styling');
+assert.ok(modalsCss.includes('.add-owner-stepper') && modalsCss.includes('.btn-owner-step'), 'modals.css defines .add-owner-stepper and .btn-owner-step styling');
 assert.ok(modalsCss.includes('.ai-textarea'), 'modals.css defines .ai-textarea');
 assert.ok(modalsCss.includes('overflow-x: hidden;') && modalsCss.includes('overflow-wrap: anywhere;'), 'modals.css wraps long text cleanly inside .ai-textarea without horizontal scrollbar');
 assert.ok(modalsCss.includes('.modal-add-dialog #ai-text-input'), 'modals.css expands #ai-text-input to fill remaining text tab height');
@@ -332,20 +337,17 @@ assert.ok(modalsCss.includes('[data-theme="dark"] .add-hero-card'), 'modals.css 
 assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .add-hero-card'), 'modals.css styles hero card in system dark mode');
 assert.ok(modalsCss.includes('background-repeat: no-repeat !important;'), 'modals.css prevents custom select chevron background-image from tiling under dark-mode background shorthand');
 assert.ok(modalsCss.includes('.modal-add-dialog .btn-modal-tab .tab-text'), 'modals.css hides tab label text inside add modal tabs on narrow mobile viewports (icon-only)');
-assert.ok(modalsCss.includes('[data-theme="dark"] .modal-ai-source'), 'modals.css defines dark mode .modal-ai-source');
-assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .modal-ai-source'), 'modals.css defines prefers-color-scheme dark .modal-ai-source');
+assert.ok(!modalsCss.includes('.modal-ai-source'), 'modals.css removes deprecated .modal-ai-source styles');
 assert.ok(modalsCss.includes('[data-theme="dark"] .modal-add-dialog .add-date-stepper'), 'modals.css defines dark mode add dialog date stepper');
+assert.ok(modalsCss.includes('[data-theme="dark"] .modal-add-dialog .add-owner-stepper'), 'modals.css defines dark mode add dialog owner stepper');
 assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .modal-add-dialog .add-date-stepper'), 'modals.css defines prefers-color-scheme dark add dialog date stepper');
+assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .modal-add-dialog .add-owner-stepper'), 'modals.css defines prefers-color-scheme dark add dialog owner stepper');
 
 assert.ok(formsCss.includes('.btn-installment-toggle'), 'forms.css defines .btn-installment-toggle');
 assert.ok(!formsCss.includes('#btn-add'), 'forms.css does not hide unified dialog #btn-add on mobile screens');
-assert.ok(formsCss.includes('.ai-prefill-banner'), 'forms.css defines .ai-prefill-banner');
-assert.ok(formsCss.includes('[data-theme="dark"] .ai-prefill-banner'), 'forms.css defines dark mode .ai-prefill-banner');
-assert.ok(formsCss.includes(':root:not([data-theme="light"]) .ai-prefill-banner'), 'forms.css defines prefers-color-scheme dark .ai-prefill-banner');
+assert.ok(!formsCss.includes('.ai-prefill-banner'), 'forms.css removes deprecated .ai-prefill-banner styles');
 
-assert.ok(tableCss.includes('.badge-ai'), 'table.css defines .badge-ai');
-assert.ok(tableCss.includes('[data-theme="dark"] .badge-ai'), 'table.css defines dark mode .badge-ai');
-assert.ok(tableCss.includes(':root:not([data-theme="light"]) .badge-ai'), 'table.css defines prefers-color-scheme dark .badge-ai');
+assert.ok(!tableCss.includes('.badge-ai'), 'table.css removes deprecated .badge-ai styles');
 console.log('✓ Unified Add dialog, AI tabs, store & theme coverage verified');
 
 // 13. Forgejo Issue Template Uniqueness Verification

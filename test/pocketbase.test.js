@@ -2030,6 +2030,15 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     const missingKeyJson = await missingKeyRes.json();
     assert.equal(missingKeyJson.code, 'API_KEY_MISSING', 'Missing key returns API_KEY_MISSING code');
 
+    const testMissingKeyRes = await fetch(`${baseUrl}/api/ai/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'gemini-3.5-flash-lite' })
+    });
+    assert.equal(testMissingKeyRes.status, 400, 'AI connection test fails with 400 when API key is missing');
+    const testMissingKeyJson = await testMissingKeyRes.json();
+    assert.equal(testMissingKeyJson.code, 'API_KEY_MISSING', 'Connection test returns API_KEY_MISSING when key absent');
+
     // Save API key + model + prompt, verify masking and partial-update preservation
     const savedAiSettings = await api.saveAiSettings({
       apiKey: 'AIzaTestSecretKey9876',
@@ -2050,7 +2059,13 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     const restoredListedSettings = await api.saveAiSettings({ model: 'gemini-3.8-flash' });
     assert.equal(restoredListedSettings.model, 'gemini-3.8-flash');
 
-    // Analyze uploaded receipt PNG image (server reads bytes & encodes base64)
+    // AI server connection test succeeds with saved API key and selected model
+    const testConnRes = await api.testAiConnection({ model: 'gemini-3.8-flash' });
+    assert.equal(testConnRes.success, true, 'AI connection test returns success: true');
+    assert.equal(testConnRes.model, 'gemini-3.8-flash', 'AI connection test targets requested model');
+    assert.ok(Number.isFinite(testConnRes.latencyMs), 'AI connection test reports latencyMs');
+
+    // Analyze uploaded receipt PNG image (server reads bytes & encodes base64 without storing files)
     const pngBytes = Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
       'base64'
@@ -2073,15 +2088,13 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(imgResult.extracted.price, 24500);
     assert.equal(imgResult.extracted.memo, '스타벅스 영수증');
     assert.equal(imgResult.extracted.installment_months, 1);
-    assert.ok(imgResult.aiInputId && imgResult.fileUrl, 'Image analysis returned aiInputId and fileUrl');
+    assert.equal(imgResult.aiInputId, undefined, 'Image analysis does not persist aiInputId');
+    assert.equal(imgResult.fileUrl, undefined, 'Image analysis does not return stored fileUrl');
 
-    const storedImgFileRes = await fetch(`${baseUrl}${imgResult.fileUrl}`);
-    assert.equal(storedImgFileRes.status, 200, 'Stored receipt image is downloadable from PocketBase files API');
-    const imgInputRecord = await api.getAiInput(imgResult.aiInputId);
-    assert.equal(imgInputRecord.input_type, 'image');
-    assert.equal(imgInputRecord.status, 'analyzed');
+    const droppedAiInputsRes = await fetch(`${baseUrl}/api/collections/ai_inputs/records`);
+    assert.equal(droppedAiInputsRes.status, 404, 'ai_inputs collection is dropped');
 
-    // Analyze uploaded .txt file
+    // Analyze uploaded .txt file without persisting text content
     const txtForm = new FormData();
     txtForm.append('inputType', 'text');
     txtForm.append('file', new Blob(['[카드결제] 120,000원 3개월 할부'], { type: 'text/plain' }), 'statement.txt');
@@ -2090,11 +2103,10 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     const txtResult = await txtAnalyzeRes.json();
     assert.equal(txtResult.extracted.installment_months, 3);
     assert.equal(txtResult.extracted.price, 120000);
-    const txtInputRecord = await api.getAiInput(txtResult.aiInputId);
-    assert.equal(txtInputRecord.input_type, 'text');
-    assert.ok(txtInputRecord.source_text.includes('120,000원'), 'Text content persisted in ai_inputs');
+    assert.equal(txtResult.aiInputId, undefined, 'Text analysis does not persist aiInputId');
+    assert.equal(txtResult.sourceText, undefined, 'Text analysis does not return persisted sourceText');
 
-    // Final user approval -> create item & installment linked to ai_inputs
+    // Final user approval -> create item & installment without storing ai_inputs references
     const approvedItem = await api.addItem({
       currency: imgResult.extracted.currency,
       date: imgResult.extracted.date,
@@ -2102,13 +2114,9 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       method: imgResult.extracted.method,
       owner: imgResult.extracted.owner,
       price: imgResult.extracted.price,
-      memo: imgResult.extracted.memo,
-      ai_input: imgResult.aiInputId,
-      ai_source_type: 'image'
+      memo: imgResult.extracted.memo
     });
-    assert.equal(approvedItem.ai_input, imgResult.aiInputId, 'Created item links to ai_inputs record');
-    const savedImgInputRecord = await api.getAiInput(imgResult.aiInputId);
-    assert.equal(savedImgInputRecord.status, 'saved', 'Linked ai_inputs status updated to saved on item creation');
+    assert.equal(approvedItem.ai_input, undefined, 'Created item has no ai_input field');
 
     const approvedInst = await api.addInstallment({
       currency: txtResult.extracted.currency,
@@ -2119,13 +2127,10 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       totalPrice: 120000,
       monthlyPrice: 40000,
       months: 3,
-      memo: txtResult.extracted.memo,
-      ai_input: txtResult.aiInputId,
-      ai_source_type: 'text'
+      memo: txtResult.extracted.memo
     });
-    assert.ok(approvedInst.items.every(i => i.ai_input === txtResult.aiInputId), 'Installment items link to ai_inputs record');
-    const savedTxtInputRecord = await api.getAiInput(txtResult.aiInputId);
-    assert.equal(savedTxtInputRecord.status, 'saved', 'Linked ai_inputs status updated to saved on installment creation');
+    assert.equal(approvedInst.items.length, 3, 'Installment creation creates 3 items without ai_input storage');
+    assert.ok(approvedInst.items.every(i => i.ai_input === undefined), 'Installment items have no ai_input field');
 
     await api.deleteItem(approvedItem.id);
     await api.deleteInstallment({ groupId: approvedInst.groupId, scope: 'all' });
@@ -2191,7 +2196,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       '#add-date': makeElMock(),
       '#add-kind': Object.assign(makeSelectMock(), { id: 'add-kind' }),
       '#add-method': Object.assign(makeSelectMock(), { id: 'add-method' }),
-      '#add-owner': Object.assign(makeSelectMock(), { id: 'add-owner' }),
+      '#add-owner': Object.assign(makeElMock(), { id: 'add-owner' }),
       '#add-price': makeElMock(),
       '#add-memo': makeElMock(),
       '#add-price-label': makeElMock(),
@@ -2209,8 +2214,6 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       '#add-pane-image': makeElMock(),
       '#add-pane-text': makeElMock(),
       '#btn-ai-submit': makeElMock(),
-      '#ai-prefill-banner': makeElMock(),
-      '#ai-prefill-info': makeElMock(),
       '#ai-image-input': makeElMock(),
       '#ai-image-prompt': makeElMock(),
       '#ai-image-preview': makeElMock(),
@@ -2233,10 +2236,12 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     };
     const mockTabs = ['manual', 'image', 'text'].map((t) => Object.assign(makeElMock(), { dataset: { addTab: t } }));
     const mockDateStepBtns = ['-1', '1'].map((step) => Object.assign(makeElMock(), { dataset: { dateStep: step } }));
+    const mockOwnerStepBtns = ['-1', '1'].map((step) => Object.assign(makeElMock(), { dataset: { ownerStep: step } }));
     addInst.querySelector = (sel) => mockEls[sel] || null;
     addInst.querySelectorAll = (sel) => {
       if (sel === '[data-add-tab]') return mockTabs;
       if (sel === '.btn-date-step') return mockDateStepBtns;
+      if (sel === '.btn-owner-step') return mockOwnerStepBtns;
       return [];
     };
 
@@ -2267,6 +2272,18 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     addInst.syncCurrencySymbol();
     assert.equal(mockEls['#add-price-currency-symbol'].textContent, '$', 'syncCurrencySymbol renders chosen currency symbol');
     assert.equal(mockEls['#add-price-currency-symbol'].style.display, 'inline-flex');
+
+    // Test previous/next owner stepper helper cycling through owners
+    mockEls['#add-owner'].value = '';
+    addInst.stepOwner(1);
+    assert.equal(mockEls['#add-owner'].value, 'Dad', 'stepOwner(1) from empty picks first owner');
+    addInst.stepOwner(1);
+    assert.equal(mockEls['#add-owner'].value, 'Mom', 'stepOwner(1) advances to next owner');
+    addInst.stepOwner(1);
+    assert.equal(mockEls['#add-owner'].value, 'Dad', 'stepOwner(1) wraps around forward');
+    addInst.stepOwner(-1);
+    assert.equal(mockEls['#add-owner'].value, 'Mom', 'stepOwner(-1) wraps around backward');
+    mockEls['#add-owner'].value = '';
 
     // Simulate dirty values before opening
     mockEls['#add-currency'].value = 'USD';
@@ -2306,7 +2323,6 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
 
     // Manual ON state is preserved when AI detects only 1-month lump sum
     addInst.applyAiResult({
-      aiInputId: 'ai_mock_keep',
       inputType: 'text',
       filename: 'lunch.txt',
       extracted: {
@@ -2334,7 +2350,6 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
 
     addInst.switchTab('image');
     addInst.applyAiResult({
-      aiInputId: 'ai_mock_1',
       inputType: 'image',
       filename: 'receipt.jpg',
       extracted: {
@@ -2361,8 +2376,8 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(mockEls['#add-memo'].value, '가전 할부', 'AI prefill sets memo');
     assert.equal(addInst.isInstallment, true, 'AI prefill enables installment mode when months >= 2');
     assert.equal(mockEls['#add-installment-months'].value, '3');
-    assert.equal(mockEls['#ai-prefill-banner'].style.display, 'flex', 'AI prefill banner shown');
-    assert.equal(addInst.pendingAiInput?.id, 'ai_mock_1', 'Pending AI input ID retained for item linking');
+    assert.equal(mockEls['#ai-prefill-banner'], undefined, 'AI prefill banner is no longer present');
+    assert.equal(addInst.isAiPrefilled, true, 'isAiPrefilled tracks AI-filled draft so manual defaults are not overwritten');
 
     // Submitting Step 1 with installment ON transitions to Step 2 and computes schedule
     addInst.submitItem();
@@ -2428,7 +2443,150 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(mockEls['#add-owner'].value, '', 'Owner resets to empty after 1-hour expiry');
 
     addInst.close(false);
-    console.log('✓ Unified Add dialog empty defaults, latest manual memory, shared installment switch, two-step flow & AI prefill verified');
+
+    // 35. Issue 14: Redesigned ExpenseModal matching Add Dialog & Owner Stepper
+    const { ExpenseModal } = await import('../public/js/components/expense-modal.js');
+    const modalInst = new ExpenseModal();
+    modalInst.classList = makeClassList();
+    const modalMockEls = {
+      '#modal-currency': Object.assign(makeSelectMock(), { id: 'modal-currency' }),
+      '#modal-country': Object.assign(makeSelectMock(), { id: 'modal-country' }),
+      '#modal-date': makeElMock(),
+      '#modal-kind': Object.assign(makeSelectMock(), { id: 'modal-kind' }),
+      '#modal-method': Object.assign(makeSelectMock(), { id: 'modal-method' }),
+      '#modal-owner': Object.assign(makeElMock(), { id: 'modal-owner' }),
+      '#modal-price': makeElMock(),
+      '#modal-memo': makeElMock(),
+      '#modal-price-label': makeElMock(),
+      '#modal-price-currency-symbol': makeElMock(),
+      '#modal-price-eval-badge': makeElMock(),
+      '#modal-installment-banner': makeElMock(),
+      '#modal-installment-convert': makeElMock(),
+      '#modal-btn-toggle-installment': makeElMock(),
+      '#modal-btn-save': makeElMock(),
+      '#modal-installment-months': makeElMock(),
+      '#modal-installment-first': makeElMock(),
+      '#modal-installment-monthly': makeElMock(),
+      '#modal-installment-preview': makeElMock(),
+      '#modal-header-step1': makeElMock(),
+      '#modal-header-step2': makeElMock(),
+      '#modal-pane-manual': makeElMock(),
+      '#modal-step1-footer': makeElMock(),
+      '#modal-step2-form': makeElMock(),
+      '#modal-step2-summary': makeElMock(),
+      '#modal-btn-step2-back': makeElMock(),
+      '#modal-btn-step2-submit': makeElMock(),
+      '#edit-item-form': makeElMock()
+    };
+    modalInst.querySelector = (sel) => modalMockEls[sel] || null;
+    modalInst.querySelectorAll = (sel) => {
+      if (sel === '.btn-date-step') return mockDateStepBtns;
+      if (sel === '.btn-owner-step') return mockOwnerStepBtns;
+      return [];
+    };
+
+    const modalSharedOpts = {
+      currencies: ['Korea', 'USD'],
+      kinds: ['Food', 'Shopping'],
+      methods: ['Card', 'Cash'],
+      owners: ['Dad', 'Mom']
+    };
+    modalInst.open({
+      id: 'item_edit_1',
+      currency: 'USD',
+      date: '2026-11-20',
+      kind: 'Food',
+      method: 'Card',
+      owner: 'Dad',
+      price: 25.5,
+      memo: 'Lunch'
+    }, modalSharedOpts);
+
+    assert.equal(modalInst.classList.contains('open'), true, 'ExpenseModal.open adds open class');
+    assert.equal(modalMockEls['#modal-currency'].value, 'USD', 'Edit modal sets currency');
+    assert.equal(modalMockEls['#modal-price-currency-symbol'].textContent, '$', 'Edit modal updates currency symbol badge');
+    assert.equal(modalMockEls['#modal-owner'].value, 'Dad', 'Edit modal sets owner value');
+    assert.equal(modalMockEls['#modal-price'].value, '25.5', 'Edit modal sets formatted price');
+    assert.equal(modalMockEls['#modal-installment-convert'].style.display, 'block', 'Installment convert switch shown for non-installment item');
+    assert.equal(modalMockEls['#modal-installment-banner'].style.display, 'none', 'Installment banner hidden for non-installment item');
+
+    modalInst.stepOwner(1);
+    assert.equal(modalMockEls['#modal-owner'].value, 'Mom', 'ExpenseModal.stepOwner(1) advances to next owner');
+    modalInst.stepOwner(-1);
+    assert.equal(modalMockEls['#modal-owner'].value, 'Dad', 'ExpenseModal.stepOwner(-1) returns to previous owner');
+
+    modalInst.stepDate(1);
+    assert.equal(modalMockEls['#modal-date'].value, '2026-11-21', 'ExpenseModal.stepDate(1) advances date');
+    modalInst.stepDate(-1);
+    assert.equal(modalMockEls['#modal-date'].value, '2026-11-20', 'ExpenseModal.stepDate(-1) steps date back');
+
+    modalInst.setConvertMode(true);
+    assert.equal(modalInst.isConvertingToInstallment, true, 'setConvertMode(true) enables installment conversion');
+    assert.equal(modalMockEls['#modal-btn-save'].textContent, '다음 →', 'Convert mode updates primary CTA to Next');
+    assert.equal(modalMockEls['#modal-price-label'].textContent, '총 금액 (Total)', 'Convert mode updates price label');
+
+    modalInst.handleSave();
+    assert.equal(modalInst.step, 2, 'handleSave advances to Step 2 when convert mode is ON');
+    assert.equal(modalMockEls['#modal-header-step2'].style.display, 'flex', 'Step 2 header shown in edit modal');
+    assert.equal(modalMockEls['#modal-step2-form'].style.display, 'flex', 'Step 2 installment form shown in edit modal');
+
+    modalInst.goToStep(1);
+    assert.equal(modalInst.step, 1, 'ExpenseModal.goToStep(1) returns cleanly to Step 1');
+
+    const modalEvents = [];
+    modalInst.dispatchEvent = (evt) => modalEvents.push(evt);
+    modalInst.setConvertMode(false);
+    modalMockEls['#modal-memo'].value = 'Updated Lunch';
+    modalInst.handleSave();
+    const saveEvt = modalEvents.find((e) => e.type === 'save-item');
+    assert.ok(saveEvt, 'handleSave dispatches save-item when convert mode is OFF');
+    assert.equal(saveEvt.detail.id, 'item_edit_1');
+    assert.equal(saveEvt.detail.memo, 'Updated Lunch');
+    assert.equal(saveEvt.detail.ai_input, undefined, 'save-item payload has no ai_input field');
+
+    modalInst.open({
+      id: 'item_edit_1',
+      currency: 'Korea',
+      date: '2026-11-20',
+      kind: 'Shopping',
+      method: 'Card',
+      owner: 'Dad',
+      price: 100000,
+      memo: 'Monitor'
+    }, modalSharedOpts);
+    modalInst.setConvertMode(true);
+    modalInst.handleSave();
+    modalMockEls['#modal-installment-months'].value = '2';
+    modalInst.autofillInstallmentSplit();
+    assert.equal(modalMockEls['#modal-installment-first'].value, '50,000');
+    assert.equal(modalMockEls['#modal-installment-monthly'].value, '50,000');
+    modalInst.submitInstallment();
+    const convertEvt = modalEvents.find((e) => e.type === 'convert-to-installment');
+    assert.ok(convertEvt, 'submitInstallment dispatches convert-to-installment');
+    assert.equal(convertEvt.detail.replaceItemId, 'item_edit_1');
+    assert.equal(convertEvt.detail.months, 2);
+    assert.equal(convertEvt.detail.totalPrice, 100000);
+
+    modalInst.open({
+      id: 'item_inst_1',
+      currency: 'Korea',
+      date: '2026-11-20',
+      kind: 'Shopping',
+      method: 'Card',
+      owner: 'Mom',
+      price: 30000,
+      memo: 'Laptop',
+      installment_group: 'grp_1',
+      installment_index: 1,
+      installment_total: 3,
+      installment_total_price: 90000
+    }, modalSharedOpts);
+    assert.equal(modalMockEls['#modal-installment-convert'].style.display, 'none', 'Convert switch hidden when editing an installment item');
+    assert.equal(modalMockEls['#modal-installment-banner'].style.display, 'block', 'Installment banner shown when editing an installment item');
+    modalInst.close(false);
+    assert.equal(modalInst.classList.contains('open'), false, 'ExpenseModal.close removes open class');
+
+    console.log('✓ Unified Add dialog, redesigned Edit modal, owner stepper, latest manual memory & AI prefill verified');
 
     // Cleanup SSE connection
     sseReq.destroy();
