@@ -371,4 +371,14 @@ const templateNames = templateFiles.map((file) => {
 assert.equal(new Set(templateNames).size, templateNames.length, 'Forgejo issue template names are unique');
 console.log('✓ Unique Forgejo issue templates verified');
 
+// 14. Forgejo Workflow Removal Verification
+console.log('14. Verifying Forgejo Actions workflows are removed...');
+assert.equal(fs.existsSync(path.join(ROOT_DIR, '.forgejo/workflows')), false, '.forgejo/workflows directory does not exist');
+assert.equal(fs.existsSync(path.join(ROOT_DIR, '.forgejo/workflows/release.yml')), false, '.forgejo/workflows/release.yml does not exist');
+assert.equal(fs.existsSync(path.join(ROOT_DIR, '.github/workflows')), false, '.github/workflows directory does not exist');
+assert.equal(fs.existsSync(path.join(ROOT_DIR, '.gitea/workflows')), false, '.gitea/workflows directory does not exist');
+const readmeMd = fs.readFileSync(path.join(ROOT_DIR, 'README.md'), 'utf-8');
+assert.ok(!readmeMd.includes('.forgejo/workflows') && !readmeMd.includes('release.yml'), 'README.md does not document removed Forgejo workflows');
+console.log('✓ Forgejo workflow removal verified');
+
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');
