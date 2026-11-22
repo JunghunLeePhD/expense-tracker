@@ -2020,6 +2020,11 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.ok(initAiSettings.availableModels.some(m => m.id === 'gemini-3.8-flash'), 'Model list includes gemini-3.8-flash');
     assert.ok(!initAiSettings.availableModels.some(m => m.id.startsWith('gemini-4')), 'Model list excludes Gemini 4 models');
     assert.ok(initAiSettings.prompt && initAiSettings.defaultPrompt, 'Default prompt is populated');
+    assert.ok(
+      !initAiSettings.prompt.includes('아래 등록된 소유자 옵션 중 문맥상 적절한 값') &&
+      !initAiSettings.prompt.includes('가맹점명 및 핵심 구매 품목 요약 (간결하게)'),
+      'Default AI prompt excludes owner and memo lines'
+    );
 
     // Analyze without API key returns 400 API_KEY_MISSING
     const missingKeyForm = new FormData();

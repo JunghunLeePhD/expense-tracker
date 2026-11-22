@@ -9,6 +9,9 @@ const AVAILABLE_MODELS = [
   { id: "gemini-3-flash-preview", label: "Gemini 3 Flash (Preview)" }
 ];
 
+const LEGACY_OWNER_PROMPT_LINE = '  "owner": "아래 등록된 소유자 옵션 중 문맥상 적절한 값 (알 수 없으면 빈 문자열)",';
+const LEGACY_MEMO_PROMPT_LINE = '  "memo": "가맹점명 및 핵심 구매 품목 요약 (간결하게)",';
+
 const DEFAULT_PROMPT = [
   "당신은 가계부 영수증 및 카드 명세표 분석 도우미입니다.",
   "제공된 영수증 이미지 또는 결제 텍스트에서 지출 내역을 추출하여 반드시 아래 JSON 형식으로만 응답하세요 (설명이나 마크다운 코드블록 없이 순수 JSON만 출력):",
@@ -17,9 +20,7 @@ const DEFAULT_PROMPT = [
   '  "currency": "아래 등록된 통화 옵션 중 가장 적절한 값 (없으면 추론된 통화명)",',
   '  "kind": "아래 등록된 분류 옵션 중 가장 적절한 값 (없으면 가장 가까운 분류)",',
   '  "method": "아래 등록된 결제수단 옵션 중 가장 적절한 값 (예: Card, Cash, Transfer 등)",',
-  '  "owner": "아래 등록된 소유자 옵션 중 문맥상 적절한 값 (알 수 없으면 빈 문자열)",',
   '  "price": 총 결제 금액 숫자만 (쉼표나 통화기호 제외, 예: 15000),',
-  '  "memo": "가맹점명 및 핵심 구매 품목 요약 (간결하게)",',
   '  "installment_months": 할부 개월수 정수 (일시불이거나 할부 정보가 없으면 1)',
   "}"
 ].join("\n");
@@ -342,6 +343,21 @@ function getOrCreateAiSettings(app) {
       prompt: DEFAULT_PROMPT
     });
     app.save(rec);
+  } else {
+    const currentPrompt = String(rec.get("prompt") || "");
+    if (
+      currentPrompt.indexOf(LEGACY_OWNER_PROMPT_LINE) !== -1 ||
+      currentPrompt.indexOf(LEGACY_MEMO_PROMPT_LINE) !== -1
+    ) {
+      const cleanedPrompt = currentPrompt
+        .split(/\r?\n/)
+        .filter((line) => line !== LEGACY_OWNER_PROMPT_LINE && line !== LEGACY_MEMO_PROMPT_LINE)
+        .join("\n");
+      if (cleanedPrompt !== currentPrompt) {
+        rec.set("prompt", cleanedPrompt);
+        app.save(rec);
+      }
+    }
   }
   return rec;
 }

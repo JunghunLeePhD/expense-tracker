@@ -33,6 +33,25 @@ migrate((app) => {
       app.delete(aiInputs);
     }
   } catch (_) {}
+
+  try {
+    const geminiRec = app.findFirstRecordByData("ai_settings", "key", "gemini");
+    if (geminiRec) {
+      const legacyLines = [
+        '  "owner": "아래 등록된 소유자 옵션 중 문맥상 적절한 값 (알 수 없으면 빈 문자열)",',
+        '  "memo": "가맹점명 및 핵심 구매 품목 요약 (간결하게)",'
+      ];
+      const currentPrompt = String(geminiRec.get("prompt") || "");
+      const cleanedPrompt = currentPrompt
+        .split(/\r?\n/)
+        .filter((line) => !legacyLines.includes(line))
+        .join("\n");
+      if (cleanedPrompt !== currentPrompt) {
+        geminiRec.set("prompt", cleanedPrompt);
+        app.save(geminiRec);
+      }
+    }
+  } catch (_) {}
 }, (app) => {
   let aiInputs = null;
   try {
