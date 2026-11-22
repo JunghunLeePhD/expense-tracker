@@ -20,7 +20,7 @@ export class ExpenseStats extends HTMLElement {
     this.filters = store.getState().filters || {};
     this.isOpen = false;
     this.selectedCurrencyKey = null;
-    this.selectedChartKind = null;
+    this.excludedChartKinds = new Set();
     this.selectedChartDate = null;
     this._unsubs = [];
   }
@@ -107,14 +107,21 @@ export class ExpenseStats extends HTMLElement {
 
   renderDailyChartSection(activeGroup, scopedItems, kindBreakdown, activeCurrency) {
     const kindColorMap = new Map(kindBreakdown.groups.map((g) => [g.name, g.color]));
-    if (this.selectedChartKind && !kindColorMap.has(this.selectedChartKind)) {
-      this.selectedChartKind = null;
+    for (const excludedKind of Array.from(this.excludedChartKinds)) {
+      if (!kindColorMap.has(excludedKind)) {
+        this.excludedChartKinds.delete(excludedKind);
+      }
     }
+
+    const allKindNames = kindBreakdown.groups.map((g) => g.name);
+    const selectedKinds = allKindNames.filter((name) => !this.excludedChartKinds.has(name));
+    const allSelected = selectedKinds.length === allKindNames.length;
+    const noneSelected = selectedKinds.length === 0;
 
     const chartSeries = computeDailyCategorySeries(scopedItems, {
       dateFilter: this.filters?.date || '',
-      kindFilter: this.selectedChartKind || '',
-      categoryOrder: kindBreakdown.groups.map((g) => g.name)
+      kindFilters: allSelected ? null : selectedKinds,
+      categoryOrder: allKindNames
     });
 
     if (
@@ -137,6 +144,14 @@ export class ExpenseStats extends HTMLElement {
 
     const descendingTicks = [...chartSeries.ticks].reverse();
     const minColWidth = chartSeries.singleMonthLabels ? '18px' : '32px';
+    let filterTagLabel = '';
+    if (noneSelected) {
+      filterTagLabel = '선택 없음';
+    } else if (!allSelected) {
+      filterTagLabel = selectedKinds.length <= 2
+        ? selectedKinds.join(', ')
+        : `${selectedKinds.length}/${allKindNames.length} 분류`;
+    }
 
     return `
       <div class="daily-chart-section" id="daily-chart-section">
@@ -148,49 +163,54 @@ export class ExpenseStats extends HTMLElement {
             <span class="daily-chart-scope-note">전체 소유자 합계</span>
           </div>
           <div class="daily-chart-total">
-            ${this.selectedChartKind ? `<span class="daily-chart-filter-tag">${this.escape(this.selectedChartKind)}</span>` : ''}
+            ${filterTagLabel ? `<span class="daily-chart-filter-tag">${this.escape(filterTagLabel)}</span>` : ''}
             <strong>${this.escape(formatCurrency(chartSeries.totalAmount, activeCurrency))}</strong>
             <span class="daily-chart-days-count">(${chartSeries.activeDaysCount}일)</span>
           </div>
         </div>
 
         ${kindBreakdown.groups.length > 0 ? `
-          <div class="daily-chart-filters" role="radiogroup" aria-label="그래프 표시 분류 선택">
-            <label class="daily-chart-radio-label ${!this.selectedChartKind ? 'is-checked' : ''}">
+          <div class="daily-chart-filters" role="group" aria-label="그래프 표시 분류 선택">
+            <label
+              class="daily-chart-toggle-label daily-chart-toggle-all ${allSelected ? 'is-checked' : 'is-unchecked'}"
+              title="${allSelected ? '전체 해제' : '전체 선택'}"
+            >
               <input
-                type="radio"
-                class="daily-chart-radio-input"
-                name="daily-chart-kind"
-                value="__all__"
-                ${!this.selectedChartKind ? 'checked' : ''}
+                type="checkbox"
+                class="daily-chart-toggle-all-input"
+                id="daily-chart-toggle-all"
+                data-indeterminate="${!allSelected && !noneSelected ? 'true' : 'false'}"
+                ${allSelected ? 'checked' : ''}
               />
-              <span class="daily-chart-radio-text">전체</span>
+              <span class="daily-chart-toggle-text">전체</span>
             </label>
             ${kindBreakdown.groups.map((g) => {
-              const isSelected = this.selectedChartKind === g.name;
+              const isChecked = !this.excludedChartKinds.has(g.name);
               return `
                 <label
-                  class="daily-chart-radio-label ${isSelected ? 'is-checked' : ''}"
-                  style="${isSelected ? `border-color: ${g.color}; background-color: ${g.color}1c;` : ''}"
-                  title="${this.escape(g.name)}만 그래프에 표시"
+                  class="daily-chart-toggle-label ${isChecked ? 'is-checked' : 'is-unchecked'}"
+                  style="${isChecked ? `border-color: ${g.color}; background-color: ${g.color}1c;` : ''}"
+                  title="${this.escape(g.name)} 그래프 표시 켜기/끄기"
                 >
                   <input
-                    type="radio"
-                    class="daily-chart-radio-input"
+                    type="checkbox"
+                    class="daily-chart-toggle-input"
                     name="daily-chart-kind"
                     value="${this.escape(g.name)}"
-                    ${isSelected ? 'checked' : ''}
+                    ${isChecked ? 'checked' : ''}
                     style="accent-color: ${g.color};"
                   />
                   <span class="legend-dot" style="background-color: ${g.color};"></span>
-                  <span class="daily-chart-radio-text">${this.escape(g.name)}</span>
+                  <span class="daily-chart-toggle-text">${this.escape(g.name)}</span>
                 </label>
               `;
             }).join('')}
           </div>
         ` : ''}
 
-        ${chartSeries.days.length === 0 || chartSeries.yMax <= 0 ? `
+        ${noneSelected ? `
+          <div class="daily-chart-empty">표시할 분류를 1개 이상 선택해 주세요.</div>
+        ` : (chartSeries.days.length === 0 || chartSeries.yMax <= 0 ? `
           <div class="daily-chart-empty">선택한 조건에 표시할 일별 지출 내역이 없습니다.</div>
         ` : `
           <div class="daily-chart-frame">
@@ -276,7 +296,7 @@ export class ExpenseStats extends HTMLElement {
               </span>
             `}
           </div>
-        `}
+        `)}
       </div>
     `;
   }
@@ -416,6 +436,11 @@ export class ExpenseStats extends HTMLElement {
       chartScrollEl.scrollLeft = prevScrollLeft;
     }
 
+    const toggleAllInput = this.querySelector('#daily-chart-toggle-all');
+    if (toggleAllInput) {
+      toggleAllInput.indeterminate = toggleAllInput.dataset?.indeterminate === 'true';
+    }
+
     this.querySelector('#btn-close-stats')?.addEventListener('click', () => this.toggle());
     this.querySelector('#btn-close-stats-sheet')?.addEventListener('click', () => this.close());
 
@@ -424,18 +449,35 @@ export class ExpenseStats extends HTMLElement {
         const key = btn.dataset.currencyKey;
         if (key && key !== this.selectedCurrencyKey) {
           this.selectedCurrencyKey = key;
-          this.selectedChartKind = null;
+          this.excludedChartKinds.clear();
           this.selectedChartDate = null;
           this.render();
         }
       });
     });
 
-    this.querySelectorAll('.daily-chart-radio-input').forEach(radio => {
-      radio.addEventListener('change', () => {
-        if (!radio.checked) return;
-        const kind = radio.value;
-        this.selectedChartKind = kind === '__all__' ? null : kind;
+    toggleAllInput?.addEventListener('change', () => {
+      const checked = Boolean(toggleAllInput.checked);
+      this.excludedChartKinds.clear();
+      if (!checked) {
+        this.querySelectorAll('.daily-chart-toggle-input').forEach((input) => {
+          if (input.value) {
+            this.excludedChartKinds.add(input.value);
+          }
+        });
+      }
+      this.render();
+    });
+
+    this.querySelectorAll('.daily-chart-toggle-input').forEach(checkbox => {
+      checkbox.addEventListener('change', () => {
+        const kind = checkbox.value;
+        if (!kind) return;
+        if (checkbox.checked) {
+          this.excludedChartKinds.delete(kind);
+        } else {
+          this.excludedChartKinds.add(kind);
+        }
         this.render();
       });
     });
