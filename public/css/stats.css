@@ -187,36 +187,56 @@
 .daily-chart-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.38rem;
+  align-items: center;
+  gap: 0.42rem;
   margin-bottom: 0.8rem;
 }
 
-.daily-chart-filter-pill {
+.daily-chart-radio-label {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.25rem 0.62rem;
+  padding: 0.28rem 0.65rem;
   border-radius: 9999px;
   border: 1px solid var(--color-border);
   background: #ffffff;
   color: var(--color-text-muted);
-  font-size: 0.78rem;
+  font-size: 0.79rem;
   font-weight: 600;
   cursor: pointer;
+  user-select: none;
   transition: all 0.15s ease;
 }
 
-.daily-chart-filter-pill:hover {
+.daily-chart-radio-label:hover {
   background: #f1f5f9;
   color: var(--color-text-main);
   border-color: #94a3b8;
 }
 
-.daily-chart-filter-pill.active {
+.daily-chart-radio-label:has(.daily-chart-radio-input:focus-visible) {
+  outline: 2px solid #3b82f6;
+  outline-offset: 1px;
+}
+
+.daily-chart-radio-label.is-checked {
   background: #ede9fe;
   color: #5b21b6;
   border-color: #8b5cf6;
   font-weight: 700;
+}
+
+.daily-chart-radio-input {
+  margin: 0;
+  width: 14px;
+  height: 14px;
+  accent-color: #7c3aed;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.daily-chart-radio-text {
+  line-height: 1.2;
 }
 
 .daily-chart-empty {
@@ -697,22 +717,26 @@
   color: #7dd3fc;
 }
 
-[data-theme="dark"] .daily-chart-filter-pill {
+[data-theme="dark"] .daily-chart-radio-label {
   background: #0f172a;
   color: #cbd5e1 !important;
   border-color: #1e293b;
 }
 
-[data-theme="dark"] .daily-chart-filter-pill:hover {
+[data-theme="dark"] .daily-chart-radio-label:hover {
   background: #1e293b;
   color: #ffffff !important;
   border-color: #334155;
 }
 
-[data-theme="dark"] .daily-chart-filter-pill.active {
+[data-theme="dark"] .daily-chart-radio-label.is-checked {
   background: rgba(139, 92, 246, 0.28);
   color: #ffffff !important;
   border-color: rgba(167, 139, 250, 0.75);
+}
+
+[data-theme="dark"] .daily-chart-radio-input {
+  color-scheme: dark;
 }
 
 [data-theme="dark"] .daily-chart-gridline {
@@ -832,22 +856,26 @@
     color: #7dd3fc;
   }
 
-  :root:not([data-theme="light"]) .daily-chart-filter-pill {
+  :root:not([data-theme="light"]) .daily-chart-radio-label {
     background: #0f172a;
     color: #cbd5e1 !important;
     border-color: #1e293b;
   }
 
-  :root:not([data-theme="light"]) .daily-chart-filter-pill:hover {
+  :root:not([data-theme="light"]) .daily-chart-radio-label:hover {
     background: #1e293b;
     color: #ffffff !important;
     border-color: #334155;
   }
 
-  :root:not([data-theme="light"]) .daily-chart-filter-pill.active {
+  :root:not([data-theme="light"]) .daily-chart-radio-label.is-checked {
     background: rgba(139, 92, 246, 0.28);
     color: #ffffff !important;
     border-color: rgba(167, 139, 250, 0.75);
+  }
+
+  :root:not([data-theme="light"]) .daily-chart-radio-input {
+    color-scheme: dark;
   }
 
   :root:not([data-theme="light"]) .daily-chart-gridline {
