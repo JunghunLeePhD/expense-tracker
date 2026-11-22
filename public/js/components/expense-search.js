@@ -49,6 +49,7 @@ export class ExpenseSearch extends HTMLElement {
     this._committedQuery = '';
     this._activeNavIndex = -1;
     this._isAdvancedOpen = false;
+    this._isDateRangeOpen = false;
     this._unsubs = [];
   }
 
@@ -104,11 +105,21 @@ export class ExpenseSearch extends HTMLElement {
               <div class="spotlight-scope-pills">
                 <button type="button" class="spotlight-scope-pill active" id="btn-spotlight-this-month">이번 달</button>
                 <button type="button" class="spotlight-scope-pill" id="btn-spotlight-all-period">전체 기간</button>
+                <button type="button" class="spotlight-scope-pill" id="btn-spotlight-custom-period" aria-expanded="false">기간 선택</button>
                 <span class="spotlight-scope-summary" id="spotlight-scope-summary">${this.currentYear}년 ${this.currentMonth}월</span>
               </div>
               <button type="button" class="spotlight-advanced-toggle" id="btn-spotlight-advanced" aria-expanded="false">
                 상세 필터 ▾
               </button>
+            </div>
+
+            <div class="spotlight-date-range-panel" id="spotlight-date-range-panel">
+              <div class="spotlight-date-inputs">
+                <input type="date" class="spotlight-date-input" id="spotlight-date-start" aria-label="시작 날짜" />
+                <span class="spotlight-date-sep" aria-hidden="true">~</span>
+                <input type="date" class="spotlight-date-input" id="spotlight-date-end" aria-label="종료 날짜" />
+              </div>
+              <button type="button" class="spotlight-date-apply-btn" id="btn-spotlight-date-apply">적용</button>
             </div>
           </div>
 
@@ -225,14 +236,36 @@ export class ExpenseSearch extends HTMLElement {
       }
     });
 
-    // Spotlight scope pills (이번 달 / 전체 기간)
+    // Spotlight scope pills (이번 달 / 전체 기간 / 기간 선택)
     this.querySelector('#btn-spotlight-this-month')?.addEventListener('click', () => {
+      this._isDateRangeOpen = false;
+      this.syncDateRangePanelUI();
       this.applyPeriod('this-month', true);
       this.focusSpotlightInput();
     });
     this.querySelector('#btn-spotlight-all-period')?.addEventListener('click', () => {
+      this._isDateRangeOpen = false;
+      this.syncDateRangePanelUI();
       this.applyPeriod('all', true);
       this.focusSpotlightInput();
+    });
+    this.querySelector('#btn-spotlight-custom-period')?.addEventListener('click', () => {
+      this._isDateRangeOpen = !this._isDateRangeOpen;
+      if (this._isDateRangeOpen) {
+        this.populateCustomDateInputsFromFilter();
+      }
+      this.syncDateRangePanelUI();
+    });
+    this.querySelector('#btn-spotlight-date-apply')?.addEventListener('click', () => {
+      this.applyCustomDateRangeFromInputs();
+    });
+    ['#spotlight-date-start', '#spotlight-date-end'].forEach((sel) => {
+      this.querySelector(sel)?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.applyCustomDateRangeFromInputs();
+        }
+      });
     });
 
     // Collapsible advanced structured filters toggle
@@ -398,6 +431,7 @@ export class ExpenseSearch extends HTMLElement {
 
     this.syncClearButtonUI();
     this.syncSpotlightScopeUI();
+    this.syncDateRangePanelUI();
     this.syncAdvancedPanelUI();
     this.renderSpotlightTokens();
     this.renderSpotlightSuggestions();
@@ -448,6 +482,7 @@ export class ExpenseSearch extends HTMLElement {
 
     this.querySelector('#btn-spotlight-this-month')?.classList.toggle('active', isCurrentCalendarMonth);
     this.querySelector('#btn-spotlight-all-period')?.classList.toggle('active', this.activePeriod === 'all');
+    this.querySelector('#btn-spotlight-custom-period')?.classList.toggle('active', this.activePeriod === 'custom');
 
     const summaryEl = this.querySelector('#spotlight-scope-summary');
     if (summaryEl) {
@@ -455,11 +490,71 @@ export class ExpenseSearch extends HTMLElement {
         summaryEl.textContent = '전체 기간';
       } else if (this.activePeriod === 'custom') {
         const customRange = this.querySelector('#search-date')?.value.trim();
-        summaryEl.textContent = customRange ? customRange.replace(/\s+/g, ' ~ ') : '직접 지정';
+        if (customRange) {
+          const parts = customRange.split(/\s+/).filter(Boolean);
+          summaryEl.textContent = parts.length >= 2 && parts[0] === parts[1]
+            ? parts[0]
+            : (parts.length >= 2 ? `${parts[0]} ~ ${parts[1]}` : customRange);
+        } else {
+          summaryEl.textContent = '직접 지정';
+        }
       } else {
         summaryEl.textContent = `${this.currentYear}년 ${this.currentMonth}월`;
       }
     }
+  }
+
+  populateCustomDateInputsFromFilter() {
+    const startEl = this.querySelector('#spotlight-date-start');
+    const endEl = this.querySelector('#spotlight-date-end');
+    if (!startEl || !endEl) return;
+
+    const raw = normalizeDateRangeValue(this.querySelector('#search-date')?.value.trim() || '');
+    const parts = raw ? raw.split(/\s+/).filter(Boolean) : [];
+    startEl.value = parts[0] || '';
+    endEl.value = parts[1] || parts[0] || '';
+  }
+
+  syncDateRangePanelUI() {
+    const panel = this.querySelector('#spotlight-date-range-panel');
+    const btn = this.querySelector('#btn-spotlight-custom-period');
+    if (panel) {
+      panel.classList.toggle('is-open', this._isDateRangeOpen);
+    }
+    if (btn) {
+      btn.setAttribute('aria-expanded', String(this._isDateRangeOpen));
+    }
+  }
+
+  applyCustomDateRangeFromInputs() {
+    const startVal = (this.querySelector('#spotlight-date-start')?.value || '').trim();
+    const endVal = (this.querySelector('#spotlight-date-end')?.value || '').trim();
+
+    this._isDateRangeOpen = false;
+    this.syncDateRangePanelUI();
+
+    if (!startVal && !endVal) {
+      this.applyPeriod('all', true);
+      this.focusSpotlightInput();
+      return;
+    }
+
+    let rangeVal = '';
+    if (startVal && endVal) {
+      rangeVal = startVal <= endVal ? `${startVal} ${endVal}` : `${endVal} ${startVal}`;
+    } else if (startVal) {
+      rangeVal = startVal;
+    } else {
+      rangeVal = `1900-01-01 ${endVal}`;
+    }
+
+    this.setDateInputs(rangeVal);
+    this.activePeriod = 'custom';
+    this.updateMonthLabel();
+    this.updatePillUI();
+    this.renderSpotlightTokens();
+    this.triggerSearch();
+    this.focusSpotlightInput();
   }
 
   applyAndCloseSpotlight() {

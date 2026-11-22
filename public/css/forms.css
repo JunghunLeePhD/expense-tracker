@@ -721,6 +721,69 @@
     padding-left: 0.15rem;
   }
 
+  .spotlight-date-range-panel {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-top: 0.55rem;
+    border-top: 1px dashed rgba(148, 163, 184, 0.28);
+  }
+
+  .spotlight-date-range-panel.is-open {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .spotlight-date-inputs {
+    flex: 1 1 220px;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .spotlight-date-input {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 40px !important;
+    padding: 0.35rem 0.55rem !important;
+    font-size: 1rem !important;
+    border-radius: 9px !important;
+  }
+
+  @media (min-width: 769px) {
+    .spotlight-date-input {
+      font-size: 0.88rem !important;
+      min-height: 36px !important;
+    }
+  }
+
+  .spotlight-date-sep {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--color-text-muted);
+    flex-shrink: 0;
+  }
+
+  .spotlight-date-apply-btn {
+    border: none;
+    border-radius: 9px;
+    background: var(--color-search-btn);
+    color: #ffffff;
+    font-size: 0.82rem;
+    font-weight: 700;
+    padding: 0.45rem 0.85rem;
+    min-height: 36px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: opacity 0.15s;
+  }
+
+  .spotlight-date-apply-btn:hover {
+    opacity: 0.92;
+  }
+
   .spotlight-body {
     display: flex;
     flex-direction: column;
@@ -1578,6 +1641,7 @@
 }
 
 [data-theme="dark"] .spotlight-bar-wrap,
+[data-theme="dark"] .spotlight-date-range-panel,
 [data-theme="dark"] .spotlight-advanced-panel.is-open {
   border-color: #1e293b !important;
 }
@@ -1986,6 +2050,7 @@
   }
 
   :root:not([data-theme="light"]) .spotlight-bar-wrap,
+  :root:not([data-theme="light"]) .spotlight-date-range-panel,
   :root:not([data-theme="light"]) .spotlight-advanced-panel.is-open {
     border-color: #1e293b;
   }
