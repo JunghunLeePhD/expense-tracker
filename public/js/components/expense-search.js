@@ -103,7 +103,6 @@ export class ExpenseSearch extends HTMLElement {
 
             <div class="spotlight-scope-bar">
               <div class="spotlight-scope-pills">
-                <button type="button" class="spotlight-scope-pill active" id="btn-spotlight-this-month">이번 달</button>
                 <button type="button" class="spotlight-scope-pill" id="btn-spotlight-all-period">전체 기간</button>
                 <button type="button" class="spotlight-scope-pill" id="btn-spotlight-custom-period" aria-expanded="false">기간 선택</button>
                 <span class="spotlight-scope-summary" id="spotlight-scope-summary">${this.currentYear}년 ${this.currentMonth}월</span>
@@ -236,17 +235,15 @@ export class ExpenseSearch extends HTMLElement {
       }
     });
 
-    // Spotlight scope pills (이번 달 / 전체 기간 / 기간 선택)
-    this.querySelector('#btn-spotlight-this-month')?.addEventListener('click', () => {
-      this._isDateRangeOpen = false;
-      this.syncDateRangePanelUI();
-      this.applyPeriod('this-month', true);
-      this.focusSpotlightInput();
-    });
+    // Spotlight scope pills (전체 기간 토글 / 기간 선택)
     this.querySelector('#btn-spotlight-all-period')?.addEventListener('click', () => {
       this._isDateRangeOpen = false;
       this.syncDateRangePanelUI();
-      this.applyPeriod('all', true);
+      if (this.activePeriod === 'all') {
+        this.applyPeriod('this-month', true);
+      } else {
+        this.applyPeriod('all', true);
+      }
       this.focusSpotlightInput();
     });
     this.querySelector('#btn-spotlight-custom-period')?.addEventListener('click', () => {
@@ -473,14 +470,6 @@ export class ExpenseSearch extends HTMLElement {
   }
 
   syncSpotlightScopeUI() {
-    const now = new Date();
-    const isCurrentCalendarMonth =
-      this.activePeriod !== 'all' &&
-      this.activePeriod !== 'custom' &&
-      this.currentYear === now.getFullYear() &&
-      this.currentMonth === (now.getMonth() + 1);
-
-    this.querySelector('#btn-spotlight-this-month')?.classList.toggle('active', isCurrentCalendarMonth);
     this.querySelector('#btn-spotlight-all-period')?.classList.toggle('active', this.activePeriod === 'all');
     this.querySelector('#btn-spotlight-custom-period')?.classList.toggle('active', this.activePeriod === 'custom');
 
