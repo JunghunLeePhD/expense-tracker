@@ -1602,6 +1602,9 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     statsInst.render();
     assert.ok(!statsInst.innerHTML.includes('budget-card-section') && !statsInst.innerHTML.includes('btn-edit-budget'), 'ExpenseStats does not render removed monthly budget section');
     assert.ok(statsInst.innerHTML.includes('id="daily-chart-section"'), 'ExpenseStats renders daily stacked bar chart section');
+    assert.ok(statsInst.innerHTML.includes('role="radiogroup"') && statsInst.innerHTML.includes('type="radio"') && statsInst.innerHTML.includes('name="daily-chart-kind"'), 'Chart renders accessible radio group for category selection');
+    assert.ok(/value="__all__"[^>]*\bchecked\b/.test(statsInst.innerHTML), 'Default radio checks all-categories option');
+    assert.ok(statsInst.innerHTML.includes('value="Food"') && statsInst.innerHTML.includes('value="Transport"'), 'Radio group renders an option for each category in the currency graph');
     assert.ok(statsInst.innerHTML.includes('data-chart-date="2026-11-05"'), 'Chart includes date bar on X-axis');
     assert.ok(statsInst.innerHTML.includes('data-kind="Food"') && statsInst.innerHTML.includes('data-kind="Transport"'), 'Stacked bar renders distinct category segments');
     assert.ok(!statsInst.innerHTML.includes('data-kind="Shopping"'), 'Primary KRW chart excludes USD Shopping items');
@@ -1610,6 +1613,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     statsInst.selectedChartDate = '2026-11-05';
     statsInst.render();
     assert.ok(statsInst.innerHTML.includes('daily-chart-filter-tag">Food<'), 'Active category filter tag displays selected kind');
+    assert.ok(/value="Food"[^>]*\bchecked\b/.test(statsInst.innerHTML), 'Selected category radio option is marked checked');
     assert.ok(statsInst.innerHTML.includes('data-kind="Food"') && !statsInst.innerHTML.includes('data-kind="Transport"'), 'Filtered chart renders only selected category bars');
     assert.ok(statsInst.innerHTML.includes('daily-chart-detail-date">2026-11-05<'), 'Selected day bar renders detailed breakdown');
 
