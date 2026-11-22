@@ -90,26 +90,43 @@ export class ExpenseApp extends HTMLElement {
             <!-- Loading Progress Bar -->
             <loading-progress-bar id="loading-progress-bar"></loading-progress-bar>
 
-            <!-- Always-Visible Unified Context Strip (Month, Sort, Summary, Active Chips) -->
+            <!-- Always-Visible Unified Context Strip (Month Nav, Sort, Summary Hero Bar, Active Chips) -->
             <div class="mobile-context-strip" id="mobile-context-strip">
-              <div class="mobile-context-top">
-                <div class="mobile-month-nav">
-                  <button type="button" class="btn-month-nav" id="mobile-prev-month" title="이전 달" aria-label="이전 달">◀</button>
-                  <button type="button" class="mobile-month-label btn-month-label" id="mobile-month-label" title="월 선택" aria-haspopup="dialog" aria-expanded="false"></button>
-                  <button type="button" class="btn-month-nav" id="mobile-next-month" title="다음 달" aria-label="다음 달">▶</button>
+              <div class="mobile-context-inner">
+                <div class="mobile-context-top">
+                  <div class="mobile-month-nav" role="group" aria-label="월 탐색">
+                    <button type="button" class="btn-month-nav" id="mobile-prev-month" title="이전 달" aria-label="이전 달">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                      </svg>
+                    </button>
+                    <button type="button" class="mobile-month-label btn-month-label" id="mobile-month-label" title="월 선택" aria-haspopup="dialog" aria-expanded="false"></button>
+                    <button type="button" class="btn-month-nav" id="mobile-next-month" title="다음 달" aria-label="다음 달">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                      </svg>
+                    </button>
+                  </div>
+                  <button type="button" class="btn-mobile-sort" id="btn-mobile-sort" title="정렬 순서 변경">
+                    <svg class="sort-btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <line x1="8" y1="6" x2="21" y2="6"></line>
+                      <line x1="8" y1="12" x2="18" y2="12"></line>
+                      <line x1="8" y1="18" x2="14" y2="18"></line>
+                      <polyline points="3 8 5 6 7 8"></polyline>
+                      <line x1="5" y1="6" x2="5" y2="18"></line>
+                    </svg>
+                    <span id="mobile-sort-label">최신순</span>
+                  </button>
                 </div>
                 <div class="mobile-summary-pill" id="mobile-summary-pill">
-                  <span class="mobile-summary-count" id="mobile-summary-count">0건</span>
-                  <span class="mobile-summary-sep">·</span>
-                  <span class="mobile-summary-amount" id="mobile-summary-amount">0</span>
+                  <div class="mobile-summary-meta">
+                    <span class="mobile-summary-dot" aria-hidden="true"></span>
+                    <span class="mobile-summary-count" id="mobile-summary-count">0건</span>
+                  </div>
+                  <div class="mobile-summary-amount" id="mobile-summary-amount">0</div>
                 </div>
+                <div class="mobile-active-chips-bar" id="mobile-active-chips-bar" style="display: none;"></div>
               </div>
-              <div class="mobile-context-controls">
-                <button type="button" class="btn-mobile-sort" id="btn-mobile-sort" title="정렬 순서 변경">
-                  <span id="mobile-sort-label">↕ 최신순</span>
-                </button>
-              </div>
-              <div class="mobile-active-chips-bar" id="mobile-active-chips-bar" style="display: none;"></div>
             </div>
 
             <!-- Clickable Month Picker Popover -->
@@ -987,11 +1004,11 @@ export class ExpenseApp extends HTMLElement {
     if (!label) return;
     const s = sortState || store.getState().sort || { field: null, order: 'desc' };
     if (s.field === 'price') {
-      label.textContent = s.order === 'asc' ? '↑ 금액 낮은순' : '↓ 금액 높은순';
+      label.textContent = s.order === 'asc' ? '금액 낮은순' : '금액 높은순';
     } else if (s.field === 'date') {
-      label.textContent = s.order === 'asc' ? '↑ 오래된순' : '↓ 최신순';
+      label.textContent = s.order === 'asc' ? '오래된순' : '최신순';
     } else {
-      label.textContent = '↕ 최신순';
+      label.textContent = '최신순';
     }
   }
 

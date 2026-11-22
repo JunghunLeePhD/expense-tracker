@@ -84,6 +84,7 @@ assert.ok(expenseAppJs.indexOf('id="dock-btn-options"') < expenseAppJs.indexOf('
           expenseAppJs.indexOf('id="dock-btn-filter"') < expenseAppJs.indexOf('id="dock-btn-add"'),
           'expense-app orders bottom dock as 설정 -> 통계 -> 검색 -> 추가');
 assert.ok(expenseAppJs.includes('mobile-month-picker') && expenseAppJs.includes('handleLoadPrevMonth'), 'expense-app provides clickable month picker and previous-month loader');
+assert.ok(expenseAppJs.includes('mobile-context-inner') && expenseAppJs.includes('mobile-summary-meta') && expenseAppJs.includes('mobile-summary-dot'), 'mobile-context-strip uses unified hero summary bar and pill controls layout');
 assert.ok(!expenseAppJs.includes('btn-switch-classic-desktop') && expenseAppJs.includes('btn-switch-unified-layout'), 'expense-app keeps classic-header unified switcher while removing redundant inline classic toggle');
 assert.ok(expenseAppJs.includes('app-desktop-header'), 'expense-app keeps classic app-desktop-header for pilot desktop mode');
 assert.ok(expenseAppJs.includes('btn-open-add-desktop'), 'expense-app has btn-open-add-desktop button');
@@ -174,6 +175,7 @@ assert.ok(layoutCss.includes('.app-desktop-header') && layoutCss.includes('backg
 assert.ok(layoutCss.includes('.btn-desktop-add') && layoutCss.includes('[data-theme="dark"] .btn-desktop-add'), 'layout.css defines light and dark .btn-desktop-add styles');
 assert.ok(layoutCss.includes(':root:not([data-theme="light"]) .btn-desktop-add'), 'layout.css defines prefers-color-scheme dark .btn-desktop-add styles');
 assert.ok(layoutCss.includes('.mode-tab-icon') && layoutCss.includes('stroke: currentColor'), 'layout.css defines .mode-tab-icon with stroke: currentColor');
+assert.ok(layoutCss.includes('.mobile-context-inner') && layoutCss.includes('.mobile-summary-dot') && layoutCss.includes('[data-theme="dark"] .mobile-summary-pill'), 'layout.css styles unified context strip with hero summary card');
 assert.ok(layoutCss.includes('.mode-toast') && layoutCss.includes('white-space: nowrap;'), 'layout.css forces mode-toast to stay in one line (white-space: nowrap)');
 assert.ok(layoutCss.includes('.mode-toast') && layoutCss.includes('font-size: clamp(1.3rem, 4vw, 2.25rem);'), 'layout.css resizes mode-toast font size with responsive clamp');
 assert.ok(layoutCss.includes('[data-theme="dark"] .mode-toast.mode-theme .mode-toast-text'), 'layout.css sets dark mode-theme toast text color');
