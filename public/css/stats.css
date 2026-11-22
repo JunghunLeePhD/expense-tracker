@@ -192,7 +192,7 @@
   margin-bottom: 0.8rem;
 }
 
-.daily-chart-toggle-label {
+.daily-chart-toggle-btn {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -201,8 +201,11 @@
   border: 1px solid var(--color-border);
   background: #ffffff;
   color: var(--color-text-muted);
+  font-family: inherit;
   font-size: 0.79rem;
   font-weight: 600;
+  line-height: 1.2;
+  appearance: none;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
@@ -211,40 +214,38 @@
   transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
 }
 
-.daily-chart-toggle-label.is-holding {
+.daily-chart-toggle-btn.is-holding {
   transform: scale(0.95);
   box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.28);
 }
 
-.daily-chart-toggle-label:hover {
+.daily-chart-toggle-btn:hover {
   background: #f1f5f9;
   color: var(--color-text-main);
   border-color: #94a3b8;
 }
 
-.daily-chart-toggle-label:has(input:focus-visible) {
+.daily-chart-toggle-btn:focus-visible {
   outline: 2px solid #3b82f6;
   outline-offset: 1px;
 }
 
-.daily-chart-toggle-label.is-checked {
+.daily-chart-toggle-btn.is-checked {
   background: #ede9fe;
   color: #5b21b6;
   border-color: #8b5cf6;
   font-weight: 700;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
-.daily-chart-toggle-label.is-unchecked {
-  opacity: 0.72;
+.daily-chart-toggle-btn.is-unchecked {
+  opacity: 0.5;
+  border-style: dashed;
+  background: transparent;
 }
 
-.daily-chart-toggle-input {
-  margin: 0;
-  width: 14px;
-  height: 14px;
-  accent-color: #7c3aed;
-  cursor: pointer;
-  flex-shrink: 0;
+.daily-chart-toggle-btn.is-unchecked .legend-dot {
+  opacity: 0.45;
 }
 
 .daily-chart-toggle-text {
@@ -729,26 +730,28 @@
   color: #7dd3fc;
 }
 
-[data-theme="dark"] .daily-chart-toggle-label {
+[data-theme="dark"] .daily-chart-toggle-btn {
   background: #0f172a;
   color: #cbd5e1 !important;
   border-color: #1e293b;
 }
 
-[data-theme="dark"] .daily-chart-toggle-label:hover {
+[data-theme="dark"] .daily-chart-toggle-btn:hover {
   background: #1e293b;
   color: #ffffff !important;
   border-color: #334155;
 }
 
-[data-theme="dark"] .daily-chart-toggle-label.is-checked {
+[data-theme="dark"] .daily-chart-toggle-btn.is-checked {
   background: rgba(139, 92, 246, 0.28);
   color: #ffffff !important;
   border-color: rgba(167, 139, 250, 0.75);
 }
 
-[data-theme="dark"] .daily-chart-toggle-input {
-  color-scheme: dark;
+[data-theme="dark"] .daily-chart-toggle-btn.is-unchecked {
+  background: rgba(15, 23, 42, 0.45);
+  border-style: dashed;
+  opacity: 0.52;
 }
 
 [data-theme="dark"] .daily-chart-gridline {
@@ -868,26 +871,28 @@
     color: #7dd3fc;
   }
 
-  :root:not([data-theme="light"]) .daily-chart-toggle-label {
+  :root:not([data-theme="light"]) .daily-chart-toggle-btn {
     background: #0f172a;
     color: #cbd5e1 !important;
     border-color: #1e293b;
   }
 
-  :root:not([data-theme="light"]) .daily-chart-toggle-label:hover {
+  :root:not([data-theme="light"]) .daily-chart-toggle-btn:hover {
     background: #1e293b;
     color: #ffffff !important;
     border-color: #334155;
   }
 
-  :root:not([data-theme="light"]) .daily-chart-toggle-label.is-checked {
+  :root:not([data-theme="light"]) .daily-chart-toggle-btn.is-checked {
     background: rgba(139, 92, 246, 0.28);
     color: #ffffff !important;
     border-color: rgba(167, 139, 250, 0.75);
   }
 
-  :root:not([data-theme="light"]) .daily-chart-toggle-input {
-    color-scheme: dark;
+  :root:not([data-theme="light"]) .daily-chart-toggle-btn.is-unchecked {
+    background: rgba(15, 23, 42, 0.45);
+    border-style: dashed;
+    opacity: 0.52;
   }
 
   :root:not([data-theme="light"]) .daily-chart-gridline {
