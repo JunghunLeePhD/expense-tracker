@@ -7,7 +7,7 @@ import { getCurrentMonthRange } from './api.js';
 class ExpenseStore {
   constructor() {
     const savedSummaryHidden = typeof localStorage !== 'undefined' ? localStorage.getItem('expense_summary_hidden') === 'true' : false;
-    const savedThemePreference = typeof localStorage !== 'undefined' ? localStorage.getItem('expense_theme') || 'dark' : 'dark';
+    const { themePreference: savedThemePreference, layoutMode: savedLayoutMode } = this.loadUserSettings();
     const prefersDark = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : true;
     const initialActiveTheme = savedThemePreference === 'light' ? 'light' : (savedThemePreference === 'system' ? (prefersDark ? 'dark' : 'light') : 'dark');
 
@@ -40,7 +40,8 @@ class ExpenseStore {
         isLoadingMore: false
       },
       themePreference: savedThemePreference, // 'system' | 'light' | 'dark'
-      activeTheme: initialActiveTheme        // 'light' | 'dark'
+      activeTheme: initialActiveTheme,       // 'light' | 'dark'
+      layoutMode: savedLayoutMode            // 'unified' | 'desktop'
     };
     this.listeners = new Map();
 
@@ -65,7 +66,55 @@ class ExpenseStore {
 
     if (typeof document !== 'undefined') {
       this.applyTheme(savedThemePreference, initialActiveTheme);
+      this.applyLayoutMode(savedLayoutMode);
     }
+  }
+
+  loadUserSettings() {
+    let parsed = null;
+    if (typeof localStorage !== 'undefined') {
+      try {
+        const raw = localStorage.getItem('expense_user_settings');
+        if (raw) {
+          parsed = JSON.parse(raw);
+        }
+      } catch (_) {
+        parsed = null;
+      }
+    }
+    const rawTheme = parsed?.themePreference || (typeof localStorage !== 'undefined' ? localStorage.getItem('expense_theme') : null) || 'dark';
+    const rawLayout = parsed?.layoutMode || (typeof localStorage !== 'undefined' ? localStorage.getItem('expense_layout_mode') : null) || 'unified';
+    return {
+      themePreference: ['light', 'dark', 'system'].includes(rawTheme) ? rawTheme : 'dark',
+      layoutMode: ['unified', 'desktop'].includes(rawLayout) ? rawLayout : 'unified'
+    };
+  }
+
+  saveUserSettings({ themePreference, layoutMode } = {}) {
+    const resolvedTheme = ['light', 'dark', 'system'].includes(themePreference)
+      ? themePreference
+      : (this.state?.themePreference || 'dark');
+    const resolvedLayout = ['unified', 'desktop'].includes(layoutMode)
+      ? layoutMode
+      : (this.state?.layoutMode || 'unified');
+
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem('expense_theme', resolvedTheme);
+        localStorage.setItem('expense_layout_mode', resolvedLayout);
+        localStorage.setItem('expense_user_settings', JSON.stringify({
+          themePreference: resolvedTheme,
+          layoutMode: resolvedLayout
+        }));
+      } catch (_) {}
+    }
+
+    return { themePreference: resolvedTheme, layoutMode: resolvedLayout };
+  }
+
+  isUnifiedLayout() {
+    if (this.state.layoutMode !== 'desktop') return true;
+    return typeof window !== 'undefined' && window.innerWidth <= 768;
   }
 
   getState() {
@@ -187,11 +236,11 @@ class ExpenseStore {
 
   setStatsOpen(isOpen) {
     const open = Boolean(isOpen);
-    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
-    if (isMobile) {
+    if (this.isUnifiedLayout()) {
       this.setState({
         isStatsOpen: open,
         isAddModalOpen: open ? false : this.state.isAddModalOpen,
+        isOptionsOpen: open ? false : this.state.isOptionsOpen,
         isMobileFormOpen: open ? false : this.state.isMobileFormOpen,
         mobileActiveSheet: open ? 'stats' : (this.state.isMobileFormOpen ? 'search' : 'none')
       });
@@ -209,7 +258,17 @@ class ExpenseStore {
   }
 
   openOptionsModal() {
-    this.setState({ isOptionsOpen: true });
+    if (this.isUnifiedLayout()) {
+      this.setState({
+        isOptionsOpen: true,
+        isMobileFormOpen: false,
+        isStatsOpen: false,
+        isAddModalOpen: false,
+        mobileActiveSheet: 'none'
+      });
+    } else {
+      this.setState({ isOptionsOpen: true });
+    }
   }
 
   closeOptionsModal() {
@@ -217,12 +276,12 @@ class ExpenseStore {
   }
 
   openAddModal() {
-    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
-    if (isMobile) {
+    if (this.isUnifiedLayout()) {
       this.setState({
         isAddModalOpen: true,
         isMobileFormOpen: false,
         isStatsOpen: false,
+        isOptionsOpen: false,
         mobileActiveSheet: 'none'
       });
     } else {
@@ -249,9 +308,10 @@ class ExpenseStore {
       isMobileFormOpen: open,
       mobileActiveSheet: nextSheet
     };
-    if (open && typeof window !== 'undefined' && window.innerWidth <= 768) {
+    if (open && this.isUnifiedLayout()) {
       partial.isStatsOpen = false;
       partial.isAddModalOpen = false;
+      partial.isOptionsOpen = false;
     }
     this.setState(partial);
   }
@@ -358,9 +418,7 @@ class ExpenseStore {
 
   setTheme(preference) {
     const pref = ['light', 'dark', 'system'].includes(preference) ? preference : 'dark';
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('expense_theme', pref);
-    }
+    this.saveUserSettings({ themePreference: pref });
     const prefersDark = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : true;
     const effectiveTheme = pref === 'light' ? 'light' : (pref === 'system' ? (prefersDark ? 'dark' : 'light') : 'dark');
     this.applyTheme(pref, effectiveTheme);
@@ -383,6 +441,31 @@ class ExpenseStore {
       }
     }
     this.setState({ themePreference: preference, activeTheme: effectiveTheme });
+  }
+
+  setLayoutMode(mode) {
+    const resolved = mode === 'desktop' ? 'desktop' : 'unified';
+    this.saveUserSettings({ layoutMode: resolved });
+    this.applyLayoutMode(resolved);
+    return resolved;
+  }
+
+  toggleLayoutMode() {
+    const next = this.state.layoutMode === 'desktop' ? 'unified' : 'desktop';
+    return this.setLayoutMode(next);
+  }
+
+  applyLayoutMode(mode) {
+    const resolved = mode === 'desktop' ? 'desktop' : 'unified';
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-layout', resolved);
+    }
+    const partial = { layoutMode: resolved };
+    if (resolved === 'desktop' && (typeof window === 'undefined' || window.innerWidth > 768)) {
+      partial.isMobileFormOpen = false;
+      partial.mobileActiveSheet = 'none';
+    }
+    this.setState(partial);
   }
 }
 
