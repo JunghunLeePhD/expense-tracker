@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Visual Spending Analytics & Monthly Budget Goals
+   Visual Spending Analytics & Daily Category Charts
    ========================================================================== */
 
 .expense-stats-panel {
@@ -104,119 +104,6 @@
   font-family: var(--font-mono);
   font-size: 0.78rem;
   opacity: 0.9;
-}
-
-.budget-period-note {
-  font-size: 0.76rem;
-  color: var(--color-text-muted);
-}
-
-/* ==========================================================================
-   Monthly Budget Section
-   ========================================================================== */
-
-.budget-card-section {
-  background: #f8fafc;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  padding: 0.85rem 1rem;
-  margin-bottom: 1.25rem;
-}
-
-.budget-card-section.budget-empty {
-  background: #fafaf9;
-}
-
-.budget-card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 0.65rem;
-}
-
-.budget-header-left {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  min-width: 0;
-  gap: 0.5rem;
-}
-
-.budget-icon {
-  font-size: 1.2rem;
-}
-
-.budget-title {
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: var(--color-text-main);
-}
-
-.budget-status-pill {
-  font-size: 0.8rem;
-  font-weight: 700;
-  padding: 0.15rem 0.55rem;
-  border-radius: 9999px;
-  border: 1px solid transparent;
-}
-
-.btn-budget-action {
-  background: #ffffff;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  padding: 0.25rem 0.6rem;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--color-text-muted);
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.btn-budget-action:hover {
-  background: #f1f5f9;
-  color: var(--color-text-main);
-  border-color: #94a3b8;
-}
-
-.budget-progress-container {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
-.budget-progress-track {
-  height: 10px;
-  background: #e2e8f0;
-  border-radius: 9999px;
-  overflow: hidden;
-}
-
-.budget-progress-fill {
-  height: 100%;
-  border-radius: 9999px;
-  transition: width 0.4s ease, background-color 0.4s ease;
-}
-
-.budget-stats-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  font-size: 0.84rem;
-  color: var(--color-text-main);
-}
-
-.budget-daily-tip {
-  color: var(--color-text-muted);
-}
-
-.budget-empty-desc {
-  font-size: 0.86rem;
-  color: var(--color-text-muted);
-  margin: 0.25rem 0;
 }
 
 /* ==========================================================================
@@ -629,70 +516,12 @@
   padding: 1.5rem;
 }
 
-/* Inline Monthly Budget Editor (Desktop & Mobile) */
-.budget-inline-editor {
-  margin-top: 0.75rem;
-  padding-top: 0.75rem;
-  border-top: 1px dashed var(--color-border);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.55rem;
-}
-
-.budget-input-wrap {
-  flex: 1 1 200px;
-  min-width: 0;
-}
-
-#budget-amount-input {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  box-sizing: border-box;
-  min-height: 42px;
-  padding: 0.45rem 0.75rem;
-  font-size: 1rem;
-  font-family: var(--font-mono);
-  font-weight: 700;
-  border-radius: 10px;
-  border: 1.5px solid #cbd5e1;
-  background: #ffffff;
-  color: var(--color-text-main);
-  outline: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-
-#budget-amount-input:focus {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
-}
-
-.budget-editor-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  flex-wrap: wrap;
-}
-
 .btn-sm {
   padding: 0.42rem 0.85rem;
   font-size: 0.84rem;
   min-height: 38px;
   border-radius: 9px;
   font-weight: 700;
-}
-
-.btn-danger-outline {
-  background: transparent;
-  color: #ef4444;
-  border: 1px solid rgba(239, 68, 68, 0.45);
-}
-
-.btn-danger-outline:hover {
-  background: rgba(239, 68, 68, 0.08);
 }
 
 /* ==========================================================================
@@ -788,24 +617,8 @@
   color: #ffffff !important;
 }
 
-[data-theme="dark"] .stats-progress-bar,
-[data-theme="dark"] .budget-progress-track {
+[data-theme="dark"] .stats-progress-bar {
   background: #1e293b;
-}
-
-[data-theme="dark"] .budget-card-section {
-  background: #0b1120;
-  border-color: #1e293b;
-}
-
-[data-theme="dark"] .budget-card-section.budget-empty {
-  background: #0b1120;
-}
-
-[data-theme="dark"] .btn-budget-action {
-  background: #0b1120;
-  color: #ffffff !important;
-  border-color: #1e293b;
 }
 
 [data-theme="dark"] .stats-total-badge {
@@ -823,19 +636,9 @@
   background: #1e293b;
 }
 
-[data-theme="dark"] .btn-budget-action:hover {
-  background: #1e293b;
-  color: #ffffff !important;
-  border-color: #334155;
-}
-
 [data-theme="dark"] .legend-label,
 [data-theme="dark"] .legend-amount,
-[data-theme="dark"] .legend-percent,
-[data-theme="dark"] .budget-title,
-[data-theme="dark"] .budget-stats-row,
-[data-theme="dark"] .budget-daily-tip,
-[data-theme="dark"] .budget-empty-desc {
+[data-theme="dark"] .legend-percent {
   color: #ffffff !important;
 }
 
@@ -859,29 +662,6 @@
   background: rgba(139, 92, 246, 0.28);
   color: #ffffff !important;
   border-color: rgba(167, 139, 250, 0.75);
-}
-
-[data-theme="dark"] .budget-period-note {
-  color: #cbd5e1 !important;
-}
-
-[data-theme="dark"] .budget-inline-editor {
-  border-top-color: #1e293b;
-}
-
-[data-theme="dark"] #budget-amount-input {
-  background: #080d19 !important;
-  border-color: #334155;
-  color: #ffffff !important;
-}
-
-[data-theme="dark"] .btn-danger-outline {
-  color: #f87171;
-  border-color: rgba(248, 113, 113, 0.5);
-}
-
-[data-theme="dark"] .btn-danger-outline:hover {
-  background: rgba(239, 68, 68, 0.16);
 }
 
 [data-theme="dark"] .daily-chart-section {
@@ -972,24 +752,8 @@
     color: #ffffff !important;
   }
 
-  :root:not([data-theme="light"]) .stats-progress-bar,
-  :root:not([data-theme="light"]) .budget-progress-track {
+  :root:not([data-theme="light"]) .stats-progress-bar {
     background: #1e293b;
-  }
-
-  :root:not([data-theme="light"]) .budget-card-section {
-    background: #0b1120;
-    border-color: #1e293b;
-  }
-
-  :root:not([data-theme="light"]) .budget-card-section.budget-empty {
-    background: #0b1120;
-  }
-
-  :root:not([data-theme="light"]) .btn-budget-action {
-    background: #0b1120;
-    color: #ffffff !important;
-    border-color: #1e293b;
   }
 
   :root:not([data-theme="light"]) .stats-total-badge {
@@ -1007,19 +771,9 @@
     background: #1e293b;
   }
 
-  :root:not([data-theme="light"]) .btn-budget-action:hover {
-    background: #1e293b;
-    color: #ffffff !important;
-    border-color: #334155;
-  }
-
   :root:not([data-theme="light"]) .legend-label,
   :root:not([data-theme="light"]) .legend-amount,
-  :root:not([data-theme="light"]) .legend-percent,
-  :root:not([data-theme="light"]) .budget-title,
-  :root:not([data-theme="light"]) .budget-stats-row,
-  :root:not([data-theme="light"]) .budget-daily-tip,
-  :root:not([data-theme="light"]) .budget-empty-desc {
+  :root:not([data-theme="light"]) .legend-percent {
     color: #ffffff !important;
   }
 
@@ -1043,29 +797,6 @@
     background: rgba(139, 92, 246, 0.28);
     color: #ffffff !important;
     border-color: rgba(167, 139, 250, 0.75);
-  }
-
-  :root:not([data-theme="light"]) .budget-period-note {
-    color: #cbd5e1 !important;
-  }
-
-  :root:not([data-theme="light"]) .budget-inline-editor {
-    border-top-color: #1e293b;
-  }
-
-  :root:not([data-theme="light"]) #budget-amount-input {
-    background: #080d19 !important;
-    border-color: #334155;
-    color: #ffffff !important;
-  }
-
-  :root:not([data-theme="light"]) .btn-danger-outline {
-    color: #f87171;
-    border-color: rgba(248, 113, 113, 0.5);
-  }
-
-  :root:not([data-theme="light"]) .btn-danger-outline:hover {
-    background: rgba(239, 68, 68, 0.16);
   }
 
   :root:not([data-theme="light"]) .daily-chart-section {
