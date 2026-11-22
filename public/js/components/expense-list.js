@@ -774,37 +774,41 @@ export class ExpenseList extends HTMLElement {
     const kindSvg = '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line>';
     const methodSvg = '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line>';
     const ownerSvg = '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>';
+    const memoSvg = '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line>';
 
     const kindBadgeHtml = this.renderCardPropertyBadge('badge-kind', 'kind', item.kind, kindSvg);
     const methodBadgeHtml = this.renderCardPropertyBadge('badge-method', 'method', item.method, methodSvg);
     const ownerBadgeHtml = this.renderCardPropertyBadge('badge-owner', 'owner', item.owner, ownerSvg);
-    const topMemoHtml = (hasMemo || badgeHtml)
-      ? `<div class="card-top-memo">${badgeHtml}${hasMemo ? `<span class="card-memo">${this.escape(displayMemo)}</span>` : ''}</div>`
+    const memoRowHtml = hasMemo
+      ? `<div class="card-memo-row"><svg class="card-prop-icon card-memo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${memoSvg}</svg><span class="card-memo">${this.escape(displayMemo)}</span></div>`
       : '';
 
     return `
       <div class="expense-card" data-id="${item.id}">
-        <div class="card-content-col">
-          <div class="card-top-row">
-            <div class="card-top-left">
-              <span class="card-date"><svg class="card-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dateSvg}</svg><span>${this.escape(shortDate)}</span></span>
-              ${this.renderCopyPriceButton(item, curr, 'card-price', true)}
-              ${topMemoHtml}
+        <div class="card-main-band">
+          <div class="card-content-col">
+            <div class="card-top-row">
+              <div class="card-top-left">
+                <span class="card-date"><svg class="card-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dateSvg}</svg><span>${this.escape(shortDate)}</span></span>
+                ${badgeHtml}
+              </div>
+            </div>
+            <div class="card-bottom-row">
+              <div class="card-prop-left">
+                ${ownerBadgeHtml}
+                ${kindBadgeHtml}
+                ${methodBadgeHtml}
+              </div>
             </div>
           </div>
-          <div class="card-bottom-row">
-            <div class="card-prop-left">
-              ${ownerBadgeHtml}
-              ${kindBadgeHtml}
-              ${methodBadgeHtml}
-            </div>
-          </div>
+          ${this.renderCopyPriceButton(item, curr, 'card-price', true)}
+          <button type="button" class="btn-action btn-delete card-btn-delete" data-action="delete" data-id="${item.id}" title="삭제" aria-label="삭제">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+          </button>
         </div>
-        <button type="button" class="btn-action btn-delete card-btn-delete" data-action="delete" data-id="${item.id}" title="삭제" aria-label="삭제">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-          </svg>
-        </button>
+        ${memoRowHtml}
       </div>
     `;
   }
