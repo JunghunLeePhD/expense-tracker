@@ -723,16 +723,23 @@
 
   .spotlight-date-range-panel {
     display: none;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
+    flex-direction: column;
+    gap: 0.55rem;
     padding-top: 0.55rem;
     border-top: 1px dashed rgba(148, 163, 184, 0.28);
   }
 
   .spotlight-date-range-panel.is-open {
     display: flex;
+  }
+
+  .spotlight-date-controls-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
     flex-wrap: wrap;
+    width: 100%;
   }
 
   .spotlight-date-inputs {
@@ -746,17 +753,29 @@
   .spotlight-date-input {
     flex: 1 1 0;
     min-width: 0;
-    min-height: 40px !important;
-    padding: 0.35rem 0.55rem !important;
-    font-size: 1rem !important;
-    border-radius: 9px !important;
+    min-height: 38px;
+    padding: 0.38rem 0.65rem;
+    font-size: 0.88rem;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    border-radius: 9px;
+    border: 1.5px solid #cbd5e1;
+    background: #f8fafc;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    text-align: center;
+    white-space: nowrap;
+    transition: border-color 0.15s, background-color 0.15s, color 0.15s;
   }
 
-  @media (min-width: 769px) {
-    .spotlight-date-input {
-      font-size: 0.88rem !important;
-      min-height: 36px !important;
-    }
+  .spotlight-date-input.has-value {
+    color: var(--color-text-main);
+  }
+
+  .spotlight-date-input.is-focused {
+    border-color: var(--color-search-btn);
+    background: #ffffff;
+    color: var(--color-search-btn);
   }
 
   .spotlight-date-sep {
@@ -773,8 +792,8 @@
     color: #ffffff;
     font-size: 0.82rem;
     font-weight: 700;
-    padding: 0.45rem 0.85rem;
-    min-height: 36px;
+    padding: 0.45rem 0.9rem;
+    min-height: 38px;
     cursor: pointer;
     flex-shrink: 0;
     transition: opacity 0.15s;
@@ -782,6 +801,85 @@
 
   .spotlight-date-apply-btn:hover {
     opacity: 0.92;
+  }
+
+  /* Custom Calendar Popover inside Spotlight (mirrors #mobile-month-picker aesthetics) */
+  .spotlight-calendar-popover {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 16px;
+    padding: 0.8rem;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+    width: 100%;
+    max-height: 48dvh;
+    overflow-y: auto;
+    box-sizing: border-box;
+  }
+
+  .calendar-weekdays-row {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.25rem;
+    margin-bottom: 0.3rem;
+    text-align: center;
+  }
+
+  .cal-weekday {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--color-text-muted);
+  }
+
+  .cal-weekday.is-sun {
+    color: #e11d48;
+  }
+
+  .cal-weekday.is-sat {
+    color: #2563eb;
+  }
+
+  .calendar-days-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.25rem;
+  }
+
+  .btn-picker-day {
+    min-height: 34px;
+    border: 1px solid #e2e8f0;
+    border-radius: 9px;
+    background: #f8fafc;
+    color: var(--color-text-main);
+    font-size: 0.8rem;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+
+  .btn-picker-day:hover {
+    background: #e2e8f0;
+  }
+
+  .btn-picker-day.is-other-month {
+    opacity: 0.38;
+  }
+
+  .btn-picker-day.is-today {
+    border-color: #93c5fd;
+    color: #1d4ed8;
+  }
+
+  .btn-picker-day.is-in-range {
+    background: rgba(244, 63, 94, 0.12);
+    border-color: rgba(244, 63, 94, 0.32);
+    color: #be123c;
+  }
+
+  .btn-picker-day.active {
+    background: var(--color-search-btn);
+    border-color: var(--color-search-btn);
+    color: #ffffff;
   }
 
   .spotlight-body {
@@ -1695,6 +1793,55 @@
   color: #fda4af;
 }
 
+[data-theme="dark"] .spotlight-date-input {
+  background: #080d19;
+  border-color: #334155;
+  color: #94a3b8;
+}
+
+[data-theme="dark"] .spotlight-date-input.has-value {
+  color: #ffffff;
+}
+
+[data-theme="dark"] .spotlight-date-input.is-focused {
+  border-color: #f43f5e;
+  background: #0f172a;
+  color: #fda4af;
+}
+
+[data-theme="dark"] .spotlight-calendar-popover {
+  background: #0f172a;
+  border-color: #334155;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+[data-theme="dark"] .btn-picker-day {
+  background: #1e293b;
+  border-color: #334155;
+  color: #f8fafc;
+}
+
+[data-theme="dark"] .btn-picker-day:hover {
+  background: #334155;
+}
+
+[data-theme="dark"] .btn-picker-day.is-today {
+  border-color: #38bdf8;
+  color: #7dd3fc;
+}
+
+[data-theme="dark"] .btn-picker-day.is-in-range {
+  background: rgba(244, 63, 94, 0.22);
+  border-color: rgba(244, 63, 94, 0.48);
+  color: #fda4af;
+}
+
+[data-theme="dark"] .btn-picker-day.active {
+  background: #f43f5e;
+  border-color: #f43f5e;
+  color: #ffffff;
+}
+
 [data-theme="dark"] .spotlight-kbd-hints kbd {
   background: #1e293b;
   border-color: #334155;
@@ -2102,6 +2249,55 @@
   :root:not([data-theme="light"]) .spotlight-row-badge {
     background: rgba(244, 63, 94, 0.25);
     color: #fda4af;
+  }
+
+  :root:not([data-theme="light"]) .spotlight-date-input {
+    background: #080d19;
+    border-color: #334155;
+    color: #94a3b8;
+  }
+
+  :root:not([data-theme="light"]) .spotlight-date-input.has-value {
+    color: #ffffff;
+  }
+
+  :root:not([data-theme="light"]) .spotlight-date-input.is-focused {
+    border-color: #f43f5e;
+    background: #0f172a;
+    color: #fda4af;
+  }
+
+  :root:not([data-theme="light"]) .spotlight-calendar-popover {
+    background: #0f172a;
+    border-color: #334155;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  }
+
+  :root:not([data-theme="light"]) .btn-picker-day {
+    background: #1e293b;
+    border-color: #334155;
+    color: #f8fafc;
+  }
+
+  :root:not([data-theme="light"]) .btn-picker-day:hover {
+    background: #334155;
+  }
+
+  :root:not([data-theme="light"]) .btn-picker-day.is-today {
+    border-color: #38bdf8;
+    color: #7dd3fc;
+  }
+
+  :root:not([data-theme="light"]) .btn-picker-day.is-in-range {
+    background: rgba(244, 63, 94, 0.22);
+    border-color: rgba(244, 63, 94, 0.48);
+    color: #fda4af;
+  }
+
+  :root:not([data-theme="light"]) .btn-picker-day.active {
+    background: #f43f5e;
+    border-color: #f43f5e;
+    color: #ffffff;
   }
 
   :root:not([data-theme="light"]) .spotlight-kbd-hints kbd {

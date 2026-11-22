@@ -50,6 +50,12 @@ export class ExpenseSearch extends HTMLElement {
     this._activeNavIndex = -1;
     this._isAdvancedOpen = false;
     this._isDateRangeOpen = false;
+    this._isCalendarOpen = false;
+    this._activeCalendarTarget = 'start'; // 'start' | 'end'
+    this._draftStartDate = '';
+    this._draftEndDate = '';
+    this._calYear = now.getFullYear();
+    this._calMonth = now.getMonth() + 1; // 1-12
     this._unsubs = [];
   }
 
@@ -113,12 +119,33 @@ export class ExpenseSearch extends HTMLElement {
             </div>
 
             <div class="spotlight-date-range-panel" id="spotlight-date-range-panel">
-              <div class="spotlight-date-inputs">
-                <input type="date" class="spotlight-date-input" id="spotlight-date-start" aria-label="시작 날짜" />
-                <span class="spotlight-date-sep" aria-hidden="true">~</span>
-                <input type="date" class="spotlight-date-input" id="spotlight-date-end" aria-label="종료 날짜" />
+              <div class="spotlight-date-controls-row">
+                <div class="spotlight-date-inputs">
+                  <button type="button" class="spotlight-date-input" id="spotlight-date-start" data-date-target="start" aria-label="시작 날짜" aria-haspopup="dialog" aria-expanded="false">시작일</button>
+                  <span class="spotlight-date-sep" aria-hidden="true">~</span>
+                  <button type="button" class="spotlight-date-input" id="spotlight-date-end" data-date-target="end" aria-label="종료 날짜" aria-haspopup="dialog" aria-expanded="false">종료일</button>
+                </div>
+                <button type="button" class="spotlight-date-apply-btn" id="btn-spotlight-date-apply">적용</button>
               </div>
-              <button type="button" class="spotlight-date-apply-btn" id="btn-spotlight-date-apply">적용</button>
+
+              <div class="spotlight-calendar-popover" id="spotlight-calendar-popover" role="dialog" aria-label="날짜 선택" style="display: none;">
+                <div class="month-picker-header">
+                  <button type="button" class="btn-picker-year" id="cal-prev-month" title="이전 달" aria-label="이전 달">◀</button>
+                  <span class="picker-year-label" id="cal-month-label">${this.currentYear}년 ${this.currentMonth}월</span>
+                  <button type="button" class="btn-picker-year" id="cal-next-month" title="다음 달" aria-label="다음 달">▶</button>
+                  <button type="button" class="btn-picker-today" id="cal-btn-today">오늘</button>
+                </div>
+                <div class="calendar-weekdays-row" aria-hidden="true">
+                  <span class="cal-weekday is-sun">일</span>
+                  <span class="cal-weekday">월</span>
+                  <span class="cal-weekday">화</span>
+                  <span class="cal-weekday">수</span>
+                  <span class="cal-weekday">목</span>
+                  <span class="cal-weekday">금</span>
+                  <span class="cal-weekday is-sat">토</span>
+                </div>
+                <div class="calendar-days-grid" id="spotlight-calendar-grid"></div>
+              </div>
             </div>
           </div>
 
@@ -238,6 +265,7 @@ export class ExpenseSearch extends HTMLElement {
     // Spotlight scope pills (전체 기간 토글 / 기간 선택)
     this.querySelector('#btn-spotlight-all-period')?.addEventListener('click', () => {
       this._isDateRangeOpen = false;
+      this._isCalendarOpen = false;
       this.syncDateRangePanelUI();
       if (this.activePeriod === 'all') {
         this.applyPeriod('this-month', true);
@@ -250,19 +278,48 @@ export class ExpenseSearch extends HTMLElement {
       this._isDateRangeOpen = !this._isDateRangeOpen;
       if (this._isDateRangeOpen) {
         this.populateCustomDateInputsFromFilter();
+        this.openSpotlightCalendar('start');
+      } else {
+        this._isCalendarOpen = false;
       }
       this.syncDateRangePanelUI();
     });
+    this.querySelector('#spotlight-date-start')?.addEventListener('click', () => {
+      if (this._isCalendarOpen && this._activeCalendarTarget === 'start') {
+        this._isCalendarOpen = false;
+        this.syncDateRangePanelUI();
+      } else {
+        this.openSpotlightCalendar('start');
+      }
+    });
+    this.querySelector('#spotlight-date-end')?.addEventListener('click', () => {
+      if (this._isCalendarOpen && this._activeCalendarTarget === 'end') {
+        this._isCalendarOpen = false;
+        this.syncDateRangePanelUI();
+      } else {
+        this.openSpotlightCalendar('end');
+      }
+    });
+    this.querySelector('#cal-prev-month')?.addEventListener('click', () => {
+      this.stepSpotlightCalendarMonth(-1);
+    });
+    this.querySelector('#cal-next-month')?.addEventListener('click', () => {
+      this.stepSpotlightCalendarMonth(1);
+    });
+    this.querySelector('#cal-btn-today')?.addEventListener('click', () => {
+      const now = new Date();
+      const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      this._calYear = now.getFullYear();
+      this._calMonth = now.getMonth() + 1;
+      this.selectSpotlightCalendarDay(todayIso);
+    });
+    this.querySelector('#spotlight-calendar-grid')?.addEventListener('click', (e) => {
+      const dayBtn = e.target.closest('.btn-picker-day[data-iso-date]');
+      if (!dayBtn) return;
+      this.selectSpotlightCalendarDay(dayBtn.dataset.isoDate);
+    });
     this.querySelector('#btn-spotlight-date-apply')?.addEventListener('click', () => {
       this.applyCustomDateRangeFromInputs();
-    });
-    ['#spotlight-date-start', '#spotlight-date-end'].forEach((sel) => {
-      this.querySelector(sel)?.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          this.applyCustomDateRangeFromInputs();
-        }
-      });
     });
 
     // Collapsible advanced structured filters toggle
@@ -494,31 +551,162 @@ export class ExpenseSearch extends HTMLElement {
   }
 
   populateCustomDateInputsFromFilter() {
-    const startEl = this.querySelector('#spotlight-date-start');
-    const endEl = this.querySelector('#spotlight-date-end');
-    if (!startEl || !endEl) return;
-
     const raw = normalizeDateRangeValue(this.querySelector('#search-date')?.value.trim() || '');
     const parts = raw ? raw.split(/\s+/).filter(Boolean) : [];
-    startEl.value = parts[0] || '';
-    endEl.value = parts[1] || parts[0] || '';
+    this._draftStartDate = parts[0] || '';
+    this._draftEndDate = parts[1] || parts[0] || '';
+    this.syncCustomDateTriggerLabels();
+  }
+
+  syncCustomDateTriggerLabels() {
+    const startBtn = this.querySelector('#spotlight-date-start');
+    const endBtn = this.querySelector('#spotlight-date-end');
+    if (startBtn) {
+      startBtn.textContent = this._draftStartDate || '시작일';
+      startBtn.classList.toggle('has-value', Boolean(this._draftStartDate));
+      startBtn.classList.toggle('is-focused', this._isCalendarOpen && this._activeCalendarTarget === 'start');
+      startBtn.setAttribute('aria-expanded', String(this._isCalendarOpen && this._activeCalendarTarget === 'start'));
+    }
+    if (endBtn) {
+      endBtn.textContent = this._draftEndDate || '종료일';
+      endBtn.classList.toggle('has-value', Boolean(this._draftEndDate));
+      endBtn.classList.toggle('is-focused', this._isCalendarOpen && this._activeCalendarTarget === 'end');
+      endBtn.setAttribute('aria-expanded', String(this._isCalendarOpen && this._activeCalendarTarget === 'end'));
+    }
+  }
+
+  openSpotlightCalendar(target = 'start') {
+    this._activeCalendarTarget = target === 'end' ? 'end' : 'start';
+    this._isCalendarOpen = true;
+
+    const focusIso = this._activeCalendarTarget === 'end'
+      ? (this._draftEndDate || this._draftStartDate)
+      : (this._draftStartDate || this._draftEndDate);
+    if (focusIso && /^\d{4}-\d{2}-\d{2}$/.test(focusIso)) {
+      this._calYear = Number(focusIso.slice(0, 4));
+      this._calMonth = Number(focusIso.slice(5, 7));
+    } else {
+      const now = new Date();
+      this._calYear = now.getFullYear();
+      this._calMonth = now.getMonth() + 1;
+    }
+
+    this.syncDateRangePanelUI();
+    this.renderSpotlightCalendar();
+  }
+
+  stepSpotlightCalendarMonth(delta) {
+    let m = this._calMonth + delta;
+    let y = this._calYear;
+    if (m < 1) {
+      m = 12;
+      y -= 1;
+    } else if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+    this._calYear = y;
+    this._calMonth = m;
+    this.renderSpotlightCalendar();
+  }
+
+  selectSpotlightCalendarDay(isoDate) {
+    if (!isoDate) return;
+    if (this._activeCalendarTarget === 'start') {
+      this._draftStartDate = isoDate;
+      if (this._draftEndDate && this._draftEndDate < isoDate) {
+        this._draftEndDate = isoDate;
+      }
+      this._activeCalendarTarget = 'end';
+    } else {
+      this._draftEndDate = isoDate;
+      if (this._draftStartDate && isoDate < this._draftStartDate) {
+        this._draftEndDate = this._draftStartDate;
+        this._draftStartDate = isoDate;
+      }
+    }
+    this.syncCustomDateTriggerLabels();
+    this.renderSpotlightCalendar();
+  }
+
+  renderSpotlightCalendar() {
+    const labelEl = this.querySelector('#cal-month-label');
+    const gridEl = this.querySelector('#spotlight-calendar-grid');
+    if (labelEl) {
+      labelEl.textContent = `${this._calYear}년 ${this._calMonth}월`;
+    }
+    if (!gridEl) return;
+
+    const now = new Date();
+    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+    const year = this._calYear;
+    const month = this._calMonth;
+    const firstDow = new Date(year, month - 1, 1).getDay(); // 0=Sun..6=Sat
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const prevMonthLastDay = new Date(year, month - 1, 0).getDate();
+
+    const prevMonthNum = month === 1 ? 12 : month - 1;
+    const prevYearNum = month === 1 ? year - 1 : year;
+    const nextMonthNum = month === 12 ? 1 : month + 1;
+    const nextYearNum = month === 12 ? year + 1 : year;
+
+    const toIso = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const cells = [];
+
+    for (let i = firstDow - 1; i >= 0; i -= 1) {
+      const d = prevMonthLastDay - i;
+      cells.push({ iso: toIso(prevYearNum, prevMonthNum, d), dayNum: d, isOtherMonth: true });
+    }
+    for (let d = 1; d <= daysInMonth; d += 1) {
+      cells.push({ iso: toIso(year, month, d), dayNum: d, isOtherMonth: false });
+    }
+    const trailing = (7 - (cells.length % 7)) % 7;
+    for (let d = 1; d <= trailing; d += 1) {
+      cells.push({ iso: toIso(nextYearNum, nextMonthNum, d), dayNum: d, isOtherMonth: true });
+    }
+
+    const s = this._draftStartDate;
+    const e = this._draftEndDate;
+    const rangeMin = s && e ? (s <= e ? s : e) : '';
+    const rangeMax = s && e ? (s <= e ? e : s) : '';
+
+    gridEl.innerHTML = cells.map((c) => {
+      const isStartOrEnd = c.iso === s || c.iso === e;
+      const isInRange = Boolean(rangeMin && rangeMax && c.iso > rangeMin && c.iso < rangeMax);
+      const isToday = c.iso === todayIso;
+      const cls = [
+        'btn-picker-day',
+        c.isOtherMonth ? 'is-other-month' : '',
+        isToday ? 'is-today' : '',
+        isInRange ? 'is-in-range' : '',
+        isStartOrEnd ? 'active' : ''
+      ].filter(Boolean).join(' ');
+      return `<button type="button" class="${cls}" data-iso-date="${c.iso}">${c.dayNum}</button>`;
+    }).join('');
   }
 
   syncDateRangePanelUI() {
     const panel = this.querySelector('#spotlight-date-range-panel');
     const btn = this.querySelector('#btn-spotlight-custom-period');
+    const calPopover = this.querySelector('#spotlight-calendar-popover');
     if (panel) {
       panel.classList.toggle('is-open', this._isDateRangeOpen);
     }
     if (btn) {
       btn.setAttribute('aria-expanded', String(this._isDateRangeOpen));
     }
+    if (calPopover) {
+      calPopover.style.display = this._isDateRangeOpen && this._isCalendarOpen ? 'block' : 'none';
+    }
+    this.syncCustomDateTriggerLabels();
   }
 
   applyCustomDateRangeFromInputs() {
-    const startVal = (this.querySelector('#spotlight-date-start')?.value || '').trim();
-    const endVal = (this.querySelector('#spotlight-date-end')?.value || '').trim();
+    const startVal = (this._draftStartDate || '').trim();
+    const endVal = (this._draftEndDate || '').trim();
 
+    this._isCalendarOpen = false;
     this._isDateRangeOpen = false;
     this.syncDateRangePanelUI();
 
