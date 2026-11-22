@@ -293,17 +293,28 @@ td.col-memo .badge-installment {
   background: #ffffff;
   border-radius: 14px;
   border: 1px solid var(--color-border);
-  padding: 0.78rem 0.92rem;
+  padding: 0.78rem 0.85rem;
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
   overflow: hidden;
   display: flex;
-  flex-direction: column;
-  gap: 0.48rem;
+  flex-direction: row;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 0.65rem;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
   cursor: pointer;
   transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.card-content-col {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.48rem;
 }
 
 .expense-card:hover {
@@ -460,10 +471,35 @@ td.col-memo .badge-installment {
 }
 
 .card-btn-delete {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
+  width: 44px;
+  min-width: 44px;
+  height: auto;
+  min-height: 54px;
+  align-self: stretch;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  background: #fef2f2;
+  border: 1px solid rgba(239, 68, 68, 0.22);
+  color: #ef4444;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.card-btn-delete .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.card-btn-delete:hover {
+  background: #fee2e2;
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #dc2626;
+}
+
+.card-btn-delete:active {
+  transform: scale(0.96);
 }
 
 @media (min-width: 769px) {
@@ -627,6 +663,18 @@ td.col-memo .badge-installment {
   color: #7dd3fc !important;
 }
 
+[data-theme="dark"] .card-btn-delete {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(248, 113, 113, 0.3);
+  color: #f87171;
+}
+
+[data-theme="dark"] .card-btn-delete:hover {
+  background: rgba(239, 68, 68, 0.24);
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #fca5a5;
+}
+
 [data-theme="dark"] .empty-state {
   color: #ffffff !important;
 }
@@ -740,6 +788,18 @@ td.col-memo .badge-installment {
     background: rgba(56, 189, 248, 0.16) !important;
     border-color: rgba(56, 189, 248, 0.4) !important;
     color: #7dd3fc !important;
+  }
+
+  :root:not([data-theme="light"]) .card-btn-delete {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(248, 113, 113, 0.3);
+    color: #f87171;
+  }
+
+  :root:not([data-theme="light"]) .card-btn-delete:hover {
+    background: rgba(239, 68, 68, 0.24);
+    border-color: rgba(248, 113, 113, 0.5);
+    color: #fca5a5;
   }
 
   :root:not([data-theme="light"]) .empty-state {

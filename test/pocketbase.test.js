@@ -2601,7 +2601,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.ok(!noMemoCardHtml.includes('card-memo') && noMemoCardHtml.includes('badge-kind') && noMemoCardHtml.includes('card-prop-left') && noMemoCardHtml.includes('card-prop-right'), 'Card highlights date, omits empty memo, and renders card-prop-left / card-prop-right with SVG icons');
     assert.ok(noMemoCardHtml.indexOf('badge-owner') < noMemoCardHtml.indexOf('badge-kind') && noMemoCardHtml.indexOf('badge-kind') < noMemoCardHtml.indexOf('badge-method'), 'Card places Owner before Kind and Method in card-prop-left');
     const withMemoHtml = listInst.renderMobileCard({ id: 'r_withmemo', currency: 'JPY', date: '2026-11-04', kind: '외식', method: 'CASH', owner: '차차', price: 1200, memo: '라멘' });
-    assert.ok(withMemoHtml.includes('card-top-memo') && withMemoHtml.indexOf('card-date') < withMemoHtml.indexOf('card-memo') && withMemoHtml.indexOf('card-memo') < withMemoHtml.indexOf('card-btn-delete'), 'Top row renders Date | Memo | Delete in order');
+    assert.ok(withMemoHtml.includes('card-content-col') && withMemoHtml.includes('card-top-memo') && withMemoHtml.indexOf('card-date') < withMemoHtml.indexOf('card-memo') && withMemoHtml.indexOf('card-bottom-row') < withMemoHtml.indexOf('card-btn-delete'), 'Card renders 2-row content column on left with full-height delete button on right');
     assert.equal(mockSentinel.style.display, 'flex', 'Scroll sentinel uses flex display for centering');
     assert.ok(mockSentinel.innerHTML.includes('sentinel-end-message') && mockSentinel.innerHTML.includes('btn-load-prev-month'), 'Sentinel centers end message and provides previous month load button');
 

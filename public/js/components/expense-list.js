@@ -784,27 +784,29 @@ export class ExpenseList extends HTMLElement {
 
     return `
       <div class="expense-card" data-id="${item.id}">
-        <div class="card-top-row">
-          <div class="card-top-left">
-            <span class="card-date"><svg class="card-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dateSvg}</svg><span>${this.escape(shortDate)}</span></span>
-            ${topMemoHtml}
+        <div class="card-content-col">
+          <div class="card-top-row">
+            <div class="card-top-left">
+              <span class="card-date"><svg class="card-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dateSvg}</svg><span>${this.escape(shortDate)}</span></span>
+              ${topMemoHtml}
+            </div>
           </div>
-          <button type="button" class="btn-action btn-delete card-btn-delete" data-action="delete" data-id="${item.id}" title="삭제" aria-label="삭제">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-            </svg>
-          </button>
-        </div>
-        <div class="card-bottom-row">
-          <div class="card-prop-left">
-            ${ownerBadgeHtml}
-            ${kindBadgeHtml}
-            ${methodBadgeHtml}
-          </div>
-          <div class="card-prop-right">
-            ${this.renderCopyPriceButton(item, curr, 'card-price', true)}
+          <div class="card-bottom-row">
+            <div class="card-prop-left">
+              ${ownerBadgeHtml}
+              ${kindBadgeHtml}
+              ${methodBadgeHtml}
+            </div>
+            <div class="card-prop-right">
+              ${this.renderCopyPriceButton(item, curr, 'card-price', true)}
+            </div>
           </div>
         </div>
+        <button type="button" class="btn-action btn-delete card-btn-delete" data-action="delete" data-id="${item.id}" title="삭제" aria-label="삭제">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+        </button>
       </div>
     `;
   }
