@@ -116,9 +116,8 @@ export class ExpenseStats extends HTMLElement {
     }
 
     const selectedKinds = available.filter((name) => !this.excludedChartKinds.has(name));
-    store.setChartSelectedKinds(
-      selectedKinds.length === available.length ? null : selectedKinds
-    );
+    const showAllKinds = selectedKinds.length === 0 || selectedKinds.length === available.length;
+    store.setChartSelectedKinds(showAllKinds ? null : selectedKinds);
     return selectedKinds;
   }
 
@@ -208,10 +207,11 @@ export class ExpenseStats extends HTMLElement {
     const selectedKinds = this.syncChartSelection(allKindNames);
     const allSelected = selectedKinds.length === allKindNames.length;
     const noneSelected = selectedKinds.length === 0;
+    const showAllKinds = allSelected || noneSelected;
 
     const chartSeries = computeDailyCategorySeries(scopedItems, {
       dateFilter: this.filters?.date || '',
-      kindFilters: allSelected ? null : selectedKinds,
+      kindFilters: showAllKinds ? null : selectedKinds,
       categoryOrder: allKindNames
     });
 
@@ -236,9 +236,7 @@ export class ExpenseStats extends HTMLElement {
     const descendingTicks = [...chartSeries.ticks].reverse();
     const minColWidth = chartSeries.singleMonthLabels ? '18px' : '32px';
     let filterTagLabel = '';
-    if (noneSelected) {
-      filterTagLabel = '선택 없음';
-    } else if (!allSelected) {
+    if (!showAllKinds) {
       filterTagLabel = selectedKinds.length <= 2
         ? selectedKinds.join(', ')
         : `${selectedKinds.length}/${allKindNames.length} 분류`;
@@ -282,9 +280,7 @@ export class ExpenseStats extends HTMLElement {
           </div>
         ` : ''}
 
-        ${noneSelected ? `
-          <div class="daily-chart-empty">표시할 분류를 1개 이상 선택해 주세요.</div>
-        ` : (chartSeries.days.length === 0 || chartSeries.yMax <= 0 ? `
+        ${chartSeries.days.length === 0 || chartSeries.yMax <= 0 ? `
           <div class="daily-chart-empty">선택한 조건에 표시할 일별 지출 내역이 없습니다.</div>
         ` : `
           <div class="daily-chart-frame">
@@ -370,7 +366,7 @@ export class ExpenseStats extends HTMLElement {
               </span>
             `}
           </div>
-        `)}
+        `}
       </div>
     `;
   }
