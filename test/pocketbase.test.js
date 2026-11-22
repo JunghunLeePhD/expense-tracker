@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { api, buildFilterClauses, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, buildFilterClauses, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, filterItemsByKinds, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -1699,14 +1699,106 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     // Turning off all categories displays empty selection prompt cleanly
     statsInst.excludedChartKinds.add('Food');
     statsInst.excludedChartKinds.add('Shopping');
+    statsInst.excludedChartKinds.add('Transport');
     statsInst.render();
     assert.ok(statsInst.innerHTML.includes('표시할 분류를 1개 이상 선택해 주세요'), 'Unchecking all categories shows helpful prompt');
 
     statsInst.selectedCurrencyKey = 'sym:$';
     statsInst.render();
     assert.equal(statsInst.excludedChartKinds.size, 0, 'Switching currency clears stale excluded categories cleanly');
+    assert.equal(store.getState().chartSelectedKinds, null, 'Switching currency resets active chart-to-table filter');
     assert.ok(statsInst.innerHTML.includes('data-kind="Travel"') && !statsInst.innerHTML.includes('data-kind="Food"'), 'Switching currency tab updates daily chart to selected currency');
-    console.log('✓ ExpenseStats daily category stacked bar chart rendering & filtering verified');
+
+    // Pure filterItemsByKinds unit assertions + Stats-to-Table reactive filtering verification
+    assert.equal(filterItemsByKinds(statsInst.items, null).length, 4, 'filterItemsByKinds returns all items when selection is null');
+    assert.deepEqual(
+      filterItemsByKinds(statsInst.items, ['Food', 'Shopping']).map((i) => i.id),
+      ['st2b', 'st1'],
+      'filterItemsByKinds filters items by selected category list'
+    );
+    assert.deepEqual(filterItemsByKinds(statsInst.items, []), [], 'filterItemsByKinds returns empty list when selection array is empty');
+    assert.deepEqual(
+      filterItemsByKinds([{ id: 'u1', kind: ' ' }, { id: 'u2', kind: 'Food' }], ['미지정']).map((i) => i.id),
+      ['u1'],
+      'filterItemsByKinds normalizes blank kind to 미지정'
+    );
+
+    const listSyncInst = new ExpenseList();
+    listSyncInst._mobileMql = { matches: false };
+    const syncDesktopTbody = { innerHTML: '' };
+    const syncMobileCards = { innerHTML: '' };
+    const syncEmptyState = { style: { display: '' }, innerHTML: '' };
+    const syncSentinel = { style: { display: '' }, innerHTML: '' };
+    const syncBanner = { style: { display: '' }, innerHTML: '' };
+    listSyncInst.querySelector = (sel) => {
+      if (sel === '#desktop-tbody') return syncDesktopTbody;
+      if (sel === '#mobile-cards') return syncMobileCards;
+      if (sel === '#empty-state') return syncEmptyState;
+      if (sel === '#scroll-sentinel') return syncSentinel;
+      if (sel === '#list-chart-filter-banner') return syncBanner;
+      return null;
+    };
+    listSyncInst.items = [...statsInst.items];
+    const unsubChartSync = store.subscribe('chartSelectedKinds', (kinds) => {
+      listSyncInst.chartSelectedKinds = Array.isArray(kinds) ? [...kinds] : null;
+      listSyncInst.render();
+    });
+
+    statsInst.selectedCurrencyKey = null;
+    statsInst.excludedChartKinds.clear();
+    statsInst.render();
+    assert.equal(store.getState().chartSelectedKinds, null, 'All graph categories ON keeps store chartSelectedKinds null');
+    assert.ok(
+      syncDesktopTbody.innerHTML.includes('data-id="st1"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st2"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st2b"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st3"'),
+      'Data table shows all rows when all chart categories are active'
+    );
+    assert.equal(syncBanner.style.display, 'none', 'Table filter banner hidden when no chart filter is active');
+
+    statsInst.excludedChartKinds.add('Transport');
+    statsInst.render();
+    assert.deepEqual(store.getState().chartSelectedKinds, ['Food', 'Shopping'], 'Toggling off Transport syncs active kinds to store');
+    assert.ok(
+      syncDesktopTbody.innerHTML.includes('data-id="st1"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st2b"') &&
+      !syncDesktopTbody.innerHTML.includes('data-id="st2"') &&
+      !syncDesktopTbody.innerHTML.includes('data-id="st3"'),
+      'Data table filters rows to match multi-selected chart categories'
+    );
+    assert.equal(syncBanner.style.display, 'flex', 'Table displays active chart filter banner');
+    assert.ok(syncBanner.innerHTML.includes('Food, Shopping'), 'Table filter banner lists selected chart categories');
+
+    assert.equal(statsInst.toggleSoloChartKind('Food'), true, 'Holding Food isolates Food in chart and table');
+    assert.deepEqual(store.getState().chartSelectedKinds, ['Food'], 'Soloing ON option updates store chartSelectedKinds');
+    assert.ok(
+      syncDesktopTbody.innerHTML.includes('data-id="st1"') &&
+      !syncDesktopTbody.innerHTML.includes('data-id="st2"') &&
+      !syncDesktopTbody.innerHTML.includes('data-id="st2b"'),
+      'Data table renders only soloed category rows'
+    );
+
+    assert.equal(statsInst.toggleSoloChartKind('Transport'), true, 'Holding OFF option clears chart filter across chart and table');
+    assert.equal(store.getState().chartSelectedKinds, null, 'Holding OFF option clears store chartSelectedKinds');
+    assert.ok(
+      syncDesktopTbody.innerHTML.includes('data-id="st1"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st2"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st2b"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st3"'),
+      'Data table restores all rows when chart filter clears'
+    );
+
+    statsInst.excludedChartKinds = new Set(['Food', 'Shopping', 'Transport']);
+    statsInst.render();
+    assert.deepEqual(store.getState().chartSelectedKinds, [], 'Unchecking all chart categories sets empty chartSelectedKinds array');
+    assert.equal(syncDesktopTbody.innerHTML, '', 'Data table hides all rows when zero chart categories are selected');
+    assert.equal(syncEmptyState.style.display, 'block', 'Data table shows empty prompt when chart selection is empty');
+    assert.ok(syncEmptyState.innerHTML.includes('그래프에서 선택된 분류에 해당하는 지출 내역이 없습니다'), 'Empty state explains active empty chart category selection');
+
+    unsubChartSync();
+    store.setChartSelectedKinds(null);
+    console.log('✓ ExpenseStats daily category stacked bar chart rendering, table sync, & filtering verified');
 
     // 31. Filtering Accuracy Verification (Space & Hyphen Categories, Comma OR, Escaping, Safari IME Guard)
     // 31.1 Pure unit assertions for buildFilterClauses

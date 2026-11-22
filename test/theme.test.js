@@ -163,6 +163,7 @@ assert.ok(tableCss.includes('.expense-table td') && tableCss.includes('color: #f
 assert.ok(tableCss.includes('.badge-country') && tableCss.includes('color: #ffffff !important'), 'table.css provides pure white badge overrides');
 assert.ok(tableCss.includes('[data-theme="dark"] .expense-table tr.item-row:nth-child(odd) {\n  background-color: #0b1120;\n}'), 'table.css provides dark odd row styling #0b1120');
 assert.ok(tableCss.includes('[data-theme="dark"] .expense-table tr.item-row:nth-child(even) {\n  background-color: #0f172a;\n}'), 'table.css provides dark even row styling #0f172a');
+assert.ok(tableCss.includes('.list-chart-filter-banner') && tableCss.includes('[data-theme="dark"] .list-chart-filter-banner') && tableCss.includes(':root:not([data-theme="light"]) .list-chart-filter-banner'), 'table.css styles active chart-to-table filter banner for light and dark themes');
 
 const statsCss = fs.readFileSync(path.join(publicDir, 'css/stats.css'), 'utf-8');
 assert.ok(statsCss.includes('.stats-title') && statsCss.includes('color: #ffffff !important'), 'stats.css defines pure white title');
@@ -173,7 +174,10 @@ assert.ok(statsCss.includes('[data-theme="dark"] .daily-chart-section') && stats
 
 const expenseStatsJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-stats.js'), 'utf-8');
 assert.ok(!expenseStatsJs.includes('budget-card-section') && !expenseStatsJs.includes('btn-edit-budget') && !expenseStatsJs.includes('stats-grid'), 'expense-stats.js removes monthly budget card and category/owner breakdown grid sections');
-assert.ok(expenseStatsJs.includes('computeDailyCategorySeries') && expenseStatsJs.includes('daily-chart-toggle-btn') && expenseStatsJs.includes('aria-pressed') && !expenseStatsJs.includes('daily-chart-toggle-input') && !expenseStatsJs.includes('type="checkbox"') && !expenseStatsJs.includes('daily-chart-toggle-all') && expenseStatsJs.includes('toggleSoloChartKind') && !expenseStatsJs.includes('_soloRestoreExcluded'), 'expense-stats.js renders daily category stacked chart, checkbox-free multi-select category toggles without toggle-all, and strict ON/OFF long-press filter');
+assert.ok(expenseStatsJs.includes('computeDailyCategorySeries') && expenseStatsJs.includes('daily-chart-toggle-btn') && expenseStatsJs.includes('aria-pressed') && !expenseStatsJs.includes('daily-chart-toggle-input') && !expenseStatsJs.includes('type="checkbox"') && !expenseStatsJs.includes('daily-chart-toggle-all') && expenseStatsJs.includes('toggleSoloChartKind') && !expenseStatsJs.includes('_soloRestoreExcluded') && expenseStatsJs.includes('setChartSelectedKinds'), 'expense-stats.js renders daily category stacked chart, syncs category filter to store, and supports strict ON/OFF long-press filter');
+
+const expenseListJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-list.js'), 'utf-8');
+assert.ok(expenseListJs.includes('filterItemsByKinds') && expenseListJs.includes('chartSelectedKinds') && expenseListJs.includes('list-chart-filter-banner'), 'expense-list.js applies chartSelectedKinds filtering and renders reset banner');
 
 const modalsCss = fs.readFileSync(path.join(publicDir, 'css/modals.css'), 'utf-8');
 assert.ok(modalsCss.includes('.modal-dialog') && modalsCss.includes('background: #0f172a'), 'modals.css defines dark modal background #0f172a');
