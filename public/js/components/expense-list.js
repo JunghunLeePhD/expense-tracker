@@ -658,10 +658,13 @@ export class ExpenseList extends HTMLElement {
     }
   }
 
-  renderCopyPriceButton(item, curr, extraClass = '') {
+  renderCopyPriceButton(item, curr, extraClass = '', showLeadingIcon = false) {
     const formattedPrice = formatCurrency(item.price, curr);
     const copyValue = formatCopyablePrice(item.price);
     const cls = extraClass ? `btn-copy-price ${extraClass}` : 'btn-copy-price';
+    const leadingIconHtml = showLeadingIcon
+      ? `<svg class="card-prop-icon price-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"></rect><circle cx="12" cy="12" r="2.5"></circle></svg>`
+      : '';
     return `
       <button
         type="button"
@@ -672,6 +675,7 @@ export class ExpenseList extends HTMLElement {
         title="클릭하여 숫자 복사 (${this.escape(copyValue)})"
         aria-label="금액 ${this.escape(copyValue)} 복사"
       >
+        ${leadingIconHtml}
         <span class="price-text">${this.escape(formattedPrice)}</span>
         <svg class="copy-price-icon copy-icon-default" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
           <rect x="9" y="9" width="13" height="13" rx="2" ry="2" stroke-width="2"></rect>
@@ -756,44 +760,50 @@ export class ExpenseList extends HTMLElement {
     `;
   }
 
+  renderCardPropertyBadge(cls, filterType, value, svgPathHtml) {
+    if (!value) return '';
+    return `<span class="badge ${cls} clickable-badge card-prop-badge" data-filter-type="${filterType}" data-filter-val="${this.escape(value)}" title="'${this.escape(value)}' 필터링"><svg class="card-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${svgPathHtml}</svg><span>${this.escape(value)}</span></span>`;
+  }
+
   renderMobileCard(item) {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
     const hasMemo = Boolean(displayMemo && displayMemo.trim());
-    const titleText = hasMemo ? displayMemo : (item.kind || '지출 내역');
     const shortDate = item.date && item.date.length >= 10 ? item.date.slice(2) : (item.date || '');
-    const kindBadgeHtml = hasMemo && item.kind
-      ? `<span class="badge badge-kind clickable-badge" data-filter-type="kind" data-filter-val="${this.escape(item.kind)}" title="'${this.escape(item.kind)}' 필터링">${this.escape(item.kind)}</span>`
+    const dateSvg = '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>';
+    const kindSvg = '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line>';
+    const methodSvg = '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line>';
+    const ownerSvg = '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>';
+
+    const kindBadgeHtml = this.renderCardPropertyBadge('badge-kind', 'kind', item.kind, kindSvg);
+    const methodBadgeHtml = this.renderCardPropertyBadge('badge-method', 'method', item.method, methodSvg);
+    const ownerBadgeHtml = this.renderCardPropertyBadge('badge-owner', 'owner', item.owner, ownerSvg);
+    const topMemoHtml = (hasMemo || badgeHtml)
+      ? `<div class="card-top-memo">${badgeHtml}${hasMemo ? `<span class="card-memo">${this.escape(displayMemo)}</span>` : ''}</div>`
       : '';
-    const methodBadgeHtml = item.method
-      ? `<span class="badge badge-method clickable-badge" data-filter-type="method" data-filter-val="${this.escape(item.method)}" title="'${this.escape(item.method)}' 필터링">${this.escape(item.method)}</span>`
-      : '';
-    const ownerBadgeHtml = item.owner
-      ? `<span class="badge badge-owner clickable-badge" data-filter-type="owner" data-filter-val="${this.escape(item.owner)}" title="'${this.escape(item.owner)}' 필터링">${this.escape(item.owner)}</span>`
-      : '';
+
     return `
       <div class="expense-card" data-id="${item.id}">
         <div class="card-top-row">
           <div class="card-top-left">
-            <span class="card-memo ${hasMemo ? '' : 'card-memo-fallback'}">${this.escape(titleText)}</span>
-            ${badgeHtml}
-          </div>
-          <div class="card-top-right">
-            ${this.renderCopyPriceButton(item, curr, 'card-price')}
-          </div>
-        </div>
-        <div class="card-bottom-row">
-          <div class="card-bottom-meta">
-            <span class="card-date">${this.escape(shortDate)}</span>
-            ${kindBadgeHtml}
-            ${methodBadgeHtml}
-            ${ownerBadgeHtml}
+            <span class="card-date"><svg class="card-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dateSvg}</svg><span>${this.escape(shortDate)}</span></span>
+            ${topMemoHtml}
           </div>
           <button type="button" class="btn-action btn-delete card-btn-delete" data-action="delete" data-id="${item.id}" title="삭제" aria-label="삭제">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
             </svg>
           </button>
+        </div>
+        <div class="card-bottom-row">
+          <div class="card-prop-left">
+            ${kindBadgeHtml}
+            ${methodBadgeHtml}
+          </div>
+          <div class="card-prop-right">
+            ${this.renderCopyPriceButton(item, curr, 'card-price', true)}
+            ${ownerBadgeHtml}
+          </div>
         </div>
       </div>
     `;
