@@ -1933,6 +1933,18 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       'buildFilterClauses expands Spotlight free-text query across text fields and exact numeric price'
     );
     assert.deepEqual(
+      buildFilterClauses({ query: '빵', searchMode: 'equivalent' }),
+      [
+        "(memo = '빵' || kind = '빵' || method = '빵' || owner = '빵' || currency = '빵' || country = '빵' || date = '빵')"
+      ],
+      'buildFilterClauses uses exact equality across search fields when searchMode is equivalent'
+    );
+    assert.deepEqual(
+      buildFilterClauses({ kind: '빵', searchMode: 'similar' }),
+      ["kind = '빵'"],
+      'buildFilterClauses keeps categorical filtering as exact match even when searchMode is similar'
+    );
+    assert.deepEqual(
       buildFilterClauses({ query: '20261121, 20261122' }),
       [
         "((memo ~ '20261121' || kind ~ '20261121' || method ~ '20261121' || owner ~ '20261121' || currency ~ '20261121' || country ~ '20261121' || date ~ '20261121' || date ~ '2026-11-21' || price = 20261121) || (memo ~ '20261122' || kind ~ '20261122' || method ~ '20261122' || owner ~ '20261122' || currency ~ '20261122' || country ~ '20261122' || date ~ '20261122' || date ~ '2026-11-22' || price = 20261122))"
@@ -1978,10 +1990,26 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(
       matchesSpotlightItem(
         { date: '2026-11-23', kind: '빵 - 케이크', method: '카드', owner: '차차', currency: 'KRW', price: 12000, memo: '생일' },
-        { query: '빵' }
+        { query: '빵', searchMode: 'similar' }
       ),
       true,
-      'matchesSpotlightItem keyword search matches substring in category'
+      'matchesSpotlightItem keyword search in similar mode matches substring in category'
+    );
+    assert.equal(
+      matchesSpotlightItem(
+        { date: '2026-11-23', kind: '빵 - 케이크', method: '카드', owner: '차차', currency: 'KRW', price: 12000, memo: '생일' },
+        { query: '빵', searchMode: 'equivalent' }
+      ),
+      false,
+      'matchesSpotlightItem keyword search in equivalent mode excludes non-exact category'
+    );
+    assert.equal(
+      matchesSpotlightItem(
+        { date: '2026-11-23', kind: '빵', method: '카드', owner: '차차', currency: 'KRW', price: 4500, memo: '소금빵' },
+        { query: '빵', searchMode: 'equivalent' }
+      ),
+      true,
+      'matchesSpotlightItem keyword search in equivalent mode matches exact category'
     );
     assert.equal(
       matchesSpotlightItem(
@@ -2029,11 +2057,18 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
         "Exact category filter kind='빵' returns only '빵' and excludes '빵 - 케이크'"
       );
 
-      const queryContainsBreadRes = await api.getItemsPage({ query: '빵' }, 1, 100);
+      const queryContainsBreadRes = await api.getItemsPage({ query: '빵', searchMode: 'similar' }, 1, 100);
       assert.deepEqual(
         queryContainsBreadRes.items.map(i => i.kind).sort(),
         ['빵', '빵 - 케이크'].sort(),
-        "Keyword search query='빵' returns both '빵' and '빵 - 케이크'"
+        "Keyword search query='빵' in similar mode returns both '빵' and '빵 - 케이크'"
+      );
+
+      const queryExactBreadRes = await api.getItemsPage({ query: '빵', searchMode: 'equivalent' }, 1, 100);
+      assert.deepEqual(
+        queryExactBreadRes.items.map(i => i.kind),
+        ['빵'],
+        "Keyword search query='빵' in equivalent mode returns only exact '빵'"
       );
 
       const kindPartialRes = await api.getItemsPage({ kind: '집' }, 1, 100);
@@ -2806,6 +2841,14 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       ['빵', '빵 - 케이크', '식빵'],
       'Spotlight suggestions order exact -> prefix -> substring matches'
     );
+
+    assert.equal(searchInst.searchMatchMode, 'similar', 'ExpenseSearch defaults searchMatchMode to similar');
+    assert.equal(searchInst.getFilters().searchMode, 'similar', 'getFilters exposes default searchMode=similar');
+    searchInst.toggleSearchMatchMode(false);
+    assert.equal(searchInst.searchMatchMode, 'equivalent', 'toggleSearchMatchMode switches to equivalent');
+    assert.equal(searchInst.getFilters().searchMode, 'equivalent', 'getFilters exposes searchMode=equivalent after toggle');
+    searchInst.setSearchMatchMode('similar', false);
+    assert.equal(searchInst.searchMatchMode, 'similar', 'setSearchMatchMode restores similar mode');
 
     modalInst.open({
       id: 'item_inst_1',
