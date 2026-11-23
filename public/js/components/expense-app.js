@@ -336,6 +336,7 @@ export class ExpenseApp extends HTMLElement {
     const onSummaryChange = () => this.updateSummaryBar();
     this._unsubs.push(store.subscribe('items', onSummaryChange));
     this._unsubs.push(store.subscribe('pagination', onSummaryChange));
+    this._unsubs.push(store.subscribe('filters', onSummaryChange));
     this._unsubs.push(store.subscribe('chartSelectedKinds', onSummaryChange));
     this._unsubs.push(store.subscribe('chartSelectedDate', onSummaryChange));
 
@@ -496,6 +497,37 @@ export class ExpenseApp extends HTMLElement {
       if (e.target.closest('#btn-mobile-clear-all-chips')) {
         this.querySelector('#expense-search')?.resetFilters();
         this.updateMobileContextStrip();
+      }
+    });
+
+    const handleSummaryCurrencyClick = (target) => {
+      const badge = target?.closest?.('.currency-total-item[data-filter-type="currency"]');
+      const val = (badge?.dataset?.filterVal || '').trim();
+      if (!val) return;
+      const searchEl = this.querySelector('#expense-search');
+      if (!searchEl) return;
+
+      const currentCurr = (store.getState().filters?.currency || '').trim();
+      if (currentCurr === val) {
+        searchEl.clearFilter('currency');
+      } else {
+        store.closeMobileSheets();
+        searchEl.setFilter('currency', val);
+      }
+      this.updateMobileContextStrip();
+    };
+
+    const summaryAmountEl = this.querySelector('#mobile-summary-amount');
+    summaryAmountEl?.addEventListener('click', (e) => {
+      handleSummaryCurrencyClick(e.target);
+    });
+    summaryAmountEl?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        const badge = e.target?.closest?.('.currency-total-item[data-filter-type="currency"]');
+        if (badge) {
+          e.preventDefault();
+          handleSummaryCurrencyClick(badge);
+        }
       }
     });
 
@@ -995,6 +1027,12 @@ export class ExpenseApp extends HTMLElement {
         : `${total.toLocaleString()}건`;
     }
     mobileAmount.innerHTML = formatCurrencyTotalsHtml(displayItems);
+    const activeCurrFilter = (store.getState().filters?.currency || '').trim();
+    mobileAmount.querySelectorAll?.('.currency-total-item[data-filter-type="currency"]')?.forEach((el) => {
+      const isActive = Boolean(activeCurrFilter) && (el.dataset?.filterVal || '').trim() === activeCurrFilter;
+      el.classList.toggle('is-active', isActive);
+      el.setAttribute('aria-pressed', String(isActive));
+    });
   }
 
   updateNetworkStatus(isOnline) {

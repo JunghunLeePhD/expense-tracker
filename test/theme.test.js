@@ -66,7 +66,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(indexHtml.includes('localStorage.getItem(\'expense_theme\') || \'dark\''), 'index.html defaults to dark mode');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets default data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.1.1'), 'index.html references app.css v=3.1.1');
+assert.ok(indexHtml.includes('app.css?v=3.2.0'), 'index.html references app.css v=3.2.0');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -146,11 +146,11 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.1.1'), 'sw.js cache name updated to v3.1.1');
+assert.ok(swJs.includes('expense-tracker-v3.2.0'), 'sw.js cache name updated to v3.2.0');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.1.1', 'package.json version is 3.1.1');
+assert.equal(pkgJson.version, '3.2.0', 'package.json version is 3.2.0');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
 // 8. Dark Mode Contrast, Pure White Text & All-Dark Backgrounds
@@ -168,6 +168,7 @@ const layoutCss = fs.readFileSync(path.join(publicDir, 'css/layout.css'), 'utf-8
 assert.ok(!layoutCss.includes('.app-desktop-header') && !layoutCss.includes('.desktop-sidebar') && !layoutCss.includes('[data-layout="desktop"]'), 'layout.css removes classic desktop sidebar, header, and data-layout overrides');
 assert.ok(layoutCss.includes('.mode-tab-icon') && layoutCss.includes('stroke: currentColor'), 'layout.css defines .mode-tab-icon with stroke: currentColor');
 assert.ok(layoutCss.includes('.mobile-context-inner') && layoutCss.includes('.mobile-sort-nav') && layoutCss.includes('.btn-sort-nav') && layoutCss.includes('.mobile-summary-dot') && layoutCss.includes('[data-theme="dark"] .mobile-summary-pill'), 'layout.css styles unified context strip with capsule month/sort navs and hero summary card');
+assert.ok(layoutCss.includes('.currency-total-item.is-clickable') && expenseAppJs.includes('data-filter-type="currency"'), 'summary currency-total-item pills are clickable to filter by currency');
 assert.ok(layoutCss.includes('.mode-toast') && layoutCss.includes('white-space: nowrap;'), 'layout.css forces mode-toast to stay in one line (white-space: nowrap)');
 assert.ok(layoutCss.includes('.mode-toast') && layoutCss.includes('font-size: clamp(1.3rem, 4vw, 2.25rem);'), 'layout.css resizes mode-toast font size with responsive clamp');
 assert.ok(layoutCss.includes('[data-theme="dark"] .mode-toast.mode-theme .mode-toast-text'), 'layout.css sets dark mode-theme toast text color');
@@ -396,6 +397,7 @@ assert.ok(!expenseListJs.includes('badge-ai'), 'expense-list removes AI source b
 assert.ok(expenseListJs.includes('isSequentialAppend') && expenseListJs.includes('handleStoreItemsUpdate'), 'expense-list guards incremental append against mid-list insertions');
 assert.ok(expenseAppJs.includes('_silentLoadAbortController') && expenseAppJs.includes('_pendingRealtimeItemReload') && expenseAppJs.includes('_itemLoadEpoch'), 'expense-app coordinates concurrent reloads and queues SSE catch-up during in-flight queries');
 assert.ok(apiJs.includes("cache: 'no-store'") && apiJs.includes('isReconnect && onCatchup'), 'api client bypasses HTTP cache on collection reads and runs catch-up on SSE reconnect');
+assert.ok(apiJs.includes('exact: true') && apiJs.includes("const op = exact ? '=' : '~';"), 'api client uses exact match for categorical filters and contains for search queries');
 assert.ok(!expenseModalJs.includes('modal-ai-source'), 'expense-modal removes AI source preview');
 assert.ok(expenseModalJs.includes('modal-add-dialog') && expenseModalJs.includes('add-hero-card') && expenseModalJs.includes('add-meta-grid'), 'expense-modal matches unified add dialog layout');
 assert.ok(expenseModalJs.includes('add-date-stepper') && expenseModalJs.includes('add-owner-stepper') && expenseModalJs.includes('stepOwner'), 'expense-modal uses bidirectional date and owner steppers');
@@ -405,6 +407,7 @@ const expenseSearchJs = fs.readFileSync(path.join(publicDir, 'js/components/expe
 assert.ok(!expenseSearchJs.includes('btn-period-pill') && !expenseSearchJs.includes('period-navigator-bar') && expenseSearchJs.includes('btn-search-all-period'), 'expense-search removes classic desktop period pills while preserving Unified Spotlight scope controls');
 assert.ok(!expenseSearchJs.includes('mobile-sort-section') && expenseSearchJs.includes('spotlight-shell') && expenseSearchJs.includes('spotlight-input') && !expenseSearchJs.includes('btn-spotlight-this-month') && expenseSearchJs.includes('btn-spotlight-custom-period') && expenseSearchJs.includes('spotlight-date-range-panel') && !expenseSearchJs.includes('spotlight-results-section'), 'expense-search implements Spotlight command bar with custom date range picker and without redundant this-month pill, inline results list, or mobile-sort-section');
 assert.ok(expenseSearchJs.includes('setYearMonth') && expenseSearchJs.includes('getPreviousMonth') && expenseSearchJs.includes('toggle-month-picker'), 'expense-search supports clickable month selection and previous month calculation');
+assert.ok(expenseSearchJs.includes('btn-search-match-mode') && expenseSearchJs.includes('setSearchMatchMode') && formsCss.includes('.spotlight-match-switch'), 'expense-search provides similar/equivalent search mode switch styled in forms.css');
 assert.ok(formsCss.includes('.spotlight-bar-wrap') && formsCss.includes('.spotlight-suggestion-row') && formsCss.includes('.spotlight-calendar-popover') && formsCss.includes('.btn-cal-month-switch') && formsCss.includes('.btn-picker-day.is-in-range') && formsCss.includes('.spotlight-advanced-panel:not(.is-open)') && formsCss.includes('[data-theme="dark"] .search-form input[type="text"].spotlight-input'), 'forms.css styles Spotlight overlay, calendar date range dialog with month switch, and collapsible detail filters for both light and dark modes');
 assert.ok(!indexHtml.includes('data-layout') && !indexHtml.includes('expense_layout_mode') && indexHtml.includes('expense_user_settings'), 'index.html removes classic desktop layout attribute and restores saved theme user settings pre-paint');
 assert.ok(expenseOptionsJs.includes('btn-ai-test-connection') && expenseOptionsJs.includes('handleTestAiConnection') && apiJs.includes('testAiConnection'), 'AI settings includes connection test UI and API helper');

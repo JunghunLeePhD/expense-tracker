@@ -478,12 +478,16 @@ export function computeCurrencyTotals(items = []) {
     if (!map.has(key)) {
       map.set(key, {
         currency: rawCurr,
+        currencies: [],
         symbol: symbol,
         total: 0
       });
     }
     const entry = map.get(key);
     entry.total += price;
+    if (rawCurr && !entry.currencies.includes(rawCurr)) {
+      entry.currencies.push(rawCurr);
+    }
     if (!entry.currency && rawCurr) {
       entry.currency = rawCurr;
     }
@@ -497,6 +501,7 @@ export function computeCurrencyTotals(items = []) {
     }
     result.push({
       currency: entry.currency,
+      currencies: entry.currencies,
       symbol: entry.symbol,
       total: entry.total,
       formatted
@@ -518,6 +523,15 @@ export function formatCurrencyTotals(items = [], separator = ' · ') {
   return totals.map(t => t.formatted).join(separator);
 }
 
+function escapeHtmlAttr(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 /**
  * Format total amount of money into HTML tags with styling spans.
  */
@@ -525,7 +539,16 @@ export function formatCurrencyTotalsHtml(items = [], separator = ' · ') {
   const totals = computeCurrencyTotals(items);
   if (totals.length === 0) return '<span class="currency-total-item">0</span>';
   return totals
-    .map(t => `<span class="currency-total-item">${t.formatted}</span>`)
+    .map((t) => {
+      const filterVal = t.currencies && t.currencies.length > 0
+        ? t.currencies.join(', ')
+        : (t.currency || '');
+      if (!filterVal) {
+        return `<span class="currency-total-item">${t.formatted}</span>`;
+      }
+      const escapedVal = escapeHtmlAttr(filterVal);
+      return `<span class="currency-total-item is-clickable" data-filter-type="currency" data-filter-val="${escapedVal}" role="button" tabindex="0" title="'${escapedVal}' 통화 필터링">${t.formatted}</span>`;
+    })
     .join(`<span class="currency-total-sep">${separator}</span>`);
 }
 
@@ -965,19 +988,20 @@ function splitFilterOrTerms(rawValue) {
     .filter(Boolean);
 }
 
-function buildFieldLikeClause(fields, rawValue, { allowCommaOr = true } = {}) {
+function buildFieldLikeClause(fields, rawValue, { allowCommaOr = true, exact = false } = {}) {
   const trimmed = String(rawValue || '').trim();
   if (!trimmed) return null;
 
   const terms = allowCommaOr ? splitFilterOrTerms(trimmed) : [trimmed];
   if (terms.length === 0) return null;
 
+  const op = exact ? '=' : '~';
   const termClauses = terms.map((term) => {
     const escaped = escapeFilterValue(term);
     if (fields.length === 1) {
-      return `${fields[0]} ~ '${escaped}'`;
+      return `${fields[0]} ${op} '${escaped}'`;
     }
-    return `(${fields.map((f) => `${f} ~ '${escaped}'`).join(' || ')})`;
+    return `(${fields.map((f) => `${f} ${op} '${escaped}'`).join(' || ')})`;
   });
 
   return termClauses.length === 1 ? termClauses[0] : `(${termClauses.join(' || ')})`;
@@ -1059,19 +1083,20 @@ function getSpotlightDateSearchVariants(term) {
   return variants;
 }
 
-function buildSingleTermBranches(term) {
+function buildSingleTermBranches(term, { exact = false } = {}) {
   const escaped = escapeFilterValue(term);
+  const op = exact ? '=' : '~';
   const branches = [
-    `memo ~ '${escaped}'`,
-    `kind ~ '${escaped}'`,
-    `method ~ '${escaped}'`,
-    `owner ~ '${escaped}'`,
-    `currency ~ '${escaped}'`,
-    `country ~ '${escaped}'`,
-    `date ~ '${escaped}'`
+    `memo ${op} '${escaped}'`,
+    `kind ${op} '${escaped}'`,
+    `method ${op} '${escaped}'`,
+    `owner ${op} '${escaped}'`,
+    `currency ${op} '${escaped}'`,
+    `country ${op} '${escaped}'`,
+    `date ${op} '${escaped}'`
   ];
   for (const dateVariant of getSpotlightDateSearchVariants(term)) {
-    branches.push(`date ~ '${escapeFilterValue(dateVariant)}'`);
+    branches.push(`date ${op} '${escapeFilterValue(dateVariant)}'`);
   }
   const numericCandidate = term.replace(/,/g, '');
   if (/^-?\d+(\.\d+)?$/.test(numericCandidate)) {
@@ -1085,22 +1110,24 @@ function buildSingleTermBranches(term) {
 
 /**
  * Build PocketBase filter clauses from search filters.
- * Categorical fields keep spaces/hyphens intact and allow comma-separated OR terms.
+ * Categorical filters always use exact equality ('equivalent'), while search queries ('query', 'memo')
+ * honor `filters.searchMode` ('similar' contains vs 'equivalent' exact match).
  */
 export function buildFilterClauses(filters = {}) {
   const filterClauses = [];
+  const isExactSearch = filters.searchMode === 'equivalent' || filters.matchMode === 'equivalent';
 
   const currencyFilter = filters.currency || filters.country;
   const textFieldConfigs = [
-    { fields: ['currency', 'country'], value: currencyFilter, allowCommaOr: true },
-    { fields: ['kind'], value: filters.kind, allowCommaOr: true },
-    { fields: ['method'], value: filters.method, allowCommaOr: true },
-    { fields: ['owner'], value: filters.owner, allowCommaOr: true },
-    { fields: ['memo'], value: filters.memo, allowCommaOr: false }
+    { fields: ['currency', 'country'], value: currencyFilter, allowCommaOr: true, exact: true },
+    { fields: ['kind'], value: filters.kind, allowCommaOr: true, exact: true },
+    { fields: ['method'], value: filters.method, allowCommaOr: true, exact: true },
+    { fields: ['owner'], value: filters.owner, allowCommaOr: true, exact: true },
+    { fields: ['memo'], value: filters.memo, allowCommaOr: false, exact: isExactSearch }
   ];
 
-  for (const { fields, value, allowCommaOr } of textFieldConfigs) {
-    const clause = buildFieldLikeClause(fields, value, { allowCommaOr });
+  for (const { fields, value, allowCommaOr, exact } of textFieldConfigs) {
+    const clause = buildFieldLikeClause(fields, value, { allowCommaOr, exact });
     if (clause) {
       filterClauses.push(clause);
     }
@@ -1139,15 +1166,15 @@ export function buildFilterClauses(filters = {}) {
     if (orGroups.length > 0) {
       const groupClauses = orGroups.map((terms) => {
         if (terms.length === 1) {
-          return buildSingleTermBranches(terms[0]);
+          return buildSingleTermBranches(terms[0], { exact: isExactSearch });
         }
-        return `(${terms.map((t) => buildSingleTermBranches(t)).join(' && ')})`;
+        return `(${terms.map((t) => buildSingleTermBranches(t, { exact: isExactSearch })).join(' && ')})`;
       });
 
       if (groupClauses.length === 1) {
         const singleGroupTerms = orGroups[0];
         if (singleGroupTerms.length > 1) {
-          singleGroupTerms.forEach((t) => filterClauses.push(buildSingleTermBranches(t)));
+          singleGroupTerms.forEach((t) => filterClauses.push(buildSingleTermBranches(t, { exact: isExactSearch })));
         } else {
           filterClauses.push(groupClauses[0]);
         }
@@ -1251,24 +1278,28 @@ export function parseSpotlightSyntax(rawInput = '') {
 export function matchesSpotlightItem(item, filters = {}) {
   if (!item || typeof item !== 'object') return false;
 
+  const isExactSearch = filters.searchMode === 'equivalent' || filters.matchMode === 'equivalent';
   const includesCI = (fieldVal, query) =>
     String(fieldVal || '').toLowerCase().includes(String(query || '').toLowerCase());
+  const equalsExact = (fieldVal, target) =>
+    String(fieldVal || '').trim() === String(target || '').trim();
 
   const currencyFilter = filters.currency || filters.country;
   const categoricalChecks = [
-    { raw: currencyFilter, getters: [(it) => it.currency, (it) => it.country], allowCommaOr: true },
-    { raw: filters.kind, getters: [(it) => it.kind], allowCommaOr: true },
-    { raw: filters.method, getters: [(it) => it.method], allowCommaOr: true },
-    { raw: filters.owner, getters: [(it) => it.owner], allowCommaOr: true },
-    { raw: filters.memo, getters: [(it) => it.memo], allowCommaOr: false }
+    { raw: currencyFilter, getters: [(it) => it.currency, (it) => it.country], allowCommaOr: true, exact: true },
+    { raw: filters.kind, getters: [(it) => it.kind], allowCommaOr: true, exact: true },
+    { raw: filters.method, getters: [(it) => it.method], allowCommaOr: true, exact: true },
+    { raw: filters.owner, getters: [(it) => it.owner], allowCommaOr: true, exact: true },
+    { raw: filters.memo, getters: [(it) => it.memo], allowCommaOr: false, exact: isExactSearch }
   ];
 
-  for (const { raw, getters, allowCommaOr } of categoricalChecks) {
+  for (const { raw, getters, allowCommaOr, exact } of categoricalChecks) {
     const trimmed = String(raw || '').trim();
     if (!trimmed) continue;
     const terms = allowCommaOr ? splitFilterOrTerms(trimmed) : [trimmed];
     if (terms.length === 0) continue;
-    const anyTermMatches = terms.some((t) => getters.some((g) => includesCI(g(item), t)));
+    const matcher = exact ? equalsExact : includesCI;
+    const anyTermMatches = terms.some((t) => getters.some((g) => matcher(g(item), t)));
     if (!anyTermMatches) return false;
   }
 
@@ -1302,11 +1333,12 @@ export function matchesSpotlightItem(item, filters = {}) {
       .filter((terms) => terms.length > 0);
 
     if (orGroups.length > 0) {
+      const queryMatcher = isExactSearch ? equalsExact : includesCI;
       const matchesGroup = (terms) => terms.every((term) => {
         const textHit = [item.memo, item.kind, item.method, item.owner, item.currency, item.country, item.date]
-          .some((v) => includesCI(v, term));
+          .some((v) => queryMatcher(v, term));
         const dateVariantHit = getSpotlightDateSearchVariants(term)
-          .some((dv) => includesCI(item.date, dv));
+          .some((dv) => queryMatcher(item.date, dv));
         const numericCandidate = term.replace(/,/g, '');
         const numHit = /^-?\d+(\.\d+)?$/.test(numericCandidate) &&
           Number.isFinite(Number(numericCandidate)) &&

@@ -651,6 +651,7 @@ conn.close()
     const htmlTotals = formatCurrencyTotalsHtml(mixedItems);
     assert.ok(htmlTotals.includes('currency-total-item'), 'HTML totals has currency-total-item spans');
     assert.ok(htmlTotals.includes('currency-total-sep'), 'HTML totals has currency-total-sep spans');
+    assert.ok(htmlTotals.includes('class="currency-total-item is-clickable"') && htmlTotals.includes('data-filter-type="currency"') && htmlTotals.includes('data-filter-val="JPY"'), 'HTML totals exposes clickable currency filter attributes (e.g. JPY)');
     console.log('✓ Total amount of money handled by currency with units verified');
 
     // 19. Mobile Card View Action Buttons (Icons instead of Text)
@@ -1886,13 +1887,13 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     // 31.1 Pure unit assertions for buildFilterClauses
     assert.deepEqual(
       buildFilterClauses({ kind: '집 - 주거' }),
-      ["kind ~ '집 - 주거'"],
-      'buildFilterClauses keeps space-and-hyphen kind intact without splitting into OR tokens'
+      ["kind = '집 - 주거'"],
+      'buildFilterClauses keeps space-and-hyphen kind intact with exact matching'
     );
     assert.deepEqual(
       buildFilterClauses({ kind: '집 - 주거, 빵 - 케이크' }),
-      ["(kind ~ '집 - 주거' || kind ~ '빵 - 케이크')"],
-      'buildFilterClauses splits categorical filters on commas for explicit OR'
+      ["(kind = '집 - 주거' || kind = '빵 - 케이크')"],
+      'buildFilterClauses splits categorical filters on commas for explicit exact OR'
     );
     assert.deepEqual(
       buildFilterClauses({ kind: ' , , ' }),
@@ -1901,22 +1902,27 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     );
     assert.deepEqual(
       buildFilterClauses({ currency: 'Hong Kong' }),
-      ["(currency ~ 'Hong Kong' || country ~ 'Hong Kong')"],
-      'buildFilterClauses preserves spaces in currency/country filter'
+      ["(currency = 'Hong Kong' || country = 'Hong Kong')"],
+      'buildFilterClauses uses exact match for currency/country filter'
     );
     assert.deepEqual(
       buildFilterClauses({ method: '카드 - 현대' }),
-      ["method ~ '카드 - 현대'"],
-      'buildFilterClauses preserves spaces and hyphens in method filter'
+      ["method = '카드 - 현대'"],
+      'buildFilterClauses uses exact match for method filter'
+    );
+    assert.deepEqual(
+      buildFilterClauses({ owner: 'Dad' }),
+      ["owner = 'Dad'"],
+      'buildFilterClauses uses exact match for owner filter'
     );
     assert.deepEqual(
       buildFilterClauses({ memo: '점심, 저녁 - 김밥' }),
       ["memo ~ '점심, 저녁 - 김밥'"],
-      'buildFilterClauses preserves spaces, hyphens, and commas as single phrase in memo filter'
+      'buildFilterClauses preserves substring contains matching for memo filter'
     );
     assert.deepEqual(
       buildFilterClauses({ kind: "A\\B 'C'" }),
-      ["kind ~ 'A\\\\B \\'C\\''"],
+      ["kind = 'A\\\\B \\'C\\''"],
       'buildFilterClauses escapes backslashes and single quotes safely'
     );
     assert.deepEqual(
@@ -1926,6 +1932,18 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
         "(memo ~ '9.1' || kind ~ '9.1' || method ~ '9.1' || owner ~ '9.1' || currency ~ '9.1' || country ~ '9.1' || date ~ '9.1' || price = 9.1)"
       ],
       'buildFilterClauses expands Spotlight free-text query across text fields and exact numeric price'
+    );
+    assert.deepEqual(
+      buildFilterClauses({ query: '빵', searchMode: 'equivalent' }),
+      [
+        "(memo = '빵' || kind = '빵' || method = '빵' || owner = '빵' || currency = '빵' || country = '빵' || date = '빵')"
+      ],
+      'buildFilterClauses uses exact equality across search fields when searchMode is equivalent'
+    );
+    assert.deepEqual(
+      buildFilterClauses({ kind: '빵', searchMode: 'similar' }),
+      ["kind = '빵'"],
+      'buildFilterClauses keeps categorical filtering as exact match even when searchMode is similar'
     );
     assert.deepEqual(
       buildFilterClauses({ query: '20261121, 20261122' }),
@@ -1970,11 +1988,52 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       false,
       'matchesSpotlightItem rejects items not matching single or comma-separated dates'
     );
+    assert.equal(
+      matchesSpotlightItem(
+        { date: '2026-11-23', kind: '빵 - 케이크', method: '카드', owner: '차차', currency: 'KRW', price: 12000, memo: '생일' },
+        { query: '빵', searchMode: 'similar' }
+      ),
+      true,
+      'matchesSpotlightItem keyword search in similar mode matches substring in category'
+    );
+    assert.equal(
+      matchesSpotlightItem(
+        { date: '2026-11-23', kind: '빵 - 케이크', method: '카드', owner: '차차', currency: 'KRW', price: 12000, memo: '생일' },
+        { query: '빵', searchMode: 'equivalent' }
+      ),
+      false,
+      'matchesSpotlightItem keyword search in equivalent mode excludes non-exact category'
+    );
+    assert.equal(
+      matchesSpotlightItem(
+        { date: '2026-11-23', kind: '빵', method: '카드', owner: '차차', currency: 'KRW', price: 4500, memo: '소금빵' },
+        { query: '빵', searchMode: 'equivalent' }
+      ),
+      true,
+      'matchesSpotlightItem keyword search in equivalent mode matches exact category'
+    );
+    assert.equal(
+      matchesSpotlightItem(
+        { date: '2026-11-23', kind: '빵', method: '카드', owner: '차차', currency: 'KRW', price: 4500, memo: '소금빵' },
+        { kind: '빵' }
+      ),
+      true,
+      'matchesSpotlightItem exact category filter matches identical category'
+    );
+    assert.equal(
+      matchesSpotlightItem(
+        { date: '2026-11-23', kind: '빵 - 케이크', method: '카드', owner: '차차', currency: 'KRW', price: 12000, memo: '생일' },
+        { kind: '빵' }
+      ),
+      false,
+      'matchesSpotlightItem exact category filter excludes hyphenated subcategory'
+    );
     console.log('✓ buildFilterClauses & Spotlight query helpers verified');
 
     // 31.2 Live PocketBase end-to-end filtering assertions
     const filterSeedItems = [
       { currency: 'KRW', date: '2026-11-13', kind: '집 - 주거', method: '카드 - 현대', owner: 'Family', price: 500000, memo: '월세 - 11월' },
+      { currency: 'KRW', date: '2026-11-13', kind: '빵', method: '카드 - 신한', owner: 'Mom', price: 4500, memo: '소금빵' },
       { currency: 'KRW', date: '2026-11-13', kind: '빵 - 케이크', method: '카드 - 신한', owner: 'Mom', price: 32000, memo: '생일 - 케이크' },
       { currency: 'KRW', date: '2026-11-13', kind: '집 - 관리비', method: '카드 - 현대', owner: 'Dad', price: 120000, memo: '관리비 - 11월' },
       { currency: 'KRW', date: '2026-11-13', kind: '주거 - 대출', method: '계좌 - 우리', owner: 'Family', price: 800000, memo: '이자 - 납부' }
@@ -1992,11 +2051,39 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
         "Filtering kind='집 - 주거' returns only '집 - 주거' and excludes '빵 - 케이크', '집 - 관리비', and '주거 - 대출'"
       );
 
+      const kindExactBreadRes = await api.getItemsPage({ kind: '빵' }, 1, 100);
+      assert.deepEqual(
+        kindExactBreadRes.items.map(i => i.kind),
+        ['빵'],
+        "Exact category filter kind='빵' returns only '빵' and excludes '빵 - 케이크'"
+      );
+
+      const queryContainsBreadRes = await api.getItemsPage({ query: '빵', searchMode: 'similar' }, 1, 100);
+      assert.deepEqual(
+        queryContainsBreadRes.items.map(i => i.kind).sort(),
+        ['빵', '빵 - 케이크'].sort(),
+        "Keyword search query='빵' in similar mode returns both '빵' and '빵 - 케이크'"
+      );
+
+      const queryExactBreadRes = await api.getItemsPage({ query: '빵', searchMode: 'equivalent' }, 1, 100);
+      assert.deepEqual(
+        queryExactBreadRes.items.map(i => i.kind),
+        ['빵'],
+        "Keyword search query='빵' in equivalent mode returns only exact '빵'"
+      );
+
       const kindPartialRes = await api.getItemsPage({ kind: '집' }, 1, 100);
       assert.deepEqual(
-        kindPartialRes.items.map(i => i.kind).sort(),
+        kindPartialRes.items.map(i => i.kind),
+        [],
+        "Exact category filter kind='집' does not return '집 - 주거' or '집 - 관리비'"
+      );
+
+      const queryPartialRes = await api.getItemsPage({ query: '집' }, 1, 100);
+      assert.deepEqual(
+        queryPartialRes.items.map(i => i.kind).sort(),
         ['집 - 관리비', '집 - 주거'].sort(),
-        "Partial kind='집' filter still matches all '집 - ...' categories"
+        "Keyword search query='집' matches all '집 - ...' categories"
       );
 
       const kindCommaOrRes = await api.getItemsPage({ kind: '집 - 주거, 빵 - 케이크' }, 1, 100);
@@ -2732,6 +2819,37 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     searchInst.applyPeriod('all', false);
     assert.equal(mockSearchDate.value, '', 'applyPeriod("all") clears search date range');
     assert.equal(mockAllPeriodBtn.classList.contains('active'), true, 'Search all-period toggle active when all-period chosen in Search');
+
+    // Verify Spotlight suggestions rank exact category match ahead of prefix/substring matches
+    const mockSpotlightInput = { value: '빵' };
+    searchInst.querySelector = (sel) => {
+      if (sel === '#spotlight-input') return mockSpotlightInput;
+      if (sel === '#search-date') return mockSearchDate;
+      if (sel === '#month-label') return mockMonthLabel;
+      if (sel === '#btn-search-all-period') return mockAllPeriodBtn;
+      return null;
+    };
+    searchInst.options = {
+      currencies: [],
+      kinds: ['빵 - 케이크', '빵', '식빵'],
+      methods: [],
+      owners: []
+    };
+    const breadSuggestions = searchInst.computeSpotlightSuggestions();
+    assert.equal(breadSuggestions.items[0]?.value, '빵', 'Spotlight suggestions rank exact match "빵" ahead of "빵 - 케이크"');
+    assert.deepEqual(
+      breadSuggestions.items.filter((s) => s.field === 'kind').map((s) => s.value),
+      ['빵', '빵 - 케이크', '식빵'],
+      'Spotlight suggestions order exact -> prefix -> substring matches'
+    );
+
+    assert.equal(searchInst.searchMatchMode, 'similar', 'ExpenseSearch defaults searchMatchMode to similar');
+    assert.equal(searchInst.getFilters().searchMode, 'similar', 'getFilters exposes default searchMode=similar');
+    searchInst.toggleSearchMatchMode(false);
+    assert.equal(searchInst.searchMatchMode, 'equivalent', 'toggleSearchMatchMode switches to equivalent');
+    assert.equal(searchInst.getFilters().searchMode, 'equivalent', 'getFilters exposes searchMode=equivalent after toggle');
+    searchInst.setSearchMatchMode('similar', false);
+    assert.equal(searchInst.searchMatchMode, 'similar', 'setSearchMatchMode restores similar mode');
 
     modalInst.open({
       id: 'item_inst_1',
