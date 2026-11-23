@@ -12,14 +12,14 @@ Designed for family access across **MacBook**, **iPad**, and **iPhone**.
 - **Zero-Dependency Vanilla Web Components**: Standard browser Custom Elements (`<expense-app>`, `<expense-add>`, `<expense-search>`, `<expense-list>`, `<expense-stats>`, `<expense-modal>`, `<expense-options>`). Zero build pipelines, zero npm dependencies in production.
 - **Reactive Unidirectional Store**: Lightweight pub/sub state manager (`store.js`) coordinating data across all autonomous components without framework overhead.
 - **Realtime Multi-Device Sync**: Built-in Server-Sent Events (SSE). When Dad adds a receipt on his MacBook, Mom's iPhone immediately displays the new item without refreshing!
-- **Month & Period Navigator**: One-click cycling (`◀ 2026년 11월 ▶`) and quick presets (`이번 달`, `지난 달`, `전체`) with auto-scoped date filtering.
+- **Month & Period Navigator**: One-click month cycling and quick presets (`This Month`, `Last Month`, `All`) with auto-scoped date filtering.
 - **Daily Category Spending Chart**: Collapsible `<expense-stats>` analytics panel displaying a chronological stacked daily bar chart per currency aggregated across all owners, with proportion-ordered multi-select category toggles (plus long-press isolation) synced live to the expense list while open.
-- **Synology NAS Hyper Backup & Snapshot Ready**: PocketBase는 모든 데이터와 컬렉션을 단일 폴더(`pb_data/`)에 SQLite 파일로 보관하므로, Synology Hyper Backup이나 Btrfs 스냅샷으로 완벽하게 자동 백업됩니다. 별도의 번거로운 인앱 백업 작업 없이 NAS 레벨에서 전체 복구가 보장됩니다.
+- **Synology NAS Hyper Backup & Snapshot Ready**: PocketBase stores all data and collections as SQLite files in a single folder (`pb_data/`), enabling seamless automatic backups with Synology Hyper Backup or Btrfs snapshots. Full NAS-level recovery is guaranteed without tedious in-app backup steps.
 - **1-Click Excel/CSV Export**: Direct client-side UTF-8 BOM CSV generation formatted for instant opening in Microsoft Excel and Apple Numbers.
 - **PWA Offline Service Worker**: Built-in service worker (`sw.js`) caching assets for instant loading even on spotty Wi-Fi or offline environments.
 - **Adaptive Hybrid Interface & Dark Mode**:
-  - **MacBook / PC**: Desktop table layout with sortable column headers (`<thead>`), live summary bar, unified Add Expense dialog (`추가`) with manual & AI extraction tabs, and keyboard shortcuts (`Shift+Enter`, `Cmd+Enter`, `Ctrl+Enter`, `Escape`, `Meta+Backspace`).
-  - **iPad / iPhone**: Touch cards with category badges, consistent icon-based edit and delete buttons, safe-area support, and the same unified Add Expense dialog (`추가`) alongside bottom-sheet search and analytics drawers.
+  - **MacBook / PC**: Desktop table layout with sortable column headers (`<thead>`), live summary bar, unified Add Expense dialog with manual & AI extraction tabs, and keyboard shortcuts (`Shift+Enter`, `Cmd+Enter`, `Ctrl+Enter`, `Escape`, `Meta+Backspace`).
+  - **iPad / iPhone**: Touch cards with category badges, consistent icon-based edit and delete buttons, safe-area support, and the same unified Add Expense dialog alongside bottom-sheet search and analytics drawers.
   - **Dark Mode**: Automatic system-wide dark palette support via `prefers-color-scheme: dark`.
 - **Smart Arithmetic Price Entry**: Enter space-separated calculations (e.g. `12000 4500 3000`) and the app automatically sums them (`19500`) with live feedback.
 - **Dual Experience**:
@@ -112,16 +112,16 @@ If you place your previous `db.sqlite` file in the project's `./data/` folder:
 
 ---
 
-### Method 1: Web UI Drag & Drop Migration (웹 UI 드래그 & 드롭 마이그레이션 - 가장 편리함!)
-웹 화면에서 직접 SQLite 데이터베이스 파일(`db.sqlite`, `.db`)을 마우스로 끌어다 놓아 즉시 마이그레이션할 수 있습니다:
-1. **전체 화면 드래그 & 드롭**: 브라우저 어디든 `db.sqlite` 또는 `.db` 파일을 끌어다 놓으면 전체 화면 드롭 오버레이가 활성화되며, 마우스를 놓는 즉시 마이그레이션 모달이 열리고 데이터 가져오기가 실행됩니다.
-2. **설정 모달 드롭존**:
-   - 상단 또는 사이드바의 **⚙️ (설정)** 버튼을 클릭합니다.
-   - **📦 마이그레이션** 탭을 선택합니다.
-   - 중앙의 **🗄️ SQLite DB 파일 드롭존**에 파일을 끌어다 놓거나 **파일 선택**을 클릭합니다.
-   - 파일 정보(파일명, 용량, 형식)를 확인하고 **🚀 마이그레이션 실행** 버튼을 클릭합니다.
-   - 실시간 진행 바와 함께 지출 내역 가져오기 건수, 신규 카테고리 자동 수집 건수, 중복 건너뜀 건수가 표시되며 메인 화면이 즉시 갱신됩니다.
-   - *(CSV 파일도 드롭존에 그대로 끌어다 놓아 가져올 수 있습니다).*
+### Method 1: Web UI Drag & Drop Migration (Recommended)
+You can migrate SQLite database files (`db.sqlite`, `.db`) directly in the browser by dragging and dropping:
+1. **Full-Screen Drag & Drop**: Drag a `db.sqlite` or `.db` file anywhere onto the browser window to activate the full-screen drop overlay; releasing the file opens the migration modal and starts importing immediately.
+2. **Settings Modal Dropzone**:
+   - Click the **⚙️ (Settings)** button in the navigation dock.
+   - Select the **📦 Migration & Backup** tab.
+   - Drag and drop your file onto the **🗄️ SQLite DB Dropzone** or click **Browse File**.
+   - Review the file details (name, size, type) and click **🚀 Run Migration**.
+   - A progress bar displays the imported expense count, newly harvested categories, and skipped duplicates, and the main list updates immediately.
+   - *(CSV files can also be dragged and dropped into the same dropzone for import.)*
 
 ---
 
@@ -137,21 +137,21 @@ npm run migrate /path/to/previous/db.sqlite
 
 ---
 
-### Synology Hyper Backup & NAS 스냅샷 백업 가이드
-PocketBase는 모든 지출 내역, 설정, 카테고리를 프로젝트 루트의 **`pb_data/`** 폴더에 단일 파일 SQLite 데이터베이스(`data.db`)로 보관합니다.
-- **Synology Hyper Backup**: Synology DSM의 Hyper Backup 작업 대상에 ExpenseTracker 폴더(또는 볼륨 마운트된 `pb_data/`)를 포함시키면 매일/매주 증분 스냅샷이 안전하게 클라우드나 외부 저장소로 백업됩니다.
-- **Btrfs Snapshot Replication**: Btrfs 볼륨을 사용하는 경우 스냅샷을 통해 1초 만에 과거 시점으로 롤백할 수 있습니다.
-- 불필요한 인앱 JSON 파일 내보내기/가져오기 작업 없이 NAS의 강력한 볼륨 백업을 활용하세요.
+### Synology Hyper Backup & NAS Snapshot Backup Guide
+PocketBase stores all expense records, settings, and categories in a single SQLite database file (`data.db`) inside the **`pb_data/`** directory at the project root.
+- **Synology Hyper Backup**: Include the ExpenseTracker directory (or volume-mounted `pb_data/`) in your Synology DSM Hyper Backup task to securely back up daily/weekly incremental snapshots to cloud or external storage.
+- **Btrfs Snapshot Replication**: On Btrfs volumes, snapshots allow instant point-in-time rollback in seconds.
+- Leverage your NAS's built-in volume backup instead of manual in-app JSON export/import workflows.
 
 ---
 
-### 🗄️ SQLite DB 및 CSV 1-Click 파일 내보내기 (Export & Backup)
-언제든지 웹 UI에서 전체 데이터베이스 파일과 엑셀 CSV 파일을 1클릭으로 다운로드하여 로컬에 보관하거나 검토할 수 있습니다:
-- **SQLite DB 다운로드 (`.db`)**: 
-  - **⚙️ 설정(Settings) ➔ 📦 마이그레이션 & 백업** 탭의 다운로드 버튼 또는 단축키 **`Alt + D`**를 눌러 클릭 한 번으로 모든 지출 내역(`items`)과 카테고리(`options`)가 담긴 단일 파일 SQLite 데이터베이스(`expenses_YYYY-MM-DD.db`)를 다운로드합니다.
-  - 별도의 WAL 잠금 없는 완전한(Clean Checkpointed) SQLite 파일이므로 [DB Browser for SQLite](https://sqlitebrowser.org/) 등으로 바로 열어보거나 다른 인스턴스에 드래그 & 드롭하여 즉시 복원/마이그레이션할 수 있습니다.
-- **Excel CSV 내보내기 (`.csv`)**:
-  - **⚙️ 설정(Settings) ➔ 📦 마이그레이션 & 백업** 탭의 CSV 내보내기 버튼 또는 단축키 **`Alt + E`**를 눌러 UTF-8 BOM 한글 호환 CSV 파일로 내보냅니다. Excel, Google Sheets, Numbers 등에서 한글 깨짐 없이 바로 열립니다.
+### 🗄️ 1-Click SQLite DB & CSV Export (Export & Backup)
+Download the full database or an Excel-compatible CSV file at any time in one click for local archiving or review:
+- **SQLite DB Download (`.db`)**:
+  - Click the download button in **⚙️ Settings ➔ 📦 Migration & Backup** or press **`Alt + D`** to download a standalone SQLite database (`expenses_YYYY-MM-DD.db`) containing all `items` and `options`.
+  - Because it is a clean checkpointed SQLite snapshot with no WAL locks, you can open it directly in [DB Browser for SQLite](https://sqlitebrowser.org/) or drag & drop it into another instance to restore or migrate.
+- **Excel CSV Export (`.csv`)**:
+  - Click the CSV export button in **⚙️ Settings ➔ 📦 Migration & Backup** or press **`Alt + E`** to export a UTF-8 BOM CSV file compatible with Excel, Google Sheets, and Apple Numbers without character encoding issues.
 
 ---
 
@@ -174,7 +174,7 @@ On first launch, you can create your admin superuser account to manage collectio
 ### 3. Installing as a Mobile App on iPhone & iPad
 1. Open `http://<NAS-LOCAL-IP>:8193` in **Safari**.
 2. Tap the **Share** button (box with upward arrow).
-3. Tap **Add to Home Screen** (홈 화면에 추가).
+3. Tap **Add to Home Screen**.
 4. An app icon titled **Expenses** will appear on your home screen, launching in full-screen standalone mode without browser bars.
 
 ---
@@ -185,18 +185,18 @@ ExpenseTracker provides a full suite of desktop productivity shortcuts designed 
 
 | Mac Shortcut | Windows / Linux | Action | Description |
 | :--- | :--- | :--- | :--- |
-| `Shift + Enter` | `Shift + Enter` | **추가 창 열기/닫기 (Toggle Add Dialog)** | Open or close the unified Add Expense modal dialog |
-| `Cmd + Enter` | `Ctrl + Enter` | **저장 / 검색 (Submit / Search)** | Submit expense item or AI extraction (in Add dialog) or execute search query |
-| `Alt + S` | `Alt + S` | **통계 그래프 패널 (Daily Chart)** | Expand or collapse `<expense-stats>` daily stacked category bar chart |
-| `Alt + E` | `Alt + E` | **엑셀 CSV 내보내기 (Export CSV)** | 1-Click instant UTF-8 BOM CSV download |
-| `Alt + D` | `Alt + D` | **SQLite DB 내보내기 (Export DB)** | 1-Click instant standalone SQLite database (.db) download |
-| `Alt + H` | `Alt + H` | **지출 합계 창 숨김/표시 (Toggle Total Bar)** | Toggle hide / show for bottom total amount bar |
-| `Escape` | `Escape` | **닫기 / 초기화 (Dismiss / Reset)** | Close open modal (Settings or Edit) / Reset search filters |
-| `Cmd + Backspace` | `Ctrl + Backspace` | **최근 내역 삭제 (Delete Latest)** | Delete the latest expense record (safely ignored in text inputs) |
+| `Shift + Enter` | `Shift + Enter` | **Toggle Add Dialog** | Open or close the unified Add Expense modal dialog |
+| `Cmd + Enter` | `Ctrl + Enter` | **Submit / Search** | Submit expense item or AI extraction (in Add dialog) or execute search query |
+| `Alt + S` | `Alt + S` | **Daily Chart** | Expand or collapse `<expense-stats>` daily stacked category bar chart |
+| `Alt + E` | `Alt + E` | **Export CSV** | 1-Click instant UTF-8 BOM CSV download |
+| `Alt + D` | `Alt + D` | **Export DB** | 1-Click instant standalone SQLite database (.db) download |
+| `Alt + H` | `Alt + H` | **Toggle Total Bar** | Toggle hide / show for bottom total amount bar |
+| `Escape` | `Escape` | **Dismiss / Reset** | Close open modal (Settings or Edit) / Reset search filters |
+| `Cmd + Backspace` | `Ctrl + Backspace` | **Delete Latest** | Delete the latest expense record (safely ignored in text inputs) |
 
 ---
 
-## Git Tagging & Forgejo Release Management (태그 및 릴리즈 관리)
+## Git Tagging & Forgejo Release Management
 
 This repository follows [Semantic Versioning (SemVer)](https://semver.org/) and is optimized for turnkey tag and release tracking on **Forgejo** (self-hosted Git forge).
 
@@ -226,10 +226,10 @@ git push origin main
 
 #### 3. Publish Release in Forgejo Web UI
 1. Navigate to your repository in Forgejo: `https://<forgejo-host>/junghun/expense_tracker`.
-2. Click the **Releases (릴리즈)** tab (or **Tags**).
-3. Next to your newly pushed tag, click **"릴리즈 작성 (New Release from Tag)"**.
-4. Click **"릴리즈 노트 자동 생성 (Generate Release Notes)"** — Forgejo will automatically parse commit messages since the previous tag into a clean Markdown changelog!
-5. Click **"릴리즈 배포 (Publish Release)"**.
+2. Click the **Releases** tab (or **Tags**).
+3. Next to your newly pushed tag, click **"New Release from Tag"**.
+4. Click **"Generate Release Notes"** — Forgejo will automatically parse commit messages since the previous tag into a clean Markdown changelog!
+5. Click **"Publish Release"**.
 
 #### 4. Useful Git Tag Commands
 ```bash
