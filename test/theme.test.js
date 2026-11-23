@@ -396,6 +396,7 @@ assert.ok(!expenseListJs.includes('badge-ai'), 'expense-list removes AI source b
 assert.ok(expenseListJs.includes('isSequentialAppend') && expenseListJs.includes('handleStoreItemsUpdate'), 'expense-list guards incremental append against mid-list insertions');
 assert.ok(expenseAppJs.includes('_silentLoadAbortController') && expenseAppJs.includes('_pendingRealtimeItemReload') && expenseAppJs.includes('_itemLoadEpoch'), 'expense-app coordinates concurrent reloads and queues SSE catch-up during in-flight queries');
 assert.ok(apiJs.includes("cache: 'no-store'") && apiJs.includes('isReconnect && onCatchup'), 'api client bypasses HTTP cache on collection reads and runs catch-up on SSE reconnect');
+assert.ok(apiJs.includes('exact: true') && apiJs.includes("const op = exact ? '=' : '~';"), 'api client uses exact match for categorical filters and contains for search queries');
 assert.ok(!expenseModalJs.includes('modal-ai-source'), 'expense-modal removes AI source preview');
 assert.ok(expenseModalJs.includes('modal-add-dialog') && expenseModalJs.includes('add-hero-card') && expenseModalJs.includes('add-meta-grid'), 'expense-modal matches unified add dialog layout');
 assert.ok(expenseModalJs.includes('add-date-stepper') && expenseModalJs.includes('add-owner-stepper') && expenseModalJs.includes('stepOwner'), 'expense-modal uses bidirectional date and owner steppers');
