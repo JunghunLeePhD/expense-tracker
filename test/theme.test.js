@@ -66,7 +66,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(indexHtml.includes('localStorage.getItem(\'expense_theme\') || \'dark\''), 'index.html defaults to dark mode');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets default data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.1.0'), 'index.html references app.css v=3.1.0');
+assert.ok(indexHtml.includes('app.css?v=3.1.1'), 'index.html references app.css v=3.1.1');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -146,11 +146,11 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.1.0'), 'sw.js cache name updated to v3.1.0');
+assert.ok(swJs.includes('expense-tracker-v3.1.1'), 'sw.js cache name updated to v3.1.1');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.1.0', 'package.json version is 3.1.0');
+assert.equal(pkgJson.version, '3.1.1', 'package.json version is 3.1.1');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
 // 8. Dark Mode Contrast, Pure White Text & All-Dark Backgrounds
@@ -204,6 +204,7 @@ assert.ok(statsCss.includes('.stats-title') && statsCss.includes('color: #ffffff
 assert.ok(statsCss.includes('.stats-total-badge') && statsCss.includes('color: #ffffff !important'), 'stats.css defines pure white total badges');
 assert.ok(!statsCss.includes('.budget-card-section') && !statsCss.includes('.stats-grid'), 'stats.css omits removed monthly budget and category/owner breakdown grid styles');
 assert.ok(statsCss.includes('.daily-chart-section') && statsCss.includes('.daily-bar-pillar') && statsCss.includes('.daily-bar-segment') && statsCss.includes('.daily-chart-toggle-btn') && statsCss.includes('.daily-chart-toggle-btn.is-holding') && !statsCss.includes('.daily-chart-toggle-input'), 'stats.css defines daily stacked bar chart, checkbox-free multi-select toggle, and hold feedback classes');
+assert.ok(statsCss.includes('.btn-clear-chart-date') && statsCss.includes('[data-theme="dark"] .btn-clear-chart-date') && statsCss.includes(':root:not([data-theme="light"]) .btn-clear-chart-date'), 'stats.css styles chart date clear button in light and dark themes');
 assert.ok(statsCss.includes('overflow-x: hidden;') && statsCss.includes('.daily-bar-col:not(.is-mobile-tick) .daily-bar-xlabel'), 'stats.css removes horizontal chart scrolling on mobile while keeping sparse x-axis tick labels legible');
 assert.ok(statsCss.includes('.expense-stats-panel.open') && !statsCss.includes('position: fixed;') && statsCss.includes('display: none !important;'), 'stats.css renders stats-card inline at the top of the list rather than a fixed bottom sheet');
 assert.equal(store.getState().isStatsOpen, false, 'stats panel is hidden on initial launch');
@@ -215,10 +216,11 @@ assert.ok(statsCss.includes('[data-theme="dark"] .daily-chart-section') && stats
 
 const expenseStatsJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-stats.js'), 'utf-8');
 assert.ok(!expenseStatsJs.includes('budget-card-section') && !expenseStatsJs.includes('btn-edit-budget') && !expenseStatsJs.includes('stats-grid'), 'expense-stats.js removes monthly budget card and category/owner breakdown grid sections');
-assert.ok(expenseStatsJs.includes('computeDailyCategorySeries') && expenseStatsJs.includes('daily-chart-toggle-btn') && expenseStatsJs.includes('aria-pressed') && !expenseStatsJs.includes('daily-chart-toggle-input') && !expenseStatsJs.includes('type="checkbox"') && !expenseStatsJs.includes('daily-chart-toggle-all') && expenseStatsJs.includes('toggleSoloChartKind') && !expenseStatsJs.includes('_soloRestoreExcluded') && expenseStatsJs.includes('setChartSelectedKinds') && !expenseStatsJs.includes('표시할 분류를 1개 이상 선택해 주세요'), 'expense-stats.js renders daily category stacked chart, shows all monthly data when nothing is selected, syncs category filter to store, and supports strict ON/OFF long-press filter');
+assert.ok(expenseStatsJs.includes('computeDailyCategorySeries') && expenseStatsJs.includes('daily-chart-toggle-btn') && expenseStatsJs.includes('aria-pressed') && !expenseStatsJs.includes('daily-chart-toggle-input') && !expenseStatsJs.includes('type="checkbox"') && !expenseStatsJs.includes('daily-chart-toggle-all') && expenseStatsJs.includes('toggleSoloChartKind') && !expenseStatsJs.includes('_soloRestoreExcluded') && expenseStatsJs.includes('setChartSelectedKinds') && expenseStatsJs.includes('syncChartDateSelection') && expenseStatsJs.includes('setChartSelectedDate') && expenseStatsJs.includes('btn-clear-chart-date') && !expenseStatsJs.includes('표시할 분류를 1개 이상 선택해 주세요'), 'expense-stats.js renders daily category stacked chart, shows all monthly data when nothing is selected, syncs category and date filters to store, and supports strict ON/OFF long-press filter');
 
 const expenseListJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-list.js'), 'utf-8');
-assert.ok(expenseListJs.includes('filterItemsByKinds') && expenseListJs.includes('chartSelectedKinds') && !expenseListJs.includes('list-chart-filter-banner'), 'expense-list.js applies chartSelectedKinds filtering without a list filter banner');
+assert.ok(expenseListJs.includes('filterItemsByKinds') && expenseListJs.includes('filterItemsByDate') && expenseListJs.includes('chartSelectedKinds') && expenseListJs.includes('chartSelectedDate') && !expenseListJs.includes('list-chart-filter-banner'), 'expense-list.js applies chartSelectedKinds and chartSelectedDate filtering without a list filter banner');
+assert.ok(expenseAppJs.includes('filterItemsByChartSelection') && expenseAppJs.includes('chartSelectedDate') && expenseAppJs.includes('chartKinds') && expenseAppJs.includes('chartDate'), 'expense-app.js syncs graph category and date filters with summary bar and active filter chips');
 assert.ok(expenseListJs.includes("sentinel.style.display = 'flex'") && expenseListJs.includes('btn-load-prev-month') && expenseListJs.includes('card-top-row'), 'expense-list.js uses flex sentinel alignment, prev-month loader, and redesigned card');
 
 const modalsCss = fs.readFileSync(path.join(publicDir, 'css/modals.css'), 'utf-8');

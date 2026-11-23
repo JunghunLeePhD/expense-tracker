@@ -689,8 +689,7 @@ export function computeDailyCategorySeries(items = [], options = {}) {
   const dailyMap = new Map();
 
   for (const item of list) {
-    const rawDate = String(item?.date || '').trim();
-    const dateKey = /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? rawDate.slice(0, 10) : (rawDate || '미지정');
+    const dateKey = normalizeItemDateKey(item?.date);
     const kindName = String(item?.kind || '').trim() || '미지정';
     const price = Math.max(0, Number(item?.price) || 0);
 
@@ -834,6 +833,15 @@ export function computeDailyCategorySeries(items = [], options = {}) {
 }
 
 /**
+ * Normalize an item date value to YYYY-MM-DD (or trimmed string / '미지정').
+ */
+export function normalizeItemDateKey(dateVal = '') {
+  const raw = String(dateVal || '').trim();
+  if (!raw) return '미지정';
+  return /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : raw;
+}
+
+/**
  * Filter items by an optional array or Set of active category (`kind`) names.
  * When `selectedKinds` is null or undefined, returns the input list unmodified.
  */
@@ -852,6 +860,27 @@ export function filterItemsByKinds(items = [], selectedKinds = null) {
     const kindName = String(item?.kind || '').trim() || '미지정';
     return allowedSet.has(kindName);
   });
+}
+
+/**
+ * Filter items by an optional selected chart date (`YYYY-MM-DD`).
+ * When `selectedDate` is null, undefined, or blank, returns the input list unmodified.
+ */
+export function filterItemsByDate(items = [], selectedDate = null) {
+  const list = Array.isArray(items) ? items : [];
+  const target = String(selectedDate || '').trim();
+  if (!target) {
+    return list;
+  }
+  const normalizedTarget = normalizeItemDateKey(target);
+  return list.filter((item) => normalizeItemDateKey(item?.date) === normalizedTarget);
+}
+
+/**
+ * Filter items using both optional chart category selection and optional chart date selection.
+ */
+export function filterItemsByChartSelection(items = [], selectedKinds = null, selectedDate = null) {
+  return filterItemsByDate(filterItemsByKinds(items, selectedKinds), selectedDate);
 }
 
 /**

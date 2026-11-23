@@ -1,5 +1,5 @@
 import { store } from '../store.js';
-import { formatCurrency, formatCopyablePrice, copyTextToClipboard, filterItemsByKinds } from '../api.js';
+import { formatCurrency, formatCopyablePrice, copyTextToClipboard, filterItemsByKinds, filterItemsByDate } from '../api.js';
 
 /**
  * <expense-list>
@@ -13,6 +13,7 @@ export class ExpenseList extends HTMLElement {
     this.chartSelectedKinds = Array.isArray(store.getState().chartSelectedKinds)
       ? [...store.getState().chartSelectedKinds]
       : null;
+    this.chartSelectedDate = store.getState().chartSelectedDate || null;
     this.sortField = null; // 'date' | 'price' | null
     this.sortOrder = 'desc'; // 'asc' | 'desc'
     this._previousMonthTarget = null;
@@ -114,6 +115,7 @@ export class ExpenseList extends HTMLElement {
     this.addEventListener('click', (e) => {
       if (e.target.closest('#btn-clear-chart-filter-empty')) {
         store.setChartSelectedKinds(null);
+        store.setChartSelectedDate(null);
         return;
       }
 
@@ -277,6 +279,13 @@ export class ExpenseList extends HTMLElement {
       })
     );
 
+    this._unsubs.push(
+      store.subscribe('chartSelectedDate', (date) => {
+        this.chartSelectedDate = date || null;
+        this.render();
+      })
+    );
+
     if (this._mobileMql) {
       this._onViewportChange = () => {
         if (this.items.length > 0) {
@@ -393,13 +402,16 @@ export class ExpenseList extends HTMLElement {
   }
 
   getVisibleItems() {
-    return filterItemsByKinds(this.items, this.chartSelectedKinds);
+    return filterItemsByDate(
+      filterItemsByKinds(this.items, this.chartSelectedKinds),
+      this.chartSelectedDate
+    );
   }
 
   handleStoreItemsUpdate(items) {
     const nextItems = Array.isArray(items) ? items : [];
-    // Only append incrementally when no chart category filter is active and nextItems strictly extends rendered items
-    if (this.chartSelectedKinds === null && this.isSequentialAppend(this.items, nextItems)) {
+    // Only append incrementally when no chart filter is active and nextItems strictly extends rendered items
+    if (this.chartSelectedKinds === null && !this.chartSelectedDate && this.isSequentialAppend(this.items, nextItems)) {
       const newChunk = nextItems.slice(this.items.length);
       this.appendRows(newChunk);
       this.items = nextItems;
@@ -805,7 +817,7 @@ export class ExpenseList extends HTMLElement {
     if (!sentinel) return;
 
     const visibleItems = this.getVisibleItems();
-    const hasChartFilter = Array.isArray(this.chartSelectedKinds);
+    const hasChartFilter = Array.isArray(this.chartSelectedKinds) || Boolean(this.chartSelectedDate);
     const pagination = store.getState().pagination || {};
     const itemsCount = visibleItems.length;
     const total = pagination.totalItems || this.items.length;
@@ -855,11 +867,15 @@ export class ExpenseList extends HTMLElement {
         </div>
       `;
     } else if (hasChartFilter) {
+      const chartFilterDesc = [
+        Array.isArray(this.chartSelectedKinds) ? '분류' : '',
+        this.chartSelectedDate ? this.escape(this.chartSelectedDate) : ''
+      ].filter(Boolean).join(' · ');
       sentinel.innerHTML = `
         <div class="sentinel-card sentinel-end">
           <div class="sentinel-end-message">
             <span>✓</span>
-            <span>그래프 분류 필터 적용: <strong>${itemsCount.toLocaleString()}</strong>건 표시 중 (전체 <strong>${this.items.length.toLocaleString()}</strong>건)</span>
+            <span>그래프 필터 적용${chartFilterDesc ? ` (${chartFilterDesc})` : ''}: <strong>${itemsCount.toLocaleString()}</strong>건 표시 중 (전체 <strong>${this.items.length.toLocaleString()}</strong>건)</span>
           </div>
           ${prevMonthBtnHtml}
         </div>
@@ -887,7 +903,7 @@ export class ExpenseList extends HTMLElement {
     this.updateSortIcons();
 
     const visibleItems = this.getVisibleItems();
-    const hasChartFilter = Array.isArray(this.chartSelectedKinds);
+    const hasChartFilter = Array.isArray(this.chartSelectedKinds) || Boolean(this.chartSelectedDate);
 
     if (this.items.length === 0) {
       desktopTbody.innerHTML = '';
@@ -945,9 +961,9 @@ export class ExpenseList extends HTMLElement {
       mobileContainer.innerHTML = '';
       emptyState.style.display = 'block';
       emptyState.innerHTML = `
-        <p>그래프에서 선택된 분류에 해당하는 지출 내역이 없습니다.</p>
+        <p>그래프에서 선택된 조건에 해당하는 지출 내역이 없습니다.</p>
         <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-chart-filter-empty" style="margin-top: 0.6rem;">
-          🔄 전체 분류 표시
+          🔄 그래프 필터 해제
         </button>
       `;
       this.renderSentinel();

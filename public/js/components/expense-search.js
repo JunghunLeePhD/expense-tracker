@@ -745,6 +745,7 @@ export class ExpenseSearch extends HTMLElement {
       rangeVal = `1900-01-01 ${endVal}`;
     }
 
+    store.setChartSelectedDate(null);
     this.setDateInputs(rangeVal);
     this.activePeriod = 'custom';
     this.updateMonthLabel();
@@ -772,6 +773,7 @@ export class ExpenseSearch extends HTMLElement {
     const { filters: parsedFilters, freeText } = parseSpotlightSyntax(raw);
     for (const [key, val] of Object.entries(parsedFilters)) {
       if (key === 'date') {
+        store.setChartSelectedDate(null);
         this.setDateInputs(val);
         this.activePeriod = val ? 'custom' : 'all';
         this.updateMonthLabel();
@@ -779,6 +781,9 @@ export class ExpenseSearch extends HTMLElement {
       } else {
         const input = this.querySelector(`#search-${key}`);
         if (input) input.value = val;
+        if (key === 'kind') {
+          store.setChartSelectedKinds(null);
+        }
       }
     }
     this._committedQuery = freeText;
@@ -1103,6 +1108,7 @@ export class ExpenseSearch extends HTMLElement {
     this.emitSearchStateChanged();
 
     if (trigger) {
+      store.setChartSelectedDate(null);
       this.triggerSearch();
     }
   }
@@ -1150,6 +1156,7 @@ export class ExpenseSearch extends HTMLElement {
     this.emitSearchStateChanged();
 
     if (trigger) {
+      store.setChartSelectedDate(null);
       this.triggerSearch();
     }
   }
@@ -1258,10 +1265,14 @@ export class ExpenseSearch extends HTMLElement {
       this.activePeriod = normalized ? 'custom' : 'all';
       this.updateMonthLabel();
       this.updatePillUI();
+      store.setChartSelectedDate(null);
     } else {
       const targetType = (type === 'country') ? 'currency' : type;
       const input = this.querySelector(`#search-${targetType}`) || this.querySelector(`#search-${type}`);
       if (input) input.value = value;
+      if (targetType === 'kind') {
+        store.setChartSelectedKinds(null);
+      }
     }
     this.syncClearButtonUI();
     this.syncFilterChipsSelection();
@@ -1276,11 +1287,15 @@ export class ExpenseSearch extends HTMLElement {
       const spotlightInput = this.querySelector('#spotlight-input');
       if (spotlightInput) spotlightInput.value = '';
     } else if (type === 'date') {
+      store.setChartSelectedDate(null);
       this.applyPeriod('this-month', false);
     } else {
       const targetType = (type === 'country') ? 'currency' : type;
       const input = this.querySelector(`#search-${targetType}`) || this.querySelector(`#search-${type}`);
       if (input) input.value = '';
+      if (targetType === 'kind') {
+        store.setChartSelectedKinds(null);
+      }
     }
     this.syncClearButtonUI();
     this.syncFilterChipsSelection();
@@ -1351,6 +1366,7 @@ export class ExpenseSearch extends HTMLElement {
     this.renderActiveChips();
     this.renderSpotlightSuggestions();
     store.setChartSelectedKinds(null);
+    store.setChartSelectedDate(null);
     this.applyPeriod('this-month', true);
   }
 }
