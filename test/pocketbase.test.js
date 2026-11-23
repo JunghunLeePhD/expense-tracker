@@ -651,6 +651,7 @@ conn.close()
     const htmlTotals = formatCurrencyTotalsHtml(mixedItems);
     assert.ok(htmlTotals.includes('currency-total-item'), 'HTML totals has currency-total-item spans');
     assert.ok(htmlTotals.includes('currency-total-sep'), 'HTML totals has currency-total-sep spans');
+    assert.ok(htmlTotals.includes('class="currency-total-item is-clickable"') && htmlTotals.includes('data-filter-type="currency"') && htmlTotals.includes('data-filter-val="JPY"'), 'HTML totals exposes clickable currency filter attributes (e.g. JPY)');
     console.log('✓ Total amount of money handled by currency with units verified');
 
     // 19. Mobile Card View Action Buttons (Icons instead of Text)

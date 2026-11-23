@@ -168,6 +168,7 @@ const layoutCss = fs.readFileSync(path.join(publicDir, 'css/layout.css'), 'utf-8
 assert.ok(!layoutCss.includes('.app-desktop-header') && !layoutCss.includes('.desktop-sidebar') && !layoutCss.includes('[data-layout="desktop"]'), 'layout.css removes classic desktop sidebar, header, and data-layout overrides');
 assert.ok(layoutCss.includes('.mode-tab-icon') && layoutCss.includes('stroke: currentColor'), 'layout.css defines .mode-tab-icon with stroke: currentColor');
 assert.ok(layoutCss.includes('.mobile-context-inner') && layoutCss.includes('.mobile-sort-nav') && layoutCss.includes('.btn-sort-nav') && layoutCss.includes('.mobile-summary-dot') && layoutCss.includes('[data-theme="dark"] .mobile-summary-pill'), 'layout.css styles unified context strip with capsule month/sort navs and hero summary card');
+assert.ok(layoutCss.includes('.currency-total-item.is-clickable') && expenseAppJs.includes('data-filter-type="currency"'), 'summary currency-total-item pills are clickable to filter by currency');
 assert.ok(layoutCss.includes('.mode-toast') && layoutCss.includes('white-space: nowrap;'), 'layout.css forces mode-toast to stay in one line (white-space: nowrap)');
 assert.ok(layoutCss.includes('.mode-toast') && layoutCss.includes('font-size: clamp(1.3rem, 4vw, 2.25rem);'), 'layout.css resizes mode-toast font size with responsive clamp');
 assert.ok(layoutCss.includes('[data-theme="dark"] .mode-toast.mode-theme .mode-toast-text'), 'layout.css sets dark mode-theme toast text color');
