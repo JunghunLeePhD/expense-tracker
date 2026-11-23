@@ -478,12 +478,16 @@ export function computeCurrencyTotals(items = []) {
     if (!map.has(key)) {
       map.set(key, {
         currency: rawCurr,
+        currencies: [],
         symbol: symbol,
         total: 0
       });
     }
     const entry = map.get(key);
     entry.total += price;
+    if (rawCurr && !entry.currencies.includes(rawCurr)) {
+      entry.currencies.push(rawCurr);
+    }
     if (!entry.currency && rawCurr) {
       entry.currency = rawCurr;
     }
@@ -497,6 +501,7 @@ export function computeCurrencyTotals(items = []) {
     }
     result.push({
       currency: entry.currency,
+      currencies: entry.currencies,
       symbol: entry.symbol,
       total: entry.total,
       formatted
@@ -518,6 +523,15 @@ export function formatCurrencyTotals(items = [], separator = ' · ') {
   return totals.map(t => t.formatted).join(separator);
 }
 
+function escapeHtmlAttr(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 /**
  * Format total amount of money into HTML tags with styling spans.
  */
@@ -525,7 +539,16 @@ export function formatCurrencyTotalsHtml(items = [], separator = ' · ') {
   const totals = computeCurrencyTotals(items);
   if (totals.length === 0) return '<span class="currency-total-item">0</span>';
   return totals
-    .map(t => `<span class="currency-total-item">${t.formatted}</span>`)
+    .map((t) => {
+      const filterVal = t.currencies && t.currencies.length > 0
+        ? t.currencies.join(', ')
+        : (t.currency || '');
+      if (!filterVal) {
+        return `<span class="currency-total-item">${t.formatted}</span>`;
+      }
+      const escapedVal = escapeHtmlAttr(filterVal);
+      return `<span class="currency-total-item is-clickable" data-filter-type="currency" data-filter-val="${escapedVal}" role="button" tabindex="0" title="'${escapedVal}' 통화 필터링">${t.formatted}</span>`;
+    })
     .join(`<span class="currency-total-sep">${separator}</span>`);
 }
 
