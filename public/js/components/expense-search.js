@@ -407,6 +407,9 @@ export class ExpenseSearch extends HTMLElement {
 
         const val = chipBtn.dataset.value || '';
         inputEl.value = (inputEl.value.trim() === val) ? '' : val;
+        if (inputId === 'search-kind') {
+          store.setChartSelectedKinds(null);
+        }
         this.syncFilterChipsSelection(inputId);
         this.renderSpotlightTokens();
         this.triggerSearch();
@@ -880,6 +883,14 @@ export class ExpenseSearch extends HTMLElement {
           : (this.options[`${targetField}s`] || []);
         const matched = pool
           .filter((opt) => !subQuery || opt.toLowerCase().includes(subQuery))
+          .sort((a, b) => {
+            if (!subQuery) return 0;
+            const la = a.toLowerCase();
+            const lb = b.toLowerCase();
+            const sa = la === subQuery ? 0 : (la.startsWith(subQuery) ? 1 : 2);
+            const sb = lb === subQuery ? 0 : (lb.startsWith(subQuery) ? 1 : 2);
+            return sa - sb;
+          })
           .slice(0, 8);
         for (const opt of matched) {
           suggestions.push({
@@ -929,8 +940,9 @@ export class ExpenseSearch extends HTMLElement {
       for (const opt of pool.list) {
         const lowerOpt = opt.toLowerCase();
         if (lowerOpt.includes(lowerDraft)) {
+          const score = lowerOpt === lowerDraft ? 0 : (lowerOpt.startsWith(lowerDraft) ? 1 : 2);
           ranked.push({
-            score: lowerOpt.startsWith(lowerDraft) ? 0 : 1,
+            score,
             suggestion: {
               type: 'add-filter',
               field: pool.field,
@@ -1049,6 +1061,9 @@ export class ExpenseSearch extends HTMLElement {
         inputEl.value = '';
       } else {
         inputEl.value = val;
+      }
+      if (field === 'kind') {
+        store.setChartSelectedKinds(null);
       }
 
       if (action === 'add-filter') {

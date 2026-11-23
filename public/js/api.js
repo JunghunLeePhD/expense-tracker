@@ -965,19 +965,20 @@ function splitFilterOrTerms(rawValue) {
     .filter(Boolean);
 }
 
-function buildFieldLikeClause(fields, rawValue, { allowCommaOr = true } = {}) {
+function buildFieldLikeClause(fields, rawValue, { allowCommaOr = true, exact = false } = {}) {
   const trimmed = String(rawValue || '').trim();
   if (!trimmed) return null;
 
   const terms = allowCommaOr ? splitFilterOrTerms(trimmed) : [trimmed];
   if (terms.length === 0) return null;
 
+  const op = exact ? '=' : '~';
   const termClauses = terms.map((term) => {
     const escaped = escapeFilterValue(term);
     if (fields.length === 1) {
-      return `${fields[0]} ~ '${escaped}'`;
+      return `${fields[0]} ${op} '${escaped}'`;
     }
-    return `(${fields.map((f) => `${f} ~ '${escaped}'`).join(' || ')})`;
+    return `(${fields.map((f) => `${f} ${op} '${escaped}'`).join(' || ')})`;
   });
 
   return termClauses.length === 1 ? termClauses[0] : `(${termClauses.join(' || ')})`;
@@ -1092,15 +1093,15 @@ export function buildFilterClauses(filters = {}) {
 
   const currencyFilter = filters.currency || filters.country;
   const textFieldConfigs = [
-    { fields: ['currency', 'country'], value: currencyFilter, allowCommaOr: true },
-    { fields: ['kind'], value: filters.kind, allowCommaOr: true },
-    { fields: ['method'], value: filters.method, allowCommaOr: true },
-    { fields: ['owner'], value: filters.owner, allowCommaOr: true },
-    { fields: ['memo'], value: filters.memo, allowCommaOr: false }
+    { fields: ['currency', 'country'], value: currencyFilter, allowCommaOr: true, exact: true },
+    { fields: ['kind'], value: filters.kind, allowCommaOr: true, exact: true },
+    { fields: ['method'], value: filters.method, allowCommaOr: true, exact: true },
+    { fields: ['owner'], value: filters.owner, allowCommaOr: true, exact: true },
+    { fields: ['memo'], value: filters.memo, allowCommaOr: false, exact: false }
   ];
 
-  for (const { fields, value, allowCommaOr } of textFieldConfigs) {
-    const clause = buildFieldLikeClause(fields, value, { allowCommaOr });
+  for (const { fields, value, allowCommaOr, exact } of textFieldConfigs) {
+    const clause = buildFieldLikeClause(fields, value, { allowCommaOr, exact });
     if (clause) {
       filterClauses.push(clause);
     }
@@ -1253,22 +1254,25 @@ export function matchesSpotlightItem(item, filters = {}) {
 
   const includesCI = (fieldVal, query) =>
     String(fieldVal || '').toLowerCase().includes(String(query || '').toLowerCase());
+  const equalsExact = (fieldVal, target) =>
+    String(fieldVal || '').trim() === String(target || '').trim();
 
   const currencyFilter = filters.currency || filters.country;
   const categoricalChecks = [
-    { raw: currencyFilter, getters: [(it) => it.currency, (it) => it.country], allowCommaOr: true },
-    { raw: filters.kind, getters: [(it) => it.kind], allowCommaOr: true },
-    { raw: filters.method, getters: [(it) => it.method], allowCommaOr: true },
-    { raw: filters.owner, getters: [(it) => it.owner], allowCommaOr: true },
-    { raw: filters.memo, getters: [(it) => it.memo], allowCommaOr: false }
+    { raw: currencyFilter, getters: [(it) => it.currency, (it) => it.country], allowCommaOr: true, exact: true },
+    { raw: filters.kind, getters: [(it) => it.kind], allowCommaOr: true, exact: true },
+    { raw: filters.method, getters: [(it) => it.method], allowCommaOr: true, exact: true },
+    { raw: filters.owner, getters: [(it) => it.owner], allowCommaOr: true, exact: true },
+    { raw: filters.memo, getters: [(it) => it.memo], allowCommaOr: false, exact: false }
   ];
 
-  for (const { raw, getters, allowCommaOr } of categoricalChecks) {
+  for (const { raw, getters, allowCommaOr, exact } of categoricalChecks) {
     const trimmed = String(raw || '').trim();
     if (!trimmed) continue;
     const terms = allowCommaOr ? splitFilterOrTerms(trimmed) : [trimmed];
     if (terms.length === 0) continue;
-    const anyTermMatches = terms.some((t) => getters.some((g) => includesCI(g(item), t)));
+    const matcher = exact ? equalsExact : includesCI;
+    const anyTermMatches = terms.some((t) => getters.some((g) => matcher(g(item), t)));
     if (!anyTermMatches) return false;
   }
 
