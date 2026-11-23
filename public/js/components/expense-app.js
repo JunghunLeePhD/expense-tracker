@@ -1,4 +1,4 @@
-import { api, exportToCsv, exportDb, formatCurrencyTotalsHtml, getTodayLocalDate, fetchAllItemsForExport, filterItemsByKinds } from '../api.js';
+import { api, exportToCsv, exportDb, formatCurrencyTotalsHtml, getTodayLocalDate, fetchAllItemsForExport, filterItemsByChartSelection } from '../api.js';
 import { store } from '../store.js';
 import './mode-toast.js';
 import './loading-progress-bar.js';
@@ -326,18 +326,18 @@ export class ExpenseApp extends HTMLElement {
       })
     );
 
-    // Sync mobile context strip whenever filters update
-    this._unsubs.push(
-      store.subscribe('filters', () => {
-        this.updateMobileContextStrip();
-      })
-    );
+    // Sync mobile context strip whenever filters or chart filters update
+    const onContextFilterChange = () => this.updateMobileContextStrip();
+    this._unsubs.push(store.subscribe('filters', onContextFilterChange));
+    this._unsubs.push(store.subscribe('chartSelectedKinds', onContextFilterChange));
+    this._unsubs.push(store.subscribe('chartSelectedDate', onContextFilterChange));
 
     // Summary amount updates
     const onSummaryChange = () => this.updateSummaryBar();
     this._unsubs.push(store.subscribe('items', onSummaryChange));
     this._unsubs.push(store.subscribe('pagination', onSummaryChange));
     this._unsubs.push(store.subscribe('chartSelectedKinds', onSummaryChange));
+    this._unsubs.push(store.subscribe('chartSelectedDate', onSummaryChange));
 
     // Stats active button state
     this._unsubs.push(
@@ -482,8 +482,15 @@ export class ExpenseApp extends HTMLElement {
     this.querySelector('#mobile-active-chips-bar')?.addEventListener('click', (e) => {
       const chipClose = e.target.closest('.btn-chip-remove');
       if (chipClose && chipClose.dataset.type) {
-        this.querySelector('#expense-search')?.clearFilter(chipClose.dataset.type);
-        this.updateMobileContextStrip();
+        const type = chipClose.dataset.type;
+        if (type === 'chartKinds') {
+          store.setChartSelectedKinds(null);
+        } else if (type === 'chartDate') {
+          store.setChartSelectedDate(null);
+        } else {
+          this.querySelector('#expense-search')?.clearFilter(type);
+          this.updateMobileContextStrip();
+        }
         return;
       }
       if (e.target.closest('#btn-mobile-clear-all-chips')) {
@@ -892,9 +899,23 @@ export class ExpenseApp extends HTMLElement {
     }
 
     if (searchEl && chipsBar) {
-      const chips = typeof searchEl.getActiveChips === 'function' ? searchEl.getActiveChips() : [];
+      const searchChips = typeof searchEl.getActiveChips === 'function' ? searchEl.getActiveChips() : [];
       const customDateActive = searchEl.activePeriod === 'custom' && searchEl.querySelector('#search-date')?.value.trim();
-      const hasDateChip = chips.some((c) => c.key === 'date');
+      const hasDateChip = searchChips.some((c) => c.key === 'date');
+      const { chartSelectedKinds, chartSelectedDate } = store.getState();
+
+      const chartChips = [];
+      if (Array.isArray(chartSelectedKinds)) {
+        const kindsVal = chartSelectedKinds.length <= 2
+          ? chartSelectedKinds.join(', ')
+          : `${chartSelectedKinds.length}개 분류`;
+        chartChips.push({ key: 'chartKinds', label: '통계 분류', val: kindsVal });
+      }
+      if (chartSelectedDate) {
+        chartChips.push({ key: 'chartDate', label: '통계 날짜', val: chartSelectedDate });
+      }
+
+      const chips = [...searchChips, ...chartChips];
       const badgeCount = chips.length + (customDateActive && !hasDateChip ? 1 : 0);
 
       if (filterBadge) {
@@ -959,9 +980,11 @@ export class ExpenseApp extends HTMLElement {
     const mobileAmount = this.querySelector('#mobile-summary-amount');
     if (!mobileCount || !mobileAmount) return;
 
-    const { items, pagination, chartSelectedKinds } = store.getState();
-    const hasChartFilter = Array.isArray(chartSelectedKinds);
-    const displayItems = hasChartFilter ? filterItemsByKinds(items, chartSelectedKinds) : items;
+    const { items, pagination, chartSelectedKinds, chartSelectedDate } = store.getState();
+    const hasChartFilter = Array.isArray(chartSelectedKinds) || Boolean(chartSelectedDate);
+    const displayItems = hasChartFilter
+      ? filterItemsByChartSelection(items, chartSelectedKinds, chartSelectedDate)
+      : items;
     const total = hasChartFilter ? displayItems.length : (pagination?.totalItems || items.length);
 
     if (hasChartFilter) {

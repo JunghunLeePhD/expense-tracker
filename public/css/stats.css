@@ -428,6 +428,35 @@
   font-family: var(--font-mono);
 }
 
+.daily-chart-detail-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.btn-clear-chart-date {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 9999px;
+  border: 1px solid var(--color-border);
+  background: #ffffff;
+  color: var(--color-text-muted);
+  font-size: 0.88rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.btn-clear-chart-date:hover {
+  background: #f1f5f9;
+  color: var(--color-text-main);
+  border-color: #94a3b8;
+}
+
 .daily-chart-detail-chips {
   display: flex;
   flex-wrap: wrap;
@@ -741,6 +770,18 @@
   color: #ffffff;
 }
 
+[data-theme="dark"] .btn-clear-chart-date {
+  background: #0f172a;
+  border-color: #334155;
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .btn-clear-chart-date:hover {
+  background: #1e293b;
+  border-color: #475569;
+  color: #ffffff;
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .stats-card {
     background: #0f172a;
@@ -865,6 +906,18 @@
   :root:not([data-theme="light"]) .daily-chart-detail-chip {
     background: #0f172a;
     border-color: #1e293b;
+    color: #ffffff;
+  }
+
+  :root:not([data-theme="light"]) .btn-clear-chart-date {
+    background: #0f172a;
+    border-color: #334155;
+    color: #cbd5e1;
+  }
+
+  :root:not([data-theme="light"]) .btn-clear-chart-date:hover {
+    background: #1e293b;
+    border-color: #475569;
     color: #ffffff;
   }
 }

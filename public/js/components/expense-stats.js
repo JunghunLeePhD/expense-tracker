@@ -48,6 +48,16 @@ export class ExpenseStats extends HTMLElement {
     );
 
     this._unsubs.push(
+      store.subscribe('chartSelectedDate', (date) => {
+        const normalized = date ? String(date).trim() : null;
+        if (this.selectedChartDate !== normalized) {
+          this.selectedChartDate = normalized;
+          if (this.isOpen) this.render();
+        }
+      })
+    );
+
+    this._unsubs.push(
       store.subscribe('filters', (filters) => {
         this.filters = filters || {};
         if (this.isOpen) this.render();
@@ -62,6 +72,7 @@ export class ExpenseStats extends HTMLElement {
           this.excludedChartKinds.clear();
           this.selectedChartDate = null;
           store.setChartSelectedKinds(null);
+          store.setChartSelectedDate(null);
         }
         this.render();
       })
@@ -119,6 +130,32 @@ export class ExpenseStats extends HTMLElement {
     const showAllKinds = selectedKinds.length === 0 || selectedKinds.length === available.length;
     store.setChartSelectedKinds(showAllKinds ? null : selectedKinds);
     return selectedKinds;
+  }
+
+  /**
+   * Validates and syncs the chart's selected date bar filter to the shared store
+   * so the item list and summary bar filter to that date in lockstep.
+   */
+  syncChartDateSelection(chartDays = null) {
+    const target = String(this.selectedChartDate || '').trim();
+    if (!target) {
+      this.selectedChartDate = null;
+      store.setChartSelectedDate(null);
+      return null;
+    }
+
+    if (
+      Array.isArray(chartDays) &&
+      !chartDays.some((d) => d.date === target && d.total > 0)
+    ) {
+      this.selectedChartDate = null;
+      store.setChartSelectedDate(null);
+      return null;
+    }
+
+    this.selectedChartDate = target;
+    store.setChartSelectedDate(target);
+    return target;
   }
 
   /**
@@ -215,15 +252,10 @@ export class ExpenseStats extends HTMLElement {
       categoryOrder: allKindNames
     });
 
-    if (
-      this.selectedChartDate &&
-      !chartSeries.days.some((d) => d.date === this.selectedChartDate && d.total > 0)
-    ) {
-      this.selectedChartDate = null;
-    }
+    const validSelectedDate = this.syncChartDateSelection(chartSeries.days);
 
-    const selectedDay = this.selectedChartDate
-      ? chartSeries.days.find((d) => d.date === this.selectedChartDate) || null
+    const selectedDay = validSelectedDate
+      ? chartSeries.days.find((d) => d.date === validSelectedDate) || null
       : null;
 
     let peakDay = null;
@@ -360,7 +392,10 @@ export class ExpenseStats extends HTMLElement {
             ${selectedDay ? `
               <div class="daily-chart-detail-top">
                 <span class="daily-chart-detail-date">${this.escape(selectedDay.date)}</span>
-                <span class="daily-chart-detail-sum">합계 <strong>${this.escape(formatCurrency(selectedDay.total, activeCurrency))}</strong></span>
+                <div class="daily-chart-detail-actions">
+                  <span class="daily-chart-detail-sum">합계 <strong>${this.escape(formatCurrency(selectedDay.total, activeCurrency))}</strong></span>
+                  <button type="button" class="btn-clear-chart-date" id="btn-clear-chart-date" title="날짜 필터 해제" aria-label="날짜 필터 해제">&times;</button>
+                </div>
               </div>
               <div class="daily-chart-detail-chips">
                 ${selectedDay.segments.map((seg) => {
@@ -400,6 +435,8 @@ export class ExpenseStats extends HTMLElement {
 
     if (this.items.length === 0 || allTotalSpending === 0) {
       this.syncChartSelection([]);
+      this.selectedChartDate = null;
+      this.syncChartDateSelection([]);
       this.innerHTML = `
         <div class="stats-card">
           <div class="mobile-sheet-header">
@@ -486,6 +523,8 @@ export class ExpenseStats extends HTMLElement {
           this.selectedCurrencyKey = key;
           this.excludedChartKinds.clear();
           this.selectedChartDate = null;
+          store.setChartSelectedKinds(null);
+          store.setChartSelectedDate(null);
           this.render();
         }
       });
@@ -579,9 +618,16 @@ export class ExpenseStats extends HTMLElement {
         const date = bar.dataset.chartDate;
         if (date) {
           this.selectedChartDate = this.selectedChartDate === date ? null : date;
+          store.setChartSelectedDate(this.selectedChartDate);
           this.render();
         }
       });
+    });
+
+    this.querySelector('#btn-clear-chart-date')?.addEventListener('click', () => {
+      this.selectedChartDate = null;
+      store.setChartSelectedDate(null);
+      this.render();
     });
   }
 

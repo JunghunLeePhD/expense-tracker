@@ -18,6 +18,7 @@ class ExpenseStore {
         date: getCurrentMonthRange()
       },
       chartSelectedKinds: null,
+      chartSelectedDate: null,
       isOnline: typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
       realtimeStatus: 'connecting', // 'connected' | 'connecting' | 'disconnected'
       isStatsOpen: false,
@@ -125,8 +126,17 @@ class ExpenseStore {
   }
 
   setState(partialState) {
-    if (partialState && partialState.isStatsOpen === false && this.state.chartSelectedKinds !== null) {
-      partialState = { ...partialState, chartSelectedKinds: null };
+    if (partialState && partialState.isStatsOpen === false) {
+      const updates = {};
+      if (this.state.chartSelectedKinds !== null) {
+        updates.chartSelectedKinds = null;
+      }
+      if (this.state.chartSelectedDate !== null) {
+        updates.chartSelectedDate = null;
+      }
+      if (Object.keys(updates).length > 0) {
+        partialState = { ...partialState, ...updates };
+      }
     }
     const changes = {};
     let hasChanges = false;
@@ -204,6 +214,15 @@ class ExpenseStore {
       return;
     }
     this.setState({ chartSelectedKinds: next });
+  }
+
+  setChartSelectedDate(date) {
+    const next = date ? String(date).trim() : null;
+    const normalized = next || null;
+    if (this.state.chartSelectedDate === normalized) {
+      return;
+    }
+    this.setState({ chartSelectedDate: normalized });
   }
 
   setIsOnline(isOnline) {
