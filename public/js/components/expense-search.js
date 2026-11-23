@@ -46,6 +46,7 @@ export class ExpenseSearch extends HTMLElement {
     this.activePeriod = 'this-month'; // 'this-month' | 'last-month' | 'all' | 'custom' | 'month'
     this.options = { countries: [], currencies: [], kinds: [], methods: [], owners: [] };
     this._committedQuery = '';
+    this.searchMatchMode = 'similar'; // 'similar' | 'equivalent'
     this._activeNavIndex = -1;
     this._isAdvancedOpen = false;
     this._isDateRangeOpen = false;
@@ -96,9 +97,24 @@ export class ExpenseSearch extends HTMLElement {
                 <button type="button" class="spotlight-scope-pill" id="btn-spotlight-custom-period" aria-expanded="false">기간 선택</button>
                 <span class="spotlight-scope-summary" id="spotlight-scope-summary">${this.currentYear}년 ${this.currentMonth}월</span>
               </div>
-              <button type="button" class="spotlight-advanced-toggle" id="btn-spotlight-advanced" aria-expanded="false">
-                상세 필터 ▾
-              </button>
+              <div class="spotlight-scope-actions">
+                <button
+                  type="button"
+                  class="spotlight-match-switch"
+                  id="btn-search-match-mode"
+                  role="switch"
+                  aria-checked="false"
+                  aria-label="검색 방식 전환 (유사 / 일치)"
+                  data-match-mode="similar"
+                  title="검색 방식: 유사(포함) / 일치 전환"
+                >
+                  <span class="match-switch-opt is-active" data-mode="similar">유사</span>
+                  <span class="match-switch-opt" data-mode="equivalent">일치</span>
+                </button>
+                <button type="button" class="spotlight-advanced-toggle" id="btn-spotlight-advanced" aria-expanded="false">
+                  상세 필터 ▾
+                </button>
+              </div>
             </div>
 
             <div class="spotlight-date-range-panel" id="spotlight-date-range-panel">
@@ -308,6 +324,17 @@ export class ExpenseSearch extends HTMLElement {
       this.applyCustomDateRangeFromInputs();
     });
 
+    // Search system match mode switch ('similar' vs 'equivalent')
+    this.querySelector('#btn-search-match-mode')?.addEventListener('click', (e) => {
+      const optEl = e.target?.closest?.('[data-mode]');
+      if (optEl && optEl.dataset.mode && optEl.dataset.mode !== this.searchMatchMode) {
+        this.setSearchMatchMode(optEl.dataset.mode, true);
+      } else {
+        this.toggleSearchMatchMode(true);
+      }
+      this.focusSpotlightInput();
+    });
+
     // Collapsible advanced structured filters toggle
     this.querySelector('#btn-spotlight-advanced')?.addEventListener('click', () => {
       this._isAdvancedOpen = !this._isAdvancedOpen;
@@ -464,6 +491,7 @@ export class ExpenseSearch extends HTMLElement {
     if (body) body.scrollTop = 0;
 
     this.syncClearButtonUI();
+    this.syncSearchMatchModeUI();
     this.syncSpotlightScopeUI();
     this.syncDateRangePanelUI();
     this.syncAdvancedPanelUI();
@@ -492,6 +520,32 @@ export class ExpenseSearch extends HTMLElement {
     if (!clearBtn) return;
     const hasVal = Boolean(spotlightInput?.value);
     clearBtn.style.display = hasVal ? 'inline-flex' : 'none';
+  }
+
+  syncSearchMatchModeUI() {
+    const btn = this.querySelector('#btn-search-match-mode');
+    if (!btn) return;
+    const isEquivalent = this.searchMatchMode === 'equivalent';
+    btn.dataset.matchMode = this.searchMatchMode;
+    btn.setAttribute('aria-checked', String(isEquivalent));
+    btn.classList.toggle('is-equivalent', isEquivalent);
+    btn.querySelectorAll?.('.match-switch-opt').forEach((opt) => {
+      opt.classList.toggle('is-active', opt.dataset.mode === this.searchMatchMode);
+    });
+  }
+
+  setSearchMatchMode(mode, trigger = true) {
+    this.searchMatchMode = mode === 'equivalent' ? 'equivalent' : 'similar';
+    this.syncSearchMatchModeUI();
+    this.renderSpotlightTokens();
+    this.renderActiveChips();
+    if (trigger) {
+      this.triggerSearch();
+    }
+  }
+
+  toggleSearchMatchMode(trigger = true) {
+    this.setSearchMatchMode(this.searchMatchMode === 'equivalent' ? 'similar' : 'equivalent', trigger);
   }
 
   syncAdvancedPanelUI() {
@@ -1247,6 +1301,7 @@ export class ExpenseSearch extends HTMLElement {
     const currVal = this.querySelector('#search-currency')?.value.trim() || '';
     return {
       query: this._committedQuery || '',
+      searchMode: this.searchMatchMode || 'similar',
       currency: currVal,
       country: currVal,
       date: this.querySelector('#search-date')?.value.trim() || '',
@@ -1371,11 +1426,13 @@ export class ExpenseSearch extends HTMLElement {
 
   resetFilters() {
     this._committedQuery = '';
+    this.searchMatchMode = 'similar';
     const spotlightInput = this.querySelector('#spotlight-input');
     if (spotlightInput) spotlightInput.value = '';
     const inputs = this.querySelectorAll('#spotlight-advanced-panel input[type="text"]');
     inputs.forEach((input) => { input.value = ''; });
     this.syncClearButtonUI();
+    this.syncSearchMatchModeUI();
     this.syncFilterChipsSelection();
     this.renderSpotlightTokens();
     this.renderActiveChips();

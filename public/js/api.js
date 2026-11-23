@@ -1060,19 +1060,20 @@ function getSpotlightDateSearchVariants(term) {
   return variants;
 }
 
-function buildSingleTermBranches(term) {
+function buildSingleTermBranches(term, { exact = false } = {}) {
   const escaped = escapeFilterValue(term);
+  const op = exact ? '=' : '~';
   const branches = [
-    `memo ~ '${escaped}'`,
-    `kind ~ '${escaped}'`,
-    `method ~ '${escaped}'`,
-    `owner ~ '${escaped}'`,
-    `currency ~ '${escaped}'`,
-    `country ~ '${escaped}'`,
-    `date ~ '${escaped}'`
+    `memo ${op} '${escaped}'`,
+    `kind ${op} '${escaped}'`,
+    `method ${op} '${escaped}'`,
+    `owner ${op} '${escaped}'`,
+    `currency ${op} '${escaped}'`,
+    `country ${op} '${escaped}'`,
+    `date ${op} '${escaped}'`
   ];
   for (const dateVariant of getSpotlightDateSearchVariants(term)) {
-    branches.push(`date ~ '${escapeFilterValue(dateVariant)}'`);
+    branches.push(`date ${op} '${escapeFilterValue(dateVariant)}'`);
   }
   const numericCandidate = term.replace(/,/g, '');
   if (/^-?\d+(\.\d+)?$/.test(numericCandidate)) {
@@ -1086,10 +1087,12 @@ function buildSingleTermBranches(term) {
 
 /**
  * Build PocketBase filter clauses from search filters.
- * Categorical fields keep spaces/hyphens intact and allow comma-separated OR terms.
+ * Categorical filters always use exact equality ('equivalent'), while search queries ('query', 'memo')
+ * honor `filters.searchMode` ('similar' contains vs 'equivalent' exact match).
  */
 export function buildFilterClauses(filters = {}) {
   const filterClauses = [];
+  const isExactSearch = filters.searchMode === 'equivalent' || filters.matchMode === 'equivalent';
 
   const currencyFilter = filters.currency || filters.country;
   const textFieldConfigs = [
@@ -1097,7 +1100,7 @@ export function buildFilterClauses(filters = {}) {
     { fields: ['kind'], value: filters.kind, allowCommaOr: true, exact: true },
     { fields: ['method'], value: filters.method, allowCommaOr: true, exact: true },
     { fields: ['owner'], value: filters.owner, allowCommaOr: true, exact: true },
-    { fields: ['memo'], value: filters.memo, allowCommaOr: false, exact: false }
+    { fields: ['memo'], value: filters.memo, allowCommaOr: false, exact: isExactSearch }
   ];
 
   for (const { fields, value, allowCommaOr, exact } of textFieldConfigs) {
@@ -1140,15 +1143,15 @@ export function buildFilterClauses(filters = {}) {
     if (orGroups.length > 0) {
       const groupClauses = orGroups.map((terms) => {
         if (terms.length === 1) {
-          return buildSingleTermBranches(terms[0]);
+          return buildSingleTermBranches(terms[0], { exact: isExactSearch });
         }
-        return `(${terms.map((t) => buildSingleTermBranches(t)).join(' && ')})`;
+        return `(${terms.map((t) => buildSingleTermBranches(t, { exact: isExactSearch })).join(' && ')})`;
       });
 
       if (groupClauses.length === 1) {
         const singleGroupTerms = orGroups[0];
         if (singleGroupTerms.length > 1) {
-          singleGroupTerms.forEach((t) => filterClauses.push(buildSingleTermBranches(t)));
+          singleGroupTerms.forEach((t) => filterClauses.push(buildSingleTermBranches(t, { exact: isExactSearch })));
         } else {
           filterClauses.push(groupClauses[0]);
         }
@@ -1252,6 +1255,7 @@ export function parseSpotlightSyntax(rawInput = '') {
 export function matchesSpotlightItem(item, filters = {}) {
   if (!item || typeof item !== 'object') return false;
 
+  const isExactSearch = filters.searchMode === 'equivalent' || filters.matchMode === 'equivalent';
   const includesCI = (fieldVal, query) =>
     String(fieldVal || '').toLowerCase().includes(String(query || '').toLowerCase());
   const equalsExact = (fieldVal, target) =>
@@ -1263,7 +1267,7 @@ export function matchesSpotlightItem(item, filters = {}) {
     { raw: filters.kind, getters: [(it) => it.kind], allowCommaOr: true, exact: true },
     { raw: filters.method, getters: [(it) => it.method], allowCommaOr: true, exact: true },
     { raw: filters.owner, getters: [(it) => it.owner], allowCommaOr: true, exact: true },
-    { raw: filters.memo, getters: [(it) => it.memo], allowCommaOr: false, exact: false }
+    { raw: filters.memo, getters: [(it) => it.memo], allowCommaOr: false, exact: isExactSearch }
   ];
 
   for (const { raw, getters, allowCommaOr, exact } of categoricalChecks) {
@@ -1306,11 +1310,12 @@ export function matchesSpotlightItem(item, filters = {}) {
       .filter((terms) => terms.length > 0);
 
     if (orGroups.length > 0) {
+      const queryMatcher = isExactSearch ? equalsExact : includesCI;
       const matchesGroup = (terms) => terms.every((term) => {
         const textHit = [item.memo, item.kind, item.method, item.owner, item.currency, item.country, item.date]
-          .some((v) => includesCI(v, term));
+          .some((v) => queryMatcher(v, term));
         const dateVariantHit = getSpotlightDateSearchVariants(term)
-          .some((dv) => includesCI(item.date, dv));
+          .some((dv) => queryMatcher(item.date, dv));
         const numericCandidate = term.replace(/,/g, '');
         const numHit = /^-?\d+(\.\d+)?$/.test(numericCandidate) &&
           Number.isFinite(Number(numericCandidate)) &&
