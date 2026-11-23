@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { api, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, filterItemsByKinds, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -1719,7 +1719,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(store.getState().chartSelectedKinds, null, 'Switching currency resets active chart-to-table filter');
     assert.ok(statsInst.innerHTML.includes('data-kind="Travel"') && !statsInst.innerHTML.includes('data-kind="Food"'), 'Switching currency tab updates daily chart to selected currency');
 
-    // Pure filterItemsByKinds unit assertions + Stats-to-Table reactive filtering verification
+    // Pure filterItemsByKinds / filterItemsByDate / filterItemsByChartSelection unit assertions + Stats-to-Table reactive filtering verification
     assert.equal(filterItemsByKinds(statsInst.items, null).length, 4, 'filterItemsByKinds returns all items when selection is null');
     assert.deepEqual(
       filterItemsByKinds(statsInst.items, ['Food', 'Shopping']).map((i) => i.id),
@@ -1731,6 +1731,22 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       filterItemsByKinds([{ id: 'u1', kind: ' ' }, { id: 'u2', kind: 'Food' }], ['미지정']).map((i) => i.id),
       ['u1'],
       'filterItemsByKinds normalizes blank kind to 미지정'
+    );
+    assert.equal(filterItemsByDate(statsInst.items, null).length, 4, 'filterItemsByDate returns all items when date is null');
+    assert.deepEqual(
+      filterItemsByDate(statsInst.items, '2026-11-05').map((i) => i.id),
+      ['st2', 'st2b', 'st1'],
+      'filterItemsByDate filters items by exact date bar selection'
+    );
+    assert.deepEqual(
+      filterItemsByDate([{ id: 'ts1', date: '2026-11-05 14:22:00' }, { id: 'ts2', date: '2026-11-06' }], '2026-11-05').map((i) => i.id),
+      ['ts1'],
+      'filterItemsByDate normalizes timestamped item dates cleanly'
+    );
+    assert.deepEqual(
+      filterItemsByChartSelection(statsInst.items, ['Food', 'Shopping'], '2026-11-05').map((i) => i.id),
+      ['st2b', 'st1'],
+      'filterItemsByChartSelection combines category and date selections'
     );
 
     const listSyncInst = new ExpenseList();
@@ -1751,18 +1767,24 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       listSyncInst.chartSelectedKinds = Array.isArray(kinds) ? [...kinds] : null;
       listSyncInst.render();
     });
+    const unsubChartDateSync = store.subscribe('chartSelectedDate', (date) => {
+      listSyncInst.chartSelectedDate = date || null;
+      listSyncInst.render();
+    });
 
     store.setStatsOpen(true);
     statsInst.selectedCurrencyKey = null;
+    statsInst.selectedChartDate = null;
     statsInst.excludedChartKinds.clear();
     statsInst.render();
     assert.equal(store.getState().chartSelectedKinds, null, 'All graph categories ON keeps store chartSelectedKinds null');
+    assert.equal(store.getState().chartSelectedDate, null, 'No date selected keeps store chartSelectedDate null');
     assert.ok(
       syncDesktopTbody.innerHTML.includes('data-id="st1"') &&
       syncDesktopTbody.innerHTML.includes('data-id="st2"') &&
       syncDesktopTbody.innerHTML.includes('data-id="st2b"') &&
       syncDesktopTbody.innerHTML.includes('data-id="st3"'),
-      'Data table shows all rows when all chart categories are active'
+      'Data table shows all rows when all chart categories and dates are unfiltered'
     );
 
     statsInst.excludedChartKinds.add('Transport');
@@ -1775,6 +1797,37 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       !syncDesktopTbody.innerHTML.includes('data-id="st3"'),
       'Data table filters rows to match multi-selected chart categories'
     );
+
+    // Date bar selection in chart filters item list in lockstep with category selection
+    statsInst.excludedChartKinds.clear();
+    statsInst.selectedChartDate = '2026-11-05';
+    statsInst.render();
+    assert.equal(store.getState().chartSelectedDate, '2026-11-05', 'Selecting a chart date bar syncs chartSelectedDate to store');
+    assert.ok(statsInst.innerHTML.includes('id="btn-clear-chart-date"'), 'Selected date detail card provides a quick date filter clear button');
+    assert.ok(
+      syncDesktopTbody.innerHTML.includes('data-id="st1"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st2"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st2b"') &&
+      !syncDesktopTbody.innerHTML.includes('data-id="st3"'),
+      'Data table filters rows to match selected chart date'
+    );
+
+    // Combined chart category + date filter
+    statsInst.excludedChartKinds.add('Transport');
+    statsInst.render();
+    assert.ok(
+      syncDesktopTbody.innerHTML.includes('data-id="st1"') &&
+      syncDesktopTbody.innerHTML.includes('data-id="st2b"') &&
+      !syncDesktopTbody.innerHTML.includes('data-id="st2"') &&
+      !syncDesktopTbody.innerHTML.includes('data-id="st3"'),
+      'Data table applies both chart category and date selections together'
+    );
+
+    // Selecting a date with no active spending automatically clears chartSelectedDate
+    statsInst.selectedChartDate = '2026-11-29';
+    statsInst.render();
+    assert.equal(statsInst.selectedChartDate, null, 'Empty chart date selection clears automatically');
+    assert.equal(store.getState().chartSelectedDate, null, 'Cleared chart date syncs null back to store');
 
     assert.equal(statsInst.toggleSoloChartKind('Food'), true, 'Holding Food isolates Food in chart and table');
     assert.deepEqual(store.getState().chartSelectedKinds, ['Food'], 'Soloing ON option updates store chartSelectedKinds');
@@ -1808,10 +1861,13 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
 
     assert.equal(statsInst.toggleSoloChartKind('Food'), true, 'Holding OFF option when none selected turns all ON; isolate Food via excluded set first');
     statsInst.excludedChartKinds = new Set(['Shopping', 'Transport']);
+    statsInst.selectedChartDate = '2026-11-05';
     statsInst.render();
     assert.deepEqual(store.getState().chartSelectedKinds, ['Food'], 'Subset filter active before closing stats window');
+    assert.equal(store.getState().chartSelectedDate, '2026-11-05', 'Date filter active before closing stats window');
     store.setStatsOpen(false);
-    assert.equal(store.getState().chartSelectedKinds, null, 'Closing stats/graph window automatically turns off chart-to-table filtering');
+    assert.equal(store.getState().chartSelectedKinds, null, 'Closing stats/graph window automatically turns off chart category filtering');
+    assert.equal(store.getState().chartSelectedDate, null, 'Closing stats/graph window automatically turns off chart date filtering');
     assert.ok(
       syncDesktopTbody.innerHTML.includes('data-id="st1"') &&
       syncDesktopTbody.innerHTML.includes('data-id="st2"') &&
@@ -1821,8 +1877,10 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     );
 
     unsubChartSync();
+    unsubChartDateSync();
     store.setChartSelectedKinds(null);
-    console.log('✓ ExpenseStats daily category stacked bar chart rendering, table sync, & filtering verified');
+    store.setChartSelectedDate(null);
+    console.log('✓ ExpenseStats daily category & date stacked bar chart rendering, table sync, & filtering verified');
 
     // 31. Filtering Accuracy Verification (Space & Hyphen Categories, Comma OR, Escaping, Safari IME Guard)
     // 31.1 Pure unit assertions for buildFilterClauses
