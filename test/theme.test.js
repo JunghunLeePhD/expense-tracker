@@ -66,7 +66,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(indexHtml.includes('localStorage.getItem(\'expense_theme\') || \'dark\''), 'index.html defaults to dark mode');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets default data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.2.1'), 'index.html references app.css v=3.2.1');
+assert.ok(indexHtml.includes('app.css?v=3.3.0'), 'index.html references app.css v=3.3.0');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -146,11 +146,11 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.2.1'), 'sw.js cache name updated to v3.2.1');
+assert.ok(swJs.includes('expense-tracker-v3.3.0'), 'sw.js cache name updated to v3.3.0');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.2.1', 'package.json version is 3.2.1');
+assert.equal(pkgJson.version, '3.3.0', 'package.json version is 3.3.0');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
 // 8. Dark Mode Contrast, Pure White Text & All-Dark Backgrounds
