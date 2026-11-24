@@ -550,4 +550,52 @@ assert.ok(
 assert.ok(!modalsCss.includes('.modal-ai-input'), 'modals.css removes unused .modal-ai-input selector');
 console.log('✓ Unused legacy code removal guards verified');
 
+// 17. Day-of-Week (요일) Date Display Verification
+console.log('17. Verifying day-of-week (요일) helpers, UI wiring, and light/dark styling...');
+const expenseStatsJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-stats.js'), 'utf-8');
+assert.ok(
+  apiJs.includes('export function getWeekdayIndex') &&
+  apiJs.includes('export function getKoreanWeekday') &&
+  apiJs.includes('export function formatDateWithWeekday'),
+  'api.js exports timezone-safe weekday formatting helpers'
+);
+assert.ok(
+  expenseListJs.includes('renderDateWithWeekdayHtml') &&
+  expenseListJs.includes('formatDateWithWeekday'),
+  'expense-list.js renders weekday labels in cards, desktop rows, and delete confirmations'
+);
+assert.ok(
+  expenseAddJs.includes('id="add-date-weekday"') &&
+  expenseAddJs.includes('syncDateWeekdayBadge') &&
+  expenseAddJs.includes('formatDateWithWeekday'),
+  'expense-add.js displays live weekday badge and formatted dates in installment summaries'
+);
+assert.ok(
+  expenseModalJs.includes('id="modal-date-weekday"') &&
+  expenseModalJs.includes('syncDateWeekdayBadge') &&
+  expenseModalJs.includes('formatDateWithWeekday'),
+  'expense-modal.js displays live weekday badge and formatted dates in summaries and confirmation'
+);
+assert.ok(
+  expenseStatsJs.includes('formatDateWithWeekday') &&
+  expenseSearchJs.includes('formatDateWithWeekday') &&
+  expenseAppJs.includes('formatDateWithWeekday'),
+  'expense-stats, expense-search, and expense-app format chart dates and date filter chips with weekdays'
+);
+assert.ok(
+  tableCss.includes('.weekday-label') &&
+  tableCss.includes('.weekday-label.is-sat') &&
+  tableCss.includes('.weekday-label.is-sun') &&
+  tableCss.includes('[data-theme="dark"] .weekday-label.is-sat') &&
+  tableCss.includes(':root:not([data-theme="light"]) .weekday-label.is-sun'),
+  'table.css styles weekday labels with weekend accents in light and dark themes'
+);
+assert.ok(
+  modalsCss.includes('.modal-add-dialog .date-weekday-badge') &&
+  modalsCss.includes('[data-theme="dark"] .modal-add-dialog .date-weekday-badge') &&
+  modalsCss.includes(':root:not([data-theme="light"]) .modal-add-dialog .date-weekday-badge'),
+  'modals.css styles modal date weekday badge across light and dark themes'
+);
+console.log('✓ Day-of-week (요일) date display & dark mode styling verified');
+
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');
