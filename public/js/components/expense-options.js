@@ -10,7 +10,7 @@ export class ExpenseOptions extends HTMLElement {
   constructor() {
     super();
     this.options = [];
-    this.activeTab = 'categories'; // 'categories' | 'ai' | 'migration' | 'reset'
+    this.activeTab = 'categories'; // 'categories' | 'user' | 'ai' | 'migration'
     this.selectedFile = null;
     this.isPromptExpanded = false;
     this._unsubs = [];
@@ -25,8 +25,7 @@ export class ExpenseOptions extends HTMLElement {
             <button type="button" class="btn-modal-tab active" data-tab="categories" role="tab" aria-selected="true" aria-label="카테고리 관리" title="카테고리 관리"><span class="tab-icon" aria-hidden="true">⚙️</span><span class="tab-text">카테고리</span></button>
             <button type="button" class="btn-modal-tab" data-tab="user" role="tab" aria-selected="false" aria-label="사용자 설정" title="사용자 설정"><span class="tab-icon" aria-hidden="true">🎨</span><span class="tab-text">사용자</span></button>
             <button type="button" class="btn-modal-tab" data-tab="ai" role="tab" aria-selected="false" aria-label="AI 설정" title="AI 설정"><span class="tab-icon" aria-hidden="true">✨</span><span class="tab-text">AI 설정</span></button>
-            <button type="button" class="btn-modal-tab" data-tab="migration" role="tab" aria-selected="false" aria-label="마이그레이션 & 백업" title="마이그레이션 & 백업"><span class="tab-icon" aria-hidden="true">📦</span><span class="tab-text">백업·이관</span></button>
-            <button type="button" class="btn-modal-tab btn-modal-tab-danger" data-tab="reset" role="tab" aria-selected="false" aria-label="초기화" title="초기화"><span class="tab-icon" aria-hidden="true">⚠️</span><span class="tab-text">초기화</span></button>
+            <button type="button" class="btn-modal-tab" data-tab="migration" role="tab" aria-selected="false" aria-label="백업·이관 및 초기화" title="백업·이관 및 초기화"><span class="tab-icon" aria-hidden="true">📦</span><span class="tab-text">백업·이관</span></button>
           </div>
           <button type="button" class="btn-close" data-action="close" aria-label="Close" title="닫기">&times;</button>
         </div>
@@ -231,12 +230,7 @@ export class ExpenseOptions extends HTMLElement {
                 </div>
               </div>
 
-            </div>
-          </div>
-
-          <!-- Tab 4: Data Initialization / Danger Zone -->
-          <div class="tab-pane" id="pane-reset" style="display: none;">
-            <div class="migration-container">
+              <!-- Data Initialization / Danger Zone -->
               <div class="migration-card ai-section-card migration-card-danger">
                 <div class="ai-section-header">
                   <h4 class="migration-card-title ai-section-title danger-title" style="margin: 0;">
@@ -257,10 +251,11 @@ export class ExpenseOptions extends HTMLElement {
                 </div>
                 <div id="reset-status-feedback" class="migration-status ai-status-banner"></div>
               </div>
+
             </div>
           </div>
 
-          <!-- Tab 5: User Settings (Theme & Layout Mode) -->
+          <!-- Tab 4: User Settings (Theme & Layout Mode) -->
           <div class="tab-pane" id="pane-user" style="display: none;">
             <div class="user-settings-shell">
               <div class="ai-section-card user-settings-card">
@@ -752,8 +747,7 @@ export class ExpenseOptions extends HTMLElement {
       categories: this.querySelector('#pane-categories'),
       user: this.querySelector('#pane-user'),
       ai: this.querySelector('#pane-ai'),
-      migration: this.querySelector('#pane-migration'),
-      reset: this.querySelector('#pane-reset')
+      migration: this.querySelector('#pane-migration')
     };
     Object.entries(panes).forEach(([key, pane]) => {
       if (pane) pane.style.display = tabName === key ? 'block' : 'none';
