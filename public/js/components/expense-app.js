@@ -24,6 +24,8 @@ export class ExpenseApp extends HTMLElement {
     this._optionLoadEpoch = 0;
     this._pendingRealtimeItemReload = false;
     this._currentSort = '-date,-id';
+    this._prevChartSelectedDate = null;
+    this._sortBeforeChartDate = null;
     this._realtimeItemDebounceTimer = null;
     this._realtimeOptionDebounceTimer = null;
     this._lastLocalItemReloadAt = 0;
@@ -331,6 +333,14 @@ export class ExpenseApp extends HTMLElement {
     this._unsubs.push(store.subscribe('filters', onContextFilterChange));
     this._unsubs.push(store.subscribe('chartSelectedKinds', onContextFilterChange));
     this._unsubs.push(store.subscribe('chartSelectedDate', onContextFilterChange));
+
+    // Switch default sort to price desc when a chart date bar is selected, and restore on clear
+    this._prevChartSelectedDate = store.getState().chartSelectedDate || null;
+    this._unsubs.push(
+      store.subscribe('chartSelectedDate', (date) => {
+        this.handleChartSelectedDateChanged(date);
+      })
+    );
 
     // Summary amount updates
     const onSummaryChange = () => this.updateSummaryBar();
@@ -941,10 +951,10 @@ export class ExpenseApp extends HTMLElement {
         const kindsVal = chartSelectedKinds.length <= 2
           ? chartSelectedKinds.join(', ')
           : `${chartSelectedKinds.length}개 분류`;
-        chartChips.push({ key: 'chartKinds', label: '통계 분류', val: kindsVal });
+        chartChips.push({ key: 'chartKinds', label: '분류', val: kindsVal });
       }
       if (chartSelectedDate) {
-        chartChips.push({ key: 'chartDate', label: '통계 날짜', val: formatDateWithWeekday(chartSelectedDate) });
+        chartChips.push({ key: 'chartDate', label: '날짜', val: formatDateWithWeekday(chartSelectedDate) });
       }
 
       const chips = [...searchChips, ...chartChips];
@@ -1379,6 +1389,37 @@ export class ExpenseApp extends HTMLElement {
     } finally {
       if (loadEpoch === this._itemLoadEpoch) {
         store.setLoading(false);
+      }
+    }
+  }
+
+  handleChartSelectedDateChanged(date) {
+    const nextDate = date || null;
+    const prevDate = this._prevChartSelectedDate;
+    this._prevChartSelectedDate = nextDate;
+
+    if (nextDate === prevDate) return;
+
+    const curSort = store.getState().sort || { field: null, order: 'desc' };
+
+    if (nextDate !== null) {
+      if (prevDate === null) {
+        this._sortBeforeChartDate = {
+          field: curSort.field || null,
+          order: curSort.order || 'desc'
+        };
+      }
+      if (curSort.field !== 'price' || curSort.order !== 'desc') {
+        this.handleSortChanged({ field: 'price', order: 'desc' });
+      }
+      return;
+    }
+
+    if (this._sortBeforeChartDate) {
+      const prevSort = this._sortBeforeChartDate;
+      this._sortBeforeChartDate = null;
+      if (curSort.field !== prevSort.field || curSort.order !== prevSort.order) {
+        this.handleSortChanged(prevSort);
       }
     }
   }
