@@ -127,9 +127,9 @@ assert.ok(
   'expense-options uses streamlined harmonious AI settings layout classes'
 );
 assert.ok(expenseOptionsJs.includes('data-tab="migration"'), 'expense-options has migration tab button');
-assert.ok(expenseOptionsJs.includes('data-tab="reset"'), 'expense-options has reset tab button');
-assert.ok(expenseOptionsJs.includes('id="pane-reset"'), 'expense-options has pane-reset tab pane');
-console.log('✓ expense-options tabs verified (categories, user, ai, migration & reset)');
+assert.ok(!expenseOptionsJs.includes('data-tab="reset"'), 'expense-options merges reset into migration tab (no separate reset tab)');
+assert.ok(!expenseOptionsJs.includes('id="pane-reset"'), 'expense-options does not have separate pane-reset');
+console.log('✓ expense-options tabs verified (categories, user, ai, migration with reset)');
 
 // 7.4 mode-toast.js
 const modeToastJs = fs.readFileSync(path.join(publicDir, 'js/components/mode-toast.js'), 'utf-8');
