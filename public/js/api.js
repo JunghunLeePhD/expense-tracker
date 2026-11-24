@@ -1421,6 +1421,10 @@ export function fileToBase64(file) {
   });
 }
 
+export function sanitizeOptionValue(value = '') {
+  return String(value ?? '').replace(/\s+/g, '');
+}
+
 export const api = {
   baseUrl: '',
   // Database Export
@@ -1636,12 +1640,16 @@ export const api = {
   },
 
   async addOption(category, option) {
+    const sanitizedOption = sanitizeOptionValue(option);
+    if (!sanitizedOption) {
+      throw new Error('유효한 옵션 이름을 입력하세요.');
+    }
     const res = await fetch(`${api.baseUrl}/api/collections/options/records`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         category: category.charAt(0).toUpperCase() + category.slice(1),
-        option: option.trim()
+        option: sanitizedOption
       })
     });
     if (!res.ok) {
