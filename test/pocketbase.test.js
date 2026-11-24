@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { api, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, sanitizeOptionValue, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -844,6 +844,20 @@ conn.close()
 
     const optEvt = receivedEvents.find(e => e.eventType === 'options/*' && e.data?.action === 'create' && e.data?.record?.option === 'SyncTestKind');
     assert.ok(optEvt, 'Device A received real-time options/* create event');
+
+    // 22.5 Disallow spaces when adding new options (strip all whitespace)
+    assert.equal(sanitizeOptionValue('빵 - 떡'), '빵-떡', 'sanitizeOptionValue removes spaces from spaced option input');
+    assert.equal(sanitizeOptionValue('  카드  체크 \t '), '카드체크', 'sanitizeOptionValue removes all whitespace characters');
+    assert.equal(sanitizeOptionValue('   '), '', 'sanitizeOptionValue returns empty string for whitespace-only input');
+
+    const spacedOpt = await api.addOption('Kind', '빵 - 떡');
+    assert.equal(spacedOpt.option, '빵-떡', 'api.addOption strips spaces before saving new option');
+    await api.deleteOption(spacedOpt.id);
+    await assert.rejects(
+      () => api.addOption('Kind', '   '),
+      /유효한 옵션/,
+      'api.addOption rejects whitespace-only option values'
+    );
 
     // 23. Installment (할부) Feature Unit & E2E Tests
     console.log('\n--- Testing Installment (할부) Feature ---');
