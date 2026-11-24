@@ -5,7 +5,8 @@ import {
   groupItemsByCurrency,
   computeStatsBreakdown,
   computeDailyCategorySeries,
-  formatChartAxisTick
+  formatChartAxisTick,
+  formatDateWithWeekday
 } from '../api.js';
 
 /**
@@ -347,12 +348,13 @@ export class ExpenseStats extends HTMLElement {
                 </div>
                 <div class="daily-chart-bars" role="list" aria-label="날짜별 지출 막대 그래프">
                   ${chartSeries.days.map((day, idx) => {
+                    const displayDate = formatDateWithWeekday(day.date);
                     const segSummary = day.segments
                       .map((seg) => `${seg.kind} ${formatCurrency(seg.amount, activeCurrency)}`)
                       .join(', ');
                     const barTitle = day.total > 0
-                      ? `${day.date} · 합계 ${formatCurrency(day.total, activeCurrency)}${segSummary ? ` (${segSummary})` : ''}`
-                      : `${day.date} · 지출 없음`;
+                      ? `${displayDate} · 합계 ${formatCurrency(day.total, activeCurrency)}${segSummary ? ` (${segSummary})` : ''}`
+                      : `${displayDate} · 지출 없음`;
                     const isSelected = selectedDay?.date === day.date;
                     const isMobileTick = isMobileTickIndex(day, idx);
                     return `
@@ -373,7 +375,7 @@ export class ExpenseStats extends HTMLElement {
                                   class="daily-bar-segment"
                                   data-kind="${this.escape(seg.kind)}"
                                   style="height: ${seg.heightPercent.toFixed(3)}%; background-color: ${kindColorMap.get(seg.kind) || this.getColorForIndex(0)};"
-                                  title="${this.escape(`${day.date} · ${seg.kind}: ${formatCurrency(seg.amount, activeCurrency)} (${seg.percentOfDay}%)`)}"
+                                  title="${this.escape(`${displayDate} · ${seg.kind}: ${formatCurrency(seg.amount, activeCurrency)} (${seg.percentOfDay}%)`)}"
                                 ></span>
                               `).join('')}
                             </span>
@@ -391,7 +393,7 @@ export class ExpenseStats extends HTMLElement {
           <div class="daily-chart-detail" id="stats-chart-detail">
             ${selectedDay ? `
               <div class="daily-chart-detail-top">
-                <span class="daily-chart-detail-date">${this.escape(selectedDay.date)}</span>
+                <span class="daily-chart-detail-date">${this.escape(formatDateWithWeekday(selectedDay.date))}</span>
                 <div class="daily-chart-detail-actions">
                   <span class="daily-chart-detail-sum">합계 <strong>${this.escape(formatCurrency(selectedDay.total, activeCurrency))}</strong></span>
                   <button type="button" class="btn-clear-chart-date" id="btn-clear-chart-date" title="날짜 필터 해제" aria-label="날짜 필터 해제">&times;</button>
@@ -412,7 +414,7 @@ export class ExpenseStats extends HTMLElement {
               </div>
             ` : `
               <span class="daily-chart-hint">
-                💡 막대를 클릭하면 날짜별 분류 내역을 볼 수 있습니다${peakDay ? ` · 최고 지출일: <strong>${this.escape(peakDay.date)}</strong> (${this.escape(formatCurrency(peakDay.total, activeCurrency))})` : ''}
+                💡 막대를 클릭하면 날짜별 분류 내역을 볼 수 있습니다${peakDay ? ` · 최고 지출일: <strong>${this.escape(formatDateWithWeekday(peakDay.date))}</strong> (${this.escape(formatCurrency(peakDay.total, activeCurrency))})` : ''}
               </span>
             `}
           </div>

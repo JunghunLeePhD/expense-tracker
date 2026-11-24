@@ -1,4 +1,4 @@
-import { api, exportToCsv, exportDb, formatCurrencyTotalsHtml, getTodayLocalDate, fetchAllItemsForExport, filterItemsByChartSelection } from '../api.js';
+import { api, exportToCsv, exportDb, formatCurrencyTotalsHtml, getTodayLocalDate, fetchAllItemsForExport, filterItemsByChartSelection, formatDateWithWeekday } from '../api.js';
 import { store } from '../store.js';
 import './mode-toast.js';
 import './loading-progress-bar.js';
@@ -944,7 +944,7 @@ export class ExpenseApp extends HTMLElement {
         chartChips.push({ key: 'chartKinds', label: '통계 분류', val: kindsVal });
       }
       if (chartSelectedDate) {
-        chartChips.push({ key: 'chartDate', label: '통계 날짜', val: chartSelectedDate });
+        chartChips.push({ key: 'chartDate', label: '통계 날짜', val: formatDateWithWeekday(chartSelectedDate) });
       }
 
       const chips = [...searchChips, ...chartChips];

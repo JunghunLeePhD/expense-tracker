@@ -1,5 +1,5 @@
 import { store } from '../store.js';
-import { formatCurrency, formatCopyablePrice, copyTextToClipboard, filterItemsByKinds, filterItemsByDate } from '../api.js';
+import { formatCurrency, formatCopyablePrice, copyTextToClipboard, filterItemsByKinds, filterItemsByDate, formatDateWithWeekday, getKoreanWeekday, getWeekdayIndex } from '../api.js';
 
 /**
  * <expense-list>
@@ -511,7 +511,7 @@ export class ExpenseList extends HTMLElement {
     if (summaryEl) {
       const { displayMemo } = this.getInstallmentViewInfo(item, curr);
       const titleText = displayMemo || item.kind || '지출 내역';
-      const metaParts = [item.date, item.kind, item.method, item.owner].filter(Boolean);
+      const metaParts = [formatDateWithWeekday(item.date), item.kind, item.method, item.owner].filter(Boolean);
       summaryEl.innerHTML = `
         <div class="single-del-top">
           <strong>${this.escape(titleText)}</strong>
@@ -561,7 +561,7 @@ export class ExpenseList extends HTMLElement {
     const summaryEl = modal.querySelector('#inst-del-summary');
     if (summaryEl) {
       summaryEl.innerHTML = `
-        <div><strong>${this.escape(item.date)}</strong> · ${this.escape(formattedPrice)}</div>
+        <div><strong>${this.escape(formatDateWithWeekday(item.date))}</strong> · ${this.escape(formattedPrice)}</div>
         <div class="inst-del-meta">${this.escape(item.memo || '할부 내역')}${totalPriceStr ? ` (총액 ${this.escape(totalPriceStr)})` : ''}</div>
       `;
     }
@@ -709,6 +709,17 @@ export class ExpenseList extends HTMLElement {
     }));
   }
 
+  renderDateWithWeekdayHtml(dateStr, { short = false } = {}) {
+    const raw = String(dateStr || '').trim();
+    if (!raw) return '';
+    const base = short && raw.length >= 10 ? raw.slice(2) : raw;
+    const weekday = getKoreanWeekday(raw);
+    if (!weekday) return this.escape(base);
+    const dayIdx = getWeekdayIndex(raw);
+    const weekendCls = dayIdx === 0 ? ' is-sun' : (dayIdx === 6 ? ' is-sat' : '');
+    return `${this.escape(base)} <span class="weekday-label${weekendCls}">(${this.escape(weekday)})</span>`;
+  }
+
   renderDesktopRow(item) {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
@@ -719,7 +730,7 @@ export class ExpenseList extends HTMLElement {
             ${this.escape(curr)}
           </span>
         </td>
-        <td class="col-date">${this.escape(item.date)}</td>
+        <td class="col-date">${this.renderDateWithWeekdayHtml(item.date)}</td>
         <td class="col-kind">
           <span class="badge badge-kind clickable-badge" data-filter-type="kind" data-filter-val="${this.escape(item.kind)}" title="'${this.escape(item.kind)}' 필터링">
             ${this.escape(item.kind)}
@@ -764,7 +775,6 @@ export class ExpenseList extends HTMLElement {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
     const hasMemo = Boolean(displayMemo && displayMemo.trim());
-    const shortDate = item.date && item.date.length >= 10 ? item.date.slice(2) : (item.date || '');
     const dateSvg = '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>';
     const kindSvg = '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line>';
     const methodSvg = '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line>';
@@ -779,8 +789,9 @@ export class ExpenseList extends HTMLElement {
       : '';
 
     const fullDate = String(item.date || '').trim();
+    const fullDateLabel = formatDateWithWeekday(fullDate);
     const dateFilterAttrs = fullDate
-      ? ` data-filter-type="date" data-filter-val="${this.escape(`${fullDate} ${fullDate}`)}" title="'${this.escape(fullDate)}' 필터링"`
+      ? ` data-filter-type="date" data-filter-val="${this.escape(`${fullDate} ${fullDate}`)}" title="'${this.escape(fullDateLabel)}' 필터링"`
       : '';
     return `
       <div class="expense-card" data-id="${item.id}">
@@ -788,7 +799,7 @@ export class ExpenseList extends HTMLElement {
           <div class="card-content-col">
             <div class="card-top-row">
               <div class="card-top-left">
-                <span class="card-date${fullDate ? ' clickable-badge' : ''}"${dateFilterAttrs}><svg class="card-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dateSvg}</svg><span>${this.escape(shortDate)}</span></span>
+                <span class="card-date${fullDate ? ' clickable-badge' : ''}"${dateFilterAttrs}><svg class="card-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dateSvg}</svg><span>${this.renderDateWithWeekdayHtml(fullDate, { short: true })}</span></span>
                 ${badgeHtml}
               </div>
             </div>

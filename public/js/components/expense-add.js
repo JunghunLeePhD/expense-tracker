@@ -7,7 +7,10 @@ import {
   computeInstallmentSchedule,
   formatNumberWithCommas,
   formatInputElementWithCommas,
-  getTodayLocalDate
+  getTodayLocalDate,
+  getKoreanWeekday,
+  getWeekdayIndex,
+  formatDateWithWeekday
 } from '../api.js';
 import { store } from '../store.js';
 
@@ -102,7 +105,7 @@ export class ExpenseAdd extends HTMLElement {
               <!-- Categorized Expense Details Grid -->
               <div class="add-meta-grid">
                 <div class="form-group add-meta-field">
-                  <label for="add-date">📅 날짜</label>
+                  <label for="add-date" class="add-date-label"><span>📅 날짜</span><span class="date-weekday-badge" id="add-date-weekday" style="display: none;"></span></label>
                   <div class="add-date-stepper">
                     <button
                       type="button"
@@ -518,8 +521,12 @@ export class ExpenseAdd extends HTMLElement {
       this.autofillEvenMonthly();
     });
 
-    this.querySelector('#add-date')?.addEventListener('change', () => {
-      this.updateInstallmentPreview();
+    const addDateInput = this.querySelector('#add-date');
+    ['input', 'change'].forEach((evt) => {
+      addDateInput?.addEventListener(evt, () => {
+        this.syncDateWeekdayBadge();
+        this.updateInstallmentPreview();
+      });
     });
 
     // Image & Text dropzones
@@ -646,6 +653,7 @@ export class ExpenseAdd extends HTMLElement {
     this._lastStep2TotalPrice = null;
     this.step = 1;
     this.syncCurrencySymbol();
+    this.syncDateWeekdayBadge();
     this.updatePriceEvalBadge(0);
     this.setInstallmentMode(false);
     this.isAiPrefilled = false;
@@ -745,6 +753,7 @@ export class ExpenseAdd extends HTMLElement {
     }
 
     this.syncCurrencySymbol();
+    this.syncDateWeekdayBadge();
     return true;
   }
 
@@ -896,6 +905,24 @@ export class ExpenseAdd extends HTMLElement {
     }
   }
 
+  syncDateWeekdayBadge() {
+    const badge = this.querySelector('#add-date-weekday');
+    if (!badge) return;
+    const raw = (this.querySelector('#add-date')?.value || '').trim();
+    const label = getKoreanWeekday(raw, { long: true });
+    const dayIdx = getWeekdayIndex(raw);
+    if (!label) {
+      badge.textContent = '';
+      badge.style.display = 'none';
+      badge.classList?.remove?.('is-sat', 'is-sun');
+      return;
+    }
+    badge.textContent = label;
+    badge.style.display = 'inline-flex';
+    badge.classList?.toggle?.('is-sat', dayIdx === 6);
+    badge.classList?.toggle?.('is-sun', dayIdx === 0);
+  }
+
   stepDate(deltaDays) {
     const dateEl = this.querySelector('#add-date');
     if (!dateEl) return;
@@ -913,6 +940,7 @@ export class ExpenseAdd extends HTMLElement {
     }
 
     dateEl.value = getTodayLocalDate(targetDate);
+    this.syncDateWeekdayBadge();
     this.updateInstallmentPreview();
   }
 
@@ -987,7 +1015,7 @@ export class ExpenseAdd extends HTMLElement {
     const summaryEl = this.querySelector('#add-step2-summary');
     if (!summaryEl) return;
     const totalNum = parsePrice(data.price);
-    const metaParts = [data.date, data.kind, data.method, data.owner].filter(Boolean).map((v) => this.escape(v));
+    const metaParts = [formatDateWithWeekday(data.date), data.kind, data.method, data.owner].filter(Boolean).map((v) => this.escape(v));
     const memoHtml = data.memo ? `<div class="add-step2-summary-memo">${this.escape(data.memo)}</div>` : '';
 
     summaryEl.innerHTML = `
@@ -1101,7 +1129,7 @@ export class ExpenseAdd extends HTMLElement {
     }
 
     const { firstMonthPrice, monthlyPrice, totalPrice, months, schedule } = res;
-    const firstDate = schedule[0].date;
+    const firstDate = formatDateWithWeekday(schedule[0].date);
     const secondYm = schedule[1].date.slice(0, 7);
     const lastYm = schedule[months - 1].date.slice(0, 7);
     const rangeLabel = months === 2 ? secondYm : `${secondYm} ~ ${lastYm}`;
@@ -1243,6 +1271,7 @@ export class ExpenseAdd extends HTMLElement {
     if (dateEl && ext.date && /^\d{4}-\d{2}-\d{2}$/.test(ext.date)) {
       dateEl.value = ext.date;
     }
+    this.syncDateWeekdayBadge();
 
     const priceEl = this.querySelector('#add-price');
     const numericPrice = Number(ext.price) || 0;

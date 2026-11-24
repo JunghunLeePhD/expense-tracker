@@ -421,6 +421,21 @@ td.col-memo .badge-installment {
   min-width: 0;
 }
 
+.weekday-label {
+  font-weight: 700;
+  opacity: 0.88;
+}
+
+.weekday-label.is-sat {
+  color: #2563eb;
+  opacity: 1;
+}
+
+.weekday-label.is-sun {
+  color: #dc2626;
+  opacity: 1;
+}
+
 .card-top-left .badge-installment {
   display: inline-flex;
   align-items: center;
@@ -699,6 +714,14 @@ td.col-memo .badge-installment {
   color: #7dd3fc !important;
 }
 
+[data-theme="dark"] .weekday-label.is-sat {
+  color: #93c5fd !important;
+}
+
+[data-theme="dark"] .weekday-label.is-sun {
+  color: #fca5a5 !important;
+}
+
 [data-theme="dark"] .card-btn-delete {
   background: rgba(239, 68, 68, 0.14);
   border-color: rgba(248, 113, 113, 0.3);
@@ -824,6 +847,14 @@ td.col-memo .badge-installment {
     background: rgba(56, 189, 248, 0.16) !important;
     border-color: rgba(56, 189, 248, 0.4) !important;
     color: #7dd3fc !important;
+  }
+
+  :root:not([data-theme="light"]) .weekday-label.is-sat {
+    color: #93c5fd !important;
+  }
+
+  :root:not([data-theme="light"]) .weekday-label.is-sun {
+    color: #fca5a5 !important;
   }
 
   :root:not([data-theme="light"]) .card-btn-delete {
