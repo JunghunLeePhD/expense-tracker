@@ -193,6 +193,51 @@ export function getTodayLocalDate(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
+const KOREAN_WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+/**
+ * Return 0 (Sun) .. 6 (Sat) for a valid YYYY-MM-DD date string, or -1 if invalid.
+ * Uses UTC components to remain deterministic across all client timezones.
+ */
+export function getWeekdayIndex(dateStr = '') {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || '').trim());
+  if (!match) return -1;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const utcDate = new Date(Date.UTC(year, month - 1, day));
+  if (
+    utcDate.getUTCFullYear() !== year ||
+    utcDate.getUTCMonth() !== month - 1 ||
+    utcDate.getUTCDate() !== day
+  ) {
+    return -1;
+  }
+  return utcDate.getUTCDay();
+}
+
+/**
+ * Return Korean weekday label ('일'..'토' or '일요일'..'토요일') for YYYY-MM-DD.
+ */
+export function getKoreanWeekday(dateStr = '', { long = false } = {}) {
+  const idx = getWeekdayIndex(dateStr);
+  if (idx < 0) return '';
+  return long ? `${KOREAN_WEEKDAYS[idx]}요일` : KOREAN_WEEKDAYS[idx];
+}
+
+/**
+ * Format YYYY-MM-DD with Korean weekday:
+ * - default: "2026-11-24 (화)"
+ * - short:   "26-11-24 (화)"
+ */
+export function formatDateWithWeekday(dateStr = '', { short = false } = {}) {
+  const raw = String(dateStr || '').trim();
+  if (!raw) return '';
+  const weekday = getKoreanWeekday(raw);
+  const base = short && raw.length >= 10 ? raw.slice(2) : raw;
+  return weekday ? `${base} (${weekday})` : base;
+}
+
 /**
  * Return date range string for the current month: "YYYY-MM-01 YYYY-MM-lastDay"
  */

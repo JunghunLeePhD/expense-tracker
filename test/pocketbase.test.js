@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { api, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -2888,6 +2888,75 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.ok(mockOptionsContainer.innerHTML.includes('data-delete-option-id="opt3"') && mockOptionsContainer.innerHTML.includes('aria-label="Food &amp; &lt;Drink&gt; 삭제"'), 'Delete chip buttons expose option id and accessible aria-label');
 
     console.log('✓ Unified Add dialog, redesigned Edit modal, owner stepper, latest manual memory & AI prefill verified');
+
+    // 35. Day-of-Week (요일) Date Formatting & UI Wiring Verification
+    assert.equal(getWeekdayIndex('2026-11-24'), 2, '2026-11-24 is Tuesday (index 2)');
+    assert.equal(getWeekdayIndex('2026-11-21'), 6, '2026-11-21 is Saturday (index 6)');
+    assert.equal(getWeekdayIndex('2026-11-22'), 0, '2026-11-22 is Sunday (index 0)');
+    assert.equal(getWeekdayIndex('2024-02-29'), 4, 'Leap day 2024-02-29 is Thursday (index 4)');
+    assert.equal(getWeekdayIndex('2026-02-31'), -1, 'Invalid calendar date returns -1');
+    assert.equal(getWeekdayIndex(''), -1, 'Empty date returns -1');
+
+    assert.equal(getKoreanWeekday('2026-11-24'), '화', 'Short Korean weekday for Tuesday');
+    assert.equal(getKoreanWeekday('2026-11-24', { long: true }), '화요일', 'Long Korean weekday for Tuesday');
+    assert.equal(getKoreanWeekday('invalid'), '', 'Invalid date returns empty weekday');
+
+    assert.equal(formatDateWithWeekday('2026-11-24'), '2026-11-24 (화)', 'Full date includes Korean weekday');
+    assert.equal(formatDateWithWeekday('2026-11-24', { short: true }), '26-11-24 (화)', 'Short date includes Korean weekday');
+    assert.equal(formatDateWithWeekday('2026-11-22', { short: true }), '26-11-22 (일)', 'Sunday short date formatted cleanly');
+    assert.equal(formatDateWithWeekday('미지정'), '미지정', 'Non-ISO date falls back safely');
+
+    const weekdayCardHtml = listInst.renderMobileCard({
+      id: 'wk_1',
+      currency: 'KRW',
+      date: '2026-11-22',
+      kind: 'Food',
+      method: 'Card',
+      owner: 'Dad',
+      price: 15000,
+      memo: 'Sunday Brunch'
+    });
+    assert.ok(weekdayCardHtml.includes('26-11-22 <span class="weekday-label is-sun">(일)</span>'), 'Card date renders short date with Sunday accent class');
+    assert.ok(weekdayCardHtml.includes('data-filter-val="2026-11-22 2026-11-22"'), 'Card date preserves pure ISO filter value');
+    assert.ok(weekdayCardHtml.includes("title=\"'2026-11-22 (일)' 필터링\""), 'Card date tooltip includes weekday');
+
+    const weekdayRowHtml = listInst.renderDesktopRow({
+      id: 'wk_2',
+      currency: 'KRW',
+      date: '2026-11-21',
+      kind: 'Food',
+      method: 'Card',
+      owner: 'Mom',
+      price: 8000,
+      memo: 'Saturday Coffee'
+    });
+    assert.ok(weekdayRowHtml.includes('2026-11-21 <span class="weekday-label is-sat">(토)</span>'), 'Desktop row renders full date with Saturday accent class');
+
+    // Verify ExpenseAdd live weekday badge sync
+    const weekdayClasses = new Set();
+    const mockWeekdayBadge = {
+      textContent: '',
+      style: { display: 'none' },
+      classList: {
+        toggle(cls, force) { if (force) weekdayClasses.add(cls); else weekdayClasses.delete(cls); },
+        remove(...clsList) { clsList.forEach((c) => weekdayClasses.delete(c)); },
+        contains(cls) { return weekdayClasses.has(cls); }
+      }
+    };
+    const origAddQuery = addInst.querySelector.bind(addInst);
+    addInst.querySelector = (sel) => (sel === '#add-date-weekday' ? mockWeekdayBadge : origAddQuery(sel));
+    mockEls['#add-date'].value = '2026-11-21';
+    addInst.syncDateWeekdayBadge();
+    assert.equal(mockWeekdayBadge.textContent, '토요일', 'Add modal weekday badge shows 토요일 for Saturday');
+    assert.equal(mockWeekdayBadge.style.display, 'inline-flex', 'Add modal weekday badge is visible');
+    assert.equal(mockWeekdayBadge.classList.contains('is-sat'), true, 'Saturday sets is-sat class');
+    addInst.stepDate(1);
+    assert.equal(mockEls['#add-date'].value, '2026-11-22', 'stepDate(1) advances to Sunday');
+    assert.equal(mockWeekdayBadge.textContent, '일요일', 'stepDate updates weekday badge to 일요일');
+    assert.equal(mockWeekdayBadge.classList.contains('is-sun'), true, 'Sunday sets is-sun class');
+    assert.equal(mockWeekdayBadge.classList.contains('is-sat'), false, 'Sunday clears is-sat class');
+    addInst.querySelector = origAddQuery;
+    console.log('✓ Day-of-week (요일) date formatting, card/table rendering, and modal weekday badge verified');
 
     // Cleanup SSE connection
     sseReq.destroy();

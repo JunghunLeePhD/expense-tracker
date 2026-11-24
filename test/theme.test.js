@@ -66,7 +66,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(indexHtml.includes('localStorage.getItem(\'expense_theme\') || \'dark\''), 'index.html defaults to dark mode');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets default data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.2.1'), 'index.html references app.css v=3.2.1');
+assert.ok(indexHtml.includes('app.css?v=3.3.0'), 'index.html references app.css v=3.3.0');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -146,11 +146,11 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.2.1'), 'sw.js cache name updated to v3.2.1');
+assert.ok(swJs.includes('expense-tracker-v3.3.0'), 'sw.js cache name updated to v3.3.0');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.2.1', 'package.json version is 3.2.1');
+assert.equal(pkgJson.version, '3.3.0', 'package.json version is 3.3.0');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
 // 8. Dark Mode Contrast, Pure White Text & All-Dark Backgrounds
@@ -549,5 +549,53 @@ assert.ok(
 );
 assert.ok(!modalsCss.includes('.modal-ai-input'), 'modals.css removes unused .modal-ai-input selector');
 console.log('✓ Unused legacy code removal guards verified');
+
+// 17. Day-of-Week (요일) Date Display Verification
+console.log('17. Verifying day-of-week (요일) helpers, UI wiring, and light/dark styling...');
+const expenseStatsJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-stats.js'), 'utf-8');
+assert.ok(
+  apiJs.includes('export function getWeekdayIndex') &&
+  apiJs.includes('export function getKoreanWeekday') &&
+  apiJs.includes('export function formatDateWithWeekday'),
+  'api.js exports timezone-safe weekday formatting helpers'
+);
+assert.ok(
+  expenseListJs.includes('renderDateWithWeekdayHtml') &&
+  expenseListJs.includes('formatDateWithWeekday'),
+  'expense-list.js renders weekday labels in cards, desktop rows, and delete confirmations'
+);
+assert.ok(
+  expenseAddJs.includes('id="add-date-weekday"') &&
+  expenseAddJs.includes('syncDateWeekdayBadge') &&
+  expenseAddJs.includes('formatDateWithWeekday'),
+  'expense-add.js displays live weekday badge and formatted dates in installment summaries'
+);
+assert.ok(
+  expenseModalJs.includes('id="modal-date-weekday"') &&
+  expenseModalJs.includes('syncDateWeekdayBadge') &&
+  expenseModalJs.includes('formatDateWithWeekday'),
+  'expense-modal.js displays live weekday badge and formatted dates in summaries and confirmation'
+);
+assert.ok(
+  expenseStatsJs.includes('formatDateWithWeekday') &&
+  expenseSearchJs.includes('formatDateWithWeekday') &&
+  expenseAppJs.includes('formatDateWithWeekday'),
+  'expense-stats, expense-search, and expense-app format chart dates and date filter chips with weekdays'
+);
+assert.ok(
+  tableCss.includes('.weekday-label') &&
+  tableCss.includes('.weekday-label.is-sat') &&
+  tableCss.includes('.weekday-label.is-sun') &&
+  tableCss.includes('[data-theme="dark"] .weekday-label.is-sat') &&
+  tableCss.includes(':root:not([data-theme="light"]) .weekday-label.is-sun'),
+  'table.css styles weekday labels with weekend accents in light and dark themes'
+);
+assert.ok(
+  modalsCss.includes('.modal-add-dialog .date-weekday-badge') &&
+  modalsCss.includes('[data-theme="dark"] .modal-add-dialog .date-weekday-badge') &&
+  modalsCss.includes(':root:not([data-theme="light"]) .modal-add-dialog .date-weekday-badge'),
+  'modals.css styles modal date weekday badge across light and dark themes'
+);
+console.log('✓ Day-of-week (요일) date display & dark mode styling verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');

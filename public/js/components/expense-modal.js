@@ -8,7 +8,10 @@ import {
   formatInputElementWithCommas,
   computeDefaultInstallmentSplit,
   computeInstallmentSchedule,
-  getTodayLocalDate
+  getTodayLocalDate,
+  getKoreanWeekday,
+  getWeekdayIndex,
+  formatDateWithWeekday
 } from '../api.js';
 
 /**
@@ -85,7 +88,7 @@ export class ExpenseModal extends HTMLElement {
               <!-- Categorized Expense Details Grid -->
               <div class="add-meta-grid">
                 <div class="form-group add-meta-field">
-                  <label for="modal-date">📅 날짜</label>
+                  <label for="modal-date" class="add-date-label"><span>📅 날짜</span><span class="date-weekday-badge" id="modal-date-weekday" style="display: none;"></span></label>
                   <div class="add-date-stepper">
                     <button
                       type="button"
@@ -357,9 +360,14 @@ export class ExpenseModal extends HTMLElement {
       this.recalculateFirstFromMonthly();
     });
 
-    ['#modal-date', '#modal-memo'].forEach((sel) => {
-      this.querySelector(sel)?.addEventListener('input', () => this.updateInstallmentPreview());
+    const modalDateInput = this.querySelector('#modal-date');
+    ['input', 'change'].forEach((evt) => {
+      modalDateInput?.addEventListener(evt, () => {
+        this.syncDateWeekdayBadge();
+        this.updateInstallmentPreview();
+      });
     });
+    this.querySelector('#modal-memo')?.addEventListener('input', () => this.updateInstallmentPreview());
 
     // Close on Escape and submit on Ctrl/Cmd+Enter while open
     this._onKeyDown = (e) => {
@@ -513,6 +521,24 @@ export class ExpenseModal extends HTMLElement {
     }
   }
 
+  syncDateWeekdayBadge() {
+    const badge = this.querySelector('#modal-date-weekday');
+    if (!badge) return;
+    const raw = (this.querySelector('#modal-date')?.value || '').trim();
+    const label = getKoreanWeekday(raw, { long: true });
+    const dayIdx = getWeekdayIndex(raw);
+    if (!label) {
+      badge.textContent = '';
+      badge.style.display = 'none';
+      badge.classList?.remove?.('is-sat', 'is-sun');
+      return;
+    }
+    badge.textContent = label;
+    badge.style.display = 'inline-flex';
+    badge.classList?.toggle?.('is-sat', dayIdx === 6);
+    badge.classList?.toggle?.('is-sun', dayIdx === 0);
+  }
+
   stepDate(deltaDays) {
     const dateEl = this.querySelector('#modal-date');
     if (!dateEl) return;
@@ -530,6 +556,7 @@ export class ExpenseModal extends HTMLElement {
     }
 
     dateEl.value = getTodayLocalDate(targetDate);
+    this.syncDateWeekdayBadge();
     this.updateInstallmentPreview();
   }
 
@@ -579,6 +606,7 @@ export class ExpenseModal extends HTMLElement {
     const currVal = item.currency || item.country || '';
     const dateEl = this.querySelector('#modal-date');
     if (dateEl) dateEl.value = item.date || '';
+    this.syncDateWeekdayBadge();
 
     const priceEl = this.querySelector('#modal-price');
     if (priceEl) {
@@ -671,7 +699,7 @@ export class ExpenseModal extends HTMLElement {
     const summaryEl = this.querySelector('#modal-step2-summary');
     if (!summaryEl) return;
     const totalNum = parsePrice(data.price);
-    const metaParts = [data.date, data.kind, data.method, data.owner].filter(Boolean).map((v) => this.escape(v));
+    const metaParts = [formatDateWithWeekday(data.date), data.kind, data.method, data.owner].filter(Boolean).map((v) => this.escape(v));
     const memoHtml = data.memo ? `<div class="add-step2-summary-memo">${this.escape(data.memo)}</div>` : '';
 
     summaryEl.innerHTML = `
@@ -848,7 +876,7 @@ export class ExpenseModal extends HTMLElement {
     previewEl.classList.remove('is-error');
     previewEl.classList.add('is-valid');
     previewEl.innerHTML =
-      `<span>1회차 (${schedule[0].date}): <strong>${formatCurrency(firstMonthPrice, currency)}</strong></span>` +
+      `<span>1회차 (${formatDateWithWeekday(schedule[0].date)}): <strong>${formatCurrency(firstMonthPrice, currency)}</strong></span>` +
       `<span class="preview-sep">·</span>` +
       `<span>2~${months}회차 (${rangeLabel}): <strong>${formatCurrency(monthlyPrice, currency)}</strong>/월</span>` +
       `<span class="preview-sep">·</span>` +
@@ -891,7 +919,7 @@ export class ExpenseModal extends HTMLElement {
         const curr = payload.currency || payload.country || '';
         const memoLine = payload.memo ? `<div class="confirm-summary-memo">${this.escape(payload.memo)}</div>` : '';
         summaryEl.innerHTML = `
-          <div class="confirm-summary-main">${this.escape(payload.date)} · ${this.escape(formatCurrency(payload.totalPrice, curr))}</div>
+          <div class="confirm-summary-main">${this.escape(formatDateWithWeekday(payload.date))} · ${this.escape(formatCurrency(payload.totalPrice, curr))}</div>
           <div class="confirm-summary-sub">${this.escape(String(payload.months))}개월 할부 · ${this.escape(payload.kind)} · ${this.escape(payload.method)} · ${this.escape(payload.owner)}</div>
           ${memoLine}
         `;
@@ -904,7 +932,7 @@ export class ExpenseModal extends HTMLElement {
         const curr = payload.currency || payload.country || '';
         const memoLine = payload.memo ? `<div class="confirm-summary-memo">${this.escape(payload.memo)}</div>` : '';
         summaryEl.innerHTML = `
-          <div class="confirm-summary-main">${this.escape(payload.date)} · ${this.escape(formatCurrency(parsePrice(payload.price), curr))}</div>
+          <div class="confirm-summary-main">${this.escape(formatDateWithWeekday(payload.date))} · ${this.escape(formatCurrency(parsePrice(payload.price), curr))}</div>
           <div class="confirm-summary-sub">${this.escape(payload.kind)} · ${this.escape(payload.method)} · ${this.escape(payload.owner)}</div>
           ${memoLine}
         `;

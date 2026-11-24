@@ -2,7 +2,8 @@ import { store } from '../store.js';
 import {
   formatInputElementWithCommas,
   normalizeDateRangeValue,
-  parseSpotlightSyntax
+  parseSpotlightSyntax,
+  formatDateWithWeekday
 } from '../api.js';
 
 const FIELD_META = {
@@ -1402,8 +1403,10 @@ export class ExpenseSearch extends HTMLElement {
       if (dateVal) {
         const parts = dateVal.split(/\s+/).filter(Boolean);
         const displayDate = parts.length >= 2 && parts[0] === parts[1]
-          ? parts[0]
-          : (parts.length >= 2 ? `${parts[0]} ~ ${parts[1]}` : dateVal);
+          ? formatDateWithWeekday(parts[0])
+          : (parts.length >= 2
+            ? `${formatDateWithWeekday(parts[0])} ~ ${formatDateWithWeekday(parts[1])}`
+            : formatDateWithWeekday(dateVal));
         chips.push({ key: 'date', label: labels.date, val: displayDate });
       }
     }
