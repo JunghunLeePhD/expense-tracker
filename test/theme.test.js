@@ -151,6 +151,7 @@ assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
 assert.equal(pkgJson.version, '3.3.0', 'package.json version is 3.3.0');
+assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
 // 8. Dark Mode Contrast, Pure White Text & All-Dark Backgrounds
