@@ -66,7 +66,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(indexHtml.includes('localStorage.getItem(\'expense_theme\') || \'dark\''), 'index.html defaults to dark mode');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets default data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.5.0'), 'index.html references app.css v=3.5.0');
+assert.ok(indexHtml.includes('app.css?v=3.6.0'), 'index.html references app.css v=3.6.0');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -127,9 +127,9 @@ assert.ok(
   'expense-options uses streamlined harmonious AI settings layout classes'
 );
 assert.ok(expenseOptionsJs.includes('data-tab="migration"'), 'expense-options has migration tab button');
-assert.ok(expenseOptionsJs.includes('data-tab="reset"'), 'expense-options has reset tab button');
-assert.ok(expenseOptionsJs.includes('id="pane-reset"'), 'expense-options has pane-reset tab pane');
-console.log('✓ expense-options tabs verified (categories, user, ai, migration & reset)');
+assert.ok(!expenseOptionsJs.includes('data-tab="reset"'), 'expense-options merges reset into migration tab (no separate reset tab)');
+assert.ok(!expenseOptionsJs.includes('id="pane-reset"'), 'expense-options does not have separate pane-reset');
+console.log('✓ expense-options tabs verified (categories, user, ai, migration with reset)');
 
 // 7.4 mode-toast.js
 const modeToastJs = fs.readFileSync(path.join(publicDir, 'js/components/mode-toast.js'), 'utf-8');
@@ -146,11 +146,11 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.5.0'), 'sw.js cache name updated to v3.5.0');
+assert.ok(swJs.includes('expense-tracker-v3.6.0'), 'sw.js cache name updated to v3.6.0');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.5.0', 'package.json version is 3.5.0');
+assert.equal(pkgJson.version, '3.6.0', 'package.json version is 3.6.0');
 assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 

@@ -1340,22 +1340,21 @@ conn.close()
     assert.equal(hasMoreResult.length, 3, 'When hasMore is true, fetches all matching items across pages');
     console.log('✓ Full-dataset CSV export pagination helper verified');
 
-    // 29. Settings Modal Tab Separation (Import/Export vs Initialization Reset Tab)
-    assert.ok(optCompText.includes('data-tab="reset"'), 'expense-options.js has reset tab button');
-    assert.ok(optCompText.includes('id="pane-reset"'), 'expense-options.js has pane-reset panel');
+    // 29. Settings Modal Tab Consolidation (Import/Export + Initialization Reset in Migration Tab)
+    assert.ok(!optCompText.includes('data-tab="reset"'), 'expense-options.js does not have separate reset tab button');
+    assert.ok(!optCompText.includes('id="pane-reset"'), 'expense-options.js does not have separate pane-reset panel');
     const migStart = optCompText.indexOf('id="pane-migration"');
-    const resetStart = optCompText.indexOf('id="pane-reset"');
-    assert.ok(migStart !== -1 && resetStart > migStart, 'pane-reset appears after pane-migration');
-    const migPaneHtml = optCompText.slice(migStart, resetStart);
-    const resetPaneHtml = optCompText.slice(resetStart, optCompText.indexOf('this.bindEvents();', resetStart));
+    const userStart = optCompText.indexOf('id="pane-user"');
+    assert.ok(migStart !== -1 && userStart > migStart, 'pane-migration appears before pane-user');
+    const migPaneHtml = optCompText.slice(migStart, userStart);
     assert.ok(migPaneHtml.includes('id="db-dropzone"'), 'pane-migration keeps drag & drop import controls');
     assert.ok(!migPaneHtml.includes('class="migration-desc"'), 'pane-migration removes migration-desc paragraph');
     assert.ok(!migPaneHtml.includes('class="migration-advanced-details"') && !migPaneHtml.includes('id="legacy-db-path"'), 'pane-migration removes server-path migration collapsible');
     assert.ok(migPaneHtml.includes('id="btn-export-db-modal"') && migPaneHtml.includes('id="btn-export-csv-modal"'), 'pane-migration keeps export controls');
-    assert.ok(!migPaneHtml.includes('id="btn-clear-expenses"') && !migPaneHtml.includes('id="btn-reset-all-data"'), 'pane-migration no longer contains initialization controls');
-    assert.ok(resetPaneHtml.includes('id="btn-clear-expenses"') && resetPaneHtml.includes('id="btn-reset-all-data"'), 'pane-reset contains initialization controls');
-    assert.ok(resetPaneHtml.includes('id="reset-status-feedback"'), 'pane-reset contains reset feedback container');
-    console.log('✓ Settings modal initialization reset tab separation verified');
+    assert.ok(migPaneHtml.includes('id="btn-clear-expenses"') && migPaneHtml.includes('id="btn-reset-all-data"'), 'pane-migration includes initialization controls');
+    assert.ok(migPaneHtml.includes('id="reset-status-feedback"'), 'pane-migration includes reset feedback container');
+    assert.ok(migPaneHtml.indexOf('id="btn-export-csv-modal"') < migPaneHtml.indexOf('id="btn-clear-expenses"'), 'backup/export appears before initialization controls');
+    console.log('✓ Settings modal data management & reset tab consolidation verified');
 
     // Cleanup round-trip test items
     await api.deleteInstallment({ groupId: rtInst.groupId, scope: 'all' });
