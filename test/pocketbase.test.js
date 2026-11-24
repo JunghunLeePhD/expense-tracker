@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { api, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, sanitizeOptionValue, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -844,6 +844,20 @@ conn.close()
 
     const optEvt = receivedEvents.find(e => e.eventType === 'options/*' && e.data?.action === 'create' && e.data?.record?.option === 'SyncTestKind');
     assert.ok(optEvt, 'Device A received real-time options/* create event');
+
+    // 22.5 Disallow spaces when adding new options (strip all whitespace)
+    assert.equal(sanitizeOptionValue('빵 - 떡'), '빵-떡', 'sanitizeOptionValue removes spaces from spaced option input');
+    assert.equal(sanitizeOptionValue('  카드  체크 \t '), '카드체크', 'sanitizeOptionValue removes all whitespace characters');
+    assert.equal(sanitizeOptionValue('   '), '', 'sanitizeOptionValue returns empty string for whitespace-only input');
+
+    const spacedOpt = await api.addOption('Kind', '빵 - 떡');
+    assert.equal(spacedOpt.option, '빵-떡', 'api.addOption strips spaces before saving new option');
+    await api.deleteOption(spacedOpt.id);
+    await assert.rejects(
+      () => api.addOption('Kind', '   '),
+      /유효한 옵션/,
+      'api.addOption rejects whitespace-only option values'
+    );
 
     // 23. Installment (할부) Feature Unit & E2E Tests
     console.log('\n--- Testing Installment (할부) Feature ---');
@@ -1946,6 +1960,27 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       'buildFilterClauses keeps categorical filtering as exact match even when searchMode is similar'
     );
     assert.deepEqual(
+      buildFilterClauses({ query: '빵 - 빵', searchMode: 'equivalent' }),
+      [
+        "(memo = '빵 - 빵' || kind = '빵 - 빵' || method = '빵 - 빵' || owner = '빵 - 빵' || currency = '빵 - 빵' || country = '빵 - 빵' || date = '빵 - 빵')"
+      ],
+      'buildFilterClauses preserves spaces as a single exact phrase in equivalent mode'
+    );
+    assert.deepEqual(
+      buildFilterClauses({ query: '빵 -', searchMode: 'equivalent' }),
+      [
+        "(memo = '빵 -' || kind = '빵 -' || method = '빵 -' || owner = '빵 -' || currency = '빵 -' || country = '빵 -' || date = '빵 -')"
+      ],
+      'buildFilterClauses treats trailing-hyphen spaced query as a single exact phrase in equivalent mode'
+    );
+    assert.deepEqual(
+      buildFilterClauses({ query: '빵 - 빵, 집 - 주거', searchMode: 'equivalent' }),
+      [
+        "((memo = '빵 - 빵' || kind = '빵 - 빵' || method = '빵 - 빵' || owner = '빵 - 빵' || currency = '빵 - 빵' || country = '빵 - 빵' || date = '빵 - 빵') || (memo = '집 - 주거' || kind = '집 - 주거' || method = '집 - 주거' || owner = '집 - 주거' || currency = '집 - 주거' || country = '집 - 주거' || date = '집 - 주거'))"
+      ],
+      'buildFilterClauses still splits comma OR groups while preserving spaces per phrase in equivalent mode'
+    );
+    assert.deepEqual(
       buildFilterClauses({ query: '20261121, 20261122' }),
       [
         "((memo ~ '20261121' || kind ~ '20261121' || method ~ '20261121' || owner ~ '20261121' || currency ~ '20261121' || country ~ '20261121' || date ~ '20261121' || date ~ '2026-11-21' || price = 20261121) || (memo ~ '20261122' || kind ~ '20261122' || method ~ '20261122' || owner ~ '20261122' || currency ~ '20261122' || country ~ '20261122' || date ~ '20261122' || date ~ '2026-11-22' || price = 20261122))"
@@ -2028,6 +2063,38 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       false,
       'matchesSpotlightItem exact category filter excludes hyphenated subcategory'
     );
+    assert.equal(
+      matchesSpotlightItem(
+        { date: '2026-11-23', kind: '빵 - 빵', method: '현금', owner: 'User', currency: 'KRW', price: 6000, memo: '단팥빵' },
+        { query: '빵 - 빵', searchMode: 'equivalent' }
+      ),
+      true,
+      'matchesSpotlightItem keyword search in equivalent mode matches spaced phrase literally'
+    );
+    assert.equal(
+      matchesSpotlightItem(
+        { date: '2026-11-23', kind: '빵 - 케이크', method: '카드', owner: '차차', currency: 'KRW', price: 12000, memo: '생일' },
+        { query: '빵 - 빵', searchMode: 'equivalent' }
+      ),
+      false,
+      'matchesSpotlightItem keyword search in equivalent mode excludes non-matching spaced phrase'
+    );
+    assert.equal(
+      matchesSpotlightItem(
+        { date: '2026-11-23', kind: '빵 - 빵', method: '현금', owner: 'User', currency: 'KRW', price: 6000, memo: '단팥빵' },
+        { query: '빵 -', searchMode: 'similar' }
+      ),
+      true,
+      'matchesSpotlightItem keyword search in similar mode matches spaced tokens across phrase'
+    );
+    assert.equal(
+      matchesSpotlightItem(
+        { date: '2026-11-23', kind: '빵 - 빵', method: '현금', owner: 'User', currency: 'KRW', price: 6000, memo: '단팥빵' },
+        { query: '빵 -', searchMode: 'equivalent' }
+      ),
+      false,
+      'matchesSpotlightItem keyword search in equivalent mode does not match when literal string differs'
+    );
     console.log('✓ buildFilterClauses & Spotlight query helpers verified');
 
     // 31.2 Live PocketBase end-to-end filtering assertions
@@ -2035,6 +2102,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       { currency: 'KRW', date: '2026-11-13', kind: '집 - 주거', method: '카드 - 현대', owner: 'Family', price: 500000, memo: '월세 - 11월' },
       { currency: 'KRW', date: '2026-11-13', kind: '빵', method: '카드 - 신한', owner: 'Mom', price: 4500, memo: '소금빵' },
       { currency: 'KRW', date: '2026-11-13', kind: '빵 - 케이크', method: '카드 - 신한', owner: 'Mom', price: 32000, memo: '생일 - 케이크' },
+      { currency: 'KRW', date: '2026-11-13', kind: '빵 - 빵', method: '현금', owner: 'User', price: 6000, memo: '단팥빵' },
       { currency: 'KRW', date: '2026-11-13', kind: '집 - 관리비', method: '카드 - 현대', owner: 'Dad', price: 120000, memo: '관리비 - 11월' },
       { currency: 'KRW', date: '2026-11-13', kind: '주거 - 대출', method: '계좌 - 우리', owner: 'Family', price: 800000, memo: '이자 - 납부' }
     ];
@@ -2055,14 +2123,14 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       assert.deepEqual(
         kindExactBreadRes.items.map(i => i.kind),
         ['빵'],
-        "Exact category filter kind='빵' returns only '빵' and excludes '빵 - 케이크'"
+        "Exact category filter kind='빵' returns only '빵' and excludes '빵 - 케이크' and '빵 - 빵'"
       );
 
       const queryContainsBreadRes = await api.getItemsPage({ query: '빵', searchMode: 'similar' }, 1, 100);
       assert.deepEqual(
         queryContainsBreadRes.items.map(i => i.kind).sort(),
-        ['빵', '빵 - 케이크'].sort(),
-        "Keyword search query='빵' in similar mode returns both '빵' and '빵 - 케이크'"
+        ['빵', '빵 - 빵', '빵 - 케이크'].sort(),
+        "Keyword search query='빵' in similar mode returns '빵', '빵 - 빵', and '빵 - 케이크'"
       );
 
       const queryExactBreadRes = await api.getItemsPage({ query: '빵', searchMode: 'equivalent' }, 1, 100);
@@ -2070,6 +2138,34 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
         queryExactBreadRes.items.map(i => i.kind),
         ['빵'],
         "Keyword search query='빵' in equivalent mode returns only exact '빵'"
+      );
+
+      const querySimilarSpacedBreadRes = await api.getItemsPage({ query: '빵 - 빵', searchMode: 'similar' }, 1, 100);
+      assert.deepEqual(
+        querySimilarSpacedBreadRes.items.map(i => i.kind),
+        ['빵 - 빵'],
+        "Keyword search query='빵 - 빵' in similar mode returns '빵 - 빵'"
+      );
+
+      const queryExactSpacedBreadRes = await api.getItemsPage({ query: '빵 - 빵', searchMode: 'equivalent' }, 1, 100);
+      assert.deepEqual(
+        queryExactSpacedBreadRes.items.map(i => i.kind),
+        ['빵 - 빵'],
+        "Keyword search query='빵 - 빵' in equivalent mode returns exact '빵 - 빵'"
+      );
+
+      const querySimilarPartialHyphenRes = await api.getItemsPage({ query: '빵 -', searchMode: 'similar' }, 1, 100);
+      assert.deepEqual(
+        querySimilarPartialHyphenRes.items.map(i => i.kind).sort(),
+        ['빵 - 빵', '빵 - 케이크'].sort(),
+        "Keyword search query='빵 -' in similar mode returns '빵 - 빵' and '빵 - 케이크'"
+      );
+
+      const queryExactPartialHyphenRes = await api.getItemsPage({ query: '빵 -', searchMode: 'equivalent' }, 1, 100);
+      assert.deepEqual(
+        queryExactPartialHyphenRes.items.map(i => i.kind),
+        [],
+        "Keyword search query='빵 -' in equivalent mode returns nothing when no item literally equals '빵 -'"
       );
 
       const kindPartialRes = await api.getItemsPage({ kind: '집' }, 1, 100);

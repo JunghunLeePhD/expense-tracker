@@ -1,4 +1,4 @@
-import { api, parsePrice, exportDb, getTodayLocalDate } from '../api.js';
+import { api, parsePrice, exportDb, getTodayLocalDate, sanitizeOptionValue } from '../api.js';
 import { store } from '../store.js';
 
 /**
@@ -384,17 +384,44 @@ export class ExpenseOptions extends HTMLElement {
       targetTab.focus();
     });
 
-    // Add option form
+    // Add option form (disallow spaces in new option names)
     const form = this.querySelector('#add-option-form');
+    const newOptInput = this.querySelector('#new-opt-value');
+    const stripOptionInputSpaces = () => {
+      if (!newOptInput) return;
+      const raw = newOptInput.value;
+      const sanitized = sanitizeOptionValue(raw);
+      if (sanitized !== raw) {
+        const selStart = newOptInput.selectionStart;
+        newOptInput.value = sanitized;
+        if (typeof selStart === 'number') {
+          const removedBefore = raw.slice(0, selStart).replace(/\S+/g, '').length;
+          const nextPos = Math.max(0, selStart - removedBefore);
+          try { newOptInput.setSelectionRange(nextPos, nextPos); } catch (_) {}
+        }
+      }
+    };
+    newOptInput?.addEventListener('input', (e) => {
+      if (!e?.isComposing) {
+        stripOptionInputSpaces();
+      }
+    });
+    newOptInput?.addEventListener('compositionend', () => {
+      stripOptionInputSpaces();
+    });
+
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const catSelect = this.querySelector('#new-opt-category');
       const valInput = this.querySelector('#new-opt-value');
       let category = catSelect.value;
       if (category.toLowerCase() === 'country') category = 'Currency';
-      const option = valInput.value.trim();
+      const option = sanitizeOptionValue(valInput.value);
 
-      if (!option) return;
+      if (!option) {
+        valInput.value = '';
+        return;
+      }
 
       this.dispatchEvent(new CustomEvent('add-option', {
         bubbles: true,

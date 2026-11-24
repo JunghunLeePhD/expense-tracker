@@ -1154,6 +1154,22 @@ function buildSingleTermBranches(term, { exact = false } = {}) {
 }
 
 /**
+ * Split Spotlight query into comma-separated OR groups.
+ * In similar mode, spaces within a group split into AND terms; in equivalent (exact) mode,
+ * spaces are preserved so multi-word phrases (e.g. '빵 - 빵') match as a single exact value.
+ */
+function parseQueryOrGroups(rawQuery, isExactSearch) {
+  return String(rawQuery || '')
+    .split(',')
+    .map((group) => {
+      const trimmedGroup = group.trim();
+      if (!trimmedGroup) return [];
+      return isExactSearch ? [trimmedGroup] : trimmedGroup.split(/\s+/).filter(Boolean);
+    })
+    .filter((terms) => terms.length > 0);
+}
+
+/**
  * Build PocketBase filter clauses from search filters.
  * Categorical filters always use exact equality ('equivalent'), while search queries ('query', 'memo')
  * honor `filters.searchMode` ('similar' contains vs 'equivalent' exact match).
@@ -1201,12 +1217,9 @@ export function buildFilterClauses(filters = {}) {
     }
   }
 
-  // Free-text Spotlight query: comma splits OR keyword groups; spaces inside a group are AND terms
+  // Free-text Spotlight query: comma splits OR keyword groups; spaces inside a group are AND terms in similar mode
   if (filters.query && String(filters.query).trim()) {
-    const orGroups = String(filters.query)
-      .split(',')
-      .map((g) => g.trim().split(/\s+/).filter(Boolean))
-      .filter((terms) => terms.length > 0);
+    const orGroups = parseQueryOrGroups(filters.query, isExactSearch);
 
     if (orGroups.length > 0) {
       const groupClauses = orGroups.map((terms) => {
@@ -1372,10 +1385,7 @@ export function matchesSpotlightItem(item, filters = {}) {
   }
 
   if (filters.query && String(filters.query).trim()) {
-    const orGroups = String(filters.query)
-      .split(',')
-      .map((g) => g.trim().split(/\s+/).filter(Boolean))
-      .filter((terms) => terms.length > 0);
+    const orGroups = parseQueryOrGroups(filters.query, isExactSearch);
 
     if (orGroups.length > 0) {
       const queryMatcher = isExactSearch ? equalsExact : includesCI;
@@ -1409,6 +1419,10 @@ export function fileToBase64(file) {
     reader.onerror = () => reject(reader.error || new Error('파일을 읽을 수 없습니다.'));
     reader.readAsDataURL(file);
   });
+}
+
+export function sanitizeOptionValue(value = '') {
+  return String(value ?? '').replace(/\s+/g, '');
 }
 
 export const api = {
@@ -1626,12 +1640,16 @@ export const api = {
   },
 
   async addOption(category, option) {
+    const sanitizedOption = sanitizeOptionValue(option);
+    if (!sanitizedOption) {
+      throw new Error('유효한 옵션 이름을 입력하세요.');
+    }
     const res = await fetch(`${api.baseUrl}/api/collections/options/records`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         category: category.charAt(0).toUpperCase() + category.slice(1),
-        option: option.trim()
+        option: sanitizedOption
       })
     });
     if (!res.ok) {
