@@ -6,9 +6,6 @@
  * - POST /api/ai/settings : Update API key, model, and prompt
  * - POST /api/ai/test     : Test Gemini AI server connectivity and credentials
  * - POST /api/ai/analyze  : Analyze uploaded image or text via Gemini API without persisting sources
- *
- * Note: PocketBase executes callbacks in isolated Goja VM scopes,
- * so shared helpers are loaded via require(__hooks + "/ai_shared.js") inside each callback.
  */
 
 routerAdd("GET", "/api/ai/settings", (e) => {
@@ -63,6 +60,7 @@ routerAdd("POST", "/api/ai/settings", (e) => {
 routerAdd("POST", "/api/ai/test", (e) => {
   try {
     const shared = require(__hooks + "/ai_shared.js");
+    const pbShared = require(__hooks + "/pb_shared.js");
     const settingsRec = shared.getOrCreateAiSettings($app);
 
     let body = {};
@@ -111,34 +109,7 @@ routerAdd("POST", "/api/ai/test", (e) => {
     const latencyMs = Math.max(0, Date.now() - startedAt);
 
     if (geminiRes.statusCode < 200 || geminiRes.statusCode >= 300) {
-      let errMsg = "";
-      try {
-        const errJson = geminiRes.json || JSON.parse(toString(geminiRes.body));
-        errMsg = errJson && errJson.error && errJson.error.message ? String(errJson.error.message) : "";
-      } catch (_) {}
-
-      if (geminiRes.statusCode === 401 || geminiRes.statusCode === 403) {
-        return e.json(502, {
-          success: false,
-          error: "Gemini API 인증에 실패했습니다. API Key를 확인해 주세요." + (errMsg ? " (" + errMsg + ")" : "")
-        });
-      }
-      if (geminiRes.statusCode === 429) {
-        return e.json(502, {
-          success: false,
-          error: "Gemini API 요청 한도(Quota)를 초과했습니다. 잠시 후 다시 시도해 주세요." + (errMsg ? " (" + errMsg + ")" : "")
-        });
-      }
-      if (geminiRes.statusCode === 404) {
-        return e.json(502, {
-          success: false,
-          error: "선택한 Gemini 모델(" + model + ")을 찾을 수 없습니다. 설정에서 모델을 확인해 주세요."
-        });
-      }
-      return e.json(502, {
-        success: false,
-        error: "Gemini API 연결 오류 (HTTP " + geminiRes.statusCode + ")" + (errMsg ? ": " + errMsg : "")
-      });
+      return pbShared.buildGeminiErrorResponse(e, geminiRes, model, "Gemini API 연결 오류");
     }
 
     return e.json(200, {
@@ -155,6 +126,7 @@ routerAdd("POST", "/api/ai/test", (e) => {
 routerAdd("POST", "/api/ai/analyze", (e) => {
   try {
     const shared = require(__hooks + "/ai_shared.js");
+    const pbShared = require(__hooks + "/pb_shared.js");
     const settingsRec = shared.getOrCreateAiSettings($app);
     const apiKey = String(settingsRec.get("api_key") || "").trim();
 
@@ -223,16 +195,7 @@ routerAdd("POST", "/api/ai/analyze", (e) => {
       }
 
       if (!imageBase64) {
-        let reader = null;
-        let bytes = null;
-        try {
-          reader = uploadedFile.reader.open();
-          bytes = toBytes(reader);
-        } finally {
-          if (reader) {
-            try { reader.close(); } catch (_) {}
-          }
-        }
+        const bytes = pbShared.readUploadedFileBytes(uploadedFile, toBytes);
         if (!bytes || bytes.length === 0) {
           return e.json(400, { success: false, error: "이미지 파일 데이터를 읽을 수 없습니다." });
         }
@@ -246,16 +209,7 @@ routerAdd("POST", "/api/ai/analyze", (e) => {
         if (uploadedFile.size > 15728640) {
           return e.json(400, { success: false, error: "텍스트 파일 크기는 15MB 이하여야 합니다." });
         }
-        let reader = null;
-        let bytes = null;
-        try {
-          reader = uploadedFile.reader.open();
-          bytes = toBytes(reader);
-        } finally {
-          if (reader) {
-            try { reader.close(); } catch (_) {}
-          }
-        }
+        const bytes = pbShared.readUploadedFileBytes(uploadedFile, toBytes);
         if (!sourceText && bytes && bytes.length > 0) {
           sourceText = toString(bytes).trim();
         }
@@ -304,34 +258,7 @@ routerAdd("POST", "/api/ai/analyze", (e) => {
     });
 
     if (geminiRes.statusCode < 200 || geminiRes.statusCode >= 300) {
-      let errMsg = "";
-      try {
-        const errJson = geminiRes.json || JSON.parse(toString(geminiRes.body));
-        errMsg = errJson && errJson.error && errJson.error.message ? String(errJson.error.message) : "";
-      } catch (_) {}
-
-      if (geminiRes.statusCode === 401 || geminiRes.statusCode === 403) {
-        return e.json(502, {
-          success: false,
-          error: "Gemini API 인증에 실패했습니다. API Key를 확인해 주세요." + (errMsg ? " (" + errMsg + ")" : "")
-        });
-      }
-      if (geminiRes.statusCode === 429) {
-        return e.json(502, {
-          success: false,
-          error: "Gemini API 요청 한도(Quota)를 초과했습니다. 잠시 후 다시 시도해 주세요." + (errMsg ? " (" + errMsg + ")" : "")
-        });
-      }
-      if (geminiRes.statusCode === 404) {
-        return e.json(502, {
-          success: false,
-          error: "선택한 Gemini 모델(" + model + ")을 찾을 수 없습니다. 설정에서 모델을 확인해 주세요."
-        });
-      }
-      return e.json(502, {
-        success: false,
-        error: "Gemini API 호출 오류 (HTTP " + geminiRes.statusCode + ")" + (errMsg ? ": " + errMsg : "")
-      });
+      return pbShared.buildGeminiErrorResponse(e, geminiRes, model, "Gemini API 호출 오류");
     }
 
     let geminiJson = geminiRes.json;

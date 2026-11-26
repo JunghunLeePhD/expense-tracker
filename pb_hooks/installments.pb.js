@@ -4,50 +4,11 @@
  * PocketBase JS Hook for Installments (할부)
  * - POST /api/installments: Atomically creates N monthly records in a transaction
  * - POST /api/installments/delete: Scoped deletion ('single' | 'remaining' | 'all')
- *
- * Note: PocketBase executes routerAdd callbacks in isolated Goja VM scopes,
- * so helper functions must be defined inside each handler.
  */
 
 routerAdd("POST", "/api/installments", (e) => {
-  const parseInstallmentPrice = (val) => {
-    if (typeof val === "number") return Number.isFinite(val) ? val : NaN;
-    if (val === null || val === undefined) return NaN;
-    const trimmed = String(val).trim();
-    if (!trimmed) return NaN;
-    const parts = trimmed.split(/\s+/);
-    let sum = 0;
-    for (const p of parts) {
-      const n = Number(p.replace(/,/g, ""));
-      if (!Number.isFinite(n)) return NaN;
-      sum += n;
-    }
-    return sum;
-  };
-
-  const addMonthsClamped = (dateStr, monthOffset) => {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || "").trim());
-    if (!match) return null;
-    const origYear = Number(match[1]);
-    const origMonth = Number(match[2]);
-    const origDay = Number(match[3]);
-
-    const totalMonths = origYear * 12 + (origMonth - 1) + monthOffset;
-    const targetYear = Math.floor(totalMonths / 12);
-    const targetMonth = (totalMonths % 12) + 1;
-    const lastDayOfTarget = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
-    const targetDay = Math.min(origDay, lastDayOfTarget);
-
-    return (
-      String(targetYear).padStart(4, "0") +
-      "-" +
-      String(targetMonth).padStart(2, "0") +
-      "-" +
-      String(targetDay).padStart(2, "0")
-    );
-  };
-
   try {
+    const pbShared = require(__hooks + "/pb_shared.js");
     const body = e.requestInfo().body || {};
     const {
       totalPrice,
@@ -64,25 +25,14 @@ routerAdd("POST", "/api/installments", (e) => {
       replaceItemId: rawReplaceItemId
     } = body;
 
-    const localToday = () => {
-      const now = new Date();
-      return (
-        String(now.getFullYear()).padStart(4, "0") +
-        "-" +
-        String(now.getMonth() + 1).padStart(2, "0") +
-        "-" +
-        String(now.getDate()).padStart(2, "0")
-      );
-    };
-
     const replaceItemId = String(rawReplaceItemId || "").trim();
     const nMonths = Number(months);
-    const nTotal = parseInstallmentPrice(totalPrice);
-    const nMonthly = parseInstallmentPrice(monthlyPrice);
+    const nTotal = pbShared.parseStrictPrice(totalPrice);
+    const nMonthly = pbShared.parseStrictPrice(monthlyPrice);
     const hasExplicitFirst = rawFirstMonthPrice !== undefined && rawFirstMonthPrice !== null && String(rawFirstMonthPrice).trim() !== "";
-    const parsedExplicitFirst = hasExplicitFirst ? parseInstallmentPrice(rawFirstMonthPrice) : NaN;
+    const parsedExplicitFirst = hasExplicitFirst ? pbShared.parseStrictPrice(rawFirstMonthPrice) : NaN;
     const currVal = String(currency || country || "").trim();
-    const baseDate = String(date || "").trim() || localToday();
+    const baseDate = String(date || "").trim() || pbShared.localToday();
     const baseMemo = String(memo || "").trim();
 
     if (!Number.isInteger(nMonths) || nMonths < 2 || nMonths > 120) {
@@ -140,7 +90,7 @@ routerAdd("POST", "/api/installments", (e) => {
         txApp.delete(originalInTx);
       }
       for (let i = 0; i < nMonths; i++) {
-        const dateStr = addMonthsClamped(baseDate, i);
+        const dateStr = pbShared.addMonthsClamped(baseDate, i);
         const price = i === 0 ? firstMonthPrice : nMonthly;
         const installmentMemo = baseMemo
           ? `${baseMemo} (${i + 1}/${nMonths})`
