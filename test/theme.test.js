@@ -66,7 +66,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(indexHtml.includes('localStorage.getItem(\'expense_theme\') || \'dark\''), 'index.html defaults to dark mode');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets default data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.6.0'), 'index.html references app.css v=3.6.0');
+assert.ok(indexHtml.includes('app.css?v=3.7.0'), 'index.html references app.css v=3.7.0');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -146,11 +146,11 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.6.0'), 'sw.js cache name updated to v3.6.0');
+assert.ok(swJs.includes('expense-tracker-v3.7.0'), 'sw.js cache name updated to v3.7.0');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.6.0', 'package.json version is 3.6.0');
+assert.equal(pkgJson.version, '3.7.0', 'package.json version is 3.7.0');
 assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
@@ -598,5 +598,26 @@ assert.ok(
   'modals.css styles modal date weekday badge across light and dark themes'
 );
 console.log('✓ Day-of-week (요일) date display & dark mode styling verified');
+
+// Verify modular architecture (Issue #30 refactor)
+const utilModules = [
+  'public/js/utils/format.js',
+  'public/js/utils/date.js',
+  'public/js/utils/installment.js',
+  'public/js/utils/stats.js',
+  'public/js/utils/spotlight.js',
+  'public/js/utils/csv.js',
+  'public/js/utils/form-helpers.js'
+];
+for (const utilPath of utilModules) {
+  assert.ok(fs.existsSync(path.join(ROOT, utilPath)), `${utilPath} exists`);
+  assert.ok(swJs.includes(`'/${utilPath.replace(/^public\//, '')}'`), `sw.js caches ${utilPath}`);
+}
+assert.ok(fs.existsSync(path.join(ROOT, 'pb_hooks/pb_shared.js')), 'pb_hooks/pb_shared.js exists');
+const apiJsContent = fs.readFileSync(path.join(ROOT, 'public/js/api.js'), 'utf8');
+assert.ok(apiJsContent.includes("from './utils/format.js'") && apiJsContent.includes("from './utils/csv.js'"), 'api.js re-exports utility modules');
+const expenseSearchJs = fs.readFileSync(path.join(ROOT, 'public/js/components/expense-search.js'), 'utf8');
+assert.ok(expenseSearchJs.includes("from '../utils/date.js'") && expenseSearchJs.includes("from '../utils/spotlight.js'"), 'expense-search.js composes utility modules');
+console.log('✓ Modular frontend & PocketBase shared helper structure verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');

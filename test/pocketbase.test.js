@@ -1156,9 +1156,13 @@ conn.close()
     assert.equal(getTodayLocalDate(new Date(2026, 0, 5, 8, 59, 59)), '2026-01-05', 'Morning local date pads month and day with leading zeros');
     const filesToCheckUtc = [
       'public/js/api.js',
+      'public/js/utils/date.js',
+      'public/js/utils/csv.js',
+      'public/js/utils/form-helpers.js',
       'public/js/components/expense-add.js',
       'public/js/components/expense-app.js',
       'public/js/components/expense-options.js',
+      'pb_hooks/pb_shared.js',
       'pb_hooks/migrate.pb.js',
       'pb_hooks/installments.pb.js'
     ];
@@ -3052,6 +3056,27 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(mockWeekdayBadge.classList.contains('is-sat'), false, 'Sunday clears is-sat class');
     addInst.querySelector = origAddQuery;
     console.log('✓ Day-of-week (요일) date formatting, card/table rendering, and modal weekday badge verified');
+
+    // Verify modular pure utility exports directly (Issue #30 refactor)
+    const { escapeHtml, formatFileSize } = await import('../public/js/utils/format.js');
+    const { stepIsoDate, buildCalendarMonthCells } = await import('../public/js/utils/date.js');
+    const { recalculateFirstMonthFromMonthly, recalculateMonthlyFromFirstMonth } = await import('../public/js/utils/installment.js');
+    const { parseCsvToItems, harvestOptionsFromItems } = await import('../public/js/utils/csv.js');
+    const { stepCyclicOption } = await import('../public/js/utils/form-helpers.js');
+
+    assert.strictEqual(escapeHtml('<script>"test"</script>'), '&lt;script&gt;&quot;test&quot;&lt;/script&gt;');
+    assert.strictEqual(formatFileSize(1536), '1.5 KB');
+    assert.strictEqual(stepIsoDate('2026-04-30', 1), '2026-05-01');
+    assert.strictEqual(recalculateFirstMonthFromMonthly(10000, 3, 3000), 4000);
+    assert.strictEqual(recalculateMonthlyFromFirstMonth(10000, 3, 4000), 3000);
+    assert.strictEqual(buildCalendarMonthCells('2026-04').filter(c => !c.isEmpty).length, 30);
+    const parsedCsv = parseCsvToItems('Date,Category,Item,Price\n2026-04-01,식비,점심,12000');
+    assert.strictEqual(parsedCsv.length, 1);
+    assert.strictEqual(parsedCsv[0].price, 12000);
+    const harvestedOpts = harvestOptionsFromItems(parsedCsv);
+    assert.ok(harvestedOpts.some(o => o.field === 'category' && o.value === '식비'));
+    assert.strictEqual(stepCyclicOption(['A', 'B', 'C'], 'A', -1), 'C');
+    console.log('✓ Modular pure utility exports verified');
 
     // Cleanup SSE connection
     sseReq.destroy();

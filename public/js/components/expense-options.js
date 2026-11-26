@@ -1,10 +1,13 @@
-import { api, parsePrice, exportDb, getTodayLocalDate, sanitizeOptionValue } from '../api.js';
+import { api } from '../api.js';
 import { store } from '../store.js';
+import { escapeHtml, formatFileSize, sanitizeOptionValue } from '../utils/format.js';
+import { exportDb, harvestOptionsFromItems, parseCsvToItems } from '../utils/csv.js';
+import { bindFileDropzone } from '../utils/form-helpers.js';
 
 /**
  * <expense-options>
- * Manage category options (Country, Kind, Method, Owner) & Legacy Data Migration.
- * Subscribes autonomously to the reactive store.
+ * Manage category options (Currency, Kind, Method, Owner), User Theme Settings,
+ * Gemini AI Settings, and Data Migration/Export/Reset.
  */
 export class ExpenseOptions extends HTMLElement {
   constructor() {
@@ -157,10 +160,10 @@ export class ExpenseOptions extends HTMLElement {
             </div>
           </div>
 
-          <!-- Tab 3: Legacy Migration -->
+          <!-- Tab 3: Migration, Export & Reset -->
           <div class="tab-pane" id="pane-migration" style="display: none;">
             <div class="migration-container">
-              <!-- Drag & Drop SQLite DB Migration Card -->
+              <!-- Drag & Drop SQLite DB / CSV Import Card -->
               <div class="migration-card ai-section-card migration-dropzone-card">
                 <div class="ai-section-header">
                   <span class="ai-section-title">📂 데이터 가져오기 (Import &amp; Migration)</span>
@@ -169,8 +172,7 @@ export class ExpenseOptions extends HTMLElement {
 
                 <div class="migration-dropzone" id="db-dropzone">
                   <input type="file" id="db-file-input" accept=".sqlite,.db,.db3,.sqlite3,.csv" class="dropzone-hidden-input" />
-                  
-                  <!-- Prompt state -->
+
                   <div class="dropzone-content" id="dropzone-prompt">
                     <div class="dropzone-icon">🗄️</div>
                     <h4 class="dropzone-title">SQLite DB 파일을 여기에 끌어다 놓으세요</h4>
@@ -181,7 +183,6 @@ export class ExpenseOptions extends HTMLElement {
                     </div>
                   </div>
 
-                  <!-- File Selected Preview State -->
                   <div class="dropzone-file-preview" id="dropzone-file-preview" style="display: none;">
                     <div class="preview-file-icon" id="preview-file-icon">🗃️</div>
                     <div class="preview-file-info">
@@ -195,14 +196,12 @@ export class ExpenseOptions extends HTMLElement {
                   </div>
                 </div>
 
-                <!-- Dropzone Action Button -->
                 <div class="dropzone-actions" id="dropzone-actions" style="display: none;">
                   <button type="button" class="btn btn-primary btn-run-migration" id="btn-run-dropzone-migration">
                     🚀 마이그레이션 실행 (Migrate Now)
                   </button>
                 </div>
 
-                <!-- Progress and Status feedback -->
                 <div id="dropzone-progress-bar" class="migration-progress" style="display: none;">
                   <div class="progress-bar-fill"></div>
                 </div>
@@ -251,11 +250,10 @@ export class ExpenseOptions extends HTMLElement {
                 </div>
                 <div id="reset-status-feedback" class="migration-status ai-status-banner"></div>
               </div>
-
             </div>
           </div>
 
-          <!-- Tab 4: User Settings (Theme & Layout Mode) -->
+          <!-- Tab 4: User Settings -->
           <div class="tab-pane" id="pane-user" style="display: none;">
             <div class="user-settings-shell">
               <div class="ai-section-card user-settings-card">
@@ -289,7 +287,6 @@ export class ExpenseOptions extends HTMLElement {
               <div id="user-settings-status" class="migration-status ai-status-banner"></div>
             </div>
           </div>
-
         </div>
       </div>
     `;
@@ -297,49 +294,47 @@ export class ExpenseOptions extends HTMLElement {
     this.bindEvents();
     this.syncUserSettingsUi();
 
-    // Store subscriptions
     this._unsubs.push(
       store.subscribe('options', (options) => {
         this.options = options || [];
         this.renderOptionsList();
-      })
-    );
-
-    this._unsubs.push(
+      }),
       store.subscribe('isOptionsOpen', (isOpen) => {
         if (isOpen) {
           this.open(false);
         } else {
           this.close(false);
         }
-      })
+      }),
+      store.subscribe('themePreference', () => this.syncUserSettingsUi()),
+      store.subscribe('activeTheme', () => this.syncUserSettingsUi())
     );
-
-    this._unsubs.push(store.subscribe('themePreference', () => this.syncUserSettingsUi()));
-    this._unsubs.push(store.subscribe('activeTheme', () => this.syncUserSettingsUi()));
   }
 
   disconnectedCallback() {
-    this._unsubs.forEach(unsub => unsub());
+    this._unsubs.forEach((unsub) => unsub());
     this._unsubs = [];
   }
 
+  setBannerStatus(selector, type, message = '') {
+    const el = this.querySelector(selector);
+    if (!el) return;
+    el.className = type ? `migration-status ${type}` : 'migration-status';
+    el.textContent = message;
+  }
+
   bindEvents() {
-    // Close modal
     this.addEventListener('click', (e) => {
       if (e.target.dataset.action === 'close') {
         this.close();
       }
 
-      // Tab navigation
       const tabBtn = e.target.closest('.btn-modal-tab');
       if (tabBtn) {
-        const tab = tabBtn.dataset.tab;
-        this.switchTab(tab);
+        this.switchTab(tabBtn.dataset.tab);
         return;
       }
 
-      // Delete option (with defensive checks against invalid / NaN IDs)
       const delBtn = e.target.closest('[data-delete-option-id]');
       if (delBtn) {
         const id = delBtn.dataset.deleteOptionId || delBtn.getAttribute('data-delete-option-id');
@@ -349,7 +344,6 @@ export class ExpenseOptions extends HTMLElement {
           alert('옵션 ID를 확인할 수 없습니다. 브라우저를 새로고침(Cmd+Shift+R)해 주세요.');
           return;
         }
-
         if (confirm(`'${name}' 옵션을 삭제하시겠습니까?`)) {
           this.dispatchEvent(new CustomEvent('delete-option', {
             bubbles: true,
@@ -379,7 +373,6 @@ export class ExpenseOptions extends HTMLElement {
       targetTab.focus();
     });
 
-    // Add option form (disallow spaces in new option names)
     const form = this.querySelector('#add-option-form');
     const newOptInput = this.querySelector('#new-opt-value');
     const stripOptionInputSpaces = () => {
@@ -397,13 +390,9 @@ export class ExpenseOptions extends HTMLElement {
       }
     };
     newOptInput?.addEventListener('input', (e) => {
-      if (!e?.isComposing) {
-        stripOptionInputSpaces();
-      }
+      if (!e?.isComposing) stripOptionInputSpaces();
     });
-    newOptInput?.addEventListener('compositionend', () => {
-      stripOptionInputSpaces();
-    });
+    newOptInput?.addEventListener('compositionend', () => stripOptionInputSpaces());
 
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -417,56 +406,39 @@ export class ExpenseOptions extends HTMLElement {
         valInput.value = '';
         return;
       }
-
       this.dispatchEvent(new CustomEvent('add-option', {
         bubbles: true,
         composed: true,
         detail: { category, option }
       }));
-
       valInput.value = '';
     });
 
-    // Setup Drag & Drop Zone for SQLite DB
     this.setupDropzone();
 
-    // Export DB and CSV from modal
-    this.querySelector('#btn-export-db-modal')?.addEventListener('click', () => {
-      exportDb();
-    });
+    this.querySelector('#btn-export-db-modal')?.addEventListener('click', () => exportDb());
     this.querySelector('#btn-export-csv-modal')?.addEventListener('click', () => {
       this.dispatchEvent(new CustomEvent('export-csv', { bubbles: true, composed: true }));
     });
 
-    // Clear Expenses and Reset Data triggers
     this.querySelector('#btn-clear-expenses')?.addEventListener('click', () => this.handleClearExpenses());
     this.querySelector('#btn-reset-all-data')?.addEventListener('click', () => this.handleResetAllData());
 
-    // Gemini AI Settings triggers
     this.querySelector('#ai-settings-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       this.handleSaveAiSettings();
     });
-    this.querySelector('#ai-model-select')?.addEventListener('change', () => {
-      this.syncAiModelCustomInput();
-    });
+    this.querySelector('#ai-model-select')?.addEventListener('change', () => this.syncAiModelCustomInput());
     this.querySelector('#btn-toggle-ai-key-vis')?.addEventListener('click', () => {
       const input = this.querySelector('#ai-api-key-input');
-      if (!input) return;
-      const show = input.type === 'password';
-      this.setAiKeyVisibility(show);
+      if (input) this.setAiKeyVisibility(input.type === 'password');
     });
-    this.querySelector('#btn-ai-test-connection')?.addEventListener('click', () => {
-      this.handleTestAiConnection();
-    });
-    this.querySelector('#btn-ai-settings-reset')?.addEventListener('click', () => {
-      this.handleResetAiSettings();
-    });
+    this.querySelector('#btn-ai-test-connection')?.addEventListener('click', () => this.handleTestAiConnection());
+    this.querySelector('#btn-ai-settings-reset')?.addEventListener('click', () => this.handleResetAiSettings());
     this.querySelector('#btn-toggle-ai-prompt')?.addEventListener('click', () => {
       this.setAiPromptExpanded(!this.isPromptExpanded);
     });
 
-    // User Settings triggers (Theme & Pilot Layout Mode)
     this.querySelector('#theme-toggle-switch-options')?.addEventListener('click', () => {
       const next = store.toggleTheme();
       this.setUserSettingsStatus(next === 'dark' ? '🌙 다크 모드로 전환 및 저장되었습니다.' : '☀️ 라이트 모드로 전환 및 저장되었습니다.');
@@ -508,19 +480,14 @@ export class ExpenseOptions extends HTMLElement {
   }
 
   setUserSettingsStatus(message) {
-    const statusEl = this.querySelector('#user-settings-status');
-    if (!statusEl) return;
-    statusEl.className = 'migration-status success';
-    statusEl.textContent = message;
+    this.setBannerStatus('#user-settings-status', 'success', message);
   }
 
   setAiPromptExpanded(expanded) {
     this.isPromptExpanded = Boolean(expanded);
     const details = this.querySelector('#ai-prompt-details');
     const toggleBtn = this.querySelector('#btn-toggle-ai-prompt');
-    if (details) {
-      details.style.display = this.isPromptExpanded ? 'flex' : 'none';
-    }
+    if (details) details.style.display = this.isPromptExpanded ? 'flex' : 'none';
     if (toggleBtn) {
       toggleBtn.setAttribute('aria-expanded', String(this.isPromptExpanded));
       toggleBtn.textContent = this.isPromptExpanded ? '접기 ▲' : '상세 보기 ▼';
@@ -534,54 +501,13 @@ export class ExpenseOptions extends HTMLElement {
     const runBtn = this.querySelector('#btn-run-dropzone-migration');
     if (!dropzone || !fileInput) return;
 
-    // Click anywhere on dropzone to open file picker (unless clicking action/remove buttons)
-    dropzone.addEventListener('click', (e) => {
-      if (e.target.closest('#btn-remove-preview') || e.target.closest('#btn-run-dropzone-migration')) {
-        return;
-      }
-      fileInput.click();
+    bindFileDropzone(dropzone, fileInput, {
+      removeBtnEl: removeBtn,
+      ignoreSelectors: ['#btn-run-dropzone-migration'],
+      onFile: (file, autoRun) => this.handleSelectedFile(file, autoRun),
+      onRemove: () => this.clearSelectedFile()
     });
 
-    fileInput.addEventListener('change', () => {
-      if (fileInput.files && fileInput.files.length > 0) {
-        this.handleSelectedFile(fileInput.files[0], false);
-      }
-    });
-
-    // Drag & Drop event handling
-    ['dragenter', 'dragover'].forEach(evtName => {
-      dropzone.addEventListener(evtName, (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        dropzone.classList.add('drag-active');
-      });
-    });
-
-    ['dragleave', 'dragend'].forEach(evtName => {
-      dropzone.addEventListener(evtName, (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        dropzone.classList.remove('drag-active');
-      });
-    });
-
-    dropzone.addEventListener('drop', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      dropzone.classList.remove('drag-active');
-      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-        const file = e.dataTransfer.files[0];
-        this.handleSelectedFile(file, true);
-      }
-    });
-
-    // Remove preview button
-    removeBtn?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.clearSelectedFile();
-    });
-
-    // Run migration button
     runBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
       this.runDroppedFileMigration();
@@ -595,7 +521,6 @@ export class ExpenseOptions extends HTMLElement {
     const prompt = this.querySelector('#dropzone-prompt');
     const preview = this.querySelector('#dropzone-file-preview');
     const actions = this.querySelector('#dropzone-actions');
-    const statusDiv = this.querySelector('#dropzone-migration-status');
     const nameEl = this.querySelector('#preview-file-name');
     const sizeEl = this.querySelector('#preview-file-size');
     const typeEl = this.querySelector('#preview-file-type');
@@ -604,10 +529,7 @@ export class ExpenseOptions extends HTMLElement {
     if (prompt) prompt.style.display = 'none';
     if (preview) preview.style.display = 'flex';
     if (actions) actions.style.display = 'block';
-    if (statusDiv) {
-      statusDiv.className = 'migration-status';
-      statusDiv.textContent = '';
-    }
+    this.setBannerStatus('#dropzone-migration-status', '', '');
 
     if (nameEl) nameEl.textContent = file.name;
     if (sizeEl) sizeEl.textContent = this.formatSize(file.size);
@@ -616,7 +538,7 @@ export class ExpenseOptions extends HTMLElement {
     if (lowerName.endsWith('.csv')) {
       if (iconEl) iconEl.textContent = '📄';
       if (typeEl) typeEl.textContent = 'CSV 파일';
-    } else if (lowerName.endsWith('.sqlite') || lowerName.endsWith('.db') || lowerName.endsWith('.db3') || lowerName.endsWith('.sqlite3')) {
+    } else if (/\.(sqlite|db|db3|sqlite3)$/.test(lowerName)) {
       if (iconEl) iconEl.textContent = '🗄️';
       if (typeEl) typeEl.textContent = 'SQLite 데이터베이스';
     } else {
@@ -624,9 +546,7 @@ export class ExpenseOptions extends HTMLElement {
       if (typeEl) typeEl.textContent = '데이터베이스 파일';
     }
 
-    if (autoRun) {
-      this.runDroppedFileMigration();
-    }
+    if (autoRun) this.runDroppedFileMigration();
   }
 
   clearSelectedFile() {
@@ -637,25 +557,17 @@ export class ExpenseOptions extends HTMLElement {
     const prompt = this.querySelector('#dropzone-prompt');
     const preview = this.querySelector('#dropzone-file-preview');
     const actions = this.querySelector('#dropzone-actions');
-    const statusDiv = this.querySelector('#dropzone-migration-status');
     const progress = this.querySelector('#dropzone-progress-bar');
 
     if (prompt) prompt.style.display = 'block';
     if (preview) preview.style.display = 'none';
     if (actions) actions.style.display = 'none';
     if (progress) progress.style.display = 'none';
-    if (statusDiv) {
-      statusDiv.className = 'migration-status';
-      statusDiv.textContent = '';
-    }
+    this.setBannerStatus('#dropzone-migration-status', '', '');
   }
 
   formatSize(bytes) {
-    if (!bytes || bytes === 0) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
+    return formatFileSize(bytes);
   }
 
   setDroppedFile(file, autoRun = true) {
@@ -675,9 +587,7 @@ export class ExpenseOptions extends HTMLElement {
     if (runBtn) runBtn.disabled = true;
     if (removeBtn) removeBtn.disabled = true;
     if (progressBar) progressBar.style.display = 'block';
-
-    statusDiv.className = 'migration-status info';
-    statusDiv.textContent = '데이터베이스 업로드 및 마이그레이션 실행 중...';
+    this.setBannerStatus('#dropzone-migration-status', 'info', '데이터베이스 업로드 및 마이그레이션 실행 중...');
 
     try {
       const lowerName = file.name.toLowerCase();
@@ -689,18 +599,9 @@ export class ExpenseOptions extends HTMLElement {
         if (items.length === 0) {
           throw new Error('CSV 파일에서 유효한 지출 항목을 찾을 수 없습니다.');
         }
-        const optionsMap = new Map();
-        for (const it of items) {
-          const curr = it.currency || it.country;
-          if (curr && curr.trim()) optionsMap.set(`Currency:${curr.trim()}`, { category: 'Currency', option: curr.trim() });
-          if (it.kind && it.kind.trim()) optionsMap.set(`Kind:${it.kind.trim()}`, { category: 'Kind', option: it.kind.trim() });
-          if (it.method && it.method.trim()) optionsMap.set(`Method:${it.method.trim()}`, { category: 'Method', option: it.method.trim() });
-          if (it.owner && it.owner.trim()) optionsMap.set(`Owner:${it.owner.trim()}`, { category: 'Owner', option: it.owner.trim() });
-        }
-        const options = Array.from(optionsMap.values());
+        const options = harvestOptionsFromItems(items);
         result = await api.importLegacyData({ items, options });
       } else {
-        // SQLite DB migration (Default)
         result = await api.migrateDbFile(file);
       }
 
@@ -723,11 +624,9 @@ export class ExpenseOptions extends HTMLElement {
         </div>
       `;
 
-      // Dispatch event to refresh app items & options
       this.dispatchEvent(new CustomEvent('migration-completed', { bubbles: true, composed: true }));
     } catch (err) {
-      statusDiv.className = 'migration-status error';
-      statusDiv.textContent = `❌ 마이그레이션 실패: ${err.message}`;
+      this.setBannerStatus('#dropzone-migration-status', 'error', `❌ 마이그레이션 실패: ${err.message}`);
     } finally {
       if (progressBar) progressBar.style.display = 'none';
       if (runBtn) runBtn.disabled = false;
@@ -737,7 +636,7 @@ export class ExpenseOptions extends HTMLElement {
 
   switchTab(tabName) {
     this.activeTab = tabName;
-    this.querySelectorAll('.btn-modal-tab').forEach(btn => {
+    this.querySelectorAll('.btn-modal-tab').forEach((btn) => {
       const isActive = btn.dataset.tab === tabName;
       btn.classList.toggle('active', isActive);
       btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
@@ -776,14 +675,10 @@ export class ExpenseOptions extends HTMLElement {
       }
       this.updateAiKeyStatusUi(data);
       if (statusEl && statusEl.classList.contains('error')) {
-        statusEl.className = 'migration-status';
-        statusEl.textContent = '';
+        this.setBannerStatus('#ai-settings-status', '', '');
       }
     } catch (err) {
-      if (statusEl) {
-        statusEl.className = 'migration-status error';
-        statusEl.textContent = `❌ AI 설정 불러오기 실패: ${err.message}`;
-      }
+      this.setBannerStatus('#ai-settings-status', 'error', `❌ AI 설정 불러오기 실패: ${err.message}`);
     }
   }
 
@@ -797,13 +692,12 @@ export class ExpenseOptions extends HTMLElement {
       : [{ id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (기본값)' }];
 
     select.innerHTML = [
-      ...list.map(m => `<option value="${this.escape(m.id)}">${this.escape(m.label || m.id)}</option>`),
+      ...list.map((m) => `<option value="${this.escape(m.id)}">${this.escape(m.label || m.id)}</option>`),
       '<option value="__custom__">직접 입력...</option>'
     ].join('');
 
     const target = String(currentModel || '').trim() || list[0].id;
-    const isListed = list.some(m => m.id === target);
-    if (isListed) {
+    if (list.some((m) => m.id === target)) {
       select.value = target;
       if (customInput) customInput.value = '';
     } else {
@@ -825,17 +719,14 @@ export class ExpenseOptions extends HTMLElement {
   updateAiStudioLinkVisibility({ hasConnectionError = false } = {}) {
     const link = this.querySelector('.ai-studio-link');
     if (!link) return;
-    const shouldShow = !this._hasStoredAiKey || Boolean(hasConnectionError);
-    link.style.display = shouldShow ? 'inline-flex' : 'none';
+    link.style.display = (!this._hasStoredAiKey || Boolean(hasConnectionError)) ? 'inline-flex' : 'none';
   }
 
   setAiKeyVisibility(visible) {
     const show = Boolean(visible);
     const input = this.querySelector('#ai-api-key-input');
     const btn = this.querySelector('#btn-toggle-ai-key-vis');
-    if (input) {
-      input.type = show ? 'text' : 'password';
-    }
+    if (input) input.type = show ? 'text' : 'password';
     if (btn) {
       btn.classList.toggle('is-visible', show);
       btn.setAttribute('aria-pressed', show ? 'true' : 'false');
@@ -869,54 +760,41 @@ export class ExpenseOptions extends HTMLElement {
     this.setAiKeyVisibility(false);
   }
 
-  async handleSaveAiSettings() {
-    const statusEl = this.querySelector('#ai-settings-status');
-    const saveBtn = this.querySelector('#btn-ai-settings-save');
-    const keyInput = this.querySelector('#ai-api-key-input');
+  getSelectedAiModel() {
     const select = this.querySelector('#ai-model-select');
     const customInput = this.querySelector('#ai-model-custom');
+    const isCustom = select?.value === '__custom__';
+    const model = isCustom ? (customInput?.value?.trim() || '') : (select?.value || '');
+    return { isCustom, model, customInput };
+  }
+
+  async handleSaveAiSettings() {
+    const saveBtn = this.querySelector('#btn-ai-settings-save');
+    const keyInput = this.querySelector('#ai-api-key-input');
     const promptInput = this.querySelector('#ai-prompt-input');
 
     const rawKey = keyInput?.value?.trim() || '';
-    const model = select?.value === '__custom__'
-      ? (customInput?.value?.trim() || '')
-      : (select?.value || '');
+    const { isCustom, model, customInput } = this.getSelectedAiModel();
     const prompt = promptInput?.value || '';
 
-    if (select?.value === '__custom__' && !model) {
-      if (statusEl) {
-        statusEl.className = 'migration-status error';
-        statusEl.textContent = '❌ 사용할 Gemini 모델 이름을 입력해 주세요.';
-      }
+    if (isCustom && !model) {
+      this.setBannerStatus('#ai-settings-status', 'error', '❌ 사용할 Gemini 모델 이름을 입력해 주세요.');
       customInput?.focus();
       return;
     }
 
     if (saveBtn) saveBtn.disabled = true;
-    if (statusEl) {
-      statusEl.className = 'migration-status info';
-      statusEl.textContent = 'AI 설정을 저장하는 중...';
-    }
+    this.setBannerStatus('#ai-settings-status', 'info', 'AI 설정을 저장하는 중...');
 
     try {
       const payload = { model, prompt };
-      if (rawKey) {
-        payload.apiKey = rawKey;
-      }
+      if (rawKey) payload.apiKey = rawKey;
       const res = await api.saveAiSettings(payload);
       this.updateAiKeyStatusUi(res);
-      if (promptInput && res.prompt) {
-        promptInput.value = res.prompt;
-      }
-      if (statusEl) {
-        statusEl.className = 'migration-status success';
-        statusEl.textContent = `✓ ${res.message || 'AI 설정이 저장되었습니다.'}`;
-      }
+      if (promptInput && res.prompt) promptInput.value = res.prompt;
+      this.setBannerStatus('#ai-settings-status', 'success', `✓ ${res.message || 'AI 설정이 저장되었습니다.'}`);
     } catch (err) {
-      if (statusEl) {
-        statusEl.className = 'migration-status error';
-        statusEl.textContent = `❌ 저장 실패: ${err.message}`;
-      }
+      this.setBannerStatus('#ai-settings-status', 'error', `❌ 저장 실패: ${err.message}`);
     } finally {
       if (saveBtn) saveBtn.disabled = false;
     }
@@ -924,7 +802,6 @@ export class ExpenseOptions extends HTMLElement {
 
   async handleResetAiSettings() {
     if (!confirm('저장된 Gemini API Key를 비우고 기본 모델로 초기화하시겠습니까?')) return;
-    const statusEl = this.querySelector('#ai-settings-status');
     const resetBtn = this.querySelector('#btn-ai-settings-reset');
     const saveBtn = this.querySelector('#btn-ai-settings-save');
     const promptInput = this.querySelector('#ai-prompt-input');
@@ -932,10 +809,7 @@ export class ExpenseOptions extends HTMLElement {
 
     if (resetBtn) resetBtn.disabled = true;
     if (saveBtn) saveBtn.disabled = true;
-    if (statusEl) {
-      statusEl.className = 'migration-status info';
-      statusEl.textContent = 'AI 설정을 초기화하는 중...';
-    }
+    this.setBannerStatus('#ai-settings-status', 'info', 'AI 설정을 초기화하는 중...');
 
     try {
       const res = await api.saveAiSettings({
@@ -946,25 +820,13 @@ export class ExpenseOptions extends HTMLElement {
       const models = Array.isArray(res.availableModels) ? res.availableModels : defaults.availableModels;
       const defaultModel = res.defaultModel || defaults.defaultModel;
       const defaultPrompt = res.defaultPrompt || defaults.defaultPrompt || '';
-      this._aiDefaults = {
-        defaultModel,
-        defaultPrompt,
-        availableModels: models
-      };
+      this._aiDefaults = { defaultModel, defaultPrompt, availableModels: models };
       this.populateAiModelSelect(models, res.model || defaultModel);
-      if (promptInput) {
-        promptInput.value = res.prompt || defaultPrompt;
-      }
+      if (promptInput) promptInput.value = res.prompt || defaultPrompt;
       this.updateAiKeyStatusUi(res);
-      if (statusEl) {
-        statusEl.className = 'migration-status success';
-        statusEl.textContent = '✓ API Key가 비워지고 기본 모델로 초기화되었습니다.';
-      }
+      this.setBannerStatus('#ai-settings-status', 'success', '✓ API Key가 비워지고 기본 모델로 초기화되었습니다.');
     } catch (err) {
-      if (statusEl) {
-        statusEl.className = 'migration-status error';
-        statusEl.textContent = `❌ 초기화 실패: ${err.message}`;
-      }
+      this.setBannerStatus('#ai-settings-status', 'error', `❌ 초기화 실패: ${err.message}`);
     } finally {
       if (resetBtn) resetBtn.disabled = false;
       if (saveBtn) saveBtn.disabled = false;
@@ -972,188 +834,41 @@ export class ExpenseOptions extends HTMLElement {
   }
 
   async handleTestAiConnection() {
-    const statusEl = this.querySelector('#ai-settings-status');
     const testBtn = this.querySelector('#btn-ai-test-connection');
     const keyInput = this.querySelector('#ai-api-key-input');
-    const select = this.querySelector('#ai-model-select');
-    const customInput = this.querySelector('#ai-model-custom');
 
     const rawKey = keyInput?.value?.trim() || '';
-    const model = select?.value === '__custom__'
-      ? (customInput?.value?.trim() || '')
-      : (select?.value || '');
+    const { isCustom, model, customInput } = this.getSelectedAiModel();
 
-    if (select?.value === '__custom__' && !model) {
-      if (statusEl) {
-        statusEl.className = 'migration-status error';
-        statusEl.textContent = '❌ 테스트할 Gemini 모델 이름을 입력해 주세요.';
-      }
+    if (isCustom && !model) {
+      this.setBannerStatus('#ai-settings-status', 'error', '❌ 테스트할 Gemini 모델 이름을 입력해 주세요.');
       customInput?.focus();
       return;
     }
 
     if (testBtn) testBtn.disabled = true;
-    if (statusEl) {
-      statusEl.className = 'migration-status info';
-      statusEl.textContent = 'AI 서버 연결을 테스트하는 중...';
-    }
+    this.setBannerStatus('#ai-settings-status', 'info', 'AI 서버 연결을 테스트하는 중...');
 
     try {
       const payload = { model };
-      if (rawKey) {
-        payload.apiKey = rawKey;
-      }
+      if (rawKey) payload.apiKey = rawKey;
       const res = await api.testAiConnection(payload);
       this.updateAiStudioLinkVisibility({ hasConnectionError: false });
-      if (statusEl) {
-        const latencyText = Number.isFinite(res?.latencyMs) ? ` (${res.latencyMs}ms)` : '';
-        statusEl.className = 'migration-status success';
-        statusEl.textContent = `✓ ${res?.message || 'AI 서버 연결에 성공했습니다.'}${latencyText}`;
-      }
+      const latencyText = Number.isFinite(res?.latencyMs) ? ` (${res.latencyMs}ms)` : '';
+      this.setBannerStatus('#ai-settings-status', 'success', `✓ ${res?.message || 'AI 서버 연결에 성공했습니다.'}${latencyText}`);
     } catch (err) {
       this.updateAiStudioLinkVisibility({ hasConnectionError: true });
-      if (statusEl) {
-        statusEl.className = 'migration-status error';
-        statusEl.textContent = `❌ 연결 테스트 실패: ${err.message}`;
-      }
+      this.setBannerStatus('#ai-settings-status', 'error', `❌ 연결 테스트 실패: ${err.message}`);
     } finally {
       if (testBtn) testBtn.disabled = false;
     }
   }
 
-  async handleCsvMigration() {
-    const fileInput = this.querySelector('#legacy-csv-input');
-    const statusDiv = this.querySelector('#csv-migration-status');
-    const btn = this.querySelector('#btn-run-csv-migration');
-
-    if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
-      alert('가져올 CSV 파일을 선택해 주세요.');
-      return;
-    }
-
-    const file = fileInput.files[0];
-    btn.disabled = true;
-    statusDiv.className = 'migration-status info';
-    statusDiv.textContent = 'CSV 파일 읽는 중...';
-
-    try {
-      const text = await file.text();
-      const items = this.parseCsv(text);
-
-      if (items.length === 0) {
-        throw new Error('CSV 파일에서 유효한 지출 항목을 찾을 수 없습니다.');
-      }
-
-      statusDiv.textContent = `서버로 ${items.length}개 항목 전송 중...`;
-
-      // Harvest distinct options from CSV items to register any custom categories/owners
-      const optionsMap = new Map();
-      for (const it of items) {
-        const curr = it.currency || it.country;
-        if (curr && curr.trim()) optionsMap.set(`Currency:${curr.trim()}`, { category: 'Currency', option: curr.trim() });
-        if (it.kind && it.kind.trim()) optionsMap.set(`Kind:${it.kind.trim()}`, { category: 'Kind', option: it.kind.trim() });
-        if (it.method && it.method.trim()) optionsMap.set(`Method:${it.method.trim()}`, { category: 'Method', option: it.method.trim() });
-        if (it.owner && it.owner.trim()) optionsMap.set(`Owner:${it.owner.trim()}`, { category: 'Owner', option: it.owner.trim() });
-      }
-      const options = Array.from(optionsMap.values());
-
-      const result = await api.importLegacyData({ items, options });
-
-      statusDiv.className = 'migration-status success';
-      statusDiv.textContent = `✓ CSV 가져오기 완료! 지출 내역 ${result.itemsMigrated || items.length}건, 옵션 ${result.optionsMigrated || 0}건을 가져왔습니다.`;
-      fileInput.value = '';
-
-      // Dispatch event to refresh app data
-      this.dispatchEvent(new CustomEvent('migration-completed', { bubbles: true, composed: true }));
-    } catch (err) {
-      statusDiv.className = 'migration-status error';
-      statusDiv.textContent = `❌ 오류: ${err.message}`;
-    } finally {
-      btn.disabled = false;
-    }
-  }
-
+  /**
+   * Parse CSV text into expense items, restoring installment metadata (installment_group, installment_total_price).
+   */
   parseCsv(csvText) {
-    const lines = csvText.split(/\r?\n/).filter(line => line.trim().length > 0);
-    if (lines.length < 2) return [];
-
-    // Parse header row
-    const parseRow = (str) => {
-      const row = [];
-      let current = '';
-      let insideQuotes = false;
-      for (let i = 0; i < str.length; i++) {
-        const char = str[i];
-        if (char === '"') {
-          if (insideQuotes && str[i + 1] === '"') {
-            current += '"';
-            i++;
-          } else {
-            insideQuotes = !insideQuotes;
-          }
-        } else if (char === ',' && !insideQuotes) {
-          row.push(current.trim());
-          current = '';
-        } else {
-          current += char;
-        }
-      }
-      row.push(current.trim());
-      return row;
-    };
-
-    const header = parseRow(lines[0]).map(h => h.replace(/^\uFEFF/, '').toLowerCase());
-    const findIndex = (keys) => {
-      const exact = header.findIndex(h => keys.some(k => h === k));
-      if (exact >= 0) return exact;
-      return header.findIndex(h => keys.some(k => h.includes(k)));
-    };
-
-    const dateIdx = findIndex(['날짜', 'date']);
-    const currIdx = findIndex(['통화', 'currency', '국가', 'country']);
-    const kindIdx = findIndex(['분류', 'kind', 'category']);
-    const methodIdx = findIndex(['결제수단', 'method', 'payment']);
-    const ownerIdx = findIndex(['소유자', 'owner', 'user']);
-    const priceIdx = findIndex(['금액', 'price', 'amount']);
-    const memoIdx = findIndex(['메모', 'memo', 'note', 'description']);
-    const instGroupIdx = findIndex(['할부그룹', 'installment_group']);
-    const instIndexIdx = findIndex(['할부회차', 'installment_index']);
-    const instTotalIdx = findIndex(['할부개월', '할부총개월', 'installment_total']);
-    const instTotalPriceIdx = findIndex(['할부총액', 'installment_total_price']);
-
-    const items = [];
-    for (let i = 1; i < lines.length; i++) {
-      const row = parseRow(lines[i]);
-      if (row.length < 2) continue;
-
-      const rawPrice = priceIdx >= 0 ? row[priceIdx] : '0';
-      const price = parsePrice(rawPrice);
-      const curr = currIdx >= 0 ? row[currIdx] : '';
-      const rawDate = dateIdx >= 0 ? row[dateIdx] : '';
-      const instGroup = instGroupIdx >= 0 ? (row[instGroupIdx] || '').trim() : '';
-
-      const item = {
-        date: rawDate || getTodayLocalDate(),
-        currency: curr,
-        country: curr,
-        kind: kindIdx >= 0 ? row[kindIdx] : '',
-        method: methodIdx >= 0 ? row[methodIdx] : '',
-        owner: ownerIdx >= 0 ? row[ownerIdx] : '',
-        price,
-        memo: memoIdx >= 0 ? row[memoIdx] : ''
-      };
-
-      if (instGroup) {
-        item.installment_group = instGroup;
-        item.installment_index = instIndexIdx >= 0 ? (Number(row[instIndexIdx]) || 0) : 0;
-        item.installment_total = instTotalIdx >= 0 ? (Number(row[instTotalIdx]) || 0) : 0;
-        item.installment_total_price = instTotalPriceIdx >= 0 ? parsePrice(row[instTotalPriceIdx]) : 0;
-      }
-
-      items.push(item);
-    }
-
-    return items;
+    return parseCsvToItems(csvText);
   }
 
   setOptions(optionsList) {
@@ -1172,8 +887,8 @@ export class ExpenseOptions extends HTMLElement {
       { key: 'Owner', icon: '👤', label: 'Owner (소유자)', match: (c) => c === 'owner' }
     ];
 
-    container.innerHTML = categories.map(cat => {
-      const itemsInCat = this.options.filter(o => o.category && cat.match(o.category.toLowerCase()));
+    container.innerHTML = categories.map((cat) => {
+      const itemsInCat = this.options.filter((o) => o.category && cat.match(o.category.toLowerCase()));
       return `
         <div class="option-category-block ai-section-card">
           <div class="ai-section-header">
@@ -1181,7 +896,7 @@ export class ExpenseOptions extends HTMLElement {
             <span class="ai-section-badge">${itemsInCat.length}개</span>
           </div>
           <div class="option-chips">
-            ${itemsInCat.map(o => `
+            ${itemsInCat.map((o) => `
               <span class="option-chip">
                 <span class="chip-label">${this.escape(o.option)}</span>
                 <button type="button" class="chip-delete" data-delete-option-id="${o.id}" data-option-name="${this.escape(o.option)}" aria-label="${this.escape(o.option)} 삭제" title="삭제">&times;</button>
@@ -1195,7 +910,6 @@ export class ExpenseOptions extends HTMLElement {
   }
 
   async handleClearExpenses() {
-    const statusEl = this.querySelector('#reset-status-feedback');
     const total = await api.getItemCount();
     if (total === 0) {
       alert('삭제할 지출 내역이 없습니다.');
@@ -1208,17 +922,9 @@ export class ExpenseOptions extends HTMLElement {
     if (!isConfirmed) return;
 
     try {
-      if (statusEl) {
-        statusEl.className = 'migration-status info';
-        statusEl.textContent = '지출 내역 삭제 중...';
-      }
-
+      this.setBannerStatus('#reset-status-feedback', 'info', '지출 내역 삭제 중...');
       const res = await api.resetData('clear_items');
-
-      if (statusEl) {
-        statusEl.className = 'migration-status success';
-        statusEl.textContent = `✓ ${res.message || '모든 지출 내역이 삭제되었습니다.'}`;
-      }
+      this.setBannerStatus('#reset-status-feedback', 'success', `✓ ${res.message || '모든 지출 내역이 삭제되었습니다.'}`);
 
       this.dispatchEvent(new CustomEvent('data-reset', {
         bubbles: true,
@@ -1226,17 +932,12 @@ export class ExpenseOptions extends HTMLElement {
         detail: { mode: 'clear_items', deletedCount: res.deletedCount }
       }));
     } catch (err) {
-      if (statusEl) {
-        statusEl.className = 'migration-status error';
-        statusEl.textContent = `삭제 실패: ${err.message}`;
-      }
+      this.setBannerStatus('#reset-status-feedback', 'error', `삭제 실패: ${err.message}`);
     }
   }
 
   async handleResetAllData() {
-    const statusEl = this.querySelector('#reset-status-feedback');
     const total = await api.getItemCount();
-
     const promptText = prompt(
       `🚨 [위험: 전체 데이터 공장 초기화]\n\n1. 모든 지출 내역(총 ${total.toLocaleString()}건)이 영구 삭제됩니다.\n2. 추가한 모든 카테고리 옵션이 삭제되고 기본값으로 복원됩니다.\n\n정말 초기화하시려면 아래에 "초기화"를 정확히 입력하세요:`
     );
@@ -1248,19 +949,10 @@ export class ExpenseOptions extends HTMLElement {
     }
 
     try {
-      if (statusEl) {
-        statusEl.className = 'migration-status info';
-        statusEl.textContent = '전체 데이터 초기화 실행 중...';
-      }
-
+      this.setBannerStatus('#reset-status-feedback', 'info', '전체 데이터 초기화 실행 중...');
       const res = await api.resetData('reset_all');
+      this.setBannerStatus('#reset-status-feedback', 'success', `✓ ${res.message || '전체 데이터가 초기화되었습니다.'}`);
 
-      if (statusEl) {
-        statusEl.className = 'migration-status success';
-        statusEl.textContent = `✓ ${res.message || '전체 데이터가 초기화되었습니다.'}`;
-      }
-
-      // Reload options from backend
       const options = await api.getOptions();
       store.setOptions(options);
       this.options = options;
@@ -1272,21 +964,12 @@ export class ExpenseOptions extends HTMLElement {
         detail: { mode: 'reset_all', deletedCount: res.deletedCount }
       }));
     } catch (err) {
-      if (statusEl) {
-        statusEl.className = 'migration-status error';
-        statusEl.textContent = `초기화 실패: ${err.message}`;
-      }
+      this.setBannerStatus('#reset-status-feedback', 'error', `초기화 실패: ${err.message}`);
     }
   }
 
   escape(str) {
-    if (!str) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
+    return escapeHtml(str);
   }
 
   open(syncStore = true, initialTab = null) {

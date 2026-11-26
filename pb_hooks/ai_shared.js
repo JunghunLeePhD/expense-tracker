@@ -1,5 +1,8 @@
 /// <reference path="../pb_data/types.d.ts" />
 
+const pbShared = require(__hooks + "/pb_shared.js");
+const localToday = pbShared.localToday;
+
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 
 const AVAILABLE_MODELS = [
@@ -81,17 +84,6 @@ function inferTextMimeType(filename, providedMime) {
   return "text/plain";
 }
 
-function localToday() {
-  const now = new Date();
-  return (
-    String(now.getFullYear()).padStart(4, "0") +
-    "-" +
-    String(now.getMonth() + 1).padStart(2, "0") +
-    "-" +
-    String(now.getDate()).padStart(2, "0")
-  );
-}
-
 function getGroupedOptions(app) {
   const grouped = {
     currencies: [],
@@ -157,18 +149,14 @@ function extractCandidateText(geminiJson) {
     }
   }
 
-  if (nonThoughtTexts.length > 0) {
-    return nonThoughtTexts.join("\n").trim();
-  }
-  return allTexts.join("\n").trim();
+  return (nonThoughtTexts.length > 0 ? nonThoughtTexts : allTexts).join("\n").trim();
 }
 
 function parseJsonFromAiText(rawText) {
   const text = String(rawText || "").trim();
   if (!text) return null;
 
-  // Strip optional markdown fences
-  let cleaned = text
+  const cleaned = text
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/i, "")
     .trim();
@@ -186,9 +174,8 @@ function parseJsonFromAiText(rawText) {
   const firstBrace = cleaned.indexOf("{");
   const lastBrace = cleaned.lastIndexOf("}");
   if (firstBrace >= 0 && lastBrace > firstBrace) {
-    const slice = cleaned.slice(firstBrace, lastBrace + 1);
     try {
-      const parsedSlice = JSON.parse(slice);
+      const parsedSlice = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
       if (parsedSlice && typeof parsedSlice === "object" && !Array.isArray(parsedSlice)) {
         return parsedSlice;
       }
@@ -246,35 +233,25 @@ function matchRegisteredOption(rawVal, optionsList, aliasGroups) {
   const list = Array.isArray(optionsList) ? optionsList : [];
   if (list.length === 0) return val;
 
-  // 1. Exact match
   for (let i = 0; i < list.length; i++) {
     if (list[i] === val) return list[i];
   }
-  // 2. Case-insensitive match
   const lower = val.toLowerCase();
   for (let i = 0; i < list.length; i++) {
     if (String(list[i]).toLowerCase() === lower) return list[i];
   }
-  // 3. Alias group match against registered options
   if (Array.isArray(aliasGroups)) {
     for (let g = 0; g < aliasGroups.length; g++) {
       const group = aliasGroups[g];
-      let valMatchesGroup = false;
-      for (let k = 0; k < group.length; k++) {
-        const token = group[k].toLowerCase();
-        if (lower === token || lower.indexOf(token) !== -1) {
-          valMatchesGroup = true;
-          break;
-        }
-      }
+      const valMatchesGroup = group.some((tok) => {
+        const t = tok.toLowerCase();
+        return lower === t || lower.indexOf(t) !== -1;
+      });
       if (valMatchesGroup) {
         for (let i = 0; i < list.length; i++) {
           const optLower = String(list[i]).toLowerCase();
-          for (let k = 0; k < group.length; k++) {
-            const token = group[k].toLowerCase();
-            if (optLower === token || optLower.indexOf(token) !== -1) {
-              return list[i];
-            }
+          if (group.some((tok) => optLower === tok.toLowerCase() || optLower.indexOf(tok.toLowerCase()) !== -1)) {
+            return list[i];
           }
         }
       }

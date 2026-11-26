@@ -8,14 +8,14 @@
 
 routerAdd("POST", "/api/reset-data", (e) => {
   try {
+    const pbShared = require(__hooks + "/pb_shared.js");
     let body = {};
     try {
       body = e.requestInfo().body || {};
     } catch (_) {}
 
-    const mode = body.mode || "clear_items"; // 'clear_items' | 'reset_all'
+    const mode = body.mode || "clear_items";
 
-    // 1. Count items prior to deletion
     let countBefore = 0;
     try {
       const countModel = new DynamicModel({ total: 0 });
@@ -23,43 +23,14 @@ routerAdd("POST", "/api/reset-data", (e) => {
       countBefore = countModel.total || 0;
     } catch (_) {}
 
-    // 2. Delete all records from items collection
     $app.db().newQuery("DELETE FROM items").execute();
 
     let optionsReset = false;
-
-    // 3. If factory reset requested, clear and re-seed default options
     if (mode === "reset_all") {
       $app.db().newQuery("DELETE FROM options").execute();
-
       const optionsCollection = $app.findCollectionByNameOrId("options");
 
-      const defaultOptions = [
-        // Currency
-        { category: "Currency", option: "Korea" },
-        { category: "Currency", option: "USA" },
-        { category: "Currency", option: "Japan" },
-        { category: "Currency", option: "Europe" },
-        // Kind (Expense types)
-        { category: "Kind", option: "Food" },
-        { category: "Kind", option: "Living" },
-        { category: "Kind", option: "Transport" },
-        { category: "Kind", option: "Shopping" },
-        { category: "Kind", option: "Utility" },
-        { category: "Kind", option: "Medical" },
-        { category: "Kind", option: "Etc" },
-        // Method (Payment)
-        { category: "Method", option: "Card" },
-        { category: "Method", option: "Cash" },
-        { category: "Method", option: "Transfer" },
-        // Owner (Family members)
-        { category: "Owner", option: "Dad" },
-        { category: "Owner", option: "Mom" },
-        { category: "Owner", option: "Family" },
-        { category: "Owner", option: "User" }
-      ];
-
-      for (const opt of defaultOptions) {
+      for (const opt of pbShared.DEFAULT_FACTORY_OPTIONS) {
         const rec = new Record(optionsCollection, opt);
         $app.save(rec);
       }

@@ -7,6 +7,7 @@
 
 routerAdd("GET", "/api/export-db", (e) => {
   try {
+    const pbShared = require(__hooks + "/pb_shared.js");
     const dataDir = $app.dataDir();
     const dbPath = $filepath.join(dataDir, "data.db");
 
@@ -20,15 +21,12 @@ routerAdd("GET", "/api/export-db", (e) => {
     const tempFileName = "expenses_export_" + $security.randomString(6) + ".db";
     const tempPath = $filepath.join(tempDir, tempFileName);
 
-    // Run VACUUM INTO to create a safe, fully checkpointed, single-file SQLite database
-    // and clean up any stale temporary export files
     const pyScript = `
 import sqlite3, os, sys, glob
 src = sys.argv[1]
 dst = sys.argv[2]
 temp_dir = os.path.dirname(dst)
 
-# Clean up older export files to prevent disk usage accumulation
 for old_f in glob.glob(os.path.join(temp_dir, 'expenses_export_*.db')):
     try:
         os.remove(old_f)
@@ -51,12 +49,7 @@ print("OK")
       });
     }
 
-    // Format filename with current date: expenses_YYYY-MM-DD.db
-    const now = new Date();
-    const yyyy = now.getFullYear();
-    const mm = String(now.getMonth() + 1).padStart(2, "0");
-    const dd = String(now.getDate()).padStart(2, "0");
-    const downloadFilename = `expenses_${yyyy}-${mm}-${dd}.db`;
+    const downloadFilename = `expenses_${pbShared.localToday()}.db`;
 
     e.response.header().set("Content-Type", "application/x-sqlite3");
     e.response.header().set("Content-Disposition", `attachment; filename="${downloadFilename}"`);

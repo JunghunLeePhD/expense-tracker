@@ -1,0 +1,340 @@
+/**
+ * Spotlight search syntax parsing, PocketBase filter clause building, and client-side matching.
+ */
+
+import { normalizeDateRangeValue, normalizeSingleDateToken } from './date.js';
+
+export const SPOTLIGHT_FIELD_META = {
+  query: { label: '검색', badgeCls: 'token-query' },
+  currency: { label: '통화', badgeCls: 'token-currency' },
+  kind: { label: '분류', badgeCls: 'token-kind' },
+  method: { label: '결제', badgeCls: 'token-method' },
+  owner: { label: '소유자', badgeCls: 'token-owner' },
+  price: { label: '금액', badgeCls: 'token-price' },
+  memo: { label: '메모', badgeCls: 'token-memo' },
+  date: { label: '날짜', badgeCls: 'token-date' }
+};
+
+export const PREFIX_CATEGORY_MAP = {
+  분류: 'kind',
+  kind: 'kind',
+  k: 'kind',
+  소유자: 'owner',
+  owner: 'owner',
+  o: 'owner',
+  결제: 'method',
+  결제수단: 'method',
+  method: 'method',
+  m: 'method',
+  통화: 'currency',
+  화폐: 'currency',
+  currency: 'currency',
+  c: 'currency'
+};
+
+export const SPOTLIGHT_PREFIX_MAP = {
+  ...PREFIX_CATEGORY_MAP,
+  country: 'currency',
+  메모: 'memo',
+  memo: 'memo',
+  날짜: 'date',
+  date: 'date',
+  d: 'date',
+  금액: 'price',
+  price: 'price',
+  p: 'price'
+};
+
+export function escapeFilterValue(value) {
+  return String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
+export function splitFilterOrTerms(rawValue) {
+  return String(rawValue || '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+export function buildFieldLikeClause(fields, rawValue, { allowCommaOr = true, exact = false } = {}) {
+  const trimmed = String(rawValue || '').trim();
+  if (!trimmed) return null;
+
+  const terms = allowCommaOr ? splitFilterOrTerms(trimmed) : [trimmed];
+  if (terms.length === 0) return null;
+
+  const op = exact ? '=' : '~';
+  const termClauses = terms.map((term) => {
+    const escaped = escapeFilterValue(term);
+    if (fields.length === 1) {
+      return `${fields[0]} ${op} '${escaped}'`;
+    }
+    return `(${fields.map((f) => `${f} ${op} '${escaped}'`).join(' || ')})`;
+  });
+
+  return termClauses.length === 1 ? termClauses[0] : `(${termClauses.join(' || ')})`;
+}
+
+export function getSpotlightDateSearchVariants(term) {
+  const s = String(term || '').trim();
+  const variants = [];
+  const isoSingle = normalizeSingleDateToken(s);
+  if (isoSingle && isoSingle !== s) {
+    variants.push(isoSingle);
+  }
+  if (/^(19\d{2}|20\d{2})(0[1-9]|1[0-2])$/.test(s)) {
+    variants.push(`${s.slice(0, 4)}-${s.slice(4, 6)}`);
+  }
+  if (/^\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/.test(s)) {
+    variants.push(`${s.slice(0, 2)}-${s.slice(2, 4)}-${s.slice(4, 6)}`);
+  }
+  return variants;
+}
+
+export function buildSingleTermBranches(term, { exact = false } = {}) {
+  const escaped = escapeFilterValue(term);
+  const op = exact ? '=' : '~';
+  const branches = [
+    `memo ${op} '${escaped}'`,
+    `kind ${op} '${escaped}'`,
+    `method ${op} '${escaped}'`,
+    `owner ${op} '${escaped}'`,
+    `currency ${op} '${escaped}'`,
+    `country ${op} '${escaped}'`,
+    `date ${op} '${escaped}'`
+  ];
+  for (const dateVariant of getSpotlightDateSearchVariants(term)) {
+    branches.push(`date ${op} '${escapeFilterValue(dateVariant)}'`);
+  }
+  const numericCandidate = term.replace(/,/g, '');
+  if (/^-?\d+(\.\d+)?$/.test(numericCandidate)) {
+    const num = Number(numericCandidate);
+    if (Number.isFinite(num)) {
+      branches.push(`price = ${num}`);
+    }
+  }
+  return `(${branches.join(' || ')})`;
+}
+
+/**
+ * Split Spotlight query into comma-separated OR groups.
+ * In similar mode, spaces within a group split into AND terms; in equivalent (exact) mode,
+ * spaces are preserved so multi-word phrases (e.g. '빵 - 빵') match as a single exact value.
+ */
+export function parseQueryOrGroups(rawQuery, isExactSearch) {
+  return String(rawQuery || '')
+    .split(',')
+    .map((group) => {
+      const trimmedGroup = group.trim();
+      if (!trimmedGroup) return [];
+      return isExactSearch ? [trimmedGroup] : trimmedGroup.split(/\s+/).filter(Boolean);
+    })
+    .filter((terms) => terms.length > 0);
+}
+
+/**
+ * Build PocketBase filter clauses from search filters.
+ * Categorical filters always use exact equality ('equivalent'), while search queries ('query', 'memo')
+ * honor `filters.searchMode` ('similar' contains vs 'equivalent' exact match).
+ */
+export function buildFilterClauses(filters = {}) {
+  const filterClauses = [];
+  const isExactSearch = filters.searchMode === 'equivalent' || filters.matchMode === 'equivalent';
+
+  const currencyFilter = filters.currency || filters.country;
+  const textFieldConfigs = [
+    { fields: ['currency', 'country'], value: currencyFilter, allowCommaOr: true, exact: true },
+    { fields: ['kind'], value: filters.kind, allowCommaOr: true, exact: true },
+    { fields: ['method'], value: filters.method, allowCommaOr: true, exact: true },
+    { fields: ['owner'], value: filters.owner, allowCommaOr: true, exact: true },
+    { fields: ['memo'], value: filters.memo, allowCommaOr: false, exact: isExactSearch }
+  ];
+
+  for (const { fields, value, allowCommaOr, exact } of textFieldConfigs) {
+    const clause = buildFieldLikeClause(fields, value, { allowCommaOr, exact });
+    if (clause) {
+      filterClauses.push(clause);
+    }
+  }
+
+  if (filters.date && String(filters.date).trim()) {
+    const normalizedDate = normalizeDateRangeValue(filters.date);
+    const dateParts = normalizedDate.split(/\s+/).filter(Boolean);
+    if (dateParts.length === 1) {
+      filterClauses.push(`date >= '${escapeFilterValue(dateParts[0])}'`);
+    } else if (dateParts.length >= 2) {
+      filterClauses.push(`date >= '${escapeFilterValue(dateParts[0])}' && date <= '${escapeFilterValue(dateParts[1])}'`);
+    }
+  }
+
+  if (filters.price !== undefined && String(filters.price).trim() !== '') {
+    const priceParts = String(filters.price).trim().split(/\s+/).map((p) => p.replace(/,/g, ''));
+    if (priceParts.length === 1 && !isNaN(Number(priceParts[0]))) {
+      filterClauses.push(`price >= ${Number(priceParts[0])}`);
+    } else if (priceParts.length >= 2) {
+      const pMin = Number(priceParts[0]) || 0;
+      const pMax = Number(priceParts[1]) || 999999999;
+      filterClauses.push(`price >= ${pMin} && price <= ${pMax}`);
+    }
+  }
+
+  if (filters.query && String(filters.query).trim()) {
+    const orGroups = parseQueryOrGroups(filters.query, isExactSearch);
+
+    if (orGroups.length > 0) {
+      const groupClauses = orGroups.map((terms) => {
+        if (terms.length === 1) {
+          return buildSingleTermBranches(terms[0], { exact: isExactSearch });
+        }
+        return `(${terms.map((t) => buildSingleTermBranches(t, { exact: isExactSearch })).join(' && ')})`;
+      });
+
+      if (groupClauses.length === 1) {
+        const singleGroupTerms = orGroups[0];
+        if (singleGroupTerms.length > 1) {
+          singleGroupTerms.forEach((t) => filterClauses.push(buildSingleTermBranches(t, { exact: isExactSearch })));
+        } else {
+          filterClauses.push(groupClauses[0]);
+        }
+      } else {
+        filterClauses.push(`(${groupClauses.join(' || ')})`);
+      }
+    }
+  }
+
+  return filterClauses;
+}
+
+/**
+ * Parse macOS Spotlight-style prefix tokens and price bounds (>=N) out of a single search string.
+ */
+export function parseSpotlightSyntax(rawInput = '') {
+  const input = String(rawInput || '').trim();
+  const parsed = {};
+  if (!input) return { filters: parsed, freeText: '' };
+
+  const tokenRegex = /(?:[^\s"']+|"[^"]*"|'[^']*')+/g;
+  const rawTokens = input.match(tokenRegex) || [];
+  const remaining = [];
+
+  for (const rawTok of rawTokens) {
+    const cleanTok = rawTok.replace(/^,+|,+$/g, '');
+    const colonIdx = rawTok.indexOf(':');
+    if (colonIdx > 0) {
+      const prefixKey = rawTok.slice(0, colonIdx).toLowerCase();
+      const mappedField = SPOTLIGHT_PREFIX_MAP[prefixKey];
+      const val = rawTok.slice(colonIdx + 1).replace(/^['"]|['"]$/g, '').replace(/^,+|,+$/g, '').trim();
+      if (mappedField) {
+        if (val) {
+          if (mappedField === 'date') {
+            const singleNorm = normalizeSingleDateToken(val);
+            parsed.date = singleNorm ? `${singleNorm} ${singleNorm}` : val;
+          } else if (mappedField === 'price') {
+            const cleanPrice = val.replace(/,/g, '').trim();
+            if (cleanPrice) parsed.price = cleanPrice;
+          } else if (parsed[mappedField] && ['kind', 'method', 'owner', 'currency'].includes(mappedField)) {
+            parsed[mappedField] = `${parsed[mappedField]}, ${val}`;
+          } else {
+            parsed[mappedField] = val;
+          }
+        }
+        continue;
+      }
+    }
+
+    const gteMatch = /^(?:>=|이상)(\d[\d,]*(?:\.\d+)?)$/.exec(cleanTok);
+    if (gteMatch) {
+      parsed.price = gteMatch[1].replace(/,/g, '');
+      continue;
+    }
+
+    remaining.push(rawTok.replace(/^['"]|['"]$/g, ''));
+  }
+
+  const freeText = remaining
+    .join(' ')
+    .replace(/^\s*,+\s*|\s*,+\s*$/g, '')
+    .trim();
+
+  return {
+    filters: parsed,
+    freeText
+  };
+}
+
+/**
+ * Fast client-side item matcher mirroring `buildFilterClauses` for instant Spotlight live previews.
+ */
+export function matchesSpotlightItem(item, filters = {}) {
+  if (!item || typeof item !== 'object') return false;
+
+  const isExactSearch = filters.searchMode === 'equivalent' || filters.matchMode === 'equivalent';
+  const includesCI = (fieldVal, query) =>
+    String(fieldVal || '').toLowerCase().includes(String(query || '').toLowerCase());
+  const equalsExact = (fieldVal, target) =>
+    String(fieldVal || '').trim() === String(target || '').trim();
+
+  const currencyFilter = filters.currency || filters.country;
+  const categoricalChecks = [
+    { raw: currencyFilter, getters: [(it) => it.currency, (it) => it.country], allowCommaOr: true, exact: true },
+    { raw: filters.kind, getters: [(it) => it.kind], allowCommaOr: true, exact: true },
+    { raw: filters.method, getters: [(it) => it.method], allowCommaOr: true, exact: true },
+    { raw: filters.owner, getters: [(it) => it.owner], allowCommaOr: true, exact: true },
+    { raw: filters.memo, getters: [(it) => it.memo], allowCommaOr: false, exact: isExactSearch }
+  ];
+
+  for (const { raw, getters, allowCommaOr, exact } of categoricalChecks) {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) continue;
+    const terms = allowCommaOr ? splitFilterOrTerms(trimmed) : [trimmed];
+    if (terms.length === 0) continue;
+    const matcher = exact ? equalsExact : includesCI;
+    const anyTermMatches = terms.some((t) => getters.some((g) => matcher(g(item), t)));
+    if (!anyTermMatches) return false;
+  }
+
+  if (filters.date && String(filters.date).trim()) {
+    const normalizedDate = normalizeDateRangeValue(filters.date);
+    const dateParts = normalizedDate.split(/\s+/).filter(Boolean);
+    const itemDate = String(item.date || '');
+    if (dateParts.length === 1) {
+      if (itemDate < dateParts[0]) return false;
+    } else if (dateParts.length >= 2) {
+      if (itemDate < dateParts[0] || itemDate > dateParts[1]) return false;
+    }
+  }
+
+  if (filters.price !== undefined && String(filters.price).trim() !== '') {
+    const priceParts = String(filters.price).trim().split(/\s+/).map((p) => p.replace(/,/g, ''));
+    const itemPrice = Number(item.price) || 0;
+    if (priceParts.length === 1 && !isNaN(Number(priceParts[0]))) {
+      if (itemPrice < Number(priceParts[0])) return false;
+    } else if (priceParts.length >= 2) {
+      const pMin = Number(priceParts[0]) || 0;
+      const pMax = Number(priceParts[1]) || 999999999;
+      if (itemPrice < pMin || itemPrice > pMax) return false;
+    }
+  }
+
+  if (filters.query && String(filters.query).trim()) {
+    const orGroups = parseQueryOrGroups(filters.query, isExactSearch);
+
+    if (orGroups.length > 0) {
+      const queryMatcher = isExactSearch ? equalsExact : includesCI;
+      const matchesGroup = (terms) => terms.every((term) => {
+        const textHit = [item.memo, item.kind, item.method, item.owner, item.currency, item.country, item.date]
+          .some((v) => queryMatcher(v, term));
+        const dateVariantHit = getSpotlightDateSearchVariants(term)
+          .some((dv) => queryMatcher(item.date, dv));
+        const numericCandidate = term.replace(/,/g, '');
+        const numHit = /^-?\d+(\.\d+)?$/.test(numericCandidate) &&
+          Number.isFinite(Number(numericCandidate)) &&
+          Number(item.price) === Number(numericCandidate);
+        return textHit || dateVariantHit || numHit;
+      });
+      if (!orGroups.some(matchesGroup)) return false;
+    }
+  }
+
+  return true;
+}

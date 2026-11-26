@@ -1,0 +1,241 @@
+/**
+ * Shared DOM & form composition helpers used by Add and Edit expense dialogs and upload dropzones.
+ */
+
+import { escapeHtml, formatCurrency, getCurrencySymbol, parsePrice } from './format.js';
+import { formatDateWithWeekday, getKoreanWeekday, getWeekdayIndex } from './date.js';
+import { computeInstallmentSchedule, formatInstallmentPreviewHtml } from './installment.js';
+
+export function selectOptionValue(el, rawVal, fallbackList = null) {
+  if (!el || !rawVal) return false;
+  const target = String(rawVal).trim();
+  if (!target) return false;
+  const lower = target.toLowerCase();
+
+  if ('options' in el) {
+    const options = Array.from(el.options || []);
+    const exact = options.find((opt) => opt.value === target);
+    if (exact) {
+      el.value = exact.value;
+      return true;
+    }
+    const ci = options.find((opt) => opt.value.toLowerCase() === lower);
+    if (ci) {
+      el.value = ci.value;
+      return true;
+    }
+    return false;
+  }
+
+  const list = Array.isArray(fallbackList) ? fallbackList : [];
+  const exactItem = list.find((opt) => opt === target);
+  if (exactItem !== undefined) {
+    el.value = exactItem;
+    return true;
+  }
+  const ciItem = list.find((opt) => String(opt).toLowerCase() === lower);
+  if (ciItem !== undefined) {
+    el.value = ciItem;
+    return true;
+  }
+  return false;
+}
+
+export function formatCurrencyOptionLabel(opt) {
+  const sym = getCurrencySymbol(opt).trim();
+  if (sym && sym.toLowerCase() !== String(opt).trim().toLowerCase()) {
+    return `${sym} ${opt}`;
+  }
+  return opt;
+}
+
+export function populateSelectElement(el, list, currentVal, { formatLabel = (v) => v, includeUnlisted = false } = {}) {
+  if (!el) return;
+  const items = Array.isArray(list) ? [...list] : [];
+
+  if (!('options' in el)) {
+    const prev = el.value;
+    if (prev && !items.includes(prev)) {
+      el.value = '';
+    }
+    return;
+  }
+
+  const val = currentVal !== undefined ? String(currentVal || '') : (el.value || '');
+  if (includeUnlisted && val && !items.some((opt) => opt === val || String(opt).toLowerCase() === val.toLowerCase())) {
+    items.push(val);
+  }
+
+  el.innerHTML = [
+    '<option value="">선택하세요</option>',
+    ...items.map((opt) => `<option value="${escapeHtml(opt)}">${escapeHtml(formatLabel(opt))}</option>`)
+  ].join('');
+
+  if (val) {
+    selectOptionValue(el, val);
+  } else {
+    el.value = '';
+  }
+}
+
+export function syncCurrencySymbolBadge(symbolEl, currencyValue) {
+  if (!symbolEl) return;
+  const sym = getCurrencySymbol(currencyValue || '').trim();
+  if (sym) {
+    symbolEl.textContent = sym;
+    symbolEl.style.display = 'inline-flex';
+  } else {
+    symbolEl.textContent = '';
+    symbolEl.style.display = 'none';
+  }
+}
+
+export function updatePriceEvaluationBadge(badgeEl, sum, currencyValue) {
+  if (!badgeEl) return;
+  const numeric = Number(sum) || 0;
+  if (numeric > 0) {
+    badgeEl.textContent = `= ${formatCurrency(numeric, currencyValue || '')}`;
+    badgeEl.style.display = 'inline-flex';
+  } else {
+    badgeEl.textContent = '';
+    badgeEl.style.display = 'none';
+  }
+}
+
+export function syncWeekdayBadgeElement(badgeEl, dateValue) {
+  if (!badgeEl) return;
+  const raw = String(dateValue || '').trim();
+  const label = getKoreanWeekday(raw, { long: true });
+  const dayIdx = getWeekdayIndex(raw);
+  if (!label) {
+    badgeEl.textContent = '';
+    badgeEl.style.display = 'none';
+    badgeEl.classList?.remove?.('is-sat', 'is-sun');
+    return;
+  }
+  badgeEl.textContent = label;
+  badgeEl.style.display = 'inline-flex';
+  badgeEl.classList?.toggle?.('is-sat', dayIdx === 6);
+  badgeEl.classList?.toggle?.('is-sun', dayIdx === 0);
+}
+
+export function stepCyclicOption(currentVal, optionsList, delta) {
+  const step = Number(delta) || 0;
+  if (!step) return null;
+  const list = Array.isArray(optionsList) ? optionsList : [];
+  if (list.length === 0) return null;
+
+  const current = String(currentVal || '').trim();
+  const lower = current.toLowerCase();
+  const idx = current
+    ? list.findIndex((o) => o === current || String(o).toLowerCase() === lower)
+    : -1;
+
+  if (idx === -1) {
+    return list[step > 0 ? 0 : list.length - 1];
+  }
+  const nextIdx = ((idx + step) % list.length + list.length) % list.length;
+  return list[nextIdx];
+}
+
+export function renderInstallmentStep2SummaryHtml(data) {
+  const totalNum = parsePrice(data.price);
+  const metaParts = [formatDateWithWeekday(data.date), data.kind, data.method, data.owner]
+    .filter(Boolean)
+    .map((v) => escapeHtml(v));
+  const memoHtml = data.memo ? `<div class="add-step2-summary-memo">${escapeHtml(data.memo)}</div>` : '';
+
+  return `
+    <div class="add-step2-summary-top">
+      <span class="add-step2-summary-label">총 결제 금액</span>
+      <strong class="add-step2-summary-price">${escapeHtml(formatCurrency(totalNum, data.currency))}</strong>
+    </div>
+    <div class="add-step2-summary-meta">${metaParts.join(' · ')}</div>
+    ${memoHtml}
+  `;
+}
+
+export function updateInstallmentPreviewElement(previewEl, { currency, totalRaw, monthsRaw, firstRaw, monthlyRaw, startDate, memo }) {
+  if (!previewEl) return null;
+
+  if (!totalRaw || !monthsRaw || !firstRaw || !monthlyRaw) {
+    previewEl.classList.remove('is-error', 'is-valid');
+    previewEl.textContent = '개월수를 입력하면 월 평균(내림)으로 자동 계산되며, 첫 달이 나머지 금액을 흡수합니다.';
+    return null;
+  }
+
+  const res = computeInstallmentSchedule({
+    totalPrice: totalRaw,
+    firstMonthPrice: firstRaw,
+    monthlyPrice: monthlyRaw,
+    months: monthsRaw,
+    startDate,
+    memo
+  });
+
+  if (!res.valid) {
+    previewEl.classList.remove('is-valid');
+    previewEl.classList.add('is-error');
+    previewEl.textContent = `⚠️ ${res.error}`;
+    return res;
+  }
+
+  previewEl.classList.remove('is-error');
+  previewEl.classList.add('is-valid');
+  previewEl.innerHTML = formatInstallmentPreviewHtml(res, currency);
+  return res;
+}
+
+export function bindFileDropzone(
+  dropzoneEl,
+  fileInputEl,
+  { removeBtnEl = null, ignoreSelectors = [], isDisabled = () => false, onFile, onRemove } = {}
+) {
+  if (!dropzoneEl || !fileInputEl) return;
+
+  dropzoneEl.addEventListener('click', (e) => {
+    if (isDisabled()) return;
+    if (removeBtnEl && e.target.closest(`#${removeBtnEl.id}`)) return;
+    if (ignoreSelectors.some((sel) => e.target.closest(sel))) return;
+    fileInputEl.click();
+  });
+
+  fileInputEl.addEventListener('change', () => {
+    if (fileInputEl.files && fileInputEl.files.length > 0) {
+      onFile?.(fileInputEl.files[0], false);
+    }
+  });
+
+  ['dragenter', 'dragover'].forEach((evt) => {
+    dropzoneEl.addEventListener(evt, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dropzoneEl.classList.add('drag-active');
+    });
+  });
+
+  ['dragleave', 'dragend'].forEach((evt) => {
+    dropzoneEl.addEventListener(evt, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      dropzoneEl.classList.remove('drag-active');
+    });
+  });
+
+  dropzoneEl.addEventListener('drop', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dropzoneEl.classList.remove('drag-active');
+    if (isDisabled()) return;
+    if (e.dataTransfer?.files?.length > 0) {
+      onFile?.(e.dataTransfer.files[0], true);
+    }
+  });
+
+  removeBtnEl?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!isDisabled()) {
+      onRemove?.();
+    }
+  });
+}
