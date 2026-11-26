@@ -1,5 +1,17 @@
 import { store } from '../store.js';
-import { formatCurrency, formatCopyablePrice, copyTextToClipboard, filterItemsByKinds, filterItemsByDate, formatDateWithWeekday, getKoreanWeekday, getWeekdayIndex } from '../api.js';
+import { escapeHtml, formatCopyablePrice, formatCurrency } from '../utils/format.js';
+import { formatDateWithWeekday, getKoreanWeekday, getWeekdayIndex } from '../utils/date.js';
+import { getInstallmentViewInfo } from '../utils/installment.js';
+import { filterItemsByDate, filterItemsByKinds } from '../utils/stats.js';
+import { copyTextToClipboard } from '../utils/csv.js';
+
+const CARD_PROP_ICONS = {
+  date: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>',
+  kind: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line>',
+  method: '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line>',
+  owner: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>',
+  memo: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line>'
+};
 
 /**
  * <expense-list>
@@ -28,7 +40,6 @@ export class ExpenseList extends HTMLElement {
   connectedCallback() {
     this.innerHTML = `
       <div class="list-wrapper">
-        <!-- Desktop Table View -->
         <div class="desktop-table-container">
           <table class="expense-table" id="desktop-table">
             <thead class="expense-thead">
@@ -49,20 +60,12 @@ export class ExpenseList extends HTMLElement {
                 <th class="col-actions">관리</th>
               </tr>
             </thead>
-            <tbody id="desktop-tbody">
-              <!-- Rendered dynamically -->
-            </tbody>
+            <tbody id="desktop-tbody"></tbody>
           </table>
         </div>
 
-        <!-- Mobile Card View -->
-        <div class="mobile-card-container" id="mobile-cards">
-          <!-- Rendered dynamically -->
-        </div>
-
-        <!-- Progressive Infinite Scroll Sentinel -->
+        <div class="mobile-card-container" id="mobile-cards"></div>
         <div class="scroll-sentinel" id="scroll-sentinel" style="display: none;"></div>
-
         <div class="empty-state" id="empty-state" style="display: none;">
           <p>등록된 지출 내역이 없습니다.</p>
         </div>
@@ -111,156 +114,47 @@ export class ExpenseList extends HTMLElement {
       </div>
     `;
 
-    // Click handler for Delete, Edit, Sorting, Load More, Chart Filter Reset, and Badge Filtering
-    this.addEventListener('click', (e) => {
-      if (e.target.closest('#btn-clear-chart-filter-empty')) {
-        store.setChartSelectedKinds(null);
-        store.setChartSelectedDate(null);
-        return;
-      }
+    this.bindEvents();
+    this.subscribeStore();
+    this.setupObserver();
+  }
 
-      // Load More / Load All / Load Previous Month action buttons
-      if (e.target.closest('#btn-load-more')) {
-        this.triggerLoadMore();
-        return;
-      }
-      if (e.target.closest('#btn-load-all')) {
-        this.dispatchEvent(new CustomEvent('load-all-items', {
-          bubbles: true,
-          composed: true
-        }));
-        return;
-      }
-      if (e.target.closest('#btn-load-prev-month') || e.target.closest('#btn-load-prev-month-empty')) {
-        this.dispatchEvent(new CustomEvent('load-prev-month', {
-          bubbles: true,
-          composed: true
-        }));
-        return;
-      }
+  bindEvents() {
+    this.addEventListener('click', (e) => this.handleClick(e));
 
-      // Interactive Badge Filtering
-      const badge = e.target.closest('.clickable-badge');
-      if (badge) {
-        const type = badge.dataset.filterType;
-        const value = badge.dataset.filterVal;
-        if (type && value) {
-          this.dispatchEvent(new CustomEvent('filter-by-badge', {
-            bubbles: true,
-            composed: true,
-            detail: { type, value }
-          }));
-          return;
-        }
-      }
-
-      // Sortable Column Header
-      const sortTh = e.target.closest('th.sortable');
-      if (sortTh) {
-        const field = sortTh.dataset.sort;
-        this.toggleSort(field);
-        return;
-      }
-
-      // Delete action (fixed: using string ID)
-      const delBtn = e.target.closest('[data-action="delete"]');
-      if (delBtn) {
-        const id = delBtn.dataset.id;
-        const item = this.items.find(i => String(i.id) === String(id));
-        if (item) {
-          this.confirmAndDelete(item);
-        }
-        return;
-      }
-
-      // Scoped installment delete modal actions
-      if (e.target.closest('[data-inst-action="close"]')) {
+    this._onKeyDown = (e) => {
+      if (e.key !== 'Escape') return;
+      if (this.querySelector('#installment-delete-modal')?.classList.contains('open')) {
+        e.stopPropagation();
         this.closeInstallmentDeleteModal();
         return;
       }
-      const instScopeBtn = e.target.closest('[data-inst-scope]');
-      if (instScopeBtn) {
-        const scope = instScopeBtn.dataset.instScope;
-        this.executeInstallmentDelete(scope);
-        return;
-      }
-
-      // Single item delete modal actions
-      if (e.target.closest('[data-single-del-action="close"]')) {
+      if (this.querySelector('#single-delete-modal')?.classList.contains('open')) {
+        e.stopPropagation();
         this.closeSingleDeleteModal();
-        return;
-      }
-      if (e.target.closest('[data-single-del-action="confirm"]')) {
-        this.executeSingleDelete();
-        return;
-      }
-
-      // Edit action
-      const editBtn = e.target.closest('[data-action="edit"]');
-      if (editBtn) {
-        const id = editBtn.dataset.id;
-        const item = this.items.find(i => String(i.id) === String(id));
-        if (item) {
-          this.openEditForItem(item);
-        }
-        return;
-      }
-
-      // Copy plain numeric price action
-      const copyPriceBtn = e.target.closest('[data-action="copy-price"]');
-      if (copyPriceBtn) {
-        this.handleCopyPrice(copyPriceBtn);
-        return;
-      }
-
-      // Tapping anywhere on a mobile card body (outside interactive badges/buttons) opens Edit
-      const card = e.target.closest('.expense-card');
-      if (card && !e.target.closest('[data-action], .clickable-badge, button, a')) {
-        const id = card.dataset.id;
-        const item = this.items.find(i => String(i.id) === String(id));
-        if (item) {
-          this.openEditForItem(item);
-        }
-      }
-    });
-
-    this._onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        if (this.querySelector('#installment-delete-modal')?.classList.contains('open')) {
-          e.stopPropagation();
-          this.closeInstallmentDeleteModal();
-          return;
-        }
-        if (this.querySelector('#single-delete-modal')?.classList.contains('open')) {
-          e.stopPropagation();
-          this.closeSingleDeleteModal();
-        }
       }
     };
     window.addEventListener('keydown', this._onKeyDown, true);
 
-    // Reactive subscriptions to store
-    this._unsubs.push(
-      store.subscribe('items', (items) => {
-        this.handleStoreItemsUpdate(items);
-      })
-    );
+    if (this._mobileMql) {
+      this._onViewportChange = () => {
+        if (this.items.length > 0) this.render();
+      };
+      if (this._mobileMql.addEventListener) {
+        this._mobileMql.addEventListener('change', this._onViewportChange);
+      } else if (this._mobileMql.addListener) {
+        this._mobileMql.addListener(this._onViewportChange);
+      }
+    }
+  }
 
+  subscribeStore() {
     this._unsubs.push(
-      store.subscribe('isLoading', (isLoading) => {
-        if (this.items.length === 0) {
-          this.render();
-        }
-      })
-    );
-
-    this._unsubs.push(
-      store.subscribe('pagination', () => {
-        this.renderSentinel();
-      })
-    );
-
-    this._unsubs.push(
+      store.subscribe('items', (items) => this.handleStoreItemsUpdate(items)),
+      store.subscribe('isLoading', () => {
+        if (this.items.length === 0) this.render();
+      }),
+      store.subscribe('pagination', () => this.renderSentinel()),
       store.subscribe('sort', (sortState) => {
         const nextField = sortState?.field || null;
         const nextOrder = sortState?.order || 'desc';
@@ -269,37 +163,106 @@ export class ExpenseList extends HTMLElement {
           this.sortOrder = nextOrder;
           this.updateSortIcons();
         }
-      })
-    );
-
-    this._unsubs.push(
+      }),
       store.subscribe('chartSelectedKinds', (kinds) => {
         this.chartSelectedKinds = Array.isArray(kinds) ? [...kinds] : null;
         this.render();
-      })
-    );
-
-    this._unsubs.push(
+      }),
       store.subscribe('chartSelectedDate', (date) => {
         this.chartSelectedDate = date || null;
         this.render();
       })
     );
+  }
 
-    if (this._mobileMql) {
-      this._onViewportChange = () => {
-        if (this.items.length > 0) {
-          this.render();
-        }
-      };
-      if (this._mobileMql.addEventListener) {
-        this._mobileMql.addEventListener('change', this._onViewportChange);
-      } else if (this._mobileMql.addListener) {
-        this._mobileMql.addListener(this._onViewportChange);
+  handleClick(e) {
+    if (e.target.closest('#btn-clear-chart-filter-empty')) {
+      store.setChartSelectedKinds(null);
+      store.setChartSelectedDate(null);
+      return;
+    }
+
+    if (e.target.closest('#btn-load-more')) {
+      this.triggerLoadMore();
+      return;
+    }
+    if (e.target.closest('#btn-load-all')) {
+      this.dispatchEvent(new CustomEvent('load-all-items', { bubbles: true, composed: true }));
+      return;
+    }
+    if (e.target.closest('#btn-load-prev-month') || e.target.closest('#btn-load-prev-month-empty')) {
+      this.dispatchEvent(new CustomEvent('load-prev-month', { bubbles: true, composed: true }));
+      return;
+    }
+
+    const badge = e.target.closest('.clickable-badge');
+    if (badge) {
+      const type = badge.dataset.filterType;
+      const value = badge.dataset.filterVal;
+      if (type && value) {
+        this.dispatchEvent(new CustomEvent('filter-by-badge', {
+          bubbles: true,
+          composed: true,
+          detail: { type, value }
+        }));
+        return;
       }
     }
 
-    this.setupObserver();
+    const sortTh = e.target.closest('th.sortable');
+    if (sortTh) {
+      this.toggleSort(sortTh.dataset.sort);
+      return;
+    }
+
+    const delBtn = e.target.closest('[data-action="delete"]');
+    if (delBtn) {
+      const item = this.findItemById(delBtn.dataset.id);
+      if (item) this.confirmAndDelete(item);
+      return;
+    }
+
+    if (e.target.closest('[data-inst-action="close"]')) {
+      this.closeInstallmentDeleteModal();
+      return;
+    }
+    const instScopeBtn = e.target.closest('[data-inst-scope]');
+    if (instScopeBtn) {
+      this.executeInstallmentDelete(instScopeBtn.dataset.instScope);
+      return;
+    }
+
+    if (e.target.closest('[data-single-del-action="close"]')) {
+      this.closeSingleDeleteModal();
+      return;
+    }
+    if (e.target.closest('[data-single-del-action="confirm"]')) {
+      this.executeSingleDelete();
+      return;
+    }
+
+    const editBtn = e.target.closest('[data-action="edit"]');
+    if (editBtn) {
+      const item = this.findItemById(editBtn.dataset.id);
+      if (item) this.openEditForItem(item);
+      return;
+    }
+
+    const copyPriceBtn = e.target.closest('[data-action="copy-price"]');
+    if (copyPriceBtn) {
+      this.handleCopyPrice(copyPriceBtn);
+      return;
+    }
+
+    const card = e.target.closest('.expense-card');
+    if (card && !e.target.closest('[data-action], .clickable-badge, button, a')) {
+      const item = this.findItemById(card.dataset.id);
+      if (item) this.openEditForItem(item);
+    }
+  }
+
+  findItemById(id) {
+    return this.items.find((i) => String(i.id) === String(id)) || null;
   }
 
   disconnectedCallback() {
@@ -319,7 +282,7 @@ export class ExpenseList extends HTMLElement {
       window.removeEventListener('keydown', this._onKeyDown, true);
       this._onKeyDown = null;
     }
-    this._unsubs.forEach(unsub => unsub());
+    this._unsubs.forEach((unsub) => unsub());
     this._unsubs = [];
   }
 
@@ -351,15 +314,10 @@ export class ExpenseList extends HTMLElement {
     if (!sentinel || typeof IntersectionObserver === 'undefined') return;
 
     this._observer = new IntersectionObserver((entries) => {
-      const entry = entries[0];
-      if (entry && entry.isIntersecting) {
+      if (entries[0]?.isIntersecting) {
         this.triggerLoadMore();
       }
-    }, {
-      root: null,
-      rootMargin: '250px',
-      threshold: 0.05
-    });
+    }, { root: null, rootMargin: '250px', threshold: 0.05 });
 
     this._observer.observe(sentinel);
   }
@@ -367,10 +325,7 @@ export class ExpenseList extends HTMLElement {
   triggerLoadMore() {
     const pagination = store.getState().pagination || {};
     if (pagination.hasMore && !pagination.isLoadingMore && !store.getState().isLoading) {
-      this.dispatchEvent(new CustomEvent('load-more-items', {
-        bubbles: true,
-        composed: true
-      }));
+      this.dispatchEvent(new CustomEvent('load-more-items', { bubbles: true, composed: true }));
     }
   }
 
@@ -410,7 +365,6 @@ export class ExpenseList extends HTMLElement {
 
   handleStoreItemsUpdate(items) {
     const nextItems = Array.isArray(items) ? items : [];
-    // Only append incrementally when no chart filter is active and nextItems strictly extends rendered items
     if (this.chartSelectedKinds === null && !this.chartSelectedDate && this.isSequentialAppend(this.items, nextItems)) {
       const newChunk = nextItems.slice(this.items.length);
       this.appendRows(newChunk);
@@ -455,11 +409,9 @@ export class ExpenseList extends HTMLElement {
 
   getSortedItems() {
     if (!this.sortField) return this.items;
-
     return [...this.items].sort((a, b) => {
       let valA = a[this.sortField];
       let valB = b[this.sortField];
-
       if (this.sortField === 'price') {
         valA = Number(valA) || 0;
         valB = Number(valB) || 0;
@@ -467,7 +419,6 @@ export class ExpenseList extends HTMLElement {
         valA = String(valA || '');
         valB = String(valB || '');
       }
-
       if (valA < valB) return this.sortOrder === 'asc' ? -1 : 1;
       if (valA > valB) return this.sortOrder === 'asc' ? 1 : -1;
       return 0;
@@ -491,7 +442,6 @@ export class ExpenseList extends HTMLElement {
       this.openInstallmentDeleteModal(item, curr, formattedPrice);
       return;
     }
-
     this.openSingleDeleteModal(item, curr, formattedPrice);
   }
 
@@ -608,28 +558,7 @@ export class ExpenseList extends HTMLElement {
   }
 
   getInstallmentViewInfo(item, curr) {
-    const isInstallment = Boolean(item.installment_group && Number(item.installment_total) > 1);
-    if (!isInstallment) {
-      return { isInstallment: false, badgeHtml: '', displayMemo: item.memo || '' };
-    }
-    const idx = Number(item.installment_index) || 1;
-    const total = Number(item.installment_total);
-    const totalPriceLabel = item.installment_total_price
-      ? formatCurrency(item.installment_total_price, curr)
-      : '';
-    const tooltip = `할부 ${idx}/${total}회차${totalPriceLabel ? ` · 총 결제액 ${totalPriceLabel}` : ''}`;
-    const badgeHtml = `<span class="badge badge-installment" title="${this.escape(tooltip)}">할부 ${idx}/${total}</span>`;
-
-    // Strip redundant trailing " (idx/total)" or default "할부 (idx/total)" since badge shows it
-    let cleanMemo = String(item.memo || '');
-    const suffix = ` (${idx}/${total})`;
-    if (cleanMemo === `할부${suffix}`) {
-      cleanMemo = '';
-    } else if (cleanMemo.endsWith(suffix)) {
-      cleanMemo = cleanMemo.slice(0, -suffix.length).trim();
-    }
-
-    return { isInstallment: true, badgeHtml, displayMemo: cleanMemo };
+    return getInstallmentViewInfo(item, curr);
   }
 
   deleteLatest() {
@@ -645,11 +574,9 @@ export class ExpenseList extends HTMLElement {
     if (!desktopTbody || !mobileContainer || !newItems || newItems.length === 0) return;
 
     if (this.isMobileViewport()) {
-      const mobileHtml = newItems.map(item => this.renderMobileCard(item)).join('');
-      mobileContainer.insertAdjacentHTML('beforeend', mobileHtml);
+      mobileContainer.insertAdjacentHTML('beforeend', newItems.map((item) => this.renderMobileCard(item)).join(''));
     } else {
-      const desktopHtml = newItems.map(item => this.renderDesktopRow(item)).join('');
-      desktopTbody.insertAdjacentHTML('beforeend', desktopHtml);
+      desktopTbody.insertAdjacentHTML('beforeend', newItems.map((item) => this.renderDesktopRow(item)).join(''));
     }
   }
 
@@ -685,8 +612,7 @@ export class ExpenseList extends HTMLElement {
 
   async handleCopyPrice(buttonEl) {
     if (!buttonEl) return;
-    const id = buttonEl.dataset.id;
-    const item = this.items.find(i => String(i.id) === String(id));
+    const item = this.findItemById(buttonEl.dataset.id);
     const copyValue = item ? formatCopyablePrice(item.price) : (buttonEl.dataset.copyValue || '');
     if (copyValue === '') return;
 
@@ -720,32 +646,20 @@ export class ExpenseList extends HTMLElement {
     return `${this.escape(base)} <span class="weekday-label${weekendCls}">(${this.escape(weekday)})</span>`;
   }
 
+  renderFilterBadge(cls, filterType, value) {
+    return `<span class="badge ${cls} clickable-badge" data-filter-type="${filterType}" data-filter-val="${this.escape(value)}" title="'${this.escape(value)}' 필터링">${this.escape(value)}</span>`;
+  }
+
   renderDesktopRow(item) {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
     return `
       <tr class="item-row" data-id="${item.id}">
-        <td class="col-currency col-country">
-          <span class="badge badge-country clickable-badge" data-filter-type="currency" data-filter-val="${this.escape(curr)}" title="'${this.escape(curr)}' 필터링">
-            ${this.escape(curr)}
-          </span>
-        </td>
+        <td class="col-currency col-country">${this.renderFilterBadge('badge-country', 'currency', curr)}</td>
         <td class="col-date">${this.renderDateWithWeekdayHtml(item.date)}</td>
-        <td class="col-kind">
-          <span class="badge badge-kind clickable-badge" data-filter-type="kind" data-filter-val="${this.escape(item.kind)}" title="'${this.escape(item.kind)}' 필터링">
-            ${this.escape(item.kind)}
-          </span>
-        </td>
-        <td class="col-method">
-          <span class="badge badge-method clickable-badge" data-filter-type="method" data-filter-val="${this.escape(item.method)}" title="'${this.escape(item.method)}' 필터링">
-            ${this.escape(item.method)}
-          </span>
-        </td>
-        <td class="col-owner">
-          <span class="badge badge-owner clickable-badge" data-filter-type="owner" data-filter-val="${this.escape(item.owner)}" title="'${this.escape(item.owner)}' 필터링">
-            ${this.escape(item.owner)}
-          </span>
-        </td>
+        <td class="col-kind">${this.renderFilterBadge('badge-kind', 'kind', item.kind)}</td>
+        <td class="col-method">${this.renderFilterBadge('badge-method', 'method', item.method)}</td>
+        <td class="col-owner">${this.renderFilterBadge('badge-owner', 'owner', item.owner)}</td>
         <td class="col-price">${this.renderCopyPriceButton(item, curr)}</td>
         <td class="col-memo" title="${this.escape(item.memo)}">${badgeHtml}${displayMemo ? `<span class="memo-text">${this.escape(displayMemo)}</span>` : ''}</td>
         <td class="col-actions">
@@ -775,17 +689,12 @@ export class ExpenseList extends HTMLElement {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
     const hasMemo = Boolean(displayMemo && displayMemo.trim());
-    const dateSvg = '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>';
-    const kindSvg = '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line>';
-    const methodSvg = '<rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line>';
-    const ownerSvg = '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>';
-    const memoSvg = '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line>';
 
-    const kindBadgeHtml = this.renderCardPropertyBadge('badge-kind', 'kind', item.kind, kindSvg);
-    const methodBadgeHtml = this.renderCardPropertyBadge('badge-method', 'method', item.method, methodSvg);
-    const ownerBadgeHtml = this.renderCardPropertyBadge('badge-owner', 'owner', item.owner, ownerSvg);
+    const kindBadgeHtml = this.renderCardPropertyBadge('badge-kind', 'kind', item.kind, CARD_PROP_ICONS.kind);
+    const methodBadgeHtml = this.renderCardPropertyBadge('badge-method', 'method', item.method, CARD_PROP_ICONS.method);
+    const ownerBadgeHtml = this.renderCardPropertyBadge('badge-owner', 'owner', item.owner, CARD_PROP_ICONS.owner);
     const memoRowHtml = hasMemo
-      ? `<div class="card-memo-row"><svg class="card-prop-icon card-memo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${memoSvg}</svg><span class="card-memo">${this.escape(displayMemo)}</span></div>`
+      ? `<div class="card-memo-row"><svg class="card-prop-icon card-memo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CARD_PROP_ICONS.memo}</svg><span class="card-memo">${this.escape(displayMemo)}</span></div>`
       : '';
 
     const fullDate = String(item.date || '').trim();
@@ -799,7 +708,7 @@ export class ExpenseList extends HTMLElement {
           <div class="card-content-col">
             <div class="card-top-row">
               <div class="card-top-left">
-                <span class="card-date${fullDate ? ' clickable-badge' : ''}"${dateFilterAttrs}><svg class="card-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${dateSvg}</svg><span>${this.renderDateWithWeekdayHtml(fullDate, { short: true })}</span></span>
+                <span class="card-date${fullDate ? ' clickable-badge' : ''}"${dateFilterAttrs}><svg class="card-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CARD_PROP_ICONS.date}</svg><span>${this.renderDateWithWeekdayHtml(fullDate, { short: true })}</span></span>
                 ${badgeHtml}
               </div>
             </div>
@@ -904,6 +813,52 @@ export class ExpenseList extends HTMLElement {
     }
   }
 
+  renderEmptyState(emptyState) {
+    emptyState.style.display = 'block';
+
+    if (store.getState().isLoading) {
+      emptyState.innerHTML = `
+        <div class="list-loading-state">
+          <div class="list-loading-spinner"></div>
+          <p class="list-loading-title">데이터를 불러오는 중입니다...</p>
+          <p class="list-loading-subtitle">잠시만 기다려 주세요</p>
+        </div>
+      `;
+      return;
+    }
+
+    const filters = store.getState().filters || {};
+    const hasFilter = Object.entries(filters).some(([k, v]) => k !== 'limit' && Boolean(v && String(v).trim()));
+    const hasNonDateFilter = Object.entries(filters).some(([k, v]) => k !== 'limit' && k !== 'date' && Boolean(v && String(v).trim()));
+    const prevTarget = this._previousMonthTarget;
+    const prevMonthBtnHtml = prevTarget
+      ? `
+        <button type="button" class="btn btn-primary btn-sm btn-load-prev-month" id="btn-load-prev-month-empty" style="margin-top: 0.6rem;">
+          📅 ${prevTarget.year}년 ${prevTarget.month}월 내역 불러오기
+        </button>
+      `
+      : '';
+
+    if (hasFilter || prevTarget) {
+      emptyState.innerHTML = `
+        <p>선택된 기간 또는 조건에 일치하는 지출 내역이 없습니다.</p>
+        <div class="empty-state-actions">
+          ${prevMonthBtnHtml}
+          ${(hasNonDateFilter || !prevTarget) ? `
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-show-all-empty" style="margin-top: 0.6rem;">
+              🔄 필터 초기화
+            </button>
+          ` : ''}
+        </div>
+      `;
+      emptyState.querySelector('#btn-show-all-empty')?.addEventListener('click', () => {
+        this.dispatchEvent(new CustomEvent('reset-filters', { bubbles: true, composed: true }));
+      });
+    } else {
+      emptyState.innerHTML = '<p>등록된 지출 내역이 없습니다.</p>';
+    }
+  }
+
   render() {
     const desktopTbody = this.querySelector('#desktop-tbody');
     const mobileContainer = this.querySelector('#mobile-cards');
@@ -919,50 +874,7 @@ export class ExpenseList extends HTMLElement {
     if (this.items.length === 0) {
       desktopTbody.innerHTML = '';
       mobileContainer.innerHTML = '';
-      emptyState.style.display = 'block';
-
-      if (store.getState().isLoading) {
-        emptyState.innerHTML = `
-          <div class="list-loading-state">
-            <div class="list-loading-spinner"></div>
-            <p class="list-loading-title">데이터를 불러오는 중입니다...</p>
-            <p class="list-loading-subtitle">잠시만 기다려 주세요</p>
-          </div>
-        `;
-        this.renderSentinel();
-        return;
-      }
-
-      const filters = store.getState().filters || {};
-      const hasFilter = Object.entries(filters).some(([k, v]) => k !== 'limit' && Boolean(v && String(v).trim()));
-      const hasNonDateFilter = Object.entries(filters).some(([k, v]) => k !== 'limit' && k !== 'date' && Boolean(v && String(v).trim()));
-      const prevTarget = this._previousMonthTarget;
-      const prevMonthBtnHtml = prevTarget
-        ? `
-          <button type="button" class="btn btn-primary btn-sm btn-load-prev-month" id="btn-load-prev-month-empty" style="margin-top: 0.6rem;">
-            📅 ${prevTarget.year}년 ${prevTarget.month}월 내역 불러오기
-          </button>
-        `
-        : '';
-
-      if (hasFilter || prevTarget) {
-        emptyState.innerHTML = `
-          <p>선택된 기간 또는 조건에 일치하는 지출 내역이 없습니다.</p>
-          <div class="empty-state-actions">
-            ${prevMonthBtnHtml}
-            ${(hasNonDateFilter || !prevTarget) ? `
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-show-all-empty" style="margin-top: 0.6rem;">
-                🔄 필터 초기화
-              </button>
-            ` : ''}
-          </div>
-        `;
-        emptyState.querySelector('#btn-show-all-empty')?.addEventListener('click', () => {
-          this.dispatchEvent(new CustomEvent('reset-filters', { bubbles: true, composed: true }));
-        });
-      } else {
-        emptyState.innerHTML = '<p>등록된 지출 내역이 없습니다.</p>';
-      }
+      this.renderEmptyState(emptyState);
       this.renderSentinel();
       return;
     }
@@ -985,23 +897,17 @@ export class ExpenseList extends HTMLElement {
 
     if (this.isMobileViewport()) {
       desktopTbody.innerHTML = '';
-      mobileContainer.innerHTML = visibleItems.map(item => this.renderMobileCard(item)).join('');
+      mobileContainer.innerHTML = visibleItems.map((item) => this.renderMobileCard(item)).join('');
     } else {
       mobileContainer.innerHTML = '';
-      desktopTbody.innerHTML = visibleItems.map(item => this.renderDesktopRow(item)).join('');
+      desktopTbody.innerHTML = visibleItems.map((item) => this.renderDesktopRow(item)).join('');
     }
 
     this.renderSentinel();
   }
 
   escape(str) {
-    if (!str) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
+    return escapeHtml(str);
   }
 }
 

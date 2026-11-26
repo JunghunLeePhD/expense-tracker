@@ -1,5 +1,9 @@
-import { api, exportToCsv, exportDb, formatCurrencyTotalsHtml, getTodayLocalDate, fetchAllItemsForExport, filterItemsByChartSelection, formatDateWithWeekday } from '../api.js';
+import { api, fetchAllItemsForExport } from '../api.js';
 import { store } from '../store.js';
+import { formatCurrencyTotalsHtml } from '../utils/format.js';
+import { formatDateWithWeekday, getTodayLocalDate } from '../utils/date.js';
+import { filterItemsByChartSelection } from '../utils/stats.js';
+import { exportDb, exportToCsv } from '../utils/csv.js';
 import './mode-toast.js';
 import './loading-progress-bar.js';
 import './expense-modal.js';
@@ -8,6 +12,34 @@ import './expense-add.js';
 import './expense-search.js';
 import './expense-list.js';
 import './expense-stats.js';
+
+const SORT_OPTIONS = [
+  { field: 'date', order: 'desc' },
+  { field: 'date', order: 'asc' },
+  { field: 'price', order: 'desc' },
+  { field: 'price', order: 'asc' }
+];
+
+function toPocketBaseSort(field, order) {
+  if (field === 'price') {
+    return order === 'asc' ? '+price,-date,-id' : '-price,-date,-id';
+  }
+  if (field === 'date') {
+    return order === 'asc' ? '+date,-id' : '-date,-id';
+  }
+  return '-date,-id';
+}
+
+function formatSortLabel(sortState) {
+  const s = sortState || { field: null, order: 'desc' };
+  if (s.field === 'price') {
+    return s.order === 'asc' ? '금액 낮은순' : '금액 높은순';
+  }
+  if (s.field === 'date') {
+    return s.order === 'asc' ? '오래된순' : '최신순';
+  }
+  return '최신순';
+}
 
 /**
  * <expense-app>
@@ -47,26 +79,15 @@ export class ExpenseApp extends HTMLElement {
           </div>
         </div>
 
-        <!-- Centered Animated Alert Toast -->
         <mode-toast id="mode-toast"></mode-toast>
-
-        <!-- Edit Item Modal -->
         <expense-modal id="expense-modal"></expense-modal>
-
-        <!-- Category Options Modal -->
         <expense-options id="expense-options"></expense-options>
-
-        <!-- Unified Add Expense Modal (Manual + AI Extraction Tabs) -->
         <expense-add id="expense-add"></expense-add>
 
-        <!-- Main Workspace Container -->
         <div class="workspace-container">
-          <!-- Main Content Area -->
           <main class="main-content">
-            <!-- Loading Progress Bar -->
             <loading-progress-bar id="loading-progress-bar"></loading-progress-bar>
 
-            <!-- Always-Visible Unified Context Strip (Month Nav, Sort, Summary Hero Bar, Active Chips) -->
             <div class="mobile-context-strip" id="mobile-context-strip">
               <div class="mobile-context-inner">
                 <div class="mobile-context-top">
@@ -117,7 +138,6 @@ export class ExpenseApp extends HTMLElement {
               </div>
             </div>
 
-            <!-- Clickable Month Picker Popover -->
             <div class="month-picker-popover" id="mobile-month-picker" role="dialog" aria-label="월 선택" style="display: none;">
               <div class="month-picker-header">
                 <button type="button" class="btn-picker-year" id="picker-prev-year" title="이전 연도" aria-label="이전 연도">◀</button>
@@ -132,20 +152,16 @@ export class ExpenseApp extends HTMLElement {
               </div>
             </div>
 
-            <!-- Mobile Bottom Sheet Backdrop -->
             <div class="mobile-sheet-backdrop" id="mobile-sheet-backdrop"></div>
 
-            <!-- Search Control Strip (Spotlight Floating Overlay) -->
             <section class="controls-section">
               <div class="mode-container mode-search" id="search-section">
                 <expense-search id="expense-search"></expense-search>
               </div>
             </section>
 
-            <!-- Collapsible Visual Spending Analytics -->
             <expense-stats id="expense-stats"></expense-stats>
 
-            <!-- Items Table / Cards Section -->
             <section class="list-section">
               <expense-list id="expense-list"></expense-list>
             </section>
@@ -193,36 +209,31 @@ export class ExpenseApp extends HTMLElement {
     this.bindEvents();
     this.subscribeStore();
     await this.loadInitialData();
+    this.connectRealtimeSync();
+  }
 
-    // Connect Realtime SSE sync across devices
+  connectRealtimeSync() {
     this._unsubscribeRealtime = api.subscribeRealtime(
       (event) => {
-        if (event && event.record) {
-          if (event.record.collectionName === 'options') {
-            if (this._realtimeOptionDebounceTimer) clearTimeout(this._realtimeOptionDebounceTimer);
-            this._realtimeOptionDebounceTimer = setTimeout(() => {
-              if (this.shouldSkipRealtimeOptionReload()) return;
-              this.reloadOptions();
-            }, 120);
-          } else {
-            if (this._realtimeItemDebounceTimer) clearTimeout(this._realtimeItemDebounceTimer);
-            this._realtimeItemDebounceTimer = setTimeout(() => {
-              if (this.shouldSkipRealtimeItemReload()) {
-                if (this._loadAbortController) {
-                  this._pendingRealtimeItemReload = true;
-                }
-                return;
-              }
-              this.silentReloadItems();
-            }, 120);
-          }
+        if (!event?.record) return;
+        if (event.record.collectionName === 'options') {
+          if (this._realtimeOptionDebounceTimer) clearTimeout(this._realtimeOptionDebounceTimer);
+          this._realtimeOptionDebounceTimer = setTimeout(() => {
+            if (!this.shouldSkipRealtimeOptionReload()) this.reloadOptions();
+          }, 120);
+        } else {
+          if (this._realtimeItemDebounceTimer) clearTimeout(this._realtimeItemDebounceTimer);
+          this._realtimeItemDebounceTimer = setTimeout(() => {
+            if (this.shouldSkipRealtimeItemReload()) {
+              if (this._loadAbortController) this._pendingRealtimeItemReload = true;
+              return;
+            }
+            this.silentReloadItems();
+          }, 120);
         }
       },
-      (status) => {
-        store.setRealtimeStatus(status);
-      },
+      (status) => store.setRealtimeStatus(status),
       () => {
-        // Catch-up refresh on device wake / reconnect
         if (this._loadAbortController) {
           this._pendingRealtimeItemReload = true;
         } else {
@@ -250,12 +261,8 @@ export class ExpenseApp extends HTMLElement {
       this._silentLoadAbortController.abort();
       this._silentLoadAbortController = null;
     }
-    if (this._unsubscribeRealtime) {
-      this._unsubscribeRealtime();
-    }
-    if (this._onKeyDown) {
-      window.removeEventListener('keydown', this._onKeyDown);
-    }
+    if (this._unsubscribeRealtime) this._unsubscribeRealtime();
+    if (this._onKeyDown) window.removeEventListener('keydown', this._onKeyDown);
     if (this._onDragEnter) {
       window.removeEventListener('dragenter', this._onDragEnter);
       window.removeEventListener('dragover', this._onDragOver);
@@ -273,100 +280,59 @@ export class ExpenseApp extends HTMLElement {
       document.documentElement.classList.remove('mobile-overlay-open');
       document.body.classList.remove('mobile-overlay-open');
     }
-    this._unsubs.forEach(unsub => unsub());
+    this._unsubs.forEach((unsub) => unsub());
     this._unsubs = [];
   }
 
   subscribeStore() {
-    // Mobile search drawer open/closed state
+    const onContextFilterChange = () => this.updateMobileContextStrip();
+    const onSummaryChange = () => this.updateSummaryBar();
+    this._prevChartSelectedDate = store.getState().chartSelectedDate || null;
+
     this._unsubs.push(
       store.subscribe('isMobileFormOpen', (isOpen) => {
-        const controls = this.querySelector('.controls-section');
-        if (controls) {
-          controls.classList.toggle('mobile-expanded', Boolean(isOpen));
-        }
-      })
-    );
-
-    // Mobile bottom sheet & dock state
-    this._unsubs.push(
+        this.querySelector('.controls-section')?.classList.toggle('mobile-expanded', Boolean(isOpen));
+      }),
       store.subscribe('mobileActiveSheet', (sheet) => {
         this.updateMobileDock(sheet);
-        if (sheet === 'search') {
-          this.querySelector('#expense-search')?.onSpotlightOpen?.();
-        }
+        if (sheet === 'search') this.querySelector('#expense-search')?.onSpotlightOpen?.();
         this.syncMobileOverlayLock();
-      })
-    );
-
-    this._unsubs.push(
-      store.subscribe('editItem', () => {
-        this.syncMobileOverlayLock();
-      })
-    );
-
-    this._unsubs.push(
+      }),
+      store.subscribe('editItem', () => this.syncMobileOverlayLock()),
       store.subscribe('isOptionsOpen', () => {
         this.updateMobileDock(store.getState().mobileActiveSheet);
         this.syncMobileOverlayLock();
-      })
-    );
-
-    this._unsubs.push(
+      }),
       store.subscribe('isAddModalOpen', (isOpen) => {
-        const open = Boolean(isOpen);
-        this.querySelector('#dock-btn-add')?.classList.toggle('active', open);
+        this.querySelector('#dock-btn-add')?.classList.toggle('active', Boolean(isOpen));
         this.updateMobileDock(store.getState().mobileActiveSheet);
         this.syncMobileOverlayLock();
-      })
-    );
-
-    // Sync sort indicator in mobile context strip
-    this._unsubs.push(
-      store.subscribe('sort', (sortState) => {
-        this.updateMobileSortLabel(sortState);
-      })
-    );
-
-    // Sync mobile context strip whenever filters or chart filters update
-    const onContextFilterChange = () => this.updateMobileContextStrip();
-    this._unsubs.push(store.subscribe('filters', onContextFilterChange));
-    this._unsubs.push(store.subscribe('chartSelectedKinds', onContextFilterChange));
-    this._unsubs.push(store.subscribe('chartSelectedDate', onContextFilterChange));
-
-    // Switch default sort to price desc when a chart date bar is selected, and restore on clear
-    this._prevChartSelectedDate = store.getState().chartSelectedDate || null;
-    this._unsubs.push(
-      store.subscribe('chartSelectedDate', (date) => {
-        this.handleChartSelectedDateChanged(date);
-      })
-    );
-
-    // Summary amount updates
-    const onSummaryChange = () => this.updateSummaryBar();
-    this._unsubs.push(store.subscribe('items', onSummaryChange));
-    this._unsubs.push(store.subscribe('pagination', onSummaryChange));
-    this._unsubs.push(store.subscribe('filters', onSummaryChange));
-    this._unsubs.push(store.subscribe('chartSelectedKinds', onSummaryChange));
-    this._unsubs.push(store.subscribe('chartSelectedDate', onSummaryChange));
-
-    // Stats active button state
-    this._unsubs.push(
+      }),
+      store.subscribe('sort', (sortState) => this.updateMobileSortLabel(sortState)),
+      store.subscribe('filters', onContextFilterChange),
+      store.subscribe('chartSelectedKinds', onContextFilterChange),
+      store.subscribe('chartSelectedDate', onContextFilterChange),
+      store.subscribe('chartSelectedDate', (date) => this.handleChartSelectedDateChanged(date)),
+      store.subscribe('items', onSummaryChange),
+      store.subscribe('pagination', onSummaryChange),
+      store.subscribe('filters', onSummaryChange),
+      store.subscribe('chartSelectedKinds', onSummaryChange),
+      store.subscribe('chartSelectedDate', onSummaryChange),
       store.subscribe('isStatsOpen', (isOpen) => {
         this.querySelector('#btn-toggle-stats-mobile')?.classList.toggle('active', isOpen);
-      })
-    );
-
-    // Online status
-    this._unsubs.push(
-      store.subscribe('isOnline', (isOnline) => {
-        this.updateNetworkStatus(isOnline);
-      })
+      }),
+      store.subscribe('isOnline', (isOnline) => this.updateNetworkStatus(isOnline))
     );
   }
 
   bindEvents() {
-    // Stats Toggle trigger
+    this.bindDockEvents();
+    this.bindContextStripAndPickerEvents();
+    this.bindComponentActionEvents();
+    this.bindGlobalWindowEvents();
+  }
+
+  bindDockEvents() {
     this.querySelector('#btn-toggle-stats-mobile')?.addEventListener('click', () => {
       const { isStatsOpen, isOptionsOpen, isAddModalOpen, mobileActiveSheet } = store.getState();
       if (isOptionsOpen) store.closeOptionsModal();
@@ -386,35 +352,23 @@ export class ExpenseApp extends HTMLElement {
       }
     });
 
-    // Unified Bottom Navigation Dock (통계 / 설정 / 검색 / 추가)
     this.querySelector('#dock-btn-options')?.addEventListener('click', () => {
-      if (store.getState().isOptionsOpen) {
-        store.closeOptionsModal();
-      } else {
-        store.openOptionsModal();
-      }
+      if (store.getState().isOptionsOpen) store.closeOptionsModal();
+      else store.openOptionsModal();
     });
 
     this.querySelector('#dock-btn-filter')?.addEventListener('click', () => {
       const { mobileActiveSheet, isOptionsOpen } = store.getState();
       if (isOptionsOpen) store.closeOptionsModal();
-      if (mobileActiveSheet === 'search') {
-        store.closeMobileSheets();
-      } else {
-        store.openMobileSheet('search');
-      }
+      if (mobileActiveSheet === 'search') store.closeMobileSheets();
+      else store.openMobileSheet('search');
     });
 
-    this.querySelector('#dock-btn-add')?.addEventListener('click', () => {
-      store.toggleAddModal();
-    });
+    this.querySelector('#dock-btn-add')?.addEventListener('click', () => store.toggleAddModal());
+    this.querySelector('#mobile-sheet-backdrop')?.addEventListener('click', () => store.closeMobileSheets());
+  }
 
-    // Mobile Sheet Backdrop dismiss
-    this.querySelector('#mobile-sheet-backdrop')?.addEventListener('click', () => {
-      store.closeMobileSheets();
-    });
-
-    // Unified Context Strip Controls & Clickable Month Picker
+  bindContextStripAndPickerEvents() {
     this.querySelector('#mobile-prev-month')?.addEventListener('click', () => {
       this.closeMonthPicker();
       this.querySelector('#expense-search')?.navigateMonth(-1);
@@ -429,9 +383,7 @@ export class ExpenseApp extends HTMLElement {
       e.stopPropagation();
       this.toggleMonthPicker();
     });
-    this.addEventListener('toggle-month-picker', () => {
-      this.toggleMonthPicker();
-    });
+    this.addEventListener('toggle-month-picker', () => this.toggleMonthPicker());
 
     this.querySelector('#picker-prev-year')?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -451,8 +403,7 @@ export class ExpenseApp extends HTMLElement {
     });
     this.querySelector('#month-picker-grid')?.addEventListener('click', (e) => {
       const monthBtn = e.target.closest('[data-picker-month]');
-      if (!monthBtn) return;
-      const monthNum = Number(monthBtn.dataset.pickerMonth);
+      const monthNum = Number(monthBtn?.dataset.pickerMonth);
       if (monthNum >= 1 && monthNum <= 12) {
         this.querySelector('#expense-search')?.setYearMonth(this._pickerYear, monthNum, true);
         this.closeMonthPicker();
@@ -462,43 +413,30 @@ export class ExpenseApp extends HTMLElement {
     this.querySelector('#mobile-month-input')?.addEventListener('change', (e) => {
       const match = /^(\d{4})-(\d{2})$/.exec((e.target?.value || '').trim());
       if (match) {
-        const y = Number(match[1]);
-        const m = Number(match[2]);
-        this.querySelector('#expense-search')?.setYearMonth(y, m, true);
+        this.querySelector('#expense-search')?.setYearMonth(Number(match[1]), Number(match[2]), true);
         this.closeMonthPicker();
         this.updateMobileContextStrip();
       }
     });
+
     this._onDocClickForPicker = (e) => {
       if (!this._isMonthPickerOpen) return;
-      if (
-        e.target.closest('#mobile-month-picker') ||
-        e.target.closest('#mobile-month-label')
-      ) {
-        return;
-      }
+      if (e.target.closest('#mobile-month-picker') || e.target.closest('#mobile-month-label')) return;
       this.closeMonthPicker();
     };
     document.addEventListener('click', this._onDocClickForPicker);
 
-    this.querySelector('#mobile-prev-sort')?.addEventListener('click', () => {
-      this.cycleMobileSort(-1);
-    });
-    this.querySelector('#btn-mobile-sort')?.addEventListener('click', () => {
-      this.cycleMobileSort(1);
-    });
-    this.querySelector('#mobile-next-sort')?.addEventListener('click', () => {
-      this.cycleMobileSort(1);
-    });
+    this.querySelector('#mobile-prev-sort')?.addEventListener('click', () => this.cycleMobileSort(-1));
+    this.querySelector('#btn-mobile-sort')?.addEventListener('click', () => this.cycleMobileSort(1));
+    this.querySelector('#mobile-next-sort')?.addEventListener('click', () => this.cycleMobileSort(1));
+
     this.querySelector('#mobile-active-chips-bar')?.addEventListener('click', (e) => {
       const chipClose = e.target.closest('.btn-chip-remove');
-      if (chipClose && chipClose.dataset.type) {
+      if (chipClose?.dataset.type) {
         const type = chipClose.dataset.type;
-        if (type === 'chartKinds') {
-          store.setChartSelectedKinds(null);
-        } else if (type === 'chartDate') {
-          store.setChartSelectedDate(null);
-        } else {
+        if (type === 'chartKinds') store.setChartSelectedKinds(null);
+        else if (type === 'chartDate') store.setChartSelectedDate(null);
+        else {
           this.querySelector('#expense-search')?.clearFilter(type);
           this.updateMobileContextStrip();
         }
@@ -513,9 +451,8 @@ export class ExpenseApp extends HTMLElement {
     const handleSummaryCurrencyClick = (target) => {
       const badge = target?.closest?.('.currency-total-item[data-filter-type="currency"]');
       const val = (badge?.dataset?.filterVal || '').trim();
-      if (!val) return;
       const searchEl = this.querySelector('#expense-search');
-      if (!searchEl) return;
+      if (!val || !searchEl) return;
 
       const currentCurr = (store.getState().filters?.currency || '').trim();
       if (currentCurr === val) {
@@ -528,9 +465,7 @@ export class ExpenseApp extends HTMLElement {
     };
 
     const summaryAmountEl = this.querySelector('#mobile-summary-amount');
-    summaryAmountEl?.addEventListener('click', (e) => {
-      handleSummaryCurrencyClick(e.target);
-    });
+    summaryAmountEl?.addEventListener('click', (e) => handleSummaryCurrencyClick(e.target));
     summaryAmountEl?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         const badge = e.target?.closest?.('.currency-total-item[data-filter-type="currency"]');
@@ -540,17 +475,9 @@ export class ExpenseApp extends HTMLElement {
         }
       }
     });
+  }
 
-    // Sync scroll lock when viewport media query changes
-    if (typeof window !== 'undefined' && window.matchMedia) {
-      this._mobileMql = window.matchMedia('(max-width: 768px)');
-      this._onViewportChange = () => {
-        this.syncMobileOverlayLock();
-      };
-      this._mobileMql.addEventListener?.('change', this._onViewportChange);
-    }
-
-    // Custom Component Events
+  bindComponentActionEvents() {
     this.addEventListener('search-items', (e) => this.handleSearch(e.detail));
     this.addEventListener('add-item', (e) => this.handleAddItem(e.detail));
     this.addEventListener('add-installment', (e) => this.handleAddInstallment(e.detail));
@@ -571,54 +498,31 @@ export class ExpenseApp extends HTMLElement {
     this.addEventListener('price-copied', (e) => {
       const modeToast = this.querySelector('#mode-toast');
       if (!modeToast) return;
-      if (e.detail?.success) {
-        modeToast.showMessage(`✓ ${e.detail.value}`);
-      } else {
-        modeToast.showMessage('⚠️ 복사 실패');
-      }
+      modeToast.showMessage(e.detail?.success ? `✓ ${e.detail.value}` : '⚠️ 복사 실패');
     });
-    this.addEventListener('migration-completed', async () => {
+
+    const refreshCurrentMonth = async () => {
       await this.reloadOptions();
       const searchEl = this.querySelector('#expense-search');
-      if (searchEl) {
-        searchEl.applyPeriod('this-month');
-      } else {
-        await this.reloadItems({});
-      }
+      if (searchEl) searchEl.applyPeriod('this-month');
+      else await this.reloadItems({});
+    };
+
+    this.addEventListener('migration-completed', refreshCurrentMonth);
+    this.addEventListener('data-reset', async (e) => {
+      await refreshCurrentMonth();
+      const msg = e.detail?.mode === 'reset_all' ? '전체 초기화 완료' : '전체 삭제 완료';
+      this.querySelector('#mode-toast')?.showMessage(msg);
     });
 
-    this.addEventListener('reset-filters', () => {
-      this.querySelector('#expense-search')?.resetFilters();
-    });
-
-    this.addEventListener('search-state-changed', () => {
-      this.updateMobileContextStrip();
-    });
-
-    // Progressive pagination & previous-month tail loader events
+    this.addEventListener('reset-filters', () => this.querySelector('#expense-search')?.resetFilters());
+    this.addEventListener('search-state-changed', () => this.updateMobileContextStrip());
     this.addEventListener('load-more-items', () => this.handleLoadMore());
     this.addEventListener('load-all-items', () => this.handleLoadAll());
     this.addEventListener('load-prev-month', () => this.handleLoadPrevMonth());
     this.addEventListener('sort-changed', (e) => this.handleSortChanged(e.detail));
     this.addEventListener('export-csv', () => this.exportCsv());
 
-    // Handle Data Reset & Factory Initialization
-    this.addEventListener('data-reset', async (e) => {
-      await this.reloadOptions();
-      const searchEl = this.querySelector('#expense-search');
-      if (searchEl) {
-        searchEl.applyPeriod('this-month');
-      } else {
-        await this.reloadItems({});
-      }
-      const modeToast = this.querySelector('#mode-toast');
-      if (modeToast) {
-        const msg = e.detail?.mode === 'reset_all' ? '전체 초기화 완료' : '전체 삭제 완료';
-        modeToast.showMessage(msg);
-      }
-    });
-
-    // Badge filter event (interactive chips from list and stats)
     this.addEventListener('filter-by-badge', (e) => {
       const { type, value } = e.detail;
       const searchEl = this.querySelector('#expense-search');
@@ -628,32 +532,34 @@ export class ExpenseApp extends HTMLElement {
         this.updateMobileContextStrip();
       }
     });
+  }
 
-    // Network Online / Offline Detection
+  bindGlobalWindowEvents() {
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      this._mobileMql = window.matchMedia('(max-width: 768px)');
+      this._onViewportChange = () => this.syncMobileOverlayLock();
+      this._mobileMql.addEventListener?.('change', this._onViewportChange);
+    }
+
     window.addEventListener('online', () => store.setIsOnline(true));
     window.addEventListener('offline', () => store.setIsOnline(false));
 
-    // Global Window Drag & Drop for DB file migration
     let dragCounter = 0;
     const dropOverlay = this.querySelector('#global-drop-overlay');
 
     this._onDragEnter = (e) => {
       if (store.getState().isAddModalOpen) return;
-      if (e.dataTransfer && e.dataTransfer.types && Array.from(e.dataTransfer.types).includes('Files')) {
+      if (e.dataTransfer?.types && Array.from(e.dataTransfer.types).includes('Files')) {
         dragCounter++;
         if (dropOverlay) dropOverlay.style.display = 'flex';
       }
     };
-
     this._onDragOver = (e) => {
       if (store.getState().isAddModalOpen) return;
       e.preventDefault();
-      if (e.dataTransfer) {
-        e.dataTransfer.dropEffect = 'copy';
-      }
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
     };
-
-    this._onDragLeave = (e) => {
+    this._onDragLeave = () => {
       if (store.getState().isAddModalOpen) return;
       dragCounter--;
       if (dragCounter <= 0) {
@@ -661,14 +567,12 @@ export class ExpenseApp extends HTMLElement {
         if (dropOverlay) dropOverlay.style.display = 'none';
       }
     };
-
     this._onDrop = (e) => {
       if (store.getState().isAddModalOpen) return;
       e.preventDefault();
       dragCounter = 0;
       if (dropOverlay) dropOverlay.style.display = 'none';
-
-      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      if (e.dataTransfer?.files?.length > 0) {
         const file = e.dataTransfer.files[0];
         const optionsEl = this.querySelector('#expense-options');
         if (optionsEl) {
@@ -683,7 +587,6 @@ export class ExpenseApp extends HTMLElement {
     window.addEventListener('dragleave', this._onDragLeave);
     window.addEventListener('drop', this._onDrop);
 
-    // Global Keyboard Shortcuts (MacBook / Desktop)
     this._onKeyDown = (e) => this.handleGlobalKeyDown(e);
     window.addEventListener('keydown', this._onKeyDown);
   }
@@ -701,9 +604,7 @@ export class ExpenseApp extends HTMLElement {
           message: `CSV 내보내기 데이터 불러오는 중... ${prog.loaded.toLocaleString()} / ${prog.total.toLocaleString()} (${prog.percent}%)`
         });
       });
-      if (pagination?.hasMore) {
-        store.setLoading(false);
-      }
+      if (pagination?.hasMore) store.setLoading(false);
       exportToCsv(allItems, `expenses_${getTodayLocalDate()}.csv`);
     } catch (err) {
       console.error('Failed to export CSV:', err);
@@ -742,72 +643,54 @@ export class ExpenseApp extends HTMLElement {
       if (e.shiftKey && e.key === 'Enter' && e.target?.tagName !== 'TEXTAREA') {
         e.preventDefault();
         store.closeAddModal();
-        return;
       }
       return;
     }
 
-    // 0. Spotlight Search Shortcut
     if (
-      !editItem &&
-      !isOptionsOpen &&
-      (
-        ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) ||
-        (!isInput && !e.metaKey && !e.ctrlKey && !e.altKey && e.key === '/')
-      )
+      !editItem && !isOptionsOpen &&
+      (((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) ||
+        (!isInput && !e.metaKey && !e.ctrlKey && !e.altKey && e.key === '/'))
     ) {
       e.preventDefault();
-      if (store.getState().mobileActiveSheet === 'search') {
-        store.closeMobileSheets();
-      } else {
-        store.openMobileSheet('search');
-      }
+      if (store.getState().mobileActiveSheet === 'search') store.closeMobileSheets();
+      else store.openMobileSheet('search');
       return;
     }
 
-    // 1. Shift + Enter -> Open unified Add Expense modal
     if (e.shiftKey && e.key === 'Enter' && !editItem && !isOptionsOpen) {
       e.preventDefault();
       store.openAddModal();
       return;
     }
 
-    // 2. Ctrl/Cmd + Enter -> Execute search query
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !editItem && !isOptionsOpen) {
       e.preventDefault();
       this.querySelector('#expense-search')?.triggerSearch();
       return;
     }
 
-    // 7. Spending Stats & Budget Gauge Toggle: Alt + S
     if (e.altKey && (e.key === 's' || e.key === 'S' || e.key === 'ㄴ')) {
       e.preventDefault();
       store.toggleStats();
       return;
     }
-
-    // 8. 1-Click Excel CSV Export: Alt + E
     if (e.altKey && (e.key === 'e' || e.key === 'E' || e.key === 'ㄷ')) {
       e.preventDefault();
       this.exportCsv();
       return;
     }
-
-    // 9. 1-Click SQLite DB Export: Alt + D
     if (e.altKey && (e.key === 'd' || e.key === 'D' || e.key === 'ㅇ')) {
       e.preventDefault();
       this.exportDb();
       return;
     }
-
-    // 9.5 Toggle Theme (Dark / Light): Alt + L
     if (e.altKey && (e.key === 'l' || e.key === 'L' || e.key === 'ㅣ')) {
       e.preventDefault();
       this.handleThemeToggle();
       return;
     }
 
-    // 11. Escape -> Close Picker, Modals, Collapse Drawer/Sheet, or Reset search filters
     if (e.key === 'Escape') {
       if (this._isMonthPickerOpen) {
         this.closeMonthPicker();
@@ -817,9 +700,7 @@ export class ExpenseApp extends HTMLElement {
         store.closeOptionsModal();
         return;
       }
-      if (editItem) {
-        return; // Handled by expense-modal.js
-      }
+      if (editItem) return;
       if (store.getState().mobileActiveSheet !== 'none' || store.getState().isMobileFormOpen) {
         store.closeMobileSheets();
         return;
@@ -828,11 +709,9 @@ export class ExpenseApp extends HTMLElement {
       return;
     }
 
-    // 10. Meta + Backspace (Mac) or Ctrl + Backspace (Windows/Linux, when not typing in an input) -> Delete latest item
     if ((e.metaKey || (e.ctrlKey && !isInput)) && e.key === 'Backspace') {
       e.preventDefault();
       this.querySelector('#expense-list')?.deleteLatest();
-      return;
     }
   }
 
@@ -852,17 +731,13 @@ export class ExpenseApp extends HTMLElement {
   updateMobileDock(sheet) {
     const state = store.getState();
     const activeSheet = sheet || state.mobileActiveSheet || 'none';
-    const isAddOpen = Boolean(state.isAddModalOpen);
-    const isOptionsOpen = Boolean(state.isOptionsOpen);
     const backdrop = this.querySelector('#mobile-sheet-backdrop');
-    if (backdrop) {
-      backdrop.classList.toggle('active', activeSheet !== 'none');
-    }
+    if (backdrop) backdrop.classList.toggle('active', activeSheet !== 'none');
 
     this.querySelector('#btn-toggle-stats-mobile')?.classList.toggle('active', Boolean(state.isStatsOpen));
-    this.querySelector('#dock-btn-options')?.classList.toggle('active', isOptionsOpen);
+    this.querySelector('#dock-btn-options')?.classList.toggle('active', Boolean(state.isOptionsOpen));
     this.querySelector('#dock-btn-filter')?.classList.toggle('active', activeSheet === 'search');
-    this.querySelector('#dock-btn-add')?.classList.toggle('active', isAddOpen);
+    this.querySelector('#dock-btn-add')?.classList.toggle('active', Boolean(state.isAddModalOpen));
   }
 
   toggleMonthPicker() {
@@ -882,9 +757,7 @@ export class ExpenseApp extends HTMLElement {
 
   closeMonthPicker() {
     const picker = this.querySelector('#mobile-month-picker');
-    if (picker) {
-      picker.style.display = 'none';
-    }
+    if (picker) picker.style.display = 'none';
     this._isMonthPickerOpen = false;
     this.querySelector('#mobile-month-label')?.setAttribute('aria-expanded', 'false');
   }
@@ -894,9 +767,8 @@ export class ExpenseApp extends HTMLElement {
     const grid = this.querySelector('#month-picker-grid');
     const monthInput = this.querySelector('#mobile-month-input');
     const searchEl = this.querySelector('#expense-search');
-    if (yearLabel) {
-      yearLabel.textContent = `${this._pickerYear}년`;
-    }
+    if (yearLabel) yearLabel.textContent = `${this._pickerYear}년`;
+
     const now = new Date();
     const todayY = now.getFullYear();
     const todayM = now.getMonth() + 1;
@@ -909,8 +781,7 @@ export class ExpenseApp extends HTMLElement {
     }
 
     if (grid) {
-      const months = Array.from({ length: 12 }, (_, idx) => idx + 1);
-      grid.innerHTML = months.map((m) => {
+      grid.innerHTML = Array.from({ length: 12 }, (_, idx) => idx + 1).map((m) => {
         const isActive = !isAll && activeY === this._pickerYear && activeM === m;
         const isCurrent = todayY === this._pickerYear && todayM === m;
         const cls = ['btn-picker-month', isActive ? 'active' : '', isCurrent ? 'is-current-month' : ''].filter(Boolean).join(' ');
@@ -961,12 +832,8 @@ export class ExpenseApp extends HTMLElement {
       const badgeCount = chips.length + (customDateActive && !hasDateChip ? 1 : 0);
 
       if (filterBadge) {
-        if (badgeCount > 0) {
-          filterBadge.textContent = String(badgeCount);
-          filterBadge.style.display = 'inline-flex';
-        } else {
-          filterBadge.style.display = 'none';
-        }
+        filterBadge.textContent = String(badgeCount);
+        filterBadge.style.display = badgeCount > 0 ? 'inline-flex' : 'none';
       }
 
       if (chips.length === 0) {
@@ -975,7 +842,7 @@ export class ExpenseApp extends HTMLElement {
       } else {
         chipsBar.style.display = 'flex';
         chipsBar.innerHTML = `
-          ${chips.map(c => `
+          ${chips.map((c) => `
             <span class="active-filter-chip">
               <span class="chip-label">${c.label}: <strong>${searchEl.escape(c.val)}</strong></span>
               <button type="button" class="btn-chip-remove" data-type="${c.key}" title="필터 삭제">&times;</button>
@@ -989,32 +856,20 @@ export class ExpenseApp extends HTMLElement {
 
   updateMobileSortLabel(sortState) {
     const label = this.querySelector('#mobile-sort-label');
-    if (!label) return;
-    const s = sortState || store.getState().sort || { field: null, order: 'desc' };
-    if (s.field === 'price') {
-      label.textContent = s.order === 'asc' ? '금액 낮은순' : '금액 높은순';
-    } else if (s.field === 'date') {
-      label.textContent = s.order === 'asc' ? '오래된순' : '최신순';
-    } else {
-      label.textContent = '최신순';
+    if (label) {
+      label.textContent = formatSortLabel(sortState || store.getState().sort);
     }
   }
 
   cycleMobileSort(delta = 1) {
-    const sortOptions = [
-      { field: 'date', order: 'desc' },
-      { field: 'date', order: 'asc' },
-      { field: 'price', order: 'desc' },
-      { field: 'price', order: 'asc' }
-    ];
     const cur = store.getState().sort || { field: null, order: 'desc' };
-    const curIdx = sortOptions.findIndex((opt) => (
+    const curIdx = SORT_OPTIONS.findIndex((opt) => (
       cur.field ? (opt.field === cur.field && opt.order === cur.order) : (opt.field === 'date' && opt.order === 'desc')
     ));
     const safeIdx = curIdx >= 0 ? curIdx : 0;
     const step = delta < 0 ? -1 : 1;
-    const nextIdx = (safeIdx + step + sortOptions.length) % sortOptions.length;
-    this.handleSortChanged(sortOptions[nextIdx]);
+    const nextIdx = (safeIdx + step + SORT_OPTIONS.length) % SORT_OPTIONS.length;
+    this.handleSortChanged(SORT_OPTIONS[nextIdx]);
   }
 
   updateSummaryBar() {
@@ -1063,7 +918,6 @@ export class ExpenseApp extends HTMLElement {
 
   async loadInitialData() {
     try {
-      // Auto-migrate on initial startup if database is empty and legacy db.sqlite exists
       try {
         const count = await api.getItemCount();
         if (count === 0) {
@@ -1072,13 +926,10 @@ export class ExpenseApp extends HTMLElement {
             console.log(`[Auto-Migrate] Automatically imported ${mig.itemsMigrated} items and ${mig.optionsMigrated} options on startup.`);
           }
         }
-      } catch (e) {
-        // Continue normally if no legacy database
-      }
+      } catch (_) {}
 
       await this.reloadOptions();
 
-      // Ensure search bar defaults to 'this month' on initial entry
       const searchEl = this.querySelector('#expense-search');
       if (searchEl) {
         searchEl.applyPeriod('this-month', false);
@@ -1138,8 +989,9 @@ export class ExpenseApp extends HTMLElement {
     const searchEl = this.querySelector('#expense-search');
     if (!listEl || !searchEl || typeof searchEl.getPreviousMonth !== 'function') return;
     if (this._earliestLoadedMonth) {
-      const prev = searchEl.getPreviousMonth(this._earliestLoadedMonth.year, this._earliestLoadedMonth.month);
-      listEl.setPreviousMonthTarget(prev);
+      listEl.setPreviousMonthTarget(
+        searchEl.getPreviousMonth(this._earliestLoadedMonth.year, this._earliestLoadedMonth.month)
+      );
     } else {
       listEl.setPreviousMonthTarget(null);
     }
@@ -1175,8 +1027,8 @@ export class ExpenseApp extends HTMLElement {
       } while (page <= totalPages);
 
       const currentItems = Array.isArray(store.getState().items) ? store.getState().items : [];
-      const existingIds = new Set(currentItems.map(i => String(i.id)));
-      const uniqueNew = fetchedItems.filter(i => !existingIds.has(String(i.id)));
+      const existingIds = new Set(currentItems.map((i) => String(i.id)));
+      const uniqueNew = fetchedItems.filter((i) => !existingIds.has(String(i.id)));
 
       this._earliestLoadedMonth = prev;
       this.syncPreviousMonthTarget();
@@ -1191,11 +1043,11 @@ export class ExpenseApp extends HTMLElement {
 
       const modeToast = this.querySelector('#mode-toast');
       if (modeToast) {
-        if (uniqueNew.length > 0) {
-          modeToast.showMessage(`📅 ${prev.year}년 ${prev.month}월 ${uniqueNew.length.toLocaleString()}건 불러옴`);
-        } else {
-          modeToast.showMessage(`📅 ${prev.year}년 ${prev.month}월 내역이 없습니다`);
-        }
+        modeToast.showMessage(
+          uniqueNew.length > 0
+            ? `📅 ${prev.year}년 ${prev.month}월 ${uniqueNew.length.toLocaleString()}건 불러옴`
+            : `📅 ${prev.year}년 ${prev.month}월 내역이 없습니다`
+        );
       }
     } catch (err) {
       console.error('Failed to load previous month items:', err);
@@ -1204,13 +1056,12 @@ export class ExpenseApp extends HTMLElement {
   }
 
   async reloadItems(filters) {
-    if (this._loadAbortController) {
-      this._loadAbortController.abort();
-    }
+    if (this._loadAbortController) this._loadAbortController.abort();
     if (this._silentLoadAbortController) {
       this._silentLoadAbortController.abort();
       this._silentLoadAbortController = null;
     }
+
     const loadEpoch = ++this._itemLoadEpoch;
     const controller = new AbortController();
     this._loadAbortController = controller;
@@ -1222,7 +1073,6 @@ export class ExpenseApp extends HTMLElement {
       const activeFilters = filters || store.getState().filters;
       const result = await api.getItemsPage(activeFilters, 1, 1000, this._currentSort, controller.signal);
 
-      // Apply results if request was not aborted and remains latest
       if (!controller.signal.aborted && loadEpoch === this._itemLoadEpoch) {
         this.syncEarliestLoadedMonthFromSearch();
         this.updateMobileContextStrip();
@@ -1250,14 +1100,9 @@ export class ExpenseApp extends HTMLElement {
         });
       }
     } catch (err) {
-      if (err.name === 'AbortError') {
-        // Request superseded by newer query - safe ignore
-        return;
-      }
+      if (err.name === 'AbortError') return;
       console.error('Failed to reload items:', err);
-      if (loadEpoch === this._itemLoadEpoch) {
-        store.setLoading(false);
-      }
+      if (loadEpoch === this._itemLoadEpoch) store.setLoading(false);
     } finally {
       if (this._loadAbortController === controller) {
         this._loadAbortController = null;
@@ -1274,9 +1119,8 @@ export class ExpenseApp extends HTMLElement {
       this._pendingRealtimeItemReload = true;
       return;
     }
-    if (this._silentLoadAbortController) {
-      this._silentLoadAbortController.abort();
-    }
+    if (this._silentLoadAbortController) this._silentLoadAbortController.abort();
+
     const loadEpoch = ++this._itemLoadEpoch;
     const controller = new AbortController();
     this._silentLoadAbortController = controller;
@@ -1318,9 +1162,7 @@ export class ExpenseApp extends HTMLElement {
     store.setPagination({ isLoadingMore: true });
 
     try {
-      const activeFilters = filters || {};
-      const result = await api.getItemsPage(activeFilters, nextPage, pagination.perPage, this._currentSort);
-
+      const result = await api.getItemsPage(filters || {}, nextPage, pagination.perPage, this._currentSort);
       if (loadEpoch === this._itemLoadEpoch) {
         store.appendItems(result.items, {
           page: result.page,
@@ -1359,9 +1201,7 @@ export class ExpenseApp extends HTMLElement {
     try {
       while (loadEpoch === this._itemLoadEpoch && store.getState().pagination?.hasMore) {
         const { pagination: p } = store.getState();
-        const nextPage = p.page + 1;
-        const result = await api.getItemsPage(activeFilters, nextPage, p.perPage, this._currentSort);
-
+        const result = await api.getItemsPage(activeFilters, p.page + 1, p.perPage, this._currentSort);
         if (loadEpoch !== this._itemLoadEpoch) break;
 
         store.appendItems(result.items, {
@@ -1387,9 +1227,7 @@ export class ExpenseApp extends HTMLElement {
     } catch (err) {
       console.error('Failed to load all items:', err);
     } finally {
-      if (loadEpoch === this._itemLoadEpoch) {
-        store.setLoading(false);
-      }
+      if (loadEpoch === this._itemLoadEpoch) store.setLoading(false);
     }
   }
 
@@ -1397,17 +1235,13 @@ export class ExpenseApp extends HTMLElement {
     const nextDate = date || null;
     const prevDate = this._prevChartSelectedDate;
     this._prevChartSelectedDate = nextDate;
-
     if (nextDate === prevDate) return;
 
     const curSort = store.getState().sort || { field: null, order: 'desc' };
 
     if (nextDate !== null) {
       if (prevDate === null) {
-        this._sortBeforeChartDate = {
-          field: curSort.field || null,
-          order: curSort.order || 'desc'
-        };
+        this._sortBeforeChartDate = { field: curSort.field || null, order: curSort.order || 'desc' };
       }
       if (curSort.field !== 'price' || curSort.order !== 'desc') {
         this.handleSortChanged({ field: 'price', order: 'desc' });
@@ -1425,13 +1259,7 @@ export class ExpenseApp extends HTMLElement {
   }
 
   async handleSortChanged({ field, order }) {
-    if (field === 'price') {
-      this._currentSort = order === 'asc' ? '+price,-date,-id' : '-price,-date,-id';
-    } else if (field === 'date') {
-      this._currentSort = order === 'asc' ? '+date,-id' : '-date,-id';
-    } else {
-      this._currentSort = '-date,-id';
-    }
+    this._currentSort = toPocketBaseSort(field, order);
     store.setSort(field, order);
     await this.reloadItems();
   }
@@ -1440,88 +1268,100 @@ export class ExpenseApp extends HTMLElement {
     await this.reloadItems(filters);
   }
 
+  async runCrudAction(actionFn, { reload = 'items', errorLabel = '작업 실패', toastMessage = null, onFinally = null } = {}) {
+    try {
+      const result = await actionFn();
+      if (reload === 'items') await this.reloadItems();
+      else if (reload === 'options') await this.reloadOptions();
+      if (toastMessage) {
+        const msg = typeof toastMessage === 'function' ? toastMessage(result) : toastMessage;
+        if (msg) this.querySelector('#mode-toast')?.showMessage(msg);
+      }
+    } catch (err) {
+      alert(`${errorLabel}: ${err.message}`);
+    } finally {
+      onFinally?.();
+    }
+  }
+
   async handleAddItem(itemData) {
     const addEl = this.querySelector('#expense-add');
-    try {
-      await api.addItem(itemData);
-      store.closeAddModal();
-      await this.reloadItems();
-      this.querySelector('#mode-toast')?.showMessage('✓ 추가 완료');
-    } catch (err) {
-      alert(`항목 추가 실패: ${err.message}`);
-    } finally {
-      addEl?.setSubmittingState(false);
-    }
+    await this.runCrudAction(
+      async () => {
+        const res = await api.addItem(itemData);
+        store.closeAddModal();
+        return res;
+      },
+      {
+        errorLabel: '항목 추가 실패',
+        toastMessage: '✓ 추가 완료',
+        onFinally: () => addEl?.setSubmittingState(false)
+      }
+    );
   }
 
   async handleAddInstallment(installmentData) {
     const addEl = this.querySelector('#expense-add');
-    try {
-      const res = await api.addInstallment(installmentData);
-      store.closeAddModal();
-      await this.reloadItems();
-      this.querySelector('#mode-toast')?.showMessage(`💳 할부 ${res.months}건 등록 완료`);
-    } catch (err) {
-      alert(`할부 등록 실패: ${err.message}`);
-    } finally {
-      addEl?.setSubmittingState(false);
-    }
+    await this.runCrudAction(
+      async () => {
+        const res = await api.addInstallment(installmentData);
+        store.closeAddModal();
+        return res;
+      },
+      {
+        errorLabel: '할부 등록 실패',
+        toastMessage: (res) => `💳 할부 ${res.months}건 등록 완료`,
+        onFinally: () => addEl?.setSubmittingState(false)
+      }
+    );
   }
 
   async handleSaveItem(itemData) {
-    try {
-      await api.updateItem(itemData.id, itemData);
-      await this.reloadItems();
-    } catch (err) {
-      alert(`항목 수정 실패: ${err.message}`);
-    }
+    await this.runCrudAction(
+      () => api.updateItem(itemData.id, itemData),
+      { errorLabel: '항목 수정 실패' }
+    );
   }
 
   async handleConvertToInstallment(installmentData) {
-    try {
-      const res = await api.addInstallment(installmentData);
-      await this.reloadItems();
-      this.querySelector('#mode-toast')?.showMessage(`💳 할부 ${res.months}건으로 전환 완료`);
-    } catch (err) {
-      alert(`할부 전환 실패: ${err.message}`);
-    }
+    await this.runCrudAction(
+      () => api.addInstallment(installmentData),
+      {
+        errorLabel: '할부 전환 실패',
+        toastMessage: (res) => `💳 할부 ${res.months}건으로 전환 완료`
+      }
+    );
   }
 
   async handleDeleteItem(id) {
-    try {
-      await api.deleteItem(id);
-      await this.reloadItems();
-    } catch (err) {
-      alert(`항목 삭제 실패: ${err.message}`);
-    }
+    await this.runCrudAction(
+      () => api.deleteItem(id),
+      { errorLabel: '항목 삭제 실패' }
+    );
   }
 
   async handleDeleteInstallment(detail) {
-    try {
-      const res = await api.deleteInstallment(detail);
-      await this.reloadItems();
-      this.querySelector('#mode-toast')?.showMessage(`🗑️ 할부 내역 ${res.deletedCount}건 삭제 완료`);
-    } catch (err) {
-      alert(`할부 삭제 실패: ${err.message}`);
-    }
+    await this.runCrudAction(
+      () => api.deleteInstallment(detail),
+      {
+        errorLabel: '할부 삭제 실패',
+        toastMessage: (res) => `🗑️ 할부 내역 ${res.deletedCount}건 삭제 완료`
+      }
+    );
   }
 
   async handleAddOption({ category, option }) {
-    try {
-      await api.addOption(category, option);
-      await this.reloadOptions();
-    } catch (err) {
-      alert(`옵션 추가 실패: ${err.message}`);
-    }
+    await this.runCrudAction(
+      () => api.addOption(category, option),
+      { reload: 'options', errorLabel: '옵션 추가 실패' }
+    );
   }
 
   async handleDeleteOption(id) {
-    try {
-      await api.deleteOption(id);
-      await this.reloadOptions();
-    } catch (err) {
-      alert(`옵션 삭제 실패: ${err.message}`);
-    }
+    await this.runCrudAction(
+      () => api.deleteOption(id),
+      { reload: 'options', errorLabel: '옵션 삭제 실패' }
+    );
   }
 }
 

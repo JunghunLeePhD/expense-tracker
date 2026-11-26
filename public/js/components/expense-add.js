@@ -1,18 +1,37 @@
+import { api } from '../api.js';
+import { store } from '../store.js';
 import {
-  api,
-  parsePrice,
+  escapeHtml,
   formatCurrency,
+  formatFileSize,
+  formatInputElementWithCommas,
+  formatNumberWithCommas,
   getCurrencySymbol,
+  parsePrice
+} from '../utils/format.js';
+import {
+  formatDateWithWeekday,
+  getTodayLocalDate,
+  stepIsoDate
+} from '../utils/date.js';
+import {
   computeDefaultInstallmentSplit,
   computeInstallmentSchedule,
-  formatNumberWithCommas,
-  formatInputElementWithCommas,
-  getTodayLocalDate,
-  getKoreanWeekday,
-  getWeekdayIndex,
-  formatDateWithWeekday
-} from '../api.js';
-import { store } from '../store.js';
+  recalculateFirstMonthFromMonthly,
+  recalculateMonthlyFromFirstMonth
+} from '../utils/installment.js';
+import {
+  bindFileDropzone,
+  formatCurrencyOptionLabel,
+  populateSelectElement,
+  renderInstallmentStep2SummaryHtml,
+  selectOptionValue,
+  stepCyclicOption,
+  syncCurrencySymbolBadge,
+  syncWeekdayBadgeElement,
+  updateInstallmentPreviewElement,
+  updatePriceEvaluationBadge
+} from '../utils/form-helpers.js';
 
 const LATEST_MANUAL_INPUT_STORAGE_KEY = 'expense_latest_manual_input';
 const LATEST_MANUAL_INPUT_TTL_MS = 60 * 60 * 1000; // 1 hour
@@ -20,12 +39,8 @@ const LATEST_MANUAL_INPUT_TTL_MS = 60 * 60 * 1000; // 1 hour
 /**
  * <expense-add>
  * Unified modal dialog for creating new expense items across all devices.
- * Step 1 tabs:
- *  - manual: Empty-by-default expense form + shared installment switch
- *  - image:  Gemini AI receipt/statement image extraction + shared installment switch
- *  - text:   Gemini AI text/file extraction + shared installment switch
- * Step 2 (when installment switch is ON):
- *  - Dedicated installment configuration view inside the same fixed-size dialog
+ * Step 1 tabs: manual, image (Gemini AI), text (Gemini AI) + shared installment switch.
+ * Step 2: dedicated installment configuration view inside the same fixed-size dialog.
  */
 export class ExpenseAdd extends HTMLElement {
   constructor() {
@@ -269,7 +284,7 @@ export class ExpenseAdd extends HTMLElement {
           </div>
         </div>
 
-        <!-- Step 1 Unified Footer (Tab-Independent Installment Switch + Cancel + Submit/Extract) -->
+        <!-- Step 1 Unified Footer -->
         <div class="modal-footer add-step1-footer" id="add-step1-footer">
           <button
             type="button"
@@ -335,16 +350,10 @@ export class ExpenseAdd extends HTMLElement {
           this.options = grouped;
           this.renderDropdowns();
         }
-      })
-    );
-
-    this._unsubs.push(
+      }),
       store.subscribe('items', (items) => {
         this.existingItems = items || [];
-      })
-    );
-
-    this._unsubs.push(
+      }),
       store.subscribe('isAddModalOpen', (isOpen) => {
         if (isOpen) {
           this.open(false);
@@ -366,50 +375,11 @@ export class ExpenseAdd extends HTMLElement {
   }
 
   bindDropzone(dropzoneEl, fileInputEl, removeBtnEl, onFile, onRemove) {
-    if (!dropzoneEl || !fileInputEl) return;
-
-    dropzoneEl.addEventListener('click', (e) => {
-      if ((removeBtnEl && e.target.closest(`#${removeBtnEl.id}`)) || this.isAnalyzing) return;
-      fileInputEl.click();
-    });
-
-    fileInputEl.addEventListener('change', () => {
-      if (fileInputEl.files && fileInputEl.files.length > 0) {
-        onFile(fileInputEl.files[0]);
-      }
-    });
-
-    ['dragenter', 'dragover'].forEach((evt) => {
-      dropzoneEl.addEventListener(evt, (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        dropzoneEl.classList.add('drag-active');
-      });
-    });
-
-    ['dragleave', 'dragend'].forEach((evt) => {
-      dropzoneEl.addEventListener(evt, (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        dropzoneEl.classList.remove('drag-active');
-      });
-    });
-
-    dropzoneEl.addEventListener('drop', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      dropzoneEl.classList.remove('drag-active');
-      if (this.isAnalyzing) return;
-      if (e.dataTransfer?.files?.length > 0) {
-        onFile(e.dataTransfer.files[0]);
-      }
-    });
-
-    removeBtnEl?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (!this.isAnalyzing) {
-        onRemove();
-      }
+    bindFileDropzone(dropzoneEl, fileInputEl, {
+      removeBtnEl,
+      isDisabled: () => this.isAnalyzing,
+      onFile,
+      onRemove
     });
   }
 
@@ -419,52 +389,37 @@ export class ExpenseAdd extends HTMLElement {
         this.close();
         return;
       }
-
       const tabBtn = e.target.closest('[data-add-tab]');
       if (tabBtn && !this.isAnalyzing && !this.isSubmitting) {
         this.switchTab(tabBtn.dataset.addTab);
       }
     });
 
-    const form = this.querySelector('#add-form');
-    form?.addEventListener('submit', (e) => {
+    this.querySelector('#add-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       this.submitItem();
     });
 
-    const step2Form = this.querySelector('#add-step2-form');
-    step2Form?.addEventListener('submit', (e) => {
+    this.querySelector('#add-step2-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       this.submitInstallment();
     });
 
     this.querySelector('#btn-add-step2-back')?.addEventListener('click', () => {
-      if (!this.isSubmitting) {
-        this.goToStep(1);
-      }
+      if (!this.isSubmitting) this.goToStep(1);
     });
 
-    // Previous / Next day stepper arrows flanking #add-date
     this.querySelectorAll('.btn-date-step').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const delta = Number(btn.dataset.dateStep) || 0;
-        this.stepDate(delta);
-      });
+      btn.addEventListener('click', () => this.stepDate(Number(btn.dataset.dateStep) || 0));
     });
 
-    // Previous / Next owner stepper arrows flanking #add-owner
     this.querySelectorAll('.btn-owner-step').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const delta = Number(btn.dataset.ownerStep) || 0;
-        this.stepOwner(delta);
-      });
+      btn.addEventListener('click', () => this.stepOwner(Number(btn.dataset.ownerStep) || 0));
     });
 
     const ownerInput = this.querySelector('#add-owner');
     if (ownerInput && String(ownerInput.tagName || '').toUpperCase() !== 'SELECT') {
-      ownerInput.addEventListener('click', () => {
-        this.stepOwner(1);
-      });
+      ownerInput.addEventListener('click', () => this.stepOwner(1));
       ownerInput.addEventListener('keydown', (e) => {
         if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
           e.preventDefault();
@@ -476,25 +431,22 @@ export class ExpenseAdd extends HTMLElement {
       });
     }
 
-    const toggleInstallment = () => {
-      if (this.isAnalyzing || this.isSubmitting) return;
-      this.setInstallmentMode(!this.isInstallment);
-    };
-    this.querySelector('#btn-toggle-installment')?.addEventListener('click', toggleInstallment);
+    this.querySelector('#btn-toggle-installment')?.addEventListener('click', () => {
+      if (!this.isAnalyzing && !this.isSubmitting) {
+        this.setInstallmentMode(!this.isInstallment);
+      }
+    });
 
     this.querySelector('#btn-go-ai-settings')?.addEventListener('click', () => {
       this.dispatchEvent(new CustomEvent('open-ai-settings', { bubbles: true, composed: true }));
     });
 
-    this.querySelector('#btn-ai-submit')?.addEventListener('click', () => {
-      this.handleAiSubmit();
-    });
+    this.querySelector('#btn-ai-submit')?.addEventListener('click', () => this.handleAiSubmit());
 
     const priceInput = this.querySelector('#add-price');
     priceInput?.addEventListener('input', (e) => {
       formatInputElementWithCommas(e.target);
-      const sum = parsePrice(e.target.value);
-      this.updatePriceEvalBadge(sum);
+      this.updatePriceEvalBadge(parsePrice(e.target.value));
     });
 
     const firstInput = this.querySelector('#add-installment-first');
@@ -509,11 +461,9 @@ export class ExpenseAdd extends HTMLElement {
       this.recalculateFirstFromMonthly();
     });
 
-    const currSelect = this.querySelector('#add-currency');
-    currSelect?.addEventListener('change', () => {
+    this.querySelector('#add-currency')?.addEventListener('change', () => {
       this.syncCurrencySymbol();
-      const sum = parsePrice(this.querySelector('#add-price')?.value || '');
-      this.updatePriceEvalBadge(sum);
+      this.updatePriceEvalBadge(parsePrice(this.querySelector('#add-price')?.value || ''));
     });
 
     this.querySelector('#add-installment-months')?.addEventListener('input', (e) => {
@@ -529,7 +479,6 @@ export class ExpenseAdd extends HTMLElement {
       });
     });
 
-    // Image & Text dropzones
     this.bindDropzone(
       this.querySelector('#ai-image-dropzone'),
       this.querySelector('#ai-image-input'),
@@ -546,7 +495,6 @@ export class ExpenseAdd extends HTMLElement {
       () => this.clearSelectedTextFile()
     );
 
-    // Clipboard paste support while open on Step 1 image extraction tab
     this._onPaste = (e) => {
       if (!this.classList.contains('open') || this.step !== 1 || this.activeTab !== 'image' || this.isAnalyzing) return;
       const items = e.clipboardData?.items;
@@ -575,40 +523,11 @@ export class ExpenseAdd extends HTMLElement {
   }
 
   renderDropdowns() {
-    const populate = (sel, list, formatLabel = (v) => v) => {
-      const el = this.querySelector(sel);
-      if (!el) return;
-      const items = Array.isArray(list) ? list : [];
-      if (!('options' in el)) {
-        const prev = el.value;
-        if (prev && !items.includes(prev)) {
-          el.value = '';
-        }
-        return;
-      }
-      const prev = el.value;
-      el.innerHTML = [
-        '<option value="">선택하세요</option>',
-        ...items.map((opt) => `<option value="${this.escape(opt)}">${this.escape(formatLabel(opt))}</option>`)
-      ].join('');
-      if (prev && items.includes(prev)) {
-        el.value = prev;
-      } else {
-        el.value = '';
-      }
-    };
-
     const currList = this.options.currencies || this.options.countries || [];
-    populate('#add-currency', currList, (opt) => {
-      const sym = getCurrencySymbol(opt).trim();
-      if (sym && sym.toLowerCase() !== String(opt).trim().toLowerCase()) {
-        return `${sym} ${opt}`;
-      }
-      return opt;
-    });
-    populate('#add-kind', this.options.kinds);
-    populate('#add-method', this.options.methods);
-    populate('#add-owner', this.options.owners);
+    populateSelectElement(this.querySelector('#add-currency'), currList, undefined, { formatLabel: formatCurrencyOptionLabel });
+    populateSelectElement(this.querySelector('#add-kind'), this.options.kinds);
+    populateSelectElement(this.querySelector('#add-method'), this.options.methods);
+    populateSelectElement(this.querySelector('#add-owner'), this.options.owners);
 
     if (this.classList.contains('open') && !this.isAiPrefilled) {
       const latest = this.loadLatestManualInput();
@@ -672,9 +591,7 @@ export class ExpenseAdd extends HTMLElement {
   clearLatestManualInput() {
     this._latestManualInput = null;
     if (typeof localStorage !== 'undefined') {
-      try {
-        localStorage.removeItem(LATEST_MANUAL_INPUT_STORAGE_KEY);
-      } catch (_) {}
+      try { localStorage.removeItem(LATEST_MANUAL_INPUT_STORAGE_KEY); } catch (_) {}
     }
   }
 
@@ -683,9 +600,7 @@ export class ExpenseAdd extends HTMLElement {
     if (typeof localStorage !== 'undefined') {
       try {
         const raw = localStorage.getItem(LATEST_MANUAL_INPUT_STORAGE_KEY);
-        if (raw) {
-          parsed = JSON.parse(raw);
-        }
+        if (raw) parsed = JSON.parse(raw);
       } catch (_) {
         parsed = null;
       }
@@ -693,9 +608,7 @@ export class ExpenseAdd extends HTMLElement {
       parsed = this._latestManualInput || null;
     }
 
-    if (!parsed || typeof parsed !== 'object') {
-      return null;
-    }
+    if (!parsed || typeof parsed !== 'object') return null;
 
     const savedAt = Number(parsed.savedAt);
     const currentNow = Number.isFinite(Number(now)) ? Number(now) : Date.now();
@@ -737,15 +650,9 @@ export class ExpenseAdd extends HTMLElement {
     const latest = this.loadLatestManualInput(now);
     if (!latest) return false;
 
-    if (latest.currency) {
-      this.selectOptionValue(this.querySelector('#add-currency'), latest.currency);
-    }
-    if (latest.method) {
-      this.selectOptionValue(this.querySelector('#add-method'), latest.method);
-    }
-    if (latest.owner) {
-      this.selectOptionValue(this.querySelector('#add-owner'), latest.owner);
-    }
+    if (latest.currency) this.selectOptionValue(this.querySelector('#add-currency'), latest.currency);
+    if (latest.method) this.selectOptionValue(this.querySelector('#add-method'), latest.method);
+    if (latest.owner) this.selectOptionValue(this.querySelector('#add-owner'), latest.owner);
 
     const dateEl = this.querySelector('#add-date');
     if (dateEl && latest.date && /^\d{4}-\d{2}-\d{2}$/.test(latest.date)) {
@@ -768,7 +675,6 @@ export class ExpenseAdd extends HTMLElement {
     if (syncStore && !store.getState().isAddModalOpen) {
       store.openAddModal();
     }
-
     if (this.activeTab === 'manual' && (typeof window === 'undefined' || window.innerWidth > 768)) {
       this.querySelector('#add-price')?.focus?.();
     }
@@ -865,16 +771,12 @@ export class ExpenseAdd extends HTMLElement {
     const step1Footer = this.querySelector('#add-step1-footer');
     const manualSubmitBtn = this.querySelector('#btn-add');
 
-    if (step1Footer) {
-      step1Footer.style.display = 'flex';
-    }
+    if (step1Footer) step1Footer.style.display = 'flex';
     if (manualPane) {
       manualPane.classList.toggle('active', resolved === 'manual');
       manualPane.style.display = resolved === 'manual' ? 'flex' : 'none';
     }
-    if (aiSection) {
-      aiSection.style.display = resolved === 'manual' ? 'none' : 'flex';
-    }
+    if (aiSection) aiSection.style.display = resolved === 'manual' ? 'none' : 'flex';
     if (imgPane) {
       imgPane.classList.toggle('active', resolved === 'image');
       imgPane.style.display = resolved === 'image' ? 'flex' : 'none';
@@ -883,9 +785,7 @@ export class ExpenseAdd extends HTMLElement {
       textPane.classList.toggle('active', resolved === 'text');
       textPane.style.display = resolved === 'text' ? 'flex' : 'none';
     }
-    if (manualSubmitBtn) {
-      manualSubmitBtn.style.display = resolved === 'manual' ? '' : 'none';
-    }
+    if (manualSubmitBtn) manualSubmitBtn.style.display = resolved === 'manual' ? '' : 'none';
 
     const aiSubmitBtn = this.querySelector('#btn-ai-submit');
     if (aiSubmitBtn) {
@@ -906,40 +806,16 @@ export class ExpenseAdd extends HTMLElement {
   }
 
   syncDateWeekdayBadge() {
-    const badge = this.querySelector('#add-date-weekday');
-    if (!badge) return;
-    const raw = (this.querySelector('#add-date')?.value || '').trim();
-    const label = getKoreanWeekday(raw, { long: true });
-    const dayIdx = getWeekdayIndex(raw);
-    if (!label) {
-      badge.textContent = '';
-      badge.style.display = 'none';
-      badge.classList?.remove?.('is-sat', 'is-sun');
-      return;
-    }
-    badge.textContent = label;
-    badge.style.display = 'inline-flex';
-    badge.classList?.toggle?.('is-sat', dayIdx === 6);
-    badge.classList?.toggle?.('is-sun', dayIdx === 0);
+    syncWeekdayBadgeElement(
+      this.querySelector('#add-date-weekday'),
+      this.querySelector('#add-date')?.value || ''
+    );
   }
 
   stepDate(deltaDays) {
     const dateEl = this.querySelector('#add-date');
-    if (!dateEl) return;
-    const step = Number(deltaDays) || 0;
-    if (!step) return;
-
-    const raw = (dateEl.value || '').trim();
-    let targetDate;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-      const [y, m, d] = raw.split('-').map(Number);
-      targetDate = new Date(y, m - 1, d + step);
-    } else {
-      const now = new Date();
-      targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + step);
-    }
-
-    dateEl.value = getTodayLocalDate(targetDate);
+    if (!dateEl || !Number(deltaDays)) return;
+    dateEl.value = stepIsoDate(dateEl.value, deltaDays);
     this.syncDateWeekdayBadge();
     this.updateInstallmentPreview();
   }
@@ -947,24 +823,8 @@ export class ExpenseAdd extends HTMLElement {
   stepOwner(delta) {
     const ownerEl = this.querySelector('#add-owner');
     if (!ownerEl) return;
-    const step = Number(delta) || 0;
-    if (!step) return;
-    const owners = Array.isArray(this.options?.owners) ? this.options.owners : [];
-    if (owners.length === 0) return;
-
-    const current = (ownerEl.value || '').trim();
-    const lower = current.toLowerCase();
-    const idx = current
-      ? owners.findIndex((o) => o === current || String(o).toLowerCase() === lower)
-      : -1;
-
-    let nextIdx;
-    if (idx === -1) {
-      nextIdx = step > 0 ? 0 : owners.length - 1;
-    } else {
-      nextIdx = ((idx + step) % owners.length + owners.length) % owners.length;
-    }
-    ownerEl.value = owners[nextIdx];
+    const nextVal = stepCyclicOption(ownerEl.value, this.options?.owners, delta);
+    if (nextVal !== null) ownerEl.value = nextVal;
   }
 
   setInstallmentMode(enabled) {
@@ -1013,19 +873,9 @@ export class ExpenseAdd extends HTMLElement {
 
   renderStep2Summary(data) {
     const summaryEl = this.querySelector('#add-step2-summary');
-    if (!summaryEl) return;
-    const totalNum = parsePrice(data.price);
-    const metaParts = [formatDateWithWeekday(data.date), data.kind, data.method, data.owner].filter(Boolean).map((v) => this.escape(v));
-    const memoHtml = data.memo ? `<div class="add-step2-summary-memo">${this.escape(data.memo)}</div>` : '';
-
-    summaryEl.innerHTML = `
-      <div class="add-step2-summary-top">
-        <span class="add-step2-summary-label">총 결제 금액</span>
-        <strong class="add-step2-summary-price">${this.escape(formatCurrency(totalNum, data.currency))}</strong>
-      </div>
-      <div class="add-step2-summary-meta">${metaParts.join(' · ')}</div>
-      ${memoHtml}
-    `;
+    if (summaryEl) {
+      summaryEl.innerHTML = renderInstallmentStep2SummaryHtml(data);
+    }
   }
 
   autofillEvenMonthly() {
@@ -1039,133 +889,61 @@ export class ExpenseAdd extends HTMLElement {
     if (!split.valid) {
       firstInput.value = '';
       monthlyInput.value = '';
-      this.updateInstallmentPreview();
-      return;
+    } else {
+      firstInput.value = formatNumberWithCommas(split.firstMonthPrice);
+      monthlyInput.value = formatNumberWithCommas(split.monthlyPrice);
     }
-
-    firstInput.value = formatNumberWithCommas(split.firstMonthPrice);
-    monthlyInput.value = formatNumberWithCommas(split.monthlyPrice);
     this.updateInstallmentPreview();
   }
 
   recalculateFirstFromMonthly() {
-    const totalRaw = this.querySelector('#add-price')?.value || '';
-    const monthsRaw = this.querySelector('#add-installment-months')?.value || '';
     const firstInput = this.querySelector('#add-installment-first');
-    const monthlyRaw = this.querySelector('#add-installment-monthly')?.value.trim() || '';
-    if (!firstInput) return;
-
-    const split = computeDefaultInstallmentSplit(totalRaw, monthsRaw);
-    if (split.valid) {
-      if (!monthlyRaw) {
-        firstInput.value = '';
-      } else {
-        const cleanedMonthly = monthlyRaw.replace(/,/g, '');
-        const nMonthly = Number(cleanedMonthly);
-        if (Number.isFinite(nMonthly) && nMonthly >= 0) {
-          const first = Math.round((split.totalPrice - nMonthly * (split.months - 1)) * 1000000) / 1000000;
-          firstInput.value = formatNumberWithCommas(first);
-        }
-      }
+    if (firstInput) {
+      const next = recalculateFirstMonthFromMonthly(
+        this.querySelector('#add-price')?.value || '',
+        this.querySelector('#add-installment-months')?.value || '',
+        this.querySelector('#add-installment-monthly')?.value || ''
+      );
+      if (next !== null) firstInput.value = next;
     }
     this.updateInstallmentPreview();
   }
 
   recalculateMonthlyFromFirst() {
-    const totalRaw = this.querySelector('#add-price')?.value || '';
-    const monthsRaw = this.querySelector('#add-installment-months')?.value || '';
-    const firstRaw = this.querySelector('#add-installment-first')?.value.trim() || '';
     const monthlyInput = this.querySelector('#add-installment-monthly');
-    if (!monthlyInput) return;
-
-    const split = computeDefaultInstallmentSplit(totalRaw, monthsRaw);
-    if (split.valid) {
-      if (!firstRaw) {
-        monthlyInput.value = '';
-      } else {
-        const cleanedFirst = firstRaw.replace(/,/g, '');
-        const nFirst = Number(cleanedFirst);
-        if (Number.isFinite(nFirst) && nFirst >= 0) {
-          const monthly = Math.max(0, Math.floor((split.totalPrice - nFirst) / (split.months - 1)));
-          monthlyInput.value = formatNumberWithCommas(monthly);
-        }
-      }
+    if (monthlyInput) {
+      const next = recalculateMonthlyFromFirstMonth(
+        this.querySelector('#add-price')?.value || '',
+        this.querySelector('#add-installment-months')?.value || '',
+        this.querySelector('#add-installment-first')?.value || ''
+      );
+      if (next !== null) monthlyInput.value = next;
     }
     this.updateInstallmentPreview();
   }
 
   updateInstallmentPreview() {
-    const previewEl = this.querySelector('#installment-preview');
-    if (!previewEl) return;
-
-    const currency = this.querySelector('#add-currency')?.value || '';
-    const totalRaw = this.querySelector('#add-price')?.value.trim() || '';
-    const monthsRaw = this.querySelector('#add-installment-months')?.value.trim() || '';
-    const firstRaw = this.querySelector('#add-installment-first')?.value.trim() || '';
-    const monthlyRaw = this.querySelector('#add-installment-monthly')?.value.trim() || '';
-    const startDate = this.querySelector('#add-date')?.value || '';
-    const memo = this.querySelector('#add-memo')?.value.trim() || '';
-
-    if (!totalRaw || !monthsRaw || !firstRaw || !monthlyRaw) {
-      previewEl.classList.remove('is-error', 'is-valid');
-      previewEl.textContent = '개월수를 입력하면 월 평균(내림)으로 자동 계산되며, 첫 달이 나머지 금액을 흡수합니다.';
-      return;
-    }
-
-    const res = computeInstallmentSchedule({
-      totalPrice: totalRaw,
-      firstMonthPrice: firstRaw,
-      monthlyPrice: monthlyRaw,
-      months: monthsRaw,
-      startDate,
-      memo
+    updateInstallmentPreviewElement(this.querySelector('#installment-preview'), {
+      currency: this.querySelector('#add-currency')?.value || '',
+      totalRaw: this.querySelector('#add-price')?.value.trim() || '',
+      monthsRaw: this.querySelector('#add-installment-months')?.value.trim() || '',
+      firstRaw: this.querySelector('#add-installment-first')?.value.trim() || '',
+      monthlyRaw: this.querySelector('#add-installment-monthly')?.value.trim() || '',
+      startDate: this.querySelector('#add-date')?.value || '',
+      memo: this.querySelector('#add-memo')?.value.trim() || ''
     });
-
-    if (!res.valid) {
-      previewEl.classList.remove('is-valid');
-      previewEl.classList.add('is-error');
-      previewEl.textContent = `⚠️ ${res.error}`;
-      return;
-    }
-
-    const { firstMonthPrice, monthlyPrice, totalPrice, months, schedule } = res;
-    const firstDate = formatDateWithWeekday(schedule[0].date);
-    const secondYm = schedule[1].date.slice(0, 7);
-    const lastYm = schedule[months - 1].date.slice(0, 7);
-    const rangeLabel = months === 2 ? secondYm : `${secondYm} ~ ${lastYm}`;
-
-    previewEl.classList.remove('is-error');
-    previewEl.classList.add('is-valid');
-    previewEl.innerHTML =
-      `<span>1회차 (${firstDate}): <strong>${formatCurrency(firstMonthPrice, currency)}</strong></span>` +
-      `<span class="preview-sep">·</span>` +
-      `<span>2~${months}회차 (${rangeLabel}): <strong>${formatCurrency(monthlyPrice, currency)}</strong>/월</span>` +
-      `<span class="preview-sep">·</span>` +
-      `<span>총액 ${formatCurrency(totalPrice, currency)}</span>`;
   }
 
   escape(str) {
-    if (!str) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
+    return escapeHtml(str);
   }
 
   updatePriceEvalBadge(sum) {
-    const badge = this.querySelector('#add-price-eval-badge');
-    if (!badge) return;
-    const numeric = Number(sum) || 0;
-    if (numeric > 0) {
-      const curr = this.querySelector('#add-currency')?.value || '';
-      badge.textContent = `= ${formatCurrency(numeric, curr)}`;
-      badge.style.display = 'inline-flex';
-    } else {
-      badge.textContent = '';
-      badge.style.display = 'none';
-    }
+    updatePriceEvaluationBadge(
+      this.querySelector('#add-price-eval-badge'),
+      sum,
+      this.querySelector('#add-currency')?.value || ''
+    );
   }
 
   setSubmittingState(submitting) {
@@ -1190,17 +968,10 @@ export class ExpenseAdd extends HTMLElement {
   }
 
   syncCurrencySymbol() {
-    const symbolEl = this.querySelector('#add-price-currency-symbol');
-    if (!symbolEl) return;
-    const curr = this.querySelector('#add-currency')?.value || '';
-    const sym = getCurrencySymbol(curr).trim();
-    if (sym) {
-      symbolEl.textContent = sym;
-      symbolEl.style.display = 'inline-flex';
-    } else {
-      symbolEl.textContent = '';
-      symbolEl.style.display = 'none';
-    }
+    syncCurrencySymbolBadge(
+      this.querySelector('#add-price-currency-symbol'),
+      this.querySelector('#add-currency')?.value || ''
+    );
   }
 
   calculatePriceSum(str) {
@@ -1208,64 +979,25 @@ export class ExpenseAdd extends HTMLElement {
   }
 
   selectOptionValue(selectEl, rawVal, fallbackList = null) {
-    if (!selectEl || !rawVal) return false;
-    const target = String(rawVal).trim();
-    if (!target) return false;
-    const lower = target.toLowerCase();
-
-    if (!('options' in selectEl)) {
-      const list = Array.isArray(fallbackList)
-        ? fallbackList
-        : (selectEl.id === 'add-owner' || selectEl === this.querySelector('#add-owner')
-          ? (this.options?.owners || [])
-          : []);
-      const exact = list.find((opt) => opt === target);
-      if (exact !== undefined) {
-        selectEl.value = exact;
-        return true;
-      }
-      const ci = list.find((opt) => String(opt).toLowerCase() === lower);
-      if (ci !== undefined) {
-        selectEl.value = ci;
-        return true;
-      }
-      return false;
-    }
-
-    const options = Array.from(selectEl.options || []);
-    const exact = options.find((opt) => opt.value === target);
-    if (exact) {
-      selectEl.value = exact.value;
-      return true;
-    }
-    const ci = options.find((opt) => opt.value.toLowerCase() === lower);
-    if (ci) {
-      selectEl.value = ci.value;
-      return true;
-    }
-    return false;
+    const resolvedFallback = Array.isArray(fallbackList)
+      ? fallbackList
+      : (selectEl && !('options' in selectEl) && (selectEl.id === 'add-owner' || selectEl === this.querySelector('#add-owner'))
+        ? (this.options?.owners || [])
+        : null);
+    return selectOptionValue(selectEl, rawVal, resolvedFallback);
   }
 
   applyAiResult(result) {
     if (!result || !result.extracted) return;
     const ext = result.extracted;
-
     this.isAiPrefilled = true;
 
     const currSelect = this.querySelector('#add-currency');
-    if (ext.currency) {
-      this.selectOptionValue(currSelect, ext.currency);
-    }
+    if (ext.currency) this.selectOptionValue(currSelect, ext.currency);
     this.syncCurrencySymbol();
-    if (ext.kind) {
-      this.selectOptionValue(this.querySelector('#add-kind'), ext.kind);
-    }
-    if (ext.method) {
-      this.selectOptionValue(this.querySelector('#add-method'), ext.method);
-    }
-    if (ext.owner) {
-      this.selectOptionValue(this.querySelector('#add-owner'), ext.owner);
-    }
+    if (ext.kind) this.selectOptionValue(this.querySelector('#add-kind'), ext.kind);
+    if (ext.method) this.selectOptionValue(this.querySelector('#add-method'), ext.method);
+    if (ext.owner) this.selectOptionValue(this.querySelector('#add-owner'), ext.owner);
 
     const dateEl = this.querySelector('#add-date');
     if (dateEl && ext.date && /^\d{4}-\d{2}-\d{2}$/.test(ext.date)) {
@@ -1297,7 +1029,6 @@ export class ExpenseAdd extends HTMLElement {
       this._lastStep2TotalPrice = null;
       this.setInstallmentMode(true);
     } else {
-      // Preserve explicit user choice if they already turned the installment switch ON
       this.setInstallmentMode(this.isInstallment);
     }
 
@@ -1371,9 +1102,7 @@ export class ExpenseAdd extends HTMLElement {
 
     try {
       const content = await file.text();
-      if (textarea) {
-        textarea.value = content;
-      }
+      if (textarea) textarea.value = content;
       this.setStatus('', '');
     } catch (err) {
       this.setStatus('error', `텍스트 파일을 읽지 못했습니다: ${err.message}`);
@@ -1399,11 +1128,7 @@ export class ExpenseAdd extends HTMLElement {
   }
 
   formatSize(bytes) {
-    if (!bytes || bytes === 0) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
+    return formatFileSize(bytes);
   }
 
   setStatus(type, msg) {
@@ -1432,9 +1157,7 @@ export class ExpenseAdd extends HTMLElement {
     const warnEl = this.querySelector('#ai-key-warning');
     try {
       const settings = await api.getAiSettings();
-      if (warnEl) {
-        warnEl.style.display = settings.hasApiKey ? 'none' : 'flex';
-      }
+      if (warnEl) warnEl.style.display = settings.hasApiKey ? 'none' : 'flex';
     } catch (_) {
       if (warnEl) warnEl.style.display = 'none';
     }
@@ -1469,9 +1192,7 @@ export class ExpenseAdd extends HTMLElement {
 
     try {
       const result = await api.analyzeWithAi({ inputType, file, text });
-      if (token !== this._analyzeToken || !this.classList.contains('open')) {
-        return;
-      }
+      if (token !== this._analyzeToken || !this.classList.contains('open')) return;
 
       this.clearSelectedImage();
       this.clearSelectedTextFile();
@@ -1501,12 +1222,8 @@ export class ExpenseAdd extends HTMLElement {
   }
 
   submitCurrentTab() {
-    if (this.step === 2) {
-      return this.submitInstallment();
-    }
-    if (this.activeTab === 'manual') {
-      return this.submitItem();
-    }
+    if (this.step === 2) return this.submitInstallment();
+    if (this.activeTab === 'manual') return this.submitItem();
     return this.handleAiSubmit();
   }
 
@@ -1530,8 +1247,41 @@ export class ExpenseAdd extends HTMLElement {
       this.querySelector(firstEmpty[0])?.focus?.();
       return null;
     }
-
     return data;
+  }
+
+  confirmDuplicateItemIfNeeded(data, numericPrice) {
+    if (!this.existingItems || this.existingItems.length === 0) return true;
+    const duplicateFound = this.existingItems.find((i) =>
+      i.date === data.date &&
+      Number(i.price) === numericPrice &&
+      (data.memo ? i.memo === data.memo : (!i.memo && i.kind === data.kind && i.owner === data.owner))
+    );
+    if (!duplicateFound) return true;
+
+    const confirmMsg = `[중복 등록 확인]\n${data.date}에 동일한 내역이 이미 존재합니다:\n` +
+      `- 금액: ${formatCurrency(numericPrice, data.country)}\n` +
+      `- 분류: ${duplicateFound.kind}\n` +
+      `- 메모: ${duplicateFound.memo || '(없음)'}\n\n` +
+      `그래도 중복으로 추가하시겠습니까?`;
+    return confirm(confirmMsg);
+  }
+
+  confirmDuplicateInstallmentIfNeeded(data, scheduleResult) {
+    if (!this.existingItems || this.existingItems.length === 0) return true;
+    const firstEntry = scheduleResult.schedule[0];
+    const duplicateFound = this.existingItems.find((i) =>
+      i.date === firstEntry.date &&
+      Number(i.price) === firstEntry.price &&
+      i.memo === firstEntry.memo
+    );
+    if (!duplicateFound) return true;
+
+    const confirmMsg = `[할부 중복 등록 확인]\n${firstEntry.date}에 동일한 1회차 할부 내역이 이미 존재합니다:\n` +
+      `- 1회차 금액: ${formatCurrency(firstEntry.price, data.country)}\n` +
+      `- 메모: ${duplicateFound.memo}\n\n` +
+      `그래도 ${scheduleResult.months}개월 할부를 추가하시겠습니까?`;
+    return confirm(confirmMsg);
   }
 
   submitItem() {
@@ -1546,26 +1296,7 @@ export class ExpenseAdd extends HTMLElement {
     }
 
     const numericPrice = parsePrice(data.price);
-
-    // Smart duplicate warning check
-    if (this.existingItems && this.existingItems.length > 0) {
-      const duplicateFound = this.existingItems.find((i) =>
-        i.date === data.date &&
-        Number(i.price) === numericPrice &&
-        (data.memo ? i.memo === data.memo : (!i.memo && i.kind === data.kind && i.owner === data.owner))
-      );
-
-      if (duplicateFound) {
-        const confirmMsg = `[중복 등록 확인]\n${data.date}에 동일한 내역이 이미 존재합니다:\n` +
-          `- 금액: ${formatCurrency(numericPrice, data.country)}\n` +
-          `- 분류: ${duplicateFound.kind}\n` +
-          `- 메모: ${duplicateFound.memo || '(없음)'}\n\n` +
-          `그래도 중복으로 추가하시겠습니까?`;
-        if (!confirm(confirmMsg)) {
-          return;
-        }
-      }
-    }
+    if (!this.confirmDuplicateItemIfNeeded(data, numericPrice)) return;
 
     if (!this.isAiPrefilled) {
       this.saveLatestManualInput(data);
@@ -1574,9 +1305,7 @@ export class ExpenseAdd extends HTMLElement {
     this.dispatchEvent(new CustomEvent('add-item', {
       bubbles: true,
       composed: true,
-      detail: {
-        ...data
-      }
+      detail: { ...data }
     }));
   }
 
@@ -1615,23 +1344,7 @@ export class ExpenseAdd extends HTMLElement {
       return;
     }
 
-    if (this.existingItems && this.existingItems.length > 0) {
-      const firstEntry = res.schedule[0];
-      const duplicateFound = this.existingItems.find((i) =>
-        i.date === firstEntry.date &&
-        Number(i.price) === firstEntry.price &&
-        i.memo === firstEntry.memo
-      );
-      if (duplicateFound) {
-        const confirmMsg = `[할부 중복 등록 확인]\n${firstEntry.date}에 동일한 1회차 할부 내역이 이미 존재합니다:\n` +
-          `- 1회차 금액: ${formatCurrency(firstEntry.price, data.country)}\n` +
-          `- 메모: ${duplicateFound.memo}\n\n` +
-          `그래도 ${res.months}개월 할부를 추가하시겠습니까?`;
-        if (!confirm(confirmMsg)) {
-          return;
-        }
-      }
-    }
+    if (!this.confirmDuplicateInstallmentIfNeeded(data, res)) return;
 
     if (!this.isAiPrefilled) {
       this.saveLatestManualInput(data);

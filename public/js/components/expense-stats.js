@@ -1,13 +1,13 @@
 import { store } from '../store.js';
+import { escapeHtml, formatCurrency, formatCurrencyTotals } from '../utils/format.js';
+import { formatDateWithWeekday } from '../utils/date.js';
 import {
-  formatCurrency,
-  formatCurrencyTotals,
-  groupItemsByCurrency,
-  computeStatsBreakdown,
   computeDailyCategorySeries,
+  computeStatsBreakdown,
   formatChartAxisTick,
-  formatDateWithWeekday
-} from '../api.js';
+  getStatsColorForIndex,
+  groupItemsByCurrency
+} from '../utils/stats.js';
 
 /**
  * <expense-stats>
@@ -36,36 +36,24 @@ export class ExpenseStats extends HTMLElement {
         this.items = items || [];
         this.syncChartSelection();
         if (this.isOpen) this.render();
-      })
-    );
-
-    this._unsubs.push(
+      }),
       store.subscribe('chartSelectedKinds', (kinds) => {
         if (kinds === null && this.excludedChartKinds.size > 0) {
           this.excludedChartKinds.clear();
           if (this.isOpen) this.render();
         }
-      })
-    );
-
-    this._unsubs.push(
+      }),
       store.subscribe('chartSelectedDate', (date) => {
         const normalized = date ? String(date).trim() : null;
         if (this.selectedChartDate !== normalized) {
           this.selectedChartDate = normalized;
           if (this.isOpen) this.render();
         }
-      })
-    );
-
-    this._unsubs.push(
+      }),
       store.subscribe('filters', (filters) => {
         this.filters = filters || {};
         if (this.isOpen) this.render();
-      })
-    );
-
-    this._unsubs.push(
+      }),
       store.subscribe('isStatsOpen', (open) => {
         this.isOpen = Boolean(open);
         this.classList.toggle('open', this.isOpen);
@@ -84,7 +72,7 @@ export class ExpenseStats extends HTMLElement {
 
   disconnectedCallback() {
     this.clearHoldTimer();
-    this._unsubs.forEach(unsub => unsub());
+    this._unsubs.forEach((unsub) => unsub());
     this._unsubs = [];
   }
 
@@ -191,9 +179,7 @@ export class ExpenseStats extends HTMLElement {
 
   setItems(items) {
     this.items = items || [];
-    if (this.isOpen) {
-      this.render();
-    }
+    if (this.isOpen) this.render();
   }
 
   toggle() {
@@ -210,19 +196,7 @@ export class ExpenseStats extends HTMLElement {
   }
 
   getColorForIndex(index) {
-    const palette = [
-      '#3b82f6', // blue
-      '#10b981', // emerald
-      '#f59e0b', // amber
-      '#ec4899', // pink
-      '#8b5cf6', // purple
-      '#06b6d4', // cyan
-      '#f97316', // orange
-      '#6366f1', // indigo
-      '#14b8a6', // teal
-      '#84cc16'  // lime
-    ];
-    return palette[index % palette.length];
+    return getStatsColorForIndex(index);
   }
 
   computeBreakdown(key, sourceItems = this.items) {
@@ -236,6 +210,38 @@ export class ExpenseStats extends HTMLElement {
     };
   }
 
+  renderChartDetailHtml(selectedDay, peakDay, kindColorMap, activeCurrency) {
+    if (selectedDay) {
+      return `
+        <div class="daily-chart-detail-top">
+          <span class="daily-chart-detail-date">${this.escape(formatDateWithWeekday(selectedDay.date))}</span>
+          <div class="daily-chart-detail-actions">
+            <span class="daily-chart-detail-sum">합계 <strong>${this.escape(formatCurrency(selectedDay.total, activeCurrency))}</strong></span>
+            <button type="button" class="btn-clear-chart-date" id="btn-clear-chart-date" title="날짜 필터 해제" aria-label="날짜 필터 해제">&times;</button>
+          </div>
+        </div>
+        <div class="daily-chart-detail-chips">
+          ${selectedDay.segments.map((seg) => {
+            const color = kindColorMap.get(seg.kind) || this.getColorForIndex(0);
+            return `
+              <span class="daily-chart-detail-chip">
+                <span class="legend-dot" style="background-color: ${color};"></span>
+                <span>${this.escape(seg.kind)}</span>
+                <strong>${this.escape(formatCurrency(seg.amount, activeCurrency))}</strong>
+                <span class="daily-chart-detail-pct">(${seg.percentOfDay}%)</span>
+              </span>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+    return `
+      <span class="daily-chart-hint">
+        💡 막대를 클릭하면 날짜별 분류 내역을 볼 수 있습니다${peakDay ? ` · 최고 지출일: <strong>${this.escape(formatDateWithWeekday(peakDay.date))}</strong> (${this.escape(formatCurrency(peakDay.total, activeCurrency))})` : ''}
+      </span>
+    `;
+  }
+
   renderDailyChartSection(activeGroup, scopedItems, kindBreakdown, activeCurrency) {
     const orderedKindGroups = [...kindBreakdown.groups].sort(
       (a, b) => (b.percentNum - a.percentNum) || (b.amount - a.amount) || a.name.localeCompare(b.name)
@@ -243,9 +249,7 @@ export class ExpenseStats extends HTMLElement {
     const kindColorMap = new Map(orderedKindGroups.map((g) => [g.name, g.color]));
     const allKindNames = orderedKindGroups.map((g) => g.name);
     const selectedKinds = this.syncChartSelection(allKindNames);
-    const allSelected = selectedKinds.length === allKindNames.length;
-    const noneSelected = selectedKinds.length === 0;
-    const showAllKinds = allSelected || noneSelected;
+    const showAllKinds = selectedKinds.length === allKindNames.length || selectedKinds.length === 0;
 
     const chartSeries = computeDailyCategorySeries(scopedItems, {
       dateFilter: this.filters?.date || '',
@@ -254,7 +258,6 @@ export class ExpenseStats extends HTMLElement {
     });
 
     const validSelectedDate = this.syncChartDateSelection(chartSeries.days);
-
     const selectedDay = validSelectedDate
       ? chartSeries.days.find((d) => d.date === validSelectedDate) || null
       : null;
@@ -282,12 +285,10 @@ export class ExpenseStats extends HTMLElement {
       if (idx === 0 || idx === lastDayIdx) return true;
       return idx % mobileMultiMonthStep === 0 && (lastDayIdx - idx) >= Math.ceil(mobileMultiMonthStep * 0.55);
     };
-    let filterTagLabel = '';
-    if (!showAllKinds) {
-      filterTagLabel = selectedKinds.length <= 2
-        ? selectedKinds.join(', ')
-        : `${selectedKinds.length}/${allKindNames.length} 분류`;
-    }
+
+    const filterTagLabel = !showAllKinds
+      ? (selectedKinds.length <= 2 ? selectedKinds.join(', ') : `${selectedKinds.length}/${allKindNames.length} 분류`)
+      : '';
 
     return `
       <div class="daily-chart-section" id="daily-chart-section">
@@ -391,36 +392,98 @@ export class ExpenseStats extends HTMLElement {
           </div>
 
           <div class="daily-chart-detail" id="stats-chart-detail">
-            ${selectedDay ? `
-              <div class="daily-chart-detail-top">
-                <span class="daily-chart-detail-date">${this.escape(formatDateWithWeekday(selectedDay.date))}</span>
-                <div class="daily-chart-detail-actions">
-                  <span class="daily-chart-detail-sum">합계 <strong>${this.escape(formatCurrency(selectedDay.total, activeCurrency))}</strong></span>
-                  <button type="button" class="btn-clear-chart-date" id="btn-clear-chart-date" title="날짜 필터 해제" aria-label="날짜 필터 해제">&times;</button>
-                </div>
-              </div>
-              <div class="daily-chart-detail-chips">
-                ${selectedDay.segments.map((seg) => {
-                  const color = kindColorMap.get(seg.kind) || this.getColorForIndex(0);
-                  return `
-                    <span class="daily-chart-detail-chip">
-                      <span class="legend-dot" style="background-color: ${color};"></span>
-                      <span>${this.escape(seg.kind)}</span>
-                      <strong>${this.escape(formatCurrency(seg.amount, activeCurrency))}</strong>
-                      <span class="daily-chart-detail-pct">(${seg.percentOfDay}%)</span>
-                    </span>
-                  `;
-                }).join('')}
-              </div>
-            ` : `
-              <span class="daily-chart-hint">
-                💡 막대를 클릭하면 날짜별 분류 내역을 볼 수 있습니다${peakDay ? ` · 최고 지출일: <strong>${this.escape(formatDateWithWeekday(peakDay.date))}</strong> (${this.escape(formatCurrency(peakDay.total, activeCurrency))})` : ''}
-              </span>
-            `}
+            ${this.renderChartDetailHtml(selectedDay, peakDay, kindColorMap, activeCurrency)}
           </div>
         `}
       </div>
     `;
+  }
+
+  bindLongPressGesture(btn, kind) {
+    let startX = 0;
+    let startY = 0;
+    let activePointerId = null;
+
+    const cancelHold = () => {
+      this.clearHoldTimer();
+      btn.classList.remove('is-holding');
+      activePointerId = null;
+    };
+
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      this._pendingLongPressRelease = false;
+      this.clearHoldTimer();
+      startX = e.clientX || 0;
+      startY = e.clientY || 0;
+      activePointerId = e.pointerId;
+      btn.classList.add('is-holding');
+
+      this._holdTimer = setTimeout(() => {
+        this._holdTimer = null;
+        activePointerId = null;
+        btn.classList.remove('is-holding');
+        this._pendingLongPressRelease = true;
+        if (typeof window !== 'undefined') {
+          const clearReleaseFlag = () => {
+            setTimeout(() => { this._pendingLongPressRelease = false; }, 80);
+          };
+          window.addEventListener('pointerup', clearReleaseFlag, { once: true });
+          window.addEventListener('pointercancel', clearReleaseFlag, { once: true });
+          window.addEventListener('blur', clearReleaseFlag, { once: true });
+        }
+        this.toggleSoloChartKind(kind);
+      }, 450);
+    });
+
+    btn.addEventListener('pointermove', (e) => {
+      if (!this._holdTimer || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+      if (Math.hypot((e.clientX || 0) - startX, (e.clientY || 0) - startY) > 10) {
+        cancelHold();
+      }
+    });
+
+    btn.addEventListener('pointerup', cancelHold);
+    btn.addEventListener('pointercancel', cancelHold);
+    btn.addEventListener('pointerleave', cancelHold);
+    btn.addEventListener('contextmenu', (e) => {
+      if (this._holdTimer || this._pendingLongPressRelease) {
+        e.preventDefault();
+      }
+    });
+  }
+
+  bindCategoryFilterEvents() {
+    const filtersEl = this.querySelector('.daily-chart-filters');
+    filtersEl?.addEventListener('click', (e) => {
+      if (this._pendingLongPressRelease) {
+        this._pendingLongPressRelease = false;
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+
+    this.querySelectorAll('.daily-chart-toggle-btn').forEach((btn) => {
+      const kind = btn.dataset.kind;
+      if (!kind) return;
+
+      btn.addEventListener('click', (e) => {
+        if (this._pendingLongPressRelease) {
+          this._pendingLongPressRelease = false;
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        if (this.excludedChartKinds.has(kind)) {
+          this.excludedChartKinds.delete(kind);
+        } else {
+          this.excludedChartKinds.add(kind);
+        }
+        this.render();
+      });
+
+      this.bindLongPressGesture(btn, kind);
+    });
   }
 
   render() {
@@ -461,7 +524,7 @@ export class ExpenseStats extends HTMLElement {
     }
 
     const currencyGroups = groupItemsByCurrency(this.items);
-    let activeGroup = currencyGroups.find(g => g.key === this.selectedCurrencyKey);
+    let activeGroup = currencyGroups.find((g) => g.key === this.selectedCurrencyKey);
     if (!activeGroup) {
       activeGroup = currencyGroups[0];
       this.selectedCurrencyKey = activeGroup.key;
@@ -469,7 +532,6 @@ export class ExpenseStats extends HTMLElement {
 
     const scopedItems = activeGroup.items;
     const activeCurrency = activeGroup.currency;
-
     const kindBreakdown = this.computeBreakdown('kind', scopedItems);
     const dailyChartHtml = this.renderDailyChartSection(activeGroup, scopedItems, kindBreakdown, activeCurrency);
 
@@ -492,7 +554,7 @@ export class ExpenseStats extends HTMLElement {
 
         ${currencyGroups.length > 1 ? `
           <div class="stats-currency-tabs" role="tablist" aria-label="통화별 분석 선택">
-            ${currencyGroups.map(g => `
+            ${currencyGroups.map((g) => `
               <button type="button"
                 class="stats-currency-pill ${g.key === activeGroup.key ? 'active' : ''}"
                 data-currency-key="${this.escape(g.key)}"
@@ -518,7 +580,7 @@ export class ExpenseStats extends HTMLElement {
     this.querySelector('#btn-close-stats')?.addEventListener('click', () => this.toggle());
     this.querySelector('#btn-close-stats-sheet')?.addEventListener('click', () => this.close());
 
-    this.querySelectorAll('.stats-currency-pill').forEach(btn => {
+    this.querySelectorAll('.stats-currency-pill').forEach((btn) => {
       btn.addEventListener('click', () => {
         const key = btn.dataset.currencyKey;
         if (key && key !== this.selectedCurrencyKey) {
@@ -532,90 +594,9 @@ export class ExpenseStats extends HTMLElement {
       });
     });
 
-    const filtersEl = this.querySelector('.daily-chart-filters');
-    filtersEl?.addEventListener('click', (e) => {
-      if (this._pendingLongPressRelease) {
-        this._pendingLongPressRelease = false;
-        e.preventDefault();
-        e.stopPropagation();
-      }
-    }, true);
+    this.bindCategoryFilterEvents();
 
-    this.querySelectorAll('.daily-chart-toggle-btn').forEach((btn) => {
-      const kind = btn.dataset.kind;
-      if (!kind) return;
-
-      btn.addEventListener('click', (e) => {
-        if (this._pendingLongPressRelease) {
-          this._pendingLongPressRelease = false;
-          e.preventDefault();
-          e.stopPropagation();
-          return;
-        }
-        if (this.excludedChartKinds.has(kind)) {
-          this.excludedChartKinds.delete(kind);
-        } else {
-          this.excludedChartKinds.add(kind);
-        }
-        this.render();
-      });
-
-      let startX = 0;
-      let startY = 0;
-      let activePointerId = null;
-
-      const cancelHold = () => {
-        this.clearHoldTimer();
-        btn.classList.remove('is-holding');
-        activePointerId = null;
-      };
-
-      btn.addEventListener('pointerdown', (e) => {
-        if (e.pointerType === 'mouse' && e.button !== 0) return;
-        this._pendingLongPressRelease = false;
-        this.clearHoldTimer();
-        startX = e.clientX || 0;
-        startY = e.clientY || 0;
-        activePointerId = e.pointerId;
-        btn.classList.add('is-holding');
-
-        this._holdTimer = setTimeout(() => {
-          this._holdTimer = null;
-          activePointerId = null;
-          btn.classList.remove('is-holding');
-          this._pendingLongPressRelease = true;
-          if (typeof window !== 'undefined') {
-            const clearReleaseFlag = () => {
-              setTimeout(() => {
-                this._pendingLongPressRelease = false;
-              }, 80);
-            };
-            window.addEventListener('pointerup', clearReleaseFlag, { once: true });
-            window.addEventListener('pointercancel', clearReleaseFlag, { once: true });
-            window.addEventListener('blur', clearReleaseFlag, { once: true });
-          }
-          this.toggleSoloChartKind(kind);
-        }, 450);
-      });
-
-      btn.addEventListener('pointermove', (e) => {
-        if (!this._holdTimer || (activePointerId !== null && e.pointerId !== activePointerId)) return;
-        if (Math.hypot((e.clientX || 0) - startX, (e.clientY || 0) - startY) > 10) {
-          cancelHold();
-        }
-      });
-
-      btn.addEventListener('pointerup', cancelHold);
-      btn.addEventListener('pointercancel', cancelHold);
-      btn.addEventListener('pointerleave', cancelHold);
-      btn.addEventListener('contextmenu', (e) => {
-        if (this._holdTimer || this._pendingLongPressRelease) {
-          e.preventDefault();
-        }
-      });
-    });
-
-    this.querySelectorAll('.daily-bar-col.has-data').forEach(bar => {
+    this.querySelectorAll('.daily-bar-col.has-data').forEach((bar) => {
       bar.addEventListener('click', () => {
         const date = bar.dataset.chartDate;
         if (date) {
@@ -634,13 +615,7 @@ export class ExpenseStats extends HTMLElement {
   }
 
   escape(str) {
-    if (!str) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
+    return escapeHtml(str);
   }
 }
 

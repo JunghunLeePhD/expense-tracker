@@ -1,18 +1,29 @@
 import { store } from '../store.js';
 import {
-  api,
-  parsePrice,
+  escapeHtml,
   formatCurrency,
-  getCurrencySymbol,
-  formatNumberWithCommas,
   formatInputElementWithCommas,
+  formatNumberWithCommas,
+  parsePrice
+} from '../utils/format.js';
+import { formatDateWithWeekday, stepIsoDate } from '../utils/date.js';
+import {
   computeDefaultInstallmentSplit,
   computeInstallmentSchedule,
-  getTodayLocalDate,
-  getKoreanWeekday,
-  getWeekdayIndex,
-  formatDateWithWeekday
-} from '../api.js';
+  recalculateFirstMonthFromMonthly,
+  recalculateMonthlyFromFirstMonth
+} from '../utils/installment.js';
+import {
+  formatCurrencyOptionLabel,
+  populateSelectElement,
+  renderInstallmentStep2SummaryHtml,
+  selectOptionValue,
+  stepCyclicOption,
+  syncCurrencySymbolBadge,
+  syncWeekdayBadgeElement,
+  updateInstallmentPreviewElement,
+  updatePriceEvaluationBadge
+} from '../utils/form-helpers.js';
 
 /**
  * <expense-modal>
@@ -226,7 +237,7 @@ export class ExpenseModal extends HTMLElement {
           </div>
         </form>
 
-        <!-- Edit Confirmation Overlay (Double-check before applying modifications) -->
+        <!-- Edit Confirmation Overlay -->
         <div class="modal-edit-confirm" id="modal-edit-confirm" style="display: none;" role="alertdialog" aria-modal="true" aria-labelledby="modal-confirm-title">
           <div class="modal-confirm-card">
             <div class="modal-confirm-icon" aria-hidden="true">✏️</div>
@@ -252,10 +263,7 @@ export class ExpenseModal extends HTMLElement {
             this.renderDropdowns();
           }
         }
-      })
-    );
-
-    this._unsubs.push(
+      }),
       store.subscribe('editItem', (item) => {
         if (item) {
           this.open(item);
@@ -273,48 +281,30 @@ export class ExpenseModal extends HTMLElement {
       }
     });
 
-    const form = this.querySelector('#edit-item-form');
-    form?.addEventListener('submit', (e) => {
+    this.querySelector('#edit-item-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       this.handleSave();
     });
 
-    const step2Form = this.querySelector('#modal-step2-form');
-    step2Form?.addEventListener('submit', (e) => {
+    this.querySelector('#modal-step2-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       this.submitInstallment();
     });
 
-    this.querySelector('#modal-btn-step2-back')?.addEventListener('click', () => {
-      this.goToStep(1);
-    });
-
-    this.querySelector('#modal-btn-confirm-cancel')?.addEventListener('click', () => {
-      this.closeSaveConfirmation();
-    });
-
-    this.querySelector('#modal-btn-confirm-submit')?.addEventListener('click', () => {
-      this.confirmSave();
-    });
+    this.querySelector('#modal-btn-step2-back')?.addEventListener('click', () => this.goToStep(1));
+    this.querySelector('#modal-btn-confirm-cancel')?.addEventListener('click', () => this.closeSaveConfirmation());
+    this.querySelector('#modal-btn-confirm-submit')?.addEventListener('click', () => this.confirmSave());
 
     this.querySelectorAll('.btn-date-step').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const delta = Number(btn.dataset.dateStep) || 0;
-        this.stepDate(delta);
-      });
+      btn.addEventListener('click', () => this.stepDate(Number(btn.dataset.dateStep) || 0));
     });
 
     this.querySelectorAll('.btn-owner-step').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const delta = Number(btn.dataset.ownerStep) || 0;
-        this.stepOwner(delta);
-      });
+      btn.addEventListener('click', () => this.stepOwner(Number(btn.dataset.ownerStep) || 0));
     });
 
     const ownerInput = this.querySelector('#modal-owner');
-    ownerInput?.addEventListener('click', () => {
-      this.stepOwner(1);
-    });
+    ownerInput?.addEventListener('click', () => this.stepOwner(1));
     ownerInput?.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
         e.preventDefault();
@@ -369,7 +359,6 @@ export class ExpenseModal extends HTMLElement {
     });
     this.querySelector('#modal-memo')?.addEventListener('input', () => this.updateInstallmentPreview());
 
-    // Close on Escape and submit on Ctrl/Cmd+Enter while open
     this._onKeyDown = (e) => {
       if (!this.classList.contains('open')) return;
       if (e.isComposing || e.keyCode === 229) return;
@@ -400,7 +389,7 @@ export class ExpenseModal extends HTMLElement {
 
   disconnectedCallback() {
     window.removeEventListener('keydown', this._onKeyDown);
-    this._unsubs.forEach(unsub => unsub());
+    this._unsubs.forEach((unsub) => unsub());
     this._unsubs = [];
   }
 
@@ -412,81 +401,28 @@ export class ExpenseModal extends HTMLElement {
   }
 
   selectOptionValue(el, rawVal, fallbackList = null) {
-    if (!el || !rawVal) return false;
-    const target = String(rawVal).trim();
-    if (!target) return false;
-    const lower = target.toLowerCase();
-
-    if ('options' in el) {
-      const options = Array.from(el.options || []);
-      const exact = options.find((opt) => opt.value === target);
-      if (exact) {
-        el.value = exact.value;
-        return true;
-      }
-      const ci = options.find((opt) => opt.value.toLowerCase() === lower);
-      if (ci) {
-        el.value = ci.value;
-        return true;
-      }
-      return false;
-    }
-
-    const list = Array.isArray(fallbackList) ? fallbackList : (this.options?.owners || []);
-    const exactItem = list.find((opt) => opt === target);
-    if (exactItem !== undefined) {
-      el.value = exactItem;
-      return true;
-    }
-    const ciItem = list.find((opt) => String(opt).toLowerCase() === lower);
-    if (ciItem !== undefined) {
-      el.value = ciItem;
-      return true;
-    }
-    return false;
+    const resolvedFallback = Array.isArray(fallbackList) ? fallbackList : (this.options?.owners || []);
+    return selectOptionValue(el, rawVal, resolvedFallback);
   }
 
   renderDropdowns(selectedValues = null) {
-    const populateSelect = (sel, list, currentVal, formatLabel = (v) => v) => {
-      const el = this.querySelector(sel);
-      if (!el) return;
-      const items = Array.isArray(list) ? [...list] : [];
-      const val = currentVal !== undefined ? String(currentVal || '') : (el.value || '');
-      if (val && !items.some((opt) => opt === val || String(opt).toLowerCase() === val.toLowerCase())) {
-        items.push(val);
-      }
-      el.innerHTML = [
-        '<option value="">선택하세요</option>',
-        ...items.map((opt) => `<option value="${this.escape(opt)}">${this.escape(formatLabel(opt))}</option>`)
-      ].join('');
-      if (val) {
-        this.selectOptionValue(el, val);
-      } else {
-        el.value = '';
-      }
-    };
-
     const currVal = selectedValues ? (selectedValues.currency || selectedValues.country || '') : undefined;
     const currList = this.options.currencies || this.options.countries || [];
-    populateSelect('#modal-currency', currList, currVal, (opt) => {
-      const sym = getCurrencySymbol(opt).trim();
-      if (sym && sym.toLowerCase() !== String(opt).trim().toLowerCase()) {
-        return `${sym} ${opt}`;
-      }
-      return opt;
+
+    populateSelectElement(this.querySelector('#modal-currency'), currList, currVal, {
+      formatLabel: formatCurrencyOptionLabel,
+      includeUnlisted: true
     });
-    populateSelect('#modal-kind', this.options.kinds, selectedValues ? selectedValues.kind : undefined);
-    populateSelect('#modal-method', this.options.methods, selectedValues ? selectedValues.method : undefined);
+    populateSelectElement(this.querySelector('#modal-kind'), this.options.kinds, selectedValues ? selectedValues.kind : undefined, { includeUnlisted: true });
+    populateSelectElement(this.querySelector('#modal-method'), this.options.methods, selectedValues ? selectedValues.method : undefined, { includeUnlisted: true });
 
     const ownerEl = this.querySelector('#modal-owner');
-    if (ownerEl) {
-      if (selectedValues) {
-        const ownerVal = String(selectedValues.owner || '').trim();
-        if (!ownerVal) {
-          ownerEl.value = '';
-        } else if (!this.selectOptionValue(ownerEl, ownerVal, this.options.owners)) {
-          ownerEl.value = ownerVal;
-        }
+    if (ownerEl && selectedValues) {
+      const ownerVal = String(selectedValues.owner || '').trim();
+      if (!ownerVal) {
+        ownerEl.value = '';
+      } else if (!this.selectOptionValue(ownerEl, ownerVal, this.options.owners)) {
+        ownerEl.value = ownerVal;
       }
     }
 
@@ -494,68 +430,31 @@ export class ExpenseModal extends HTMLElement {
   }
 
   syncCurrencySymbol() {
-    const symbolEl = this.querySelector('#modal-price-currency-symbol');
-    if (!symbolEl) return;
-    const curr = this.querySelector('#modal-currency')?.value || '';
-    const sym = getCurrencySymbol(curr).trim();
-    if (sym) {
-      symbolEl.textContent = sym;
-      symbolEl.style.display = 'inline-flex';
-    } else {
-      symbolEl.textContent = '';
-      symbolEl.style.display = 'none';
-    }
+    syncCurrencySymbolBadge(
+      this.querySelector('#modal-price-currency-symbol'),
+      this.querySelector('#modal-currency')?.value || ''
+    );
   }
 
   updatePriceEvalBadge(sum) {
-    const badge = this.querySelector('#modal-price-eval-badge');
-    if (!badge) return;
-    const numeric = Number(sum) || 0;
-    if (numeric > 0) {
-      const curr = this.querySelector('#modal-currency')?.value || '';
-      badge.textContent = `= ${formatCurrency(numeric, curr)}`;
-      badge.style.display = 'inline-flex';
-    } else {
-      badge.textContent = '';
-      badge.style.display = 'none';
-    }
+    updatePriceEvaluationBadge(
+      this.querySelector('#modal-price-eval-badge'),
+      sum,
+      this.querySelector('#modal-currency')?.value || ''
+    );
   }
 
   syncDateWeekdayBadge() {
-    const badge = this.querySelector('#modal-date-weekday');
-    if (!badge) return;
-    const raw = (this.querySelector('#modal-date')?.value || '').trim();
-    const label = getKoreanWeekday(raw, { long: true });
-    const dayIdx = getWeekdayIndex(raw);
-    if (!label) {
-      badge.textContent = '';
-      badge.style.display = 'none';
-      badge.classList?.remove?.('is-sat', 'is-sun');
-      return;
-    }
-    badge.textContent = label;
-    badge.style.display = 'inline-flex';
-    badge.classList?.toggle?.('is-sat', dayIdx === 6);
-    badge.classList?.toggle?.('is-sun', dayIdx === 0);
+    syncWeekdayBadgeElement(
+      this.querySelector('#modal-date-weekday'),
+      this.querySelector('#modal-date')?.value || ''
+    );
   }
 
   stepDate(deltaDays) {
     const dateEl = this.querySelector('#modal-date');
-    if (!dateEl) return;
-    const step = Number(deltaDays) || 0;
-    if (!step) return;
-
-    const raw = (dateEl.value || '').trim();
-    let targetDate;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-      const [y, m, d] = raw.split('-').map(Number);
-      targetDate = new Date(y, m - 1, d + step);
-    } else {
-      const now = new Date();
-      targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + step);
-    }
-
-    dateEl.value = getTodayLocalDate(targetDate);
+    if (!dateEl || !Number(deltaDays)) return;
+    dateEl.value = stepIsoDate(dateEl.value, deltaDays);
     this.syncDateWeekdayBadge();
     this.updateInstallmentPreview();
   }
@@ -563,24 +462,8 @@ export class ExpenseModal extends HTMLElement {
   stepOwner(delta) {
     const ownerEl = this.querySelector('#modal-owner');
     if (!ownerEl) return;
-    const step = Number(delta) || 0;
-    if (!step) return;
-    const owners = Array.isArray(this.options?.owners) ? this.options.owners : [];
-    if (owners.length === 0) return;
-
-    const current = (ownerEl.value || '').trim();
-    const lower = current.toLowerCase();
-    const idx = current
-      ? owners.findIndex((o) => o === current || String(o).toLowerCase() === lower)
-      : -1;
-
-    let nextIdx;
-    if (idx === -1) {
-      nextIdx = step > 0 ? 0 : owners.length - 1;
-    } else {
-      nextIdx = ((idx + step) % owners.length + owners.length) % owners.length;
-    }
-    ownerEl.value = owners[nextIdx];
+    const nextVal = stepCyclicOption(ownerEl.value, this.options?.owners, delta);
+    if (nextVal !== null) ownerEl.value = nextVal;
   }
 
   open(item, groupedOptions) {
@@ -595,13 +478,9 @@ export class ExpenseModal extends HTMLElement {
     this.renderDropdowns(item);
 
     const titleEl = this.querySelector('#modal-edit-title');
-    if (titleEl) {
-      titleEl.textContent = '📋 지출 상세보기';
-    }
+    if (titleEl) titleEl.textContent = '📋 지출 상세보기';
     const cancelBtn = this.querySelector('#modal-step1-footer [data-action="close"]');
-    if (cancelBtn) {
-      cancelBtn.textContent = '닫기';
-    }
+    if (cancelBtn) cancelBtn.textContent = '닫기';
 
     const currVal = item.currency || item.country || '';
     const dateEl = this.querySelector('#modal-date');
@@ -633,7 +512,6 @@ export class ExpenseModal extends HTMLElement {
       }
     }
 
-    // Conversion to installment is only offered for regular (non-installment) items
     const convertWrap = this.querySelector('#modal-installment-convert');
     if (convertWrap) {
       convertWrap.style.display = item.installment_group ? 'none' : 'block';
@@ -697,19 +575,9 @@ export class ExpenseModal extends HTMLElement {
 
   renderStep2Summary(data) {
     const summaryEl = this.querySelector('#modal-step2-summary');
-    if (!summaryEl) return;
-    const totalNum = parsePrice(data.price);
-    const metaParts = [formatDateWithWeekday(data.date), data.kind, data.method, data.owner].filter(Boolean).map((v) => this.escape(v));
-    const memoHtml = data.memo ? `<div class="add-step2-summary-memo">${this.escape(data.memo)}</div>` : '';
-
-    summaryEl.innerHTML = `
-      <div class="add-step2-summary-top">
-        <span class="add-step2-summary-label">총 결제 금액</span>
-        <strong class="add-step2-summary-price">${this.escape(formatCurrency(totalNum, data.currency))}</strong>
-      </div>
-      <div class="add-step2-summary-meta">${metaParts.join(' · ')}</div>
-      ${memoHtml}
-    `;
+    if (summaryEl) {
+      summaryEl.innerHTML = renderInstallmentStep2SummaryHtml(data);
+    }
   }
 
   setConvertMode(enabled) {
@@ -754,43 +622,27 @@ export class ExpenseModal extends HTMLElement {
   }
 
   recalculateFirstFromMonthly() {
-    const split = computeDefaultInstallmentSplit(
-      this.querySelector('#modal-price')?.value || '',
-      this.querySelector('#modal-installment-months')?.value || ''
-    );
     const firstInput = this.querySelector('#modal-installment-first');
-    const monthlyRaw = (this.querySelector('#modal-installment-monthly')?.value || '').trim();
-    if (split.valid && firstInput) {
-      if (!monthlyRaw) {
-        firstInput.value = '';
-      } else {
-        const nMonthly = Number(monthlyRaw.replace(/,/g, ''));
-        if (Number.isFinite(nMonthly) && nMonthly >= 0) {
-          const first = Math.round((split.totalPrice - nMonthly * (split.months - 1)) * 1000000) / 1000000;
-          firstInput.value = formatNumberWithCommas(first);
-        }
-      }
+    if (firstInput) {
+      const next = recalculateFirstMonthFromMonthly(
+        this.querySelector('#modal-price')?.value || '',
+        this.querySelector('#modal-installment-months')?.value || '',
+        this.querySelector('#modal-installment-monthly')?.value || ''
+      );
+      if (next !== null) firstInput.value = next;
     }
     this.updateInstallmentPreview();
   }
 
   recalculateMonthlyFromFirst() {
-    const split = computeDefaultInstallmentSplit(
-      this.querySelector('#modal-price')?.value || '',
-      this.querySelector('#modal-installment-months')?.value || ''
-    );
     const monthlyInput = this.querySelector('#modal-installment-monthly');
-    const firstRaw = (this.querySelector('#modal-installment-first')?.value || '').trim();
-    if (split.valid && monthlyInput) {
-      if (!firstRaw) {
-        monthlyInput.value = '';
-      } else {
-        const nFirst = Number(firstRaw.replace(/,/g, ''));
-        if (Number.isFinite(nFirst) && nFirst >= 0) {
-          const monthly = Math.max(0, Math.floor((split.totalPrice - nFirst) / (split.months - 1)));
-          monthlyInput.value = formatNumberWithCommas(monthly);
-        }
-      }
+    if (monthlyInput) {
+      const next = recalculateMonthlyFromFirstMonth(
+        this.querySelector('#modal-price')?.value || '',
+        this.querySelector('#modal-installment-months')?.value || '',
+        this.querySelector('#modal-installment-first')?.value || ''
+      );
+      if (next !== null) monthlyInput.value = next;
     }
     this.updateInstallmentPreview();
   }
@@ -829,7 +681,6 @@ export class ExpenseModal extends HTMLElement {
       this.querySelector(firstEmpty[0])?.focus?.();
       return null;
     }
-
     return data;
   }
 
@@ -846,51 +697,19 @@ export class ExpenseModal extends HTMLElement {
 
   updateInstallmentPreview() {
     if (!this.isConvertingToInstallment) return;
-    const previewEl = this.querySelector('#modal-installment-preview');
-    if (!previewEl) return;
-
-    const currency = this.querySelector('#modal-currency')?.value || '';
-    const monthsRaw = (this.querySelector('#modal-installment-months')?.value || '').trim();
-    const firstRaw = (this.querySelector('#modal-installment-first')?.value || '').trim();
-    const monthlyRaw = (this.querySelector('#modal-installment-monthly')?.value || '').trim();
-
-    if (!monthsRaw || !firstRaw || !monthlyRaw) {
-      previewEl.classList.remove('is-error', 'is-valid');
-      previewEl.textContent = '개월수를 입력하면 월 평균(내림)으로 자동 계산되며, 첫 달이 나머지 금액을 흡수합니다.';
-      return;
-    }
-
-    const res = this.getInstallmentSchedule();
-    if (!res.valid) {
-      previewEl.classList.remove('is-valid');
-      previewEl.classList.add('is-error');
-      previewEl.textContent = `⚠️ ${res.error}`;
-      return;
-    }
-
-    const { firstMonthPrice, monthlyPrice, totalPrice, months, schedule } = res;
-    const secondYm = schedule[1].date.slice(0, 7);
-    const lastYm = schedule[months - 1].date.slice(0, 7);
-    const rangeLabel = months === 2 ? secondYm : `${secondYm} ~ ${lastYm}`;
-
-    previewEl.classList.remove('is-error');
-    previewEl.classList.add('is-valid');
-    previewEl.innerHTML =
-      `<span>1회차 (${formatDateWithWeekday(schedule[0].date)}): <strong>${formatCurrency(firstMonthPrice, currency)}</strong></span>` +
-      `<span class="preview-sep">·</span>` +
-      `<span>2~${months}회차 (${rangeLabel}): <strong>${formatCurrency(monthlyPrice, currency)}</strong>/월</span>` +
-      `<span class="preview-sep">·</span>` +
-      `<span>총액 ${formatCurrency(totalPrice, currency)}</span>`;
+    updateInstallmentPreviewElement(this.querySelector('#modal-installment-preview'), {
+      currency: this.querySelector('#modal-currency')?.value || '',
+      totalRaw: (this.querySelector('#modal-price')?.value || '').trim(),
+      monthsRaw: (this.querySelector('#modal-installment-months')?.value || '').trim(),
+      firstRaw: (this.querySelector('#modal-installment-first')?.value || '').trim(),
+      monthlyRaw: (this.querySelector('#modal-installment-monthly')?.value || '').trim(),
+      startDate: this.querySelector('#modal-date')?.value || '',
+      memo: (this.querySelector('#modal-memo')?.value || '').trim()
+    });
   }
 
   escape(str) {
-    if (!str) return '';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
+    return escapeHtml(str);
   }
 
   close(syncStore = true) {
@@ -899,6 +718,20 @@ export class ExpenseModal extends HTMLElement {
     if (syncStore && store.getState().editItem) {
       store.closeEditModal();
     }
+  }
+
+  renderConfirmationSummaryHtml(actionType, payload) {
+    const curr = payload.currency || payload.country || '';
+    const amount = actionType === 'convert-to-installment' ? payload.totalPrice : parsePrice(payload.price);
+    const subParts = actionType === 'convert-to-installment'
+      ? [`${payload.months}개월 할부`, payload.kind, payload.method, payload.owner]
+      : [payload.kind, payload.method, payload.owner];
+    const memoLine = payload.memo ? `<div class="confirm-summary-memo">${this.escape(payload.memo)}</div>` : '';
+    return `
+      <div class="confirm-summary-main">${this.escape(formatDateWithWeekday(payload.date))} · ${this.escape(formatCurrency(amount, curr))}</div>
+      <div class="confirm-summary-sub">${subParts.map((v) => this.escape(v)).join(' · ')}</div>
+      ${memoLine}
+    `;
   }
 
   openSaveConfirmation(actionType, payload) {
@@ -911,37 +744,13 @@ export class ExpenseModal extends HTMLElement {
     this._pendingSavePayload = { actionType, payload };
     this.isConfirmingSave = true;
 
-    if (actionType === 'convert-to-installment') {
-      if (titleEl) titleEl.textContent = '💳 할부로 전환하여 저장할까요?';
-      if (descEl) descEl.textContent = '기존 단일 내역이 할부 내역으로 대체됩니다.';
-      if (submitBtn) submitBtn.textContent = '할부 저장 확인';
-      if (summaryEl) {
-        const curr = payload.currency || payload.country || '';
-        const memoLine = payload.memo ? `<div class="confirm-summary-memo">${this.escape(payload.memo)}</div>` : '';
-        summaryEl.innerHTML = `
-          <div class="confirm-summary-main">${this.escape(formatDateWithWeekday(payload.date))} · ${this.escape(formatCurrency(payload.totalPrice, curr))}</div>
-          <div class="confirm-summary-sub">${this.escape(String(payload.months))}개월 할부 · ${this.escape(payload.kind)} · ${this.escape(payload.method)} · ${this.escape(payload.owner)}</div>
-          ${memoLine}
-        `;
-      }
-    } else {
-      if (titleEl) titleEl.textContent = '수정사항을 저장할까요?';
-      if (descEl) descEl.textContent = '입력한 내용으로 내역을 수정합니다.';
-      if (submitBtn) submitBtn.textContent = '수정 확인';
-      if (summaryEl) {
-        const curr = payload.currency || payload.country || '';
-        const memoLine = payload.memo ? `<div class="confirm-summary-memo">${this.escape(payload.memo)}</div>` : '';
-        summaryEl.innerHTML = `
-          <div class="confirm-summary-main">${this.escape(formatDateWithWeekday(payload.date))} · ${this.escape(formatCurrency(parsePrice(payload.price), curr))}</div>
-          <div class="confirm-summary-sub">${this.escape(payload.kind)} · ${this.escape(payload.method)} · ${this.escape(payload.owner)}</div>
-          ${memoLine}
-        `;
-      }
-    }
+    const isInstallment = actionType === 'convert-to-installment';
+    if (titleEl) titleEl.textContent = isInstallment ? '💳 할부로 전환하여 저장할까요?' : '수정사항을 저장할까요?';
+    if (descEl) descEl.textContent = isInstallment ? '기존 단일 내역이 할부 내역으로 대체됩니다.' : '입력한 내용으로 내역을 수정합니다.';
+    if (submitBtn) submitBtn.textContent = isInstallment ? '할부 저장 확인' : '수정 확인';
+    if (summaryEl) summaryEl.innerHTML = this.renderConfirmationSummaryHtml(actionType, payload);
 
-    if (confirmOverlay) {
-      confirmOverlay.style.display = 'flex';
-    }
+    if (confirmOverlay) confirmOverlay.style.display = 'flex';
     submitBtn?.focus?.();
   }
 
@@ -949,9 +758,7 @@ export class ExpenseModal extends HTMLElement {
     this.isConfirmingSave = false;
     this._pendingSavePayload = null;
     const confirmOverlay = this.querySelector('#modal-edit-confirm');
-    if (confirmOverlay) {
-      confirmOverlay.style.display = 'none';
-    }
+    if (confirmOverlay) confirmOverlay.style.display = 'none';
   }
 
   confirmSave() {
@@ -983,7 +790,7 @@ export class ExpenseModal extends HTMLElement {
       return;
     }
 
-    const payload = {
+    this.openSaveConfirmation('save-item', {
       id: this.item.id,
       currency: data.currency,
       country: data.country,
@@ -993,9 +800,7 @@ export class ExpenseModal extends HTMLElement {
       owner: data.owner,
       price: data.price,
       memo: data.memo
-    };
-
-    this.openSaveConfirmation('save-item', payload);
+    });
   }
 
   submitInstallment() {
@@ -1017,7 +822,7 @@ export class ExpenseModal extends HTMLElement {
       return;
     }
 
-    const payload = {
+    this.openSaveConfirmation('convert-to-installment', {
       replaceItemId: this.item.id,
       currency: data.currency,
       country: data.country,
@@ -1030,9 +835,7 @@ export class ExpenseModal extends HTMLElement {
       monthlyPrice: res.monthlyPrice,
       months: res.months,
       memo: data.memo
-    };
-
-    this.openSaveConfirmation('convert-to-installment', payload);
+    });
   }
 }
 
