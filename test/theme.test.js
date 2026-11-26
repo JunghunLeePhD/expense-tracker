@@ -599,4 +599,25 @@ assert.ok(
 );
 console.log('✓ Day-of-week (요일) date display & dark mode styling verified');
 
+// Verify modular architecture (Issue #30 refactor)
+const utilModules = [
+  'public/js/utils/format.js',
+  'public/js/utils/date.js',
+  'public/js/utils/installment.js',
+  'public/js/utils/stats.js',
+  'public/js/utils/spotlight.js',
+  'public/js/utils/csv.js',
+  'public/js/utils/form-helpers.js'
+];
+for (const utilPath of utilModules) {
+  assert.ok(fs.existsSync(path.join(ROOT, utilPath)), `${utilPath} exists`);
+  assert.ok(swJs.includes(`'/${utilPath.replace(/^public\//, '')}'`), `sw.js caches ${utilPath}`);
+}
+assert.ok(fs.existsSync(path.join(ROOT, 'pb_hooks/pb_shared.js')), 'pb_hooks/pb_shared.js exists');
+const apiJsContent = fs.readFileSync(path.join(ROOT, 'public/js/api.js'), 'utf8');
+assert.ok(apiJsContent.includes("from './utils/format.js'") && apiJsContent.includes("from './utils/csv.js'"), 'api.js re-exports utility modules');
+const expenseSearchJs = fs.readFileSync(path.join(ROOT, 'public/js/components/expense-search.js'), 'utf8');
+assert.ok(expenseSearchJs.includes("from '../utils/date.js'") && expenseSearchJs.includes("from '../utils/spotlight.js'"), 'expense-search.js composes utility modules');
+console.log('✓ Modular frontend & PocketBase shared helper structure verified');
+
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');
