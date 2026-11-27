@@ -484,17 +484,22 @@ td.col-memo .badge-installment {
   white-space: nowrap;
 }
 
+.card-price-row {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
+
 .card-price.btn-copy-price {
   margin: 0;
-  padding: clamp(0.36rem, 1.1vw, 0.62rem) clamp(0.48rem, 1.5vw, 1rem);
+  padding: clamp(0.4rem, 1.1vw, 0.58rem) clamp(0.65rem, 1.6vw, 1rem);
   height: auto;
-  min-height: clamp(68px, 10vw, 88px);
-  align-self: stretch;
+  min-height: clamp(36px, 5.5vw, 44px);
   justify-content: center;
-  flex: 2.6 0 auto;
-  min-width: clamp(76px, 24%, 220px);
-  width: auto;
-  gap: clamp(0.24rem, 0.85vw, 0.45rem);
+  flex: 1 1 100%;
+  min-width: 0;
+  width: 100%;
+  gap: clamp(0.28rem, 0.85vw, 0.45rem);
   border-radius: 10px;
   background: #f1f5f9;
   border: 1px solid #cbd5e1;
@@ -641,9 +646,8 @@ td.col-memo .badge-installment {
   }
 
   .card-price.btn-copy-price {
-    min-width: clamp(68px, 23%, 120px);
-    padding: 0.28rem 0.42rem;
-    min-height: 62px;
+    padding: 0.34rem 0.55rem;
+    min-height: 36px;
   }
 
   .card-btn-edit,
