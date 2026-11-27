@@ -30,8 +30,14 @@ routerAdd("POST", "/api/reset-data", (e) => {
       $app.db().newQuery("DELETE FROM options").execute();
       const optionsCollection = $app.findCollectionByNameOrId("options");
 
+      const catCounters = {};
       for (const opt of pbShared.DEFAULT_FACTORY_OPTIONS) {
-        const rec = new Record(optionsCollection, opt);
+        const normCat = String(opt.category || "").toLowerCase();
+        catCounters[normCat] = (catCounters[normCat] || 0) + 1;
+        const rec = new Record(optionsCollection, {
+          ...opt,
+          sort_order: catCounters[normCat]
+        });
         $app.save(rec);
       }
       optionsReset = true;
