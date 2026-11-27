@@ -181,7 +181,12 @@ class ExpenseStore {
   }
 
   setOptions(options) {
-    const list = Array.isArray(options) ? options : [];
+    const list = Array.isArray(options) ? [...options].sort((a, b) => {
+      const orderA = Number(a?.sort_order) > 0 ? Number(a.sort_order) : Number.MAX_SAFE_INTEGER;
+      const orderB = Number(b?.sort_order) > 0 ? Number(b.sort_order) : Number.MAX_SAFE_INTEGER;
+      if (orderA !== orderB) return orderA - orderB;
+      return String(a?.option || '').localeCompare(String(b?.option || ''));
+    }) : [];
     const currencies = list.filter(o => o.category?.toLowerCase() === 'currency' || o.category?.toLowerCase() === 'country').map(o => o.option);
     const grouped = {
       currencies,

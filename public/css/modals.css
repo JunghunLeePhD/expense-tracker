@@ -281,11 +281,45 @@ expense-add.open {
   font-weight: 600;
   color: var(--color-text-main);
   max-width: 100%;
+  cursor: grab;
+  user-select: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease, transform 0.15s ease;
+}
+
+.option-chip.is-default {
+  background: #eef2ff;
+  border-color: #818cf8;
+}
+
+.option-chip.is-dragging {
+  opacity: 0.45;
+  cursor: grabbing;
+}
+
+.option-chip.is-drag-over {
+  border-color: var(--color-primary, #4f46e5);
+  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.2);
+  transform: scale(1.03);
+}
+
+.chip-default-badge {
+  background: var(--color-primary, #4f46e5);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.08rem 0.4rem;
+  border-radius: 9999px;
+  line-height: 1.3;
+  flex-shrink: 0;
 }
 
 .chip-label {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.categories-order-hint {
+  margin-top: 0.6rem;
 }
 
 .chip-delete {
@@ -2632,6 +2666,16 @@ expense-options.open .modal-options {
   border-color: #334155;
 }
 
+[data-theme="dark"] .option-chip.is-default {
+  background: rgba(99, 102, 241, 0.22);
+  border-color: #818cf8;
+}
+
+[data-theme="dark"] .option-chip.is-drag-over {
+  border-color: #818cf8;
+  box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.28);
+}
+
 [data-theme="dark"] .chip-delete {
   color: #f87171;
 }
@@ -3501,6 +3545,16 @@ expense-options.open .modal-options {
     background: #1e293b;
     color: #ffffff !important;
     border-color: #334155;
+  }
+
+  :root:not([data-theme="light"]) .option-chip.is-default {
+    background: rgba(99, 102, 241, 0.22);
+    border-color: #818cf8;
+  }
+
+  :root:not([data-theme="light"]) .option-chip.is-drag-over {
+    border-color: #818cf8;
+    box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.28);
   }
 
   :root:not([data-theme="light"]) .chip-delete {

@@ -54,6 +54,9 @@ export class ExpenseOptions extends HTMLElement {
                     <button type="submit" class="btn btn-primary add-option-submit-btn" id="btn-add-option">추가</button>
                   </div>
                 </form>
+                <div class="ai-settings-hint categories-order-hint">
+                  💡 각 카테고리의 <strong>첫 번째 옵션</strong>이 추가창 기본값으로 적용됩니다. 드래그로 순서를 변경하세요.
+                </div>
               </div>
 
               <div class="options-sections" id="options-container">
@@ -415,6 +418,7 @@ export class ExpenseOptions extends HTMLElement {
     });
 
     this.setupDropzone();
+    this.setupOptionReorderingDragDrop();
 
     this.querySelector('#btn-export-db-modal')?.addEventListener('click', () => exportDb());
     this.querySelector('#btn-export-csv-modal')?.addEventListener('click', () => {
@@ -876,19 +880,133 @@ export class ExpenseOptions extends HTMLElement {
     this.renderOptionsList();
   }
 
-  renderOptionsList() {
-    const container = this.querySelector('#options-container');
-    if (!container) return;
-
-    const categories = [
+  getOptionCategoryDefs() {
+    return [
       { key: 'Currency', icon: '💱', label: 'Currency (통화)', match: (c) => c === 'currency' || c === 'country' },
       { key: 'Kind', icon: '🏷️', label: 'Kind (분류)', match: (c) => c === 'kind' },
       { key: 'Method', icon: '💳', label: 'Method (결제수단)', match: (c) => c === 'method' },
       { key: 'Owner', icon: '👤', label: 'Owner (소유자)', match: (c) => c === 'owner' }
     ];
+  }
+
+  getCategoryItemsSorted(categoryKey) {
+    const cat = this.getOptionCategoryDefs().find((c) => c.key === categoryKey);
+    if (!cat) return [];
+    return this.options
+      .filter((o) => o.category && cat.match(o.category.toLowerCase()))
+      .sort((a, b) => {
+        const orderA = Number(a?.sort_order) > 0 ? Number(a.sort_order) : Number.MAX_SAFE_INTEGER;
+        const orderB = Number(b?.sort_order) > 0 ? Number(b.sort_order) : Number.MAX_SAFE_INTEGER;
+        if (orderA !== orderB) return orderA - orderB;
+        return String(a?.option || '').localeCompare(String(b?.option || ''));
+      });
+  }
+
+  commitCategoryReorder(categoryKey, reorderedItems) {
+    if (!Array.isArray(reorderedItems) || reorderedItems.length === 0) return;
+    const orderMap = new Map();
+    const updates = [];
+    reorderedItems.forEach((item, idx) => {
+      const nextOrder = idx + 1;
+      orderMap.set(item.id, nextOrder);
+      if (Number(item.sort_order) !== nextOrder) {
+        updates.push({ id: item.id, sort_order: nextOrder });
+      }
+    });
+    if (updates.length === 0) return;
+
+    this.options = this.options.map((o) => (
+      orderMap.has(o.id) ? { ...o, sort_order: orderMap.get(o.id) } : o
+    ));
+    this.renderOptionsList();
+
+    this.dispatchEvent(new CustomEvent('reorder-options', {
+      bubbles: true,
+      composed: true,
+      detail: { category: categoryKey, updates }
+    }));
+  }
+
+  reorderOptionByDrag(categoryKey, draggedId, targetId) {
+    if (!draggedId || !targetId || draggedId === targetId) return;
+    const items = this.getCategoryItemsSorted(categoryKey);
+    const fromIdx = items.findIndex((o) => o.id === draggedId);
+    const toIdx = items.findIndex((o) => o.id === targetId);
+    if (fromIdx === -1 || toIdx === -1) return;
+
+    const reordered = [...items];
+    const [moved] = reordered.splice(fromIdx, 1);
+    reordered.splice(toIdx, 0, moved);
+    this.commitCategoryReorder(categoryKey, reordered);
+  }
+
+  setupOptionReorderingDragDrop() {
+    const container = this.querySelector('#options-container');
+    if (!container) return;
+
+    let dragState = null;
+
+    container.addEventListener('dragstart', (e) => {
+      const chip = e.target.closest('.option-chip[data-option-id]');
+      if (!chip) return;
+      dragState = {
+        id: chip.dataset.optionId,
+        category: chip.dataset.optionCategory
+      };
+      chip.classList.add('is-dragging');
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', dragState.id);
+      }
+    });
+
+    container.addEventListener('dragover', (e) => {
+      if (!dragState) return;
+      const chip = e.target.closest('.option-chip[data-option-id]');
+      if (!chip || chip.dataset.optionCategory !== dragState.category || chip.dataset.optionId === dragState.id) {
+        return;
+      }
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      container.querySelectorAll('.option-chip.is-drag-over').forEach((el) => {
+        if (el !== chip) el.classList.remove('is-drag-over');
+      });
+      chip.classList.add('is-drag-over');
+    });
+
+    container.addEventListener('dragleave', (e) => {
+      const chip = e.target.closest('.option-chip[data-option-id]');
+      if (chip && !chip.contains(e.relatedTarget)) {
+        chip.classList.remove('is-drag-over');
+      }
+    });
+
+    container.addEventListener('drop', (e) => {
+      if (!dragState) return;
+      const chip = e.target.closest('.option-chip[data-option-id]');
+      container.querySelectorAll('.option-chip.is-drag-over').forEach((el) => el.classList.remove('is-drag-over'));
+      if (!chip || chip.dataset.optionCategory !== dragState.category) return;
+      e.preventDefault();
+      this.reorderOptionByDrag(dragState.category, dragState.id, chip.dataset.optionId);
+      dragState = null;
+    });
+
+    container.addEventListener('dragend', () => {
+      dragState = null;
+      container.querySelectorAll('.option-chip.is-dragging, .option-chip.is-drag-over').forEach((el) => {
+        el.classList.remove('is-dragging', 'is-drag-over');
+      });
+    });
+  }
+
+  renderOptionsList() {
+    const container = this.querySelector('#options-container');
+    if (!container) return;
+
+    const categories = this.getOptionCategoryDefs();
 
     container.innerHTML = categories.map((cat) => {
-      const itemsInCat = this.options.filter((o) => o.category && cat.match(o.category.toLowerCase()));
+      const itemsInCat = this.getCategoryItemsSorted(cat.key);
       return `
         <div class="option-category-block ai-section-card">
           <div class="ai-section-header">
@@ -896,8 +1014,9 @@ export class ExpenseOptions extends HTMLElement {
             <span class="ai-section-badge">${itemsInCat.length}개</span>
           </div>
           <div class="option-chips">
-            ${itemsInCat.map((o) => `
-              <span class="option-chip">
+            ${itemsInCat.map((o, idx) => `
+              <span class="option-chip${idx === 0 ? ' is-default' : ''}" draggable="true" data-option-id="${o.id}" data-option-category="${cat.key}">
+                ${idx === 0 ? '<span class="chip-default-badge" title="추가창 기본값">기본</span>' : ''}
                 <span class="chip-label">${this.escape(o.option)}</span>
                 <button type="button" class="chip-delete" data-delete-option-id="${o.id}" data-option-name="${this.escape(o.option)}" aria-label="${this.escape(o.option)} 삭제" title="삭제">&times;</button>
               </span>
