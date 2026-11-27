@@ -41,28 +41,6 @@ body:
     validations:
       required: true
 
-  - type: input
-    id: version
-    attributes:
-      label: "🏷️ ExpenseTracker 버전"
-      description: "사용 중인 ExpenseTracker 버전을 입력해 주세요."
-      placeholder: "예: v3.7.0"
-    validations:
-      required: false
-
-  - type: textarea
-    id: steps
-    attributes:
-      label: "🔁 재현 단계 (Steps to Reproduce)"
-      description: "문제를 재현할 수 있는 단계를 순서대로 작성해 주세요."
-      placeholder: |
-        1. '...' 화면으로 이동
-        2. '...' 버튼 클릭
-        3. '...' 값 입력
-        4. 오류 발생 확인
-    validations:
-      required: true
-
   - type: textarea
     id: expected
     attributes:
