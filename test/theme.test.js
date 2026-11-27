@@ -213,6 +213,14 @@ assert.ok(
   tableCss.includes('flex: 1 1 auto;'),
   'table.css scales expense-card elements proportionally to fill the full card across mobile and desktop viewports'
 );
+assert.ok(
+  tableCss.includes('.card-prop-left .badge-owner') &&
+  tableCss.includes('.card-prop-left .badge-kind') &&
+  tableCss.includes('.card-prop-left .badge-method') &&
+  tableCss.includes('flex: 1 1 0%;') &&
+  tableCss.includes('flex: 1 0 100%;'),
+  'table.css enforces 2-row desktop and 3-row mobile (date / owner+kind / method) card layout consistency'
+);
 assert.ok(tableCss.includes('.sentinel-end-message') && tableCss.includes('text-align: center;') && tableCss.includes('.btn-load-prev-month'), 'table.css centers scroll-sentinel end message and styles prev-month loader');
 
 const statsCss = fs.readFileSync(path.join(publicDir, 'css/stats.css'), 'utf-8');
