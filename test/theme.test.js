@@ -204,7 +204,7 @@ assert.ok(tableCss.includes('.badge-country') && tableCss.includes('color: #ffff
 assert.ok(tableCss.includes('[data-theme="dark"] .expense-table tr.item-row:nth-child(odd) {\n  background-color: #0b1120;\n}'), 'table.css provides dark odd row styling #0b1120');
 assert.ok(tableCss.includes('[data-theme="dark"] .expense-table tr.item-row:nth-child(even) {\n  background-color: #0f172a;\n}'), 'table.css provides dark even row styling #0f172a');
 assert.ok(!tableCss.includes('.list-chart-filter-banner'), 'table.css omits removed chart filter banner styles');
-assert.ok(tableCss.includes('.card-top-row') && tableCss.includes('.card-bottom-row') && tableCss.includes('.card-main-band') && tableCss.includes('.card-content-col') && tableCss.includes('.card-memo-row') && tableCss.includes('.card-btn-delete') && tableCss.includes('.card-prop-left'), 'table.css defines redesigned 3-row item card styling');
+assert.ok(tableCss.includes('.card-top-row') && tableCss.includes('.card-bottom-row') && tableCss.includes('.card-main-band') && tableCss.includes('.card-content-col') && tableCss.includes('.card-memo-row') && tableCss.includes('.card-btn-edit') && tableCss.includes('.card-btn-delete') && tableCss.includes('.card-prop-left'), 'table.css defines redesigned 3-row item card styling');
 assert.ok(
   tableCss.includes('flex: 6 1 56%;') &&
   tableCss.includes('flex: 2.6 0 auto;') &&
