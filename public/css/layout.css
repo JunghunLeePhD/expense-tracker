@@ -627,6 +627,56 @@
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
 }
 
+/* Floating Scroll Top / Bottom Controls */
+.scroll-nav-controls {
+  position: fixed;
+  right: max(0.75rem, env(safe-area-inset-right));
+  bottom: calc(4.65rem + env(safe-area-inset-bottom));
+  z-index: 185;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.scroll-nav-btn {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 9999px;
+  border: 1px solid var(--color-border);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--color-text-main);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.scroll-nav-btn svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.scroll-nav-btn:hover {
+  background: #ffffff;
+  border-color: #94a3b8;
+}
+
+.scroll-nav-btn:active {
+  transform: scale(0.93);
+}
+
+.scroll-nav-btn:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
 @media (min-width: 769px) {
   .mobile-context-strip {
     padding-left: 1rem;
@@ -643,6 +693,11 @@
     border: 1px solid var(--color-border);
     padding: 0.4rem 0.75rem;
     box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+  }
+
+  .scroll-nav-controls {
+    right: 1.15rem;
+    bottom: 0.95rem;
   }
 }
 
@@ -902,6 +957,18 @@
   background: rgba(2, 6, 23, 0.72);
 }
 
+[data-theme="dark"] .scroll-nav-btn {
+  background: rgba(15, 23, 42, 0.92);
+  border-color: #334155;
+  color: #f8fafc;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme="dark"] .scroll-nav-btn:hover {
+  background: #1e293b;
+  border-color: #475569;
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .list-loading-title,
   :root:not([data-theme="light"]) .list-loading-subtitle {
@@ -1066,6 +1133,18 @@
 
   :root:not([data-theme="light"]) .mobile-sheet-backdrop {
     background: rgba(2, 6, 23, 0.72);
+  }
+
+  :root:not([data-theme="light"]) .scroll-nav-btn {
+    background: rgba(15, 23, 42, 0.92);
+    border-color: #334155;
+    color: #f8fafc;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  }
+
+  :root:not([data-theme="light"]) .scroll-nav-btn:hover {
+    background: #1e293b;
+    border-color: #475569;
   }
 }
 
