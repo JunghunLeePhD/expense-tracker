@@ -94,6 +94,7 @@ assert.ok(expenseAppJs.includes("key === 'l' || e.key === 'L' || e.key === 'ㅣ'
 assert.ok(expenseAppJs.includes("'🌙 다크 모드'") && expenseAppJs.includes("'☀️ 라이트 모드'"), 'expense-app uses concise theme toast message');
 assert.ok(expenseAppJs.includes("'다크 모드 [Alt+L]'") && expenseAppJs.includes("'라이트 모드 [Alt+L]'"), 'expense-app uses concise tooltip text');
 assert.ok(expenseAppJs.includes('mode-tab-icon'), 'expense-app uses vector mode-tab-icon for add button');
+assert.ok(expenseAppJs.includes('getScrollTop') && expenseAppJs.includes('scrollToTop') && expenseAppJs.includes('document.body?.scrollTop'), 'expense-app scrolls active scroll container to top when opening stats');
 console.log('✓ expense-app UI elements, dock order, unified layout & month picker verified');
 
 // 7.3 expense-options.js
