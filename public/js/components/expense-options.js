@@ -55,7 +55,7 @@ export class ExpenseOptions extends HTMLElement {
                   </div>
                 </form>
                 <div class="ai-settings-hint categories-order-hint">
-                  💡 각 카테고리의 <strong>첫 번째 옵션</strong>이 추가창 기본값으로 적용됩니다. ◀ ▶ 버튼 또는 드래그로 순서를 변경하세요.
+                  💡 각 카테고리의 <strong>첫 번째 옵션</strong>이 추가창 기본값으로 적용됩니다. 드래그로 순서를 변경하세요.
                 </div>
               </div>
 
@@ -335,17 +335,6 @@ export class ExpenseOptions extends HTMLElement {
       const tabBtn = e.target.closest('.btn-modal-tab');
       if (tabBtn) {
         this.switchTab(tabBtn.dataset.tab);
-        return;
-      }
-
-      const moveBtn = e.target.closest('[data-move-option-id]');
-      if (moveBtn) {
-        const id = moveBtn.dataset.moveOptionId;
-        const dir = Number(moveBtn.dataset.moveDir);
-        const category = moveBtn.dataset.moveCategory;
-        if (id && dir && category) {
-          this.moveOption(category, id, dir);
-        }
         return;
       }
 
@@ -938,19 +927,6 @@ export class ExpenseOptions extends HTMLElement {
     }));
   }
 
-  moveOption(categoryKey, optionId, direction) {
-    const items = this.getCategoryItemsSorted(categoryKey);
-    const idx = items.findIndex((o) => o.id === optionId);
-    if (idx === -1) return;
-    const targetIdx = idx + direction;
-    if (targetIdx < 0 || targetIdx >= items.length) return;
-
-    const reordered = [...items];
-    const [moved] = reordered.splice(idx, 1);
-    reordered.splice(targetIdx, 0, moved);
-    this.commitCategoryReorder(categoryKey, reordered);
-  }
-
   reorderOptionByDrag(categoryKey, draggedId, targetId) {
     if (!draggedId || !targetId || draggedId === targetId) return;
     const items = this.getCategoryItemsSorted(categoryKey);
@@ -1042,11 +1018,7 @@ export class ExpenseOptions extends HTMLElement {
               <span class="option-chip${idx === 0 ? ' is-default' : ''}" draggable="true" data-option-id="${o.id}" data-option-category="${cat.key}">
                 ${idx === 0 ? '<span class="chip-default-badge" title="추가창 기본값">기본</span>' : ''}
                 <span class="chip-label">${this.escape(o.option)}</span>
-                <span class="chip-actions">
-                  <button type="button" class="chip-move-btn" data-move-option-id="${o.id}" data-move-dir="-1" data-move-category="${cat.key}" aria-label="${this.escape(o.option)} 앞으로 이동" title="앞으로 이동"${idx === 0 ? ' disabled' : ''}>◀</button>
-                  <button type="button" class="chip-move-btn" data-move-option-id="${o.id}" data-move-dir="1" data-move-category="${cat.key}" aria-label="${this.escape(o.option)} 뒤로 이동" title="뒤로 이동"${idx === itemsInCat.length - 1 ? ' disabled' : ''}>▶</button>
-                  <button type="button" class="chip-delete" data-delete-option-id="${o.id}" data-option-name="${this.escape(o.option)}" aria-label="${this.escape(o.option)} 삭제" title="삭제">&times;</button>
-                </span>
+                <button type="button" class="chip-delete" data-delete-option-id="${o.id}" data-option-name="${this.escape(o.option)}" aria-label="${this.escape(o.option)} 삭제" title="삭제">&times;</button>
               </span>
             `).join('')}
             ${itemsInCat.length === 0 ? '<span class="empty-note">항목 없음</span>' : ''}

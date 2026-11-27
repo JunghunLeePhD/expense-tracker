@@ -318,40 +318,6 @@ expense-add.open {
   overflow-wrap: anywhere;
 }
 
-.chip-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.05rem;
-  flex-shrink: 0;
-}
-
-.chip-move-btn {
-  background: transparent;
-  border: none;
-  border-radius: 9999px;
-  font-size: 0.68rem;
-  line-height: 1;
-  color: var(--color-text-muted, #64748b);
-  cursor: pointer;
-  min-width: 22px;
-  min-height: 22px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.chip-move-btn:hover:not(:disabled) {
-  background: rgba(79, 70, 229, 0.12);
-  color: var(--color-primary, #4f46e5);
-}
-
-.chip-move-btn:disabled {
-  opacity: 0.25;
-  cursor: default;
-}
-
 .categories-order-hint {
   margin-top: 0.6rem;
 }
@@ -2710,15 +2676,6 @@ expense-options.open .modal-options {
   box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.28);
 }
 
-[data-theme="dark"] .chip-move-btn {
-  color: #94a3b8;
-}
-
-[data-theme="dark"] .chip-move-btn:hover:not(:disabled) {
-  background: rgba(129, 140, 248, 0.22);
-  color: #e0e7ff;
-}
-
 [data-theme="dark"] .chip-delete {
   color: #f87171;
 }
@@ -3598,15 +3555,6 @@ expense-options.open .modal-options {
   :root:not([data-theme="light"]) .option-chip.is-drag-over {
     border-color: #818cf8;
     box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.28);
-  }
-
-  :root:not([data-theme="light"]) .chip-move-btn {
-    color: #94a3b8;
-  }
-
-  :root:not([data-theme="light"]) .chip-move-btn:hover:not(:disabled) {
-    background: rgba(129, 140, 248, 0.22);
-    color: #e0e7ff;
   }
 
   :root:not([data-theme="light"]) .chip-delete {
