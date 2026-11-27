@@ -553,6 +553,7 @@ export class ExpenseApp extends HTMLElement {
     this.addEventListener('delete-item', (e) => this.handleDeleteItem(e.detail.id));
     this.addEventListener('delete-installment', (e) => this.handleDeleteInstallment(e.detail));
     this.addEventListener('add-option', (e) => this.handleAddOption(e.detail));
+    this.addEventListener('reorder-options', (e) => this.handleReorderOptions(e.detail));
     this.addEventListener('delete-option', (e) => this.handleDeleteOption(e.detail.id));
     this.addEventListener('open-ai-settings', () => {
       store.closeAddModal();
@@ -1418,9 +1419,24 @@ export class ExpenseApp extends HTMLElement {
   }
 
   async handleAddOption({ category, option }) {
+    const normCat = String(category || '').toLowerCase() === 'country' ? 'currency' : String(category || '').toLowerCase();
+    const existing = (store.getState().options || []).filter((o) => {
+      const c = String(o.category || '').toLowerCase();
+      return normCat === 'currency' ? (c === 'currency' || c === 'country') : c === normCat;
+    });
+    const maxOrder = existing.reduce((max, o) => Math.max(max, Number(o.sort_order) || 0), 0);
+    const nextOrder = Math.max(maxOrder, existing.length) + 1;
+
     await this.runCrudAction(
-      () => api.addOption(category, option),
+      () => api.addOption(category, option, nextOrder),
       { reload: 'options', errorLabel: '옵션 추가 실패' }
+    );
+  }
+
+  async handleReorderOptions({ updates }) {
+    await this.runCrudAction(
+      () => api.reorderOptions(updates),
+      { reload: 'options', errorLabel: '옵션 순서 변경 실패' }
     );
   }
 
