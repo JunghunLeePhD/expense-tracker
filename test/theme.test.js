@@ -66,7 +66,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(indexHtml.includes('localStorage.getItem(\'expense_theme\') || \'dark\''), 'index.html defaults to dark mode');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets default data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.11.3'), 'index.html references app.css v=3.11.3');
+assert.ok(indexHtml.includes('app.css?v=3.12.2'), 'index.html references app.css v=3.12.2');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -154,11 +154,11 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.11.3'), 'sw.js cache name updated to v3.11.3');
+assert.ok(swJs.includes('expense-tracker-v3.12.2'), 'sw.js cache name updated to v3.12.2');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.11.3', 'package.json version is 3.11.3');
+assert.equal(pkgJson.version, '3.12.2', 'package.json version is 3.12.2');
 assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
@@ -204,10 +204,10 @@ assert.ok(tableCss.includes('.badge-country') && tableCss.includes('color: #ffff
 assert.ok(tableCss.includes('[data-theme="dark"] .expense-table tr.item-row:nth-child(odd) {\n  background-color: #0b1120;\n}'), 'table.css provides dark odd row styling #0b1120');
 assert.ok(tableCss.includes('[data-theme="dark"] .expense-table tr.item-row:nth-child(even) {\n  background-color: #0f172a;\n}'), 'table.css provides dark even row styling #0f172a');
 assert.ok(!tableCss.includes('.list-chart-filter-banner'), 'table.css omits removed chart filter banner styles');
-assert.ok(tableCss.includes('.card-top-row') && tableCss.includes('.card-bottom-row') && tableCss.includes('.card-main-band') && tableCss.includes('.card-content-col') && tableCss.includes('.card-memo-row') && tableCss.includes('.card-btn-delete') && tableCss.includes('.card-prop-left'), 'table.css defines redesigned 3-row item card styling');
+assert.ok(tableCss.includes('.card-top-row') && tableCss.includes('.card-bottom-row') && tableCss.includes('.card-main-band') && tableCss.includes('.card-content-col') && tableCss.includes('.card-price-row') && tableCss.includes('.card-memo-row') && tableCss.includes('.card-btn-edit') && tableCss.includes('.card-btn-delete') && tableCss.includes('.card-prop-left'), 'table.css defines redesigned item card styling');
 assert.ok(
   tableCss.includes('flex: 6 1 56%;') &&
-  tableCss.includes('flex: 2.6 0 auto;') &&
+  tableCss.includes('flex: 1 1 100%;') &&
   tableCss.includes('flex: 1.2 0 auto;') &&
   tableCss.includes('.expense-card .card-prop-badge') &&
   tableCss.includes('flex: 1 1 auto;'),
