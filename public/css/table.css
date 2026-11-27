@@ -302,8 +302,7 @@ td.col-memo .badge-installment {
   flex-direction: column;
   gap: clamp(0.44rem, 1.3vw, 0.62rem);
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-  cursor: pointer;
-  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease;
+  transition: border-color 0.15s ease;
 }
 
 .card-main-band {
@@ -327,11 +326,6 @@ td.col-memo .badge-installment {
 
 .expense-card:hover {
   border-color: #cbd5e1;
-}
-
-.expense-card:active {
-  transform: scale(0.992);
-  background: #f8fafc;
 }
 
 .card-top-row {
@@ -735,10 +729,6 @@ td.col-memo .badge-installment {
   border-color: #1e293b;
 }
 
-[data-theme="dark"] .expense-card:active {
-  background: #1e293b;
-}
-
 [data-theme="dark"] .card-price {
   color: #ffffff !important;
 }
@@ -880,10 +870,6 @@ td.col-memo .badge-installment {
   :root:not([data-theme="light"]) .expense-card {
     background: #0f172a;
     border-color: #1e293b;
-  }
-
-  :root:not([data-theme="light"]) .expense-card:active {
-    background: #1e293b;
   }
 
   :root:not([data-theme="light"]) .card-price {

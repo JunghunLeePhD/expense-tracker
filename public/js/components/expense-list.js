@@ -251,13 +251,6 @@ export class ExpenseList extends HTMLElement {
     const copyPriceBtn = e.target.closest('[data-action="copy-price"]');
     if (copyPriceBtn) {
       this.handleCopyPrice(copyPriceBtn);
-      return;
-    }
-
-    const card = e.target.closest('.expense-card');
-    if (card && !e.target.closest('[data-action], .clickable-badge, button, a')) {
-      const item = this.findItemById(card.dataset.id);
-      if (item) this.openEditForItem(item);
     }
   }
 
