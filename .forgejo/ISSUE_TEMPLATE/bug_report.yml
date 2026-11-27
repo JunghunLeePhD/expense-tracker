@@ -22,6 +22,7 @@ body:
         - "MacBook Pro"
         - "iPhone 12 Mini"
         - "iPad Mini"
+        - "iPad Pro"
         - "MacMini"
     validations:
       required: true
