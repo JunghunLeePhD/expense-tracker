@@ -14,10 +14,27 @@ body:
       required: true
 
   - type: dropdown
+    id: area
+    attributes:
+      label: "🧩 영향 범위 / 기능 (Affected Area)"
+      description: "문제가 발생한 기능 영역을 선택해 주세요."
+      options:
+        - "지출 목록 / 테이블"
+        - "지출 추가 / 수정 (수동 · AI)"
+        - "검색 및 필터"
+        - "통계 차트"
+        - "설정 / 백업 / 내보내기"
+        - "PWA / 실시간 동기화"
+        - "기타 (Other)"
+    validations:
+      required: false
+
+  - type: dropdown
     id: device
     attributes:
       label: "📱 기기 (Device)"
-      description: "오류가 발생한 기기를 선택해 주세요."
+      description: "오류가 발생한 기기를 선택해 주세요. (복수 선택 가능)"
+      multiple: true
       options:
         - "MacBook Pro"
         - "iPhone 12 Mini"
@@ -40,6 +57,18 @@ body:
         - "기타 (Other)"
     validations:
       required: true
+
+  - type: dropdown
+    id: run_mode
+    attributes:
+      label: "📲 실행 방식 (Run Mode)"
+      description: "앱을 어떤 방식으로 실행 중이었나요?"
+      options:
+        - "일반 브라우저 (Browser)"
+        - "홈 화면 추가 (PWA)"
+        - "기타 (Other)"
+    validations:
+      required: false
 
   - type: textarea
     id: expected
