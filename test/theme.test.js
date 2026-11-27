@@ -95,6 +95,13 @@ assert.ok(expenseAppJs.includes("'🌙 다크 모드'") && expenseAppJs.includes
 assert.ok(expenseAppJs.includes("'다크 모드 [Alt+L]'") && expenseAppJs.includes("'라이트 모드 [Alt+L]'"), 'expense-app uses concise tooltip text');
 assert.ok(expenseAppJs.includes('mode-tab-icon'), 'expense-app uses vector mode-tab-icon for add button');
 assert.ok(expenseAppJs.includes('getScrollTop') && expenseAppJs.includes('scrollToTop') && expenseAppJs.includes('document.body?.scrollTop'), 'expense-app scrolls active scroll container to top when opening stats');
+assert.ok(
+  expenseAppJs.includes('id="scroll-nav-controls"') &&
+  expenseAppJs.includes('id="btn-scroll-top"') &&
+  expenseAppJs.includes('id="btn-scroll-bottom"') &&
+  expenseAppJs.includes('scrollToBottom'),
+  'expense-app renders floating scroll-to-top and scroll-to-bottom controls'
+);
 console.log('✓ expense-app UI elements, dock order, unified layout & month picker verified');
 
 // 7.3 expense-options.js
@@ -174,6 +181,12 @@ assert.ok(layoutCss.includes('.currency-total-item.is-clickable') && expenseAppJ
 assert.ok(layoutCss.includes('.mode-toast') && layoutCss.includes('white-space: nowrap;'), 'layout.css forces mode-toast to stay in one line (white-space: nowrap)');
 assert.ok(layoutCss.includes('.mode-toast') && layoutCss.includes('font-size: clamp(1.3rem, 4vw, 2.25rem);'), 'layout.css resizes mode-toast font size with responsive clamp');
 assert.ok(layoutCss.includes('[data-theme="dark"] .mode-toast.mode-theme .mode-toast-text'), 'layout.css sets dark mode-theme toast text color');
+assert.ok(
+  layoutCss.includes('.scroll-nav-controls') &&
+  layoutCss.includes('.scroll-nav-btn') &&
+  layoutCss.includes('[data-theme="dark"] .scroll-nav-btn'),
+  'layout.css styles floating scroll-to-top/bottom controls for light and dark themes'
+);
 
 const formsCss = fs.readFileSync(path.join(publicDir, 'css/forms.css'), 'utf-8');
 assert.ok(formsCss.includes('color: #ffffff !important'), 'forms.css defines pure white input placeholders and text');
