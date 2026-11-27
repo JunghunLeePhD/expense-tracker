@@ -166,6 +166,20 @@ export class ExpenseApp extends HTMLElement {
               <expense-list id="expense-list"></expense-list>
             </section>
 
+            <!-- Floating Scroll Top / Bottom Controls -->
+            <div class="scroll-nav-controls" id="scroll-nav-controls" role="group" aria-label="목록 상하 이동">
+              <button type="button" class="scroll-nav-btn" id="btn-scroll-top" title="맨 위로 이동" aria-label="맨 위로 이동">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="18 15 12 9 6 15"></polyline>
+                </svg>
+              </button>
+              <button type="button" class="scroll-nav-btn" id="btn-scroll-bottom" title="맨 아래로 이동" aria-label="맨 아래로 이동">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+            </div>
+
             <!-- Unified Thumb-Zone Bottom Navigation Dock (설정 / 통계 / 검색 / 추가) -->
             <nav class="mobile-bottom-dock" id="mobile-bottom-dock" aria-label="메인 탐색">
               <button type="button" class="dock-item" id="dock-btn-options" data-dock="options">
@@ -345,24 +359,26 @@ export class ExpenseApp extends HTMLElement {
     );
   }
 
-  scrollToTop() {
+  scrollToPosition(getTargetTop) {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
-    const scrollEl = (el) => {
+    const resolveTarget = () => (typeof getTargetTop === 'function' ? getTargetTop() : Number(getTargetTop) || 0);
+    const scrollEl = (el, top) => {
       if (!el) return;
       if (typeof el.scrollTo === 'function') {
-        el.scrollTo({ top: 0, behavior: 'smooth' });
+        el.scrollTo({ top, behavior: 'smooth' });
       } else {
-        el.scrollTop = 0;
+        el.scrollTop = top;
       }
     };
 
     const run = () => {
+      const top = Math.max(0, resolveTarget());
       if (typeof window.scrollTo === 'function') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top, behavior: 'smooth' });
       }
-      scrollEl(document.scrollingElement);
-      scrollEl(document.documentElement);
-      scrollEl(document.body);
+      scrollEl(document.scrollingElement, top);
+      scrollEl(document.documentElement, top);
+      scrollEl(document.body, top);
     };
 
     if (typeof window.requestAnimationFrame === 'function') {
@@ -370,6 +386,18 @@ export class ExpenseApp extends HTMLElement {
     } else {
       run();
     }
+  }
+
+  scrollToTop() {
+    this.scrollToPosition(0);
+  }
+
+  scrollToBottom() {
+    this.scrollToPosition(() => Math.max(
+      document.scrollingElement?.scrollHeight || 0,
+      document.documentElement?.scrollHeight || 0,
+      document.body?.scrollHeight || 0
+    ));
   }
 
   bindDockEvents() {
@@ -403,6 +431,8 @@ export class ExpenseApp extends HTMLElement {
 
     this.querySelector('#dock-btn-add')?.addEventListener('click', () => store.toggleAddModal());
     this.querySelector('#mobile-sheet-backdrop')?.addEventListener('click', () => store.closeMobileSheets());
+    this.querySelector('#btn-scroll-top')?.addEventListener('click', () => this.scrollToTop());
+    this.querySelector('#btn-scroll-bottom')?.addEventListener('click', () => this.scrollToBottom());
   }
 
   bindContextStripAndPickerEvents() {
