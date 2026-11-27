@@ -228,25 +228,45 @@ export const api = {
   },
 
   async getOptions() {
-    const res = await fetch(`${api.baseUrl}/api/collections/options/records?sort=category,option&perPage=500`, { cache: 'no-store' });
+    const res = await fetch(`${api.baseUrl}/api/collections/options/records?sort=category,sort_order,option&perPage=500`, { cache: 'no-store' });
     if (!res.ok) throw new Error(`Failed to fetch options: ${res.statusText}`);
     const data = await res.json();
     return data.items || [];
   },
 
-  async addOption(category, option) {
+  async addOption(category, option, sortOrder = 0) {
     const sanitizedOption = sanitizeOptionValue(option);
     if (!sanitizedOption) {
       throw new Error('유효한 옵션 이름을 입력하세요.');
     }
+    const payload = {
+      category: category.charAt(0).toUpperCase() + category.slice(1),
+      option: sanitizedOption
+    };
+    if (Number(sortOrder) > 0) {
+      payload.sort_order = Number(sortOrder);
+    }
     return requestJson(`${api.baseUrl}/api/collections/options/records`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        category: category.charAt(0).toUpperCase() + category.slice(1),
-        option: sanitizedOption
-      })
+      body: JSON.stringify(payload)
     }, '');
+  },
+
+  async reorderOptions(updates = []) {
+    const valid = (Array.isArray(updates) ? updates : []).filter(
+      (u) => u && u.id && Number.isFinite(Number(u.sort_order))
+    );
+    if (valid.length === 0) return [];
+    return Promise.all(
+      valid.map((u) =>
+        requestJson(`${api.baseUrl}/api/collections/options/records/${encodeURIComponent(u.id)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sort_order: Number(u.sort_order) })
+        }, '옵션 순서 변경 실패')
+      )
+    );
   },
 
   async deleteOption(id) {
