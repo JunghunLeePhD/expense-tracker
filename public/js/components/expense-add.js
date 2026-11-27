@@ -543,7 +543,26 @@ export class ExpenseAdd extends HTMLElement {
           }
         });
       }
+      this.applyDefaultOptions({ onlyIfEmpty: true });
     }
+    this.syncCurrencySymbol();
+  }
+
+  applyDefaultOptions({ onlyIfEmpty = false } = {}) {
+    const opts = this.options || {};
+    const defaults = [
+      ['#add-currency', (opts.currencies || opts.countries || [])[0]],
+      ['#add-kind', (opts.kinds || [])[0]],
+      ['#add-method', (opts.methods || [])[0]],
+      ['#add-owner', (opts.owners || [])[0]]
+    ];
+    defaults.forEach(([sel, firstVal]) => {
+      if (!firstVal) return;
+      const el = this.querySelector(sel);
+      if (!el) return;
+      if (onlyIfEmpty && el.value) return;
+      this.selectOptionValue(el, firstVal);
+    });
     this.syncCurrencySymbol();
   }
 
@@ -567,6 +586,8 @@ export class ExpenseAdd extends HTMLElement {
     if (dateEl) {
       dateEl.value = getTodayLocalDate();
     }
+
+    this.applyDefaultOptions();
 
     this.pendingInstallmentMonths = '';
     this._lastStep2TotalPrice = null;
