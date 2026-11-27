@@ -1,0 +1,80 @@
+name: "버그 리포트 (Bug Report)"
+description: "오류, 계산 착오 또는 비정상적인 화면 동작을 제보합니다"
+title: "[Bug]: "
+labels:
+  - "bug"
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: "🐛 문제 설명 (Description)"
+      description: "발생한 버그 또는 오류에 대해 명확하게 설명해 주세요."
+      placeholder: "어떤 문제가 발생했나요?"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: device
+    attributes:
+      label: "📱 기기 (Device)"
+      description: "오류가 발생한 기기를 선택해 주세요."
+      options:
+        - "MacBook Pro"
+        - "iPhone 12 Mini"
+        - "iPad Mini"
+        - "MacMini"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: browser
+    attributes:
+      label: "🌐 브라우저 (Browser)"
+      description: "사용 중인 브라우저를 선택해 주세요."
+      options:
+        - "Safari"
+        - "Chrome"
+        - "Firefox"
+        - "기타 (Other)"
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: "🏷️ ExpenseTracker 버전"
+      description: "사용 중인 ExpenseTracker 버전을 입력해 주세요."
+      placeholder: "예: v3.7.0"
+    validations:
+      required: false
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: "🔁 재현 단계 (Steps to Reproduce)"
+      description: "문제를 재현할 수 있는 단계를 순서대로 작성해 주세요."
+      placeholder: |
+        1. '...' 화면으로 이동
+        2. '...' 버튼 클릭
+        3. '...' 값 입력
+        4. 오류 발생 확인
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: "🎯 정상 동작 (Expected Behavior)"
+      description: "원래 기대했던 올바른 동작을 설명해 주세요."
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: "📸 스크린샷 또는 에러 로그 (Screenshots / Logs)"
+      description: |
+        - 스크린샷이 있다면 첨부해 주세요.
+        - 브라우저 개발자 도구 콘솔(`F12` ➔ Console)이나 PocketBase 로그(`docker logs expense-tracker`)가 있다면 붙여넣어 주세요.
+    validations:
+      required: false
