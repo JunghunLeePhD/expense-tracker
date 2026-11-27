@@ -320,6 +320,9 @@ export class ExpenseApp extends HTMLElement {
       store.subscribe('chartSelectedDate', onSummaryChange),
       store.subscribe('isStatsOpen', (isOpen) => {
         this.querySelector('#btn-toggle-stats-mobile')?.classList.toggle('active', isOpen);
+        if (isOpen) {
+          this.scrollToTop();
+        }
       }),
       store.subscribe('isOnline', (isOnline) => this.updateNetworkStatus(isOnline))
     );
@@ -332,6 +335,43 @@ export class ExpenseApp extends HTMLElement {
     this.bindGlobalWindowEvents();
   }
 
+  getScrollTop() {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return 0;
+    return Math.max(
+      window.scrollY || 0,
+      window.pageYOffset || 0,
+      document.documentElement?.scrollTop || 0,
+      document.body?.scrollTop || 0
+    );
+  }
+
+  scrollToTop() {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const scrollEl = (el) => {
+      if (!el) return;
+      if (typeof el.scrollTo === 'function') {
+        el.scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        el.scrollTop = 0;
+      }
+    };
+
+    const run = () => {
+      if (typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      scrollEl(document.scrollingElement);
+      scrollEl(document.documentElement);
+      scrollEl(document.body);
+    };
+
+    if (typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(run);
+    } else {
+      run();
+    }
+  }
+
   bindDockEvents() {
     this.querySelector('#btn-toggle-stats-mobile')?.addEventListener('click', () => {
       const { isStatsOpen, isOptionsOpen, isAddModalOpen, mobileActiveSheet } = store.getState();
@@ -339,14 +379,11 @@ export class ExpenseApp extends HTMLElement {
       if (isAddModalOpen) store.closeAddModal();
       if (mobileActiveSheet !== 'none') store.closeMobileSheets();
 
-      const scrolledFarDown = typeof window !== 'undefined' && (window.scrollY || 0) > 180;
+      const scrolledFarDown = this.getScrollTop() > 180;
       if (!isStatsOpen) {
         store.setStatsOpen(true);
-        if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-      } else if (scrolledFarDown && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } else if (scrolledFarDown) {
+        this.scrollToTop();
       } else {
         store.setStatsOpen(false);
       }
