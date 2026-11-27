@@ -66,7 +66,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(indexHtml.includes('localStorage.getItem(\'expense_theme\') || \'dark\''), 'index.html defaults to dark mode');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets default data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.11.2'), 'index.html references app.css v=3.11.2');
+assert.ok(indexHtml.includes('app.css?v=3.11.3'), 'index.html references app.css v=3.11.3');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -154,11 +154,11 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.11.2'), 'sw.js cache name updated to v3.11.2');
+assert.ok(swJs.includes('expense-tracker-v3.11.3'), 'sw.js cache name updated to v3.11.3');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.11.2', 'package.json version is 3.11.2');
+assert.equal(pkgJson.version, '3.11.3', 'package.json version is 3.11.3');
 assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
@@ -212,6 +212,14 @@ assert.ok(
   tableCss.includes('.expense-card .card-prop-badge') &&
   tableCss.includes('flex: 1 1 auto;'),
   'table.css scales expense-card elements proportionally to fill the full card across mobile and desktop viewports'
+);
+assert.ok(
+  tableCss.includes('.card-prop-left .badge-owner') &&
+  tableCss.includes('.card-prop-left .badge-kind') &&
+  tableCss.includes('.card-prop-left .badge-method') &&
+  tableCss.includes('flex: 1 1 0%;') &&
+  tableCss.includes('flex: 1 0 100%;'),
+  'table.css enforces 2-row desktop and 3-row mobile (date / owner+kind / method) card layout consistency'
 );
 assert.ok(tableCss.includes('.sentinel-end-message') && tableCss.includes('text-align: center;') && tableCss.includes('.btn-load-prev-month'), 'table.css centers scroll-sentinel end message and styles prev-month loader');
 

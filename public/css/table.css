@@ -470,6 +470,14 @@ td.col-memo .badge-installment {
   min-width: 0;
   max-width: 100%;
   white-space: nowrap;
+  overflow: hidden;
+}
+
+.expense-card .card-prop-badge > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 
 .card-price {
@@ -565,6 +573,39 @@ td.col-memo .badge-installment {
   .mobile-card-container {
     padding: 0.9rem 1rem 0.45rem;
     gap: 0.65rem;
+  }
+
+  .card-top-left {
+    flex-wrap: nowrap;
+  }
+
+  .card-prop-left {
+    flex-wrap: nowrap;
+  }
+}
+
+@media (max-width: 768px) {
+  .card-top-left {
+    flex-wrap: nowrap;
+  }
+
+  .card-top-left .badge-installment {
+    flex-shrink: 0;
+  }
+
+  .card-prop-left {
+    flex-wrap: wrap;
+  }
+
+  .card-prop-left .badge-owner,
+  .card-prop-left .badge-kind {
+    flex: 1 1 0%;
+    min-width: 0;
+  }
+
+  .card-prop-left .badge-method {
+    flex: 1 0 100%;
+    min-width: 0;
   }
 }
 
