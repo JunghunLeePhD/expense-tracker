@@ -24,6 +24,7 @@ body:
         - "iPad Mini"
         - "iPad Pro"
         - "MacMini"
+        - "기타 (Other)"
     validations:
       required: true
 
