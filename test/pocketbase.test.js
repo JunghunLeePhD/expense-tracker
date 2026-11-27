@@ -2721,9 +2721,9 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     addInst.open(false);
     assert.equal(mockEls['#add-currency'].value, 'USD', 'Reopen restores latest manual currency default');
     assert.equal(mockEls['#add-date'].value, '2026-11-19', 'Reopen restores latest manual date default within 1 hour');
+    assert.equal(mockEls['#add-kind'].value, 'Shopping', 'Reopen restores latest manual kind within 1 hour');
     assert.equal(mockEls['#add-method'].value, 'Cash', 'Reopen restores latest manual method default within 1 hour');
     assert.equal(mockEls['#add-owner'].value, 'Mom', 'Reopen restores latest manual owner default');
-    assert.equal(mockEls['#add-kind'].value, 'Food', 'Reopen defaults kind to first configured option');
     assert.equal(mockEls['#add-price'].value, '', 'Reopen leaves price empty');
     assert.equal(mockEls['#add-memo'].value, '', 'Reopen leaves memo empty');
     assert.equal(mockEls['#add-price-currency-symbol'].textContent, '$', 'Reopen restores currency symbol badge from default currency');
