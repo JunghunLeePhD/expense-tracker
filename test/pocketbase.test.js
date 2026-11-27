@@ -2592,11 +2592,11 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
 
     assert.equal(addInst.classList.contains('open'), true, 'ExpenseAdd.open adds open class');
     assert.equal(addInst.activeTab, 'manual', 'ExpenseAdd.open defaults to manual tab');
-    assert.equal(mockEls['#add-currency'].value, '', 'open() resets currency to empty');
+    assert.equal(mockEls['#add-currency'].value, 'Korea', 'open() defaults currency to first option');
     assert.equal(mockEls['#add-date'].value, getTodayLocalDate(), 'open() defaults date to today');
-    assert.equal(mockEls['#add-kind'].value, '', 'open() resets kind to empty');
-    assert.equal(mockEls['#add-method'].value, '', 'open() resets method to empty');
-    assert.equal(mockEls['#add-owner'].value, '', 'open() resets owner to empty');
+    assert.equal(mockEls['#add-kind'].value, 'Food', 'open() defaults kind to first option');
+    assert.equal(mockEls['#add-method'].value, 'Card', 'open() defaults method to first option');
+    assert.equal(mockEls['#add-owner'].value, 'Dad', 'open() defaults owner to first option');
     assert.equal(mockEls['#add-price'].value, '', 'open() resets price to empty');
     assert.equal(mockEls['#add-memo'].value, '', 'open() resets memo to empty');
 
@@ -2705,13 +2705,13 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
 
     // Verify latest manual input data memory preserves manual defaults on reopen (and AI input does not overwrite)
     addInst.open(false);
-    assert.equal(mockEls['#add-currency'].value, '', 'AI-linked submission did not overwrite latest manual memory');
+    assert.equal(mockEls['#add-currency'].value, 'Korea', 'AI-linked submission did not overwrite latest manual memory (falls back to first currency)');
 
     mockEls['#add-currency'].value = 'USD';
     mockEls['#add-date'].value = '2026-11-19';
-    mockEls['#add-kind'].value = 'Food';
-    mockEls['#add-method'].value = 'Card';
-    mockEls['#add-owner'].value = 'Dad';
+    mockEls['#add-kind'].value = 'Shopping';
+    mockEls['#add-method'].value = 'Cash';
+    mockEls['#add-owner'].value = 'Mom';
     mockEls['#add-price'].value = '19.50';
     mockEls['#add-memo'].value = 'Morning Coffee';
     addInst.setInstallmentMode(false);
@@ -2721,24 +2721,46 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     addInst.open(false);
     assert.equal(mockEls['#add-currency'].value, 'USD', 'Reopen restores latest manual currency default');
     assert.equal(mockEls['#add-date'].value, '2026-11-19', 'Reopen restores latest manual date default within 1 hour');
-    assert.equal(mockEls['#add-method'].value, 'Card', 'Reopen restores latest manual method default within 1 hour');
-    assert.equal(mockEls['#add-owner'].value, 'Dad', 'Reopen restores latest manual owner default');
-    assert.equal(mockEls['#add-kind'].value, '', 'Reopen leaves kind empty');
+    assert.equal(mockEls['#add-method'].value, 'Cash', 'Reopen restores latest manual method default within 1 hour');
+    assert.equal(mockEls['#add-owner'].value, 'Mom', 'Reopen restores latest manual owner default');
+    assert.equal(mockEls['#add-kind'].value, 'Food', 'Reopen defaults kind to first configured option');
     assert.equal(mockEls['#add-price'].value, '', 'Reopen leaves price empty');
     assert.equal(mockEls['#add-memo'].value, '', 'Reopen leaves memo empty');
     assert.equal(mockEls['#add-price-currency-symbol'].textContent, '$', 'Reopen restores currency symbol badge from default currency');
     assert.equal(mockEls['#add-price-eval-badge'].style.display, 'none', 'Price eval badge stays hidden when price starts empty');
 
-    // Verify 1-hour expiration resets defaults after 60 minutes (date falls back to today)
+    // Verify 1-hour expiration resets defaults after 60 minutes (date falls back to today, options fall back to first)
     const baseSavedAt = addInst._latestManualInput?.savedAt;
     assert.ok(Number.isFinite(baseSavedAt) && baseSavedAt > 0, 'Saved manual memory includes valid savedAt timestamp');
     assert.equal(addInst.applyLatestManualInput(baseSavedAt + 59 * 60 * 1000), true, 'Memory remains active at 59 minutes');
     assert.equal(addInst.loadLatestManualInput(baseSavedAt + 60 * 60 * 1000), null, 'Memory expires cleanly at 1 hour');
     addInst.open(false);
-    assert.equal(mockEls['#add-currency'].value, '', 'Currency resets to empty after 1-hour expiry');
+    assert.equal(mockEls['#add-currency'].value, 'Korea', 'Currency resets to first option after 1-hour expiry');
     assert.equal(mockEls['#add-date'].value, getTodayLocalDate(), 'Date resets to today after 1-hour expiry');
-    assert.equal(mockEls['#add-method'].value, '', 'Method resets to empty after 1-hour expiry');
-    assert.equal(mockEls['#add-owner'].value, '', 'Owner resets to empty after 1-hour expiry');
+    assert.equal(mockEls['#add-kind'].value, 'Food', 'Kind defaults to first option after 1-hour expiry');
+    assert.equal(mockEls['#add-method'].value, 'Card', 'Method resets to first option after 1-hour expiry');
+    assert.equal(mockEls['#add-owner'].value, 'Dad', 'Owner resets to first option after 1-hour expiry');
+
+    // Verify store.setOptions sorts by sort_order and updates ExpenseAdd defaults
+    const { store: testStore } = await import('../public/js/store.js');
+    testStore.setOptions([
+      { id: 'k2', category: 'Kind', option: 'Shopping', sort_order: 1 },
+      { id: 'k1', category: 'Kind', option: 'Food', sort_order: 2 },
+      { id: 'm2', category: 'Method', option: 'Cash', sort_order: 1 },
+      { id: 'm1', category: 'Method', option: 'Card', sort_order: 2 },
+      { id: 'o2', category: 'Owner', option: 'Mom', sort_order: 1 },
+      { id: 'o1', category: 'Owner', option: 'Dad', sort_order: 2 },
+      { id: 'c1', category: 'Currency', option: 'Korea', sort_order: 1 }
+    ]);
+    const reorderedGrouped = testStore.getState().groupedOptions;
+    assert.deepEqual(reorderedGrouped.kinds, ['Shopping', 'Food'], 'store.setOptions sorts kinds by sort_order');
+    assert.deepEqual(reorderedGrouped.methods, ['Cash', 'Card'], 'store.setOptions sorts methods by sort_order');
+    assert.deepEqual(reorderedGrouped.owners, ['Mom', 'Dad'], 'store.setOptions sorts owners by sort_order');
+    addInst.setOptions(reorderedGrouped);
+    addInst.open(false);
+    assert.equal(mockEls['#add-kind'].value, 'Shopping', 'Reordered first kind becomes default');
+    assert.equal(mockEls['#add-method'].value, 'Cash', 'Reordered first method becomes default');
+    assert.equal(mockEls['#add-owner'].value, 'Mom', 'Reordered first owner becomes default');
 
     addInst.close(false);
 
