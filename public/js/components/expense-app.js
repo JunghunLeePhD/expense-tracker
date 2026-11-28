@@ -687,12 +687,6 @@ export class ExpenseApp extends HTMLElement {
     exportDb();
   }
 
-  handleThemeToggle() {
-    const newTheme = store.toggleTheme();
-    const msg = newTheme === 'dark' ? '🌙 다크 모드' : '☀️ 라이트 모드';
-    this.querySelector('#mode-toast')?.showMessage(msg);
-  }
-
   handleGlobalKeyDown(e) {
     if (e.isComposing || e.keyCode === 229) return;
     const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName);
@@ -751,11 +745,6 @@ export class ExpenseApp extends HTMLElement {
     if (e.altKey && (e.key === 'd' || e.key === 'D' || e.key === 'ㅇ')) {
       e.preventDefault();
       this.exportDb();
-      return;
-    }
-    if (e.altKey && (e.key === 'l' || e.key === 'L' || e.key === 'ㅣ')) {
-      e.preventDefault();
-      this.handleThemeToggle();
       return;
     }
 

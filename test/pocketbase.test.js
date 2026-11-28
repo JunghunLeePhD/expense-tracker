@@ -1347,10 +1347,10 @@ conn.close()
     // 29. Settings Modal Tab Consolidation (Import/Export + Initialization Reset in Migration Tab)
     assert.ok(!optCompText.includes('data-tab="reset"'), 'expense-options.js does not have separate reset tab button');
     assert.ok(!optCompText.includes('id="pane-reset"'), 'expense-options.js does not have separate pane-reset panel');
+    assert.ok(!optCompText.includes('data-tab="user"') && !optCompText.includes('id="pane-user"'), 'expense-options.js removes user tab and pane-user');
     const migStart = optCompText.indexOf('id="pane-migration"');
-    const userStart = optCompText.indexOf('id="pane-user"');
-    assert.ok(migStart !== -1 && userStart > migStart, 'pane-migration appears before pane-user');
-    const migPaneHtml = optCompText.slice(migStart, userStart);
+    assert.ok(migStart !== -1, 'pane-migration exists in expense-options.js');
+    const migPaneHtml = optCompText.slice(migStart);
     assert.ok(migPaneHtml.includes('id="db-dropzone"'), 'pane-migration keeps drag & drop import controls');
     assert.ok(!migPaneHtml.includes('class="migration-desc"'), 'pane-migration removes migration-desc paragraph');
     assert.ok(!migPaneHtml.includes('class="migration-advanced-details"') && !migPaneHtml.includes('id="legacy-db-path"'), 'pane-migration removes server-path migration collapsible');

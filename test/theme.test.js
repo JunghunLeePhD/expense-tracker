@@ -6,57 +6,16 @@ import { store } from '../public/js/store.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-console.log('--- Starting Dark / Light Mode Feature Automated Tests ---');
+console.log('--- Starting Dark-Mode-Only Automated Tests ---');
 
-// 1. Store Theme State & Toggle Tests
-console.log('1. Testing store theme initialization and state...');
+// 1. Store Dark Mode State Tests
+console.log('1. Testing store dark-mode-only initialization...');
 const initialState = store.getState();
-assert.equal(initialState.themePreference, 'dark', 'default themePreference is dark');
-assert.equal(initialState.activeTheme, 'dark', 'default activeTheme is dark');
-
-// Test explicit dark mode
-console.log('2. Testing store.setTheme("dark")...');
-let observedTheme = null;
-let observedPref = null;
-const unsubTheme = store.subscribe('activeTheme', (t) => { observedTheme = t; });
-const unsubPref = store.subscribe('themePreference', (p) => { observedPref = p; });
-
-store.setTheme('dark');
-assert.equal(store.getState().themePreference, 'dark', 'themePreference is dark');
-assert.equal(store.getState().activeTheme, 'dark', 'activeTheme is dark');
-assert.equal(observedTheme, 'dark', 'activeTheme subscriber received dark');
-assert.equal(observedPref, 'dark', 'themePreference subscriber received dark');
-
-// Test toggle from dark -> light
-console.log('3. Testing store.toggleTheme() from dark -> light...');
-const toggledToLight = store.toggleTheme();
-assert.equal(toggledToLight, 'light', 'toggleTheme returned light');
-assert.equal(store.getState().themePreference, 'light', 'themePreference is light');
-assert.equal(store.getState().activeTheme, 'light', 'activeTheme is light');
-assert.equal(observedTheme, 'light', 'subscriber observed light');
-
-// Test toggle from light -> dark
-console.log('4. Testing store.toggleTheme() from light -> dark...');
-const toggledToDark = store.toggleTheme();
-assert.equal(toggledToDark, 'dark', 'toggleTheme returned dark');
-assert.equal(store.getState().themePreference, 'dark', 'themePreference is dark');
-assert.equal(store.getState().activeTheme, 'dark', 'activeTheme is dark');
-
-// Test system preference mode
-console.log('5. Testing store.setTheme("system")...');
-store.setTheme('system');
-assert.equal(store.getState().themePreference, 'system', 'themePreference is system');
-assert.ok(['light', 'dark'].includes(store.getState().activeTheme), 'system activeTheme resolved');
-
-// Test invalid input fallback to dark
-console.log('6. Testing invalid theme preference input...');
-store.setTheme('some-invalid-mode');
-assert.equal(store.getState().themePreference, 'dark', 'Invalid preference falls back to dark');
-assert.equal(store.getState().activeTheme, 'dark', 'Invalid preference activeTheme is dark');
-
-unsubTheme();
-unsubPref();
-console.log('✓ Store theme methods verified successfully');
+assert.equal(initialState.activeTheme, 'dark', 'activeTheme is fixed to dark');
+assert.equal(initialState.themePreference, undefined, 'themePreference is removed');
+assert.equal(typeof store.setTheme, 'undefined', 'store.setTheme is removed');
+assert.equal(typeof store.toggleTheme, 'undefined', 'store.toggleTheme is removed');
+console.log('✓ Store dark-mode-only state verified successfully');
 
 // 7. Verify Static Files & Components
 console.log('7. Verifying HTML, CSS, Components & Service Worker...');
@@ -64,9 +23,9 @@ const publicDir = path.join(ROOT_DIR, 'public');
 
 // 7.1 index.html
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
-assert.ok(indexHtml.includes('localStorage.getItem(\'expense_theme\') || \'dark\''), 'index.html defaults to dark mode');
-assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets default data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.12.3'), 'index.html references app.css v=3.12.3');
+assert.ok(!indexHtml.includes('expense_theme') && !indexHtml.includes('expense_user_settings'), 'index.html removes theme switching storage script');
+assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets fixed data-theme="dark" attribute');
+assert.ok(indexHtml.includes('app.css?v=3.13.1'), 'index.html references app.css v=3.13.1');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -89,10 +48,8 @@ assert.ok(!expenseAppJs.includes('app-desktop-header'), 'expense-app removes cla
 assert.ok(!expenseAppJs.includes('btn-open-add-desktop') && !expenseAppJs.includes('btn-desktop-add'), 'expense-app removes classic desktop add header button');
 assert.ok(!expenseAppJs.includes('desktop-mode-switcher'), 'expense-app removes desktop-mode-switcher');
 assert.ok(!expenseAppJs.includes('btn-toggle-stats-desktop') && !expenseAppJs.includes('btn-open-options-desktop'), 'expense-app removes classic desktop stats/options header buttons');
-assert.ok(expenseAppJs.includes('handleThemeToggle'), 'expense-app has handleThemeToggle method');
-assert.ok(expenseAppJs.includes("key === 'l' || e.key === 'L' || e.key === 'ㅣ'"), 'expense-app binds Alt+L keyboard shortcut');
-assert.ok(expenseAppJs.includes("'🌙 다크 모드'") && expenseAppJs.includes("'☀️ 라이트 모드'"), 'expense-app uses concise theme toast message');
-assert.ok(expenseAppJs.includes("'다크 모드 [Alt+L]'") && expenseAppJs.includes("'라이트 모드 [Alt+L]'"), 'expense-app uses concise tooltip text');
+assert.ok(!expenseAppJs.includes('handleThemeToggle'), 'expense-app removes handleThemeToggle method');
+assert.ok(!expenseAppJs.includes("key === 'l' || e.key === 'L' || e.key === 'ㅣ'"), 'expense-app removes Alt+L theme shortcut');
 assert.ok(expenseAppJs.includes('mode-tab-icon'), 'expense-app uses vector mode-tab-icon for add button');
 assert.ok(expenseAppJs.includes('getScrollTop') && expenseAppJs.includes('scrollToTop') && expenseAppJs.includes('document.body?.scrollTop'), 'expense-app scrolls active scroll container to top when opening stats');
 assert.ok(
@@ -109,8 +66,8 @@ const expenseOptionsJs = fs.readFileSync(path.join(publicDir, 'js/components/exp
 assert.ok(!expenseOptionsJs.includes('data-tab="appearance"'), 'expense-options does not have appearance tab button');
 assert.ok(!expenseOptionsJs.includes('id="pane-appearance"'), 'expense-options does not have appearance tab pane');
 assert.ok(expenseOptionsJs.includes('data-tab="categories"'), 'expense-options has categories tab button');
-assert.ok(expenseOptionsJs.includes('data-tab="user"') && expenseOptionsJs.includes('id="pane-user"'), 'expense-options has User Settings tab (#pane-user)');
-assert.ok(expenseOptionsJs.includes('theme-toggle-switch-options') && expenseOptionsJs.includes('btn-save-user-settings'), 'expense-options manages light/dark theme toggle and user settings save');
+assert.ok(!expenseOptionsJs.includes('data-tab="user"') && !expenseOptionsJs.includes('id="pane-user"'), 'expense-options removes User Settings tab (#pane-user)');
+assert.ok(!expenseOptionsJs.includes('theme-toggle-switch-options') && !expenseOptionsJs.includes('btn-save-user-settings'), 'expense-options removes light/dark theme toggle and user settings save');
 assert.ok(!expenseOptionsJs.includes('user-layout-settings-card') && !expenseOptionsJs.includes('data-layout-mode'), 'expense-options removes classic desktop layout switcher');
 assert.ok(expenseOptionsJs.includes('data-tab="ai"'), 'expense-options has ai settings tab button');
 assert.ok(expenseOptionsJs.includes('id="pane-ai"'), 'expense-options has pane-ai tab pane');
@@ -154,11 +111,11 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.12.3'), 'sw.js cache name updated to v3.12.3');
+assert.ok(swJs.includes('expense-tracker-v3.13.1'), 'sw.js cache name updated to v3.13.1');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.12.3', 'package.json version is 3.12.3');
+assert.equal(pkgJson.version, '3.13.1', 'package.json version is 3.13.1');
 assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
@@ -287,10 +244,9 @@ assert.ok(
 );
 assert.ok(
   modalsCss.includes('.modal-options .modal-tabs') &&
-  modalsCss.includes('grid-template-columns: repeat(5, minmax(0, 1fr));') &&
   modalsCss.includes('.modal-options .btn-modal-tab .tab-text') &&
   modalsCss.includes('height: min(680px, 88vh);') &&
-  modalsCss.includes('.user-settings-shell') &&
+  !modalsCss.includes('.user-settings-shell') &&
   modalsCss.includes('.modal-edit-confirm') &&
   !modalsCss.includes('.modal-edit-dialog {\n  position: relative;') &&
   expenseOptionsJs.includes('migration-export-actions') &&
@@ -300,7 +256,7 @@ assert.ok(
   modalsCss.includes('.reset-actions-grid') &&
   modalsCss.includes('.reset-action-btn') &&
   modalsCss.includes('.danger-badge'),
-  'modals.css renders 5-column segmented options header tabs, user settings, detail confirmation overlay, and migration/reset cards'
+  'modals.css renders 3-column segmented options header tabs, removes user settings, and keeps detail confirmation overlay and migration/reset cards'
 );
 
 // 9. CSS Grammar Syntax Verification (No trailing comma before @media)
@@ -432,7 +388,7 @@ assert.ok(!expenseSearchJs.includes('mobile-sort-section') && expenseSearchJs.in
 assert.ok(expenseSearchJs.includes('setYearMonth') && expenseSearchJs.includes('getPreviousMonth') && expenseSearchJs.includes('toggle-month-picker'), 'expense-search supports clickable month selection and previous month calculation');
 assert.ok(expenseSearchJs.includes('btn-search-match-mode') && expenseSearchJs.includes('setSearchMatchMode') && formsCss.includes('.spotlight-match-switch'), 'expense-search provides similar/equivalent search mode switch styled in forms.css');
 assert.ok(formsCss.includes('.spotlight-bar-wrap') && formsCss.includes('.spotlight-suggestion-row') && formsCss.includes('.spotlight-calendar-popover') && formsCss.includes('.btn-cal-month-switch') && formsCss.includes('.btn-picker-day.is-in-range') && formsCss.includes('.spotlight-advanced-panel:not(.is-open)') && formsCss.includes('[data-theme="dark"] .search-form input[type="text"].spotlight-input'), 'forms.css styles Spotlight overlay, calendar date range dialog with month switch, and collapsible detail filters for both light and dark modes');
-assert.ok(!indexHtml.includes('data-layout') && !indexHtml.includes('expense_layout_mode') && indexHtml.includes('expense_user_settings'), 'index.html removes classic desktop layout attribute and restores saved theme user settings pre-paint');
+assert.ok(!indexHtml.includes('data-layout') && !indexHtml.includes('expense_layout_mode') && !indexHtml.includes('expense_user_settings'), 'index.html removes classic desktop layout attribute and theme user settings script');
 assert.ok(expenseOptionsJs.includes('btn-ai-test-connection') && expenseOptionsJs.includes('handleTestAiConnection') && apiJs.includes('testAiConnection'), 'AI settings includes connection test UI and API helper');
 
 assert.ok(modalsCss.includes('expense-add.open'), 'modals.css defines expense-add.open');

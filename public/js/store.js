@@ -6,10 +6,6 @@ import { getCurrentMonthRange } from './api.js';
  */
 class ExpenseStore {
   constructor() {
-    const { themePreference: savedThemePreference } = this.loadUserSettings();
-    const prefersDark = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : true;
-    const initialActiveTheme = savedThemePreference === 'light' ? 'light' : (savedThemePreference === 'system' ? (prefersDark ? 'dark' : 'light') : 'dark');
-
     this.state = {
       items: [],
       options: [],
@@ -38,68 +34,17 @@ class ExpenseStore {
         hasMore: false,
         isLoadingMore: false
       },
-      themePreference: savedThemePreference, // 'system' | 'light' | 'dark'
-      activeTheme: initialActiveTheme        // 'light' | 'dark'
+      activeTheme: 'dark'
     };
     this.listeners = new Map();
 
-    if (typeof window !== 'undefined' && window.matchMedia) {
-      try {
-        const mql = window.matchMedia('(prefers-color-scheme: dark)');
-        const handler = (e) => {
-          if (this.state.themePreference === 'system') {
-            const effective = e.matches ? 'dark' : 'light';
-            this.applyTheme('system', effective);
-          }
-        };
-        if (mql.addEventListener) {
-          mql.addEventListener('change', handler);
-        } else if (mql.addListener) {
-          mql.addListener(handler);
-        }
-      } catch (err) {
-        console.warn('[ExpenseStore] Theme media query setup error:', err);
-      }
-    }
-
     if (typeof document !== 'undefined') {
-      this.applyTheme(savedThemePreference, initialActiveTheme);
-    }
-  }
-
-  loadUserSettings() {
-    let parsed = null;
-    if (typeof localStorage !== 'undefined') {
-      try {
-        const raw = localStorage.getItem('expense_user_settings');
-        if (raw) {
-          parsed = JSON.parse(raw);
-        }
-      } catch (_) {
-        parsed = null;
+      document.documentElement.setAttribute('data-theme', 'dark');
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) {
+        metaTheme.setAttribute('content', '#0f172a');
       }
     }
-    const rawTheme = parsed?.themePreference || (typeof localStorage !== 'undefined' ? localStorage.getItem('expense_theme') : null) || 'dark';
-    return {
-      themePreference: ['light', 'dark', 'system'].includes(rawTheme) ? rawTheme : 'dark'
-    };
-  }
-
-  saveUserSettings({ themePreference } = {}) {
-    const resolvedTheme = ['light', 'dark', 'system'].includes(themePreference)
-      ? themePreference
-      : (this.state?.themePreference || 'dark');
-
-    if (typeof localStorage !== 'undefined') {
-      try {
-        localStorage.setItem('expense_theme', resolvedTheme);
-        localStorage.setItem('expense_user_settings', JSON.stringify({
-          themePreference: resolvedTheme
-        }));
-      } catch (_) {}
-    }
-
-    return { themePreference: resolvedTheme };
   }
 
   getState() {
@@ -387,33 +332,6 @@ class ExpenseStore {
       items: updatedItems,
       pagination: updatedPagination
     });
-  }
-
-  setTheme(preference) {
-    const pref = ['light', 'dark', 'system'].includes(preference) ? preference : 'dark';
-    this.saveUserSettings({ themePreference: pref });
-    const prefersDark = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : true;
-    const effectiveTheme = pref === 'light' ? 'light' : (pref === 'system' ? (prefersDark ? 'dark' : 'light') : 'dark');
-    this.applyTheme(pref, effectiveTheme);
-    return effectiveTheme;
-  }
-
-  toggleTheme() {
-    const next = this.state.activeTheme === 'dark' ? 'light' : 'dark';
-    this.setTheme(next);
-    return next;
-  }
-
-  applyTheme(preference, effectiveTheme) {
-    if (typeof document !== 'undefined') {
-      document.documentElement.setAttribute('data-theme', effectiveTheme);
-      document.documentElement.setAttribute('data-theme-preference', preference);
-      const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) {
-        metaTheme.setAttribute('content', effectiveTheme === 'dark' ? '#0f172a' : '#1e73e9');
-      }
-    }
-    this.setState({ themePreference: preference, activeTheme: effectiveTheme });
   }
 }
 
