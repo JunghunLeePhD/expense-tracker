@@ -271,9 +271,7 @@ export class ExpenseOptions extends HTMLElement {
         } else {
           this.close(false);
         }
-      }),
-      store.subscribe('themePreference', () => this.syncUserSettingsUi()),
-      store.subscribe('activeTheme', () => this.syncUserSettingsUi())
+      })
     );
   }
 
@@ -1010,7 +1008,6 @@ export class ExpenseOptions extends HTMLElement {
 
   open(syncStore = true, initialTab = null) {
     this.renderOptionsList();
-    this.syncUserSettingsUi();
     if (initialTab) {
       this.switchTab(initialTab);
     } else if (this.activeTab === 'ai') {
