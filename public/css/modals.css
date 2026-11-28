@@ -938,10 +938,6 @@ expense-options.open .modal-options {
   gap: 4px;
 }
 
-.modal-options .modal-tabs {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
 .modal-add-dialog .btn-modal-tab,
 .modal-options .btn-modal-tab {
   min-width: 0;
@@ -1029,10 +1025,6 @@ expense-options.open .modal-options {
     flex: 1;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .modal-options .modal-tabs {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .modal-add-dialog .btn-modal-tab,
@@ -3249,66 +3241,8 @@ expense-options.open .modal-options {
 }
 
 /* ==========================================================================
-   User Settings (#pane-user) & Detail View Edit Confirmation (#modal-edit-confirm)
+   Detail View Edit Confirmation (#modal-edit-confirm)
    ========================================================================== */
-
-.user-settings-shell {
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-}
-
-.user-settings-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-}
-
-.user-option-pills {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.45rem;
-}
-
-.user-option-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  min-height: 44px;
-  padding: 0.48rem 0.6rem;
-  border-radius: 11px;
-  border: 1.5px solid #e2e8f0;
-  background: #f8fafc;
-  color: #334155;
-  font-size: 0.84rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.16s ease;
-}
-
-.user-option-btn:hover {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-}
-
-.user-option-btn.active {
-  background: #eff6ff;
-  border-color: #2563eb;
-  color: #1d4ed8;
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.14);
-}
-
-.user-settings-actions {
-  display: flex;
-  justify-content: flex-end;
-}
-
-@media (max-width: 768px) {
-  .user-option-pills {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 
 /* Detail View Edit Confirmation Overlay */
 .modal-edit-dialog {
@@ -3407,24 +3341,6 @@ expense-options.open .modal-options {
   min-height: 42px;
   border-radius: 10px;
   font-weight: 700;
-}
-
-[data-theme="dark"] .user-option-btn {
-  background: #080d19;
-  border-color: #1e293b;
-  color: #cbd5e1;
-}
-
-[data-theme="dark"] .user-option-btn:hover {
-  background: #1e293b;
-  border-color: #334155;
-  color: #ffffff;
-}
-
-[data-theme="dark"] .user-option-btn.active {
-  background: rgba(37, 99, 235, 0.22);
-  border-color: #38bdf8;
-  color: #ffffff;
 }
 
 [data-theme="dark"] .modal-confirm-card {
@@ -4107,24 +4023,6 @@ expense-options.open .modal-options {
 
   :root:not([data-theme="light"]) .add-step2-panel {
     border-color: #1e293b;
-  }
-
-  :root:not([data-theme="light"]) .user-option-btn {
-    background: #080d19;
-    border-color: #1e293b;
-    color: #cbd5e1;
-  }
-
-  :root:not([data-theme="light"]) .user-option-btn:hover {
-    background: #1e293b;
-    border-color: #334155;
-    color: #ffffff;
-  }
-
-  :root:not([data-theme="light"]) .user-option-btn.active {
-    background: rgba(37, 99, 235, 0.22);
-    border-color: #38bdf8;
-    color: #ffffff;
   }
 
   :root:not([data-theme="light"]) .modal-confirm-card {
