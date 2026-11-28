@@ -26,7 +26,6 @@ export class ExpenseOptions extends HTMLElement {
         <div class="modal-header">
           <div class="modal-tabs" role="tablist" aria-label="설정 탭">
             <button type="button" class="btn-modal-tab active" data-tab="categories" role="tab" aria-selected="true" aria-label="카테고리 관리" title="카테고리 관리"><span class="tab-icon" aria-hidden="true">⚙️</span><span class="tab-text">카테고리</span></button>
-            <button type="button" class="btn-modal-tab" data-tab="user" role="tab" aria-selected="false" aria-label="사용자 설정" title="사용자 설정"><span class="tab-icon" aria-hidden="true">🎨</span><span class="tab-text">사용자</span></button>
             <button type="button" class="btn-modal-tab" data-tab="ai" role="tab" aria-selected="false" aria-label="AI 설정" title="AI 설정"><span class="tab-icon" aria-hidden="true">✨</span><span class="tab-text">AI 설정</span></button>
             <button type="button" class="btn-modal-tab" data-tab="migration" role="tab" aria-selected="false" aria-label="백업·이관 및 초기화" title="백업·이관 및 초기화"><span class="tab-icon" aria-hidden="true">📦</span><span class="tab-text">백업·이관</span></button>
           </div>
@@ -255,47 +254,11 @@ export class ExpenseOptions extends HTMLElement {
               </div>
             </div>
           </div>
-
-          <!-- Tab 4: User Settings -->
-          <div class="tab-pane" id="pane-user" style="display: none;">
-            <div class="user-settings-shell">
-              <div class="ai-section-card user-settings-card">
-                <div class="ai-section-header">
-                  <span class="ai-section-title">🌗 화면 테마 (라이트 / 다크 모드)</span>
-                  <button type="button" class="theme-pill-switch is-dark" id="theme-toggle-switch-options" role="switch" aria-checked="true" aria-label="다크/라이트 모드 전환" title="테마 전환 [Alt+L]">
-                    <span class="switch-track">
-                      <span class="switch-icon switch-sun" aria-hidden="true">☀️</span>
-                      <span class="switch-thumb"></span>
-                      <span class="switch-icon switch-moon" aria-hidden="true">🌙</span>
-                    </span>
-                  </button>
-                </div>
-                <p class="ai-field-hint">선택한 테마는 사용자 설정(<code>expense_user_settings</code>)으로 브라우저에 저장됩니다.</p>
-                <div class="user-option-pills" id="user-theme-options" role="radiogroup" aria-label="테마 선택">
-                  <button type="button" class="user-option-btn" data-theme-pref="light">
-                    <span>☀️</span> <strong>라이트 모드</strong>
-                  </button>
-                  <button type="button" class="user-option-btn" data-theme-pref="dark">
-                    <span>🌙</span> <strong>다크 모드</strong>
-                  </button>
-                  <button type="button" class="user-option-btn" data-theme-pref="system">
-                    <span>💻</span> <strong>시스템 설정</strong>
-                  </button>
-                </div>
-              </div>
-
-              <div class="ai-settings-actions user-settings-actions">
-                <button type="button" class="btn btn-primary" id="btn-save-user-settings">사용자 설정 저장</button>
-              </div>
-              <div id="user-settings-status" class="migration-status ai-status-banner"></div>
-            </div>
-          </div>
         </div>
       </div>
     `;
 
     this.bindEvents();
-    this.syncUserSettingsUi();
 
     this._unsubs.push(
       store.subscribe('options', (options) => {
@@ -442,49 +405,6 @@ export class ExpenseOptions extends HTMLElement {
     this.querySelector('#btn-toggle-ai-prompt')?.addEventListener('click', () => {
       this.setAiPromptExpanded(!this.isPromptExpanded);
     });
-
-    this.querySelector('#theme-toggle-switch-options')?.addEventListener('click', () => {
-      const next = store.toggleTheme();
-      this.setUserSettingsStatus(next === 'dark' ? '🌙 다크 모드로 전환 및 저장되었습니다.' : '☀️ 라이트 모드로 전환 및 저장되었습니다.');
-    });
-
-    this.querySelectorAll('[data-theme-pref]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const pref = btn.dataset.themePref;
-        if (!pref) return;
-        store.setTheme(pref);
-        const labels = { light: '☀️ 라이트 모드', dark: '🌙 다크 모드', system: '💻 시스템 설정' };
-        this.setUserSettingsStatus(`${labels[pref] || pref} 테마가 사용자 설정에 저장되었습니다.`);
-      });
-    });
-
-    this.querySelector('#btn-save-user-settings')?.addEventListener('click', () => {
-      const { themePreference } = store.getState();
-      store.saveUserSettings({ themePreference });
-      this.setUserSettingsStatus('✓ 사용자 설정이 저장되었습니다.');
-    });
-  }
-
-  syncUserSettingsUi() {
-    const state = store.getState();
-    const pref = state.themePreference || 'dark';
-    const isDark = state.activeTheme === 'dark';
-
-    const sw = this.querySelector('#theme-toggle-switch-options');
-    if (sw) {
-      sw.classList.toggle('is-dark', isDark);
-      sw.setAttribute('aria-checked', String(isDark));
-    }
-
-    this.querySelectorAll('[data-theme-pref]').forEach((btn) => {
-      const active = btn.dataset.themePref === pref;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-pressed', String(active));
-    });
-  }
-
-  setUserSettingsStatus(message) {
-    this.setBannerStatus('#user-settings-status', 'success', message);
   }
 
   setAiPromptExpanded(expanded) {
@@ -648,7 +568,6 @@ export class ExpenseOptions extends HTMLElement {
 
     const panes = {
       categories: this.querySelector('#pane-categories'),
-      user: this.querySelector('#pane-user'),
       ai: this.querySelector('#pane-ai'),
       migration: this.querySelector('#pane-migration')
     };
@@ -656,9 +575,7 @@ export class ExpenseOptions extends HTMLElement {
       if (pane) pane.style.display = tabName === key ? 'block' : 'none';
     });
 
-    if (tabName === 'user') {
-      this.syncUserSettingsUi();
-    } else if (tabName === 'ai') {
+    if (tabName === 'ai') {
       this.loadAiSettings();
     }
   }
