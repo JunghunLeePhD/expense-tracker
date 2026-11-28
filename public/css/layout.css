@@ -528,6 +528,11 @@
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
 }
 
+.dock-badge.dock-update-badge {
+  background: #ef4444;
+  color: #ffffff;
+}
+
 /* Floating Scroll Top / Bottom Controls */
 .scroll-nav-controls {
   position: fixed;

@@ -938,8 +938,13 @@ expense-options.open .modal-options {
   gap: 4px;
 }
 
+.modal-options .modal-tabs {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .modal-add-dialog .btn-modal-tab,
 .modal-options .btn-modal-tab {
+  position: relative;
   min-width: 0;
   display: inline-flex;
   align-items: center;
@@ -1025,6 +1030,10 @@ expense-options.open .modal-options {
     flex: 1;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .modal-options .modal-tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .modal-add-dialog .btn-modal-tab,
@@ -1856,6 +1865,119 @@ expense-options.open .modal-options {
   border: 1px solid #e2e8f0;
   border-radius: 9999px;
   padding: 0.14rem 0.55rem;
+}
+
+/* ==========================================================================
+   Update Notices Tab & Unread Dot
+   ========================================================================== */
+
+.tab-unread-dot {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: #ef4444;
+  box-shadow: 0 0 0 2px #f1f5f9;
+  pointer-events: none;
+}
+
+.modal-options .btn-modal-tab.active .tab-unread-dot {
+  box-shadow: 0 0 0 2px #ffffff;
+}
+
+.updates-settings-shell {
+  gap: 0.8rem;
+}
+
+.updates-intro-desc {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: #475569;
+}
+
+.updates-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.update-note-card.is-unread {
+  border-color: rgba(59, 130, 246, 0.5);
+  box-shadow: 0 4px 14px -6px rgba(37, 99, 235, 0.18);
+}
+
+.update-note-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.update-note-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.update-note-version-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.62rem;
+  border-radius: 9999px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  font-family: var(--font-mono);
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+.update-note-new-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.48rem;
+  border-radius: 9999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: #ef4444;
+  color: #ffffff;
+}
+
+.update-note-latest-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.48rem;
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.update-note-content {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: #1e293b;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.updates-empty-card {
+  text-align: center;
+  padding: 1.35rem 1rem;
+}
+
+.updates-empty-text {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #64748b;
 }
 
 .ai-section-header-actions {
@@ -3032,6 +3154,51 @@ expense-options.open .modal-options {
   color: #ffffff;
 }
 
+[data-theme="dark"] .tab-unread-dot {
+  background: #38bdf8;
+  box-shadow: 0 0 0 2px #080d19;
+}
+
+[data-theme="dark"] .modal-options .btn-modal-tab.active .tab-unread-dot {
+  box-shadow: 0 0 0 2px #172554;
+}
+
+[data-theme="dark"] .updates-intro-desc,
+[data-theme="dark"] .updates-empty-text {
+  color: #94a3b8;
+}
+
+[data-theme="dark"] .update-note-card {
+  background: #0f172a;
+  border-color: #1e293b;
+}
+
+[data-theme="dark"] .update-note-card.is-unread {
+  border-color: rgba(56, 189, 248, 0.55);
+  box-shadow: 0 6px 18px -6px rgba(14, 165, 233, 0.25);
+}
+
+[data-theme="dark"] .update-note-version-badge {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.4);
+  color: #7dd3fc;
+}
+
+[data-theme="dark"] .update-note-new-badge {
+  background: #ef4444;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .update-note-latest-badge {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #34d399;
+}
+
+[data-theme="dark"] .update-note-content {
+  color: #e2e8f0;
+}
+
 [data-theme="dark"] .modal-add-dialog .modal-footer .btn-secondary {
   background: #1e293b;
   border-color: #334155;
@@ -4048,6 +4215,51 @@ expense-options.open .modal-options {
   :root:not([data-theme="light"]) .modal-confirm-summary {
     background: #080d19;
     border-color: #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .tab-unread-dot {
+    background: #38bdf8;
+    box-shadow: 0 0 0 2px #080d19;
+  }
+
+  :root:not([data-theme="light"]) .modal-options .btn-modal-tab.active .tab-unread-dot {
+    box-shadow: 0 0 0 2px #172554;
+  }
+
+  :root:not([data-theme="light"]) .updates-intro-desc,
+  :root:not([data-theme="light"]) .updates-empty-text {
+    color: #94a3b8;
+  }
+
+  :root:not([data-theme="light"]) .update-note-card {
+    background: #0f172a;
+    border-color: #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .update-note-card.is-unread {
+    border-color: rgba(56, 189, 248, 0.55);
+    box-shadow: 0 6px 18px -6px rgba(14, 165, 233, 0.25);
+  }
+
+  :root:not([data-theme="light"]) .update-note-version-badge {
+    background: rgba(56, 189, 248, 0.18);
+    border-color: rgba(56, 189, 248, 0.4);
+    color: #7dd3fc;
+  }
+
+  :root:not([data-theme="light"]) .update-note-new-badge {
+    background: #ef4444;
+    color: #ffffff;
+  }
+
+  :root:not([data-theme="light"]) .update-note-latest-badge {
+    background: rgba(16, 185, 129, 0.2);
+    border-color: rgba(52, 211, 153, 0.45);
+    color: #34d399;
+  }
+
+  :root:not([data-theme="light"]) .update-note-content {
+    color: #e2e8f0;
   }
 
 }

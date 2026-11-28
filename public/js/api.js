@@ -20,6 +20,7 @@ export * from './utils/stats.js';
 export * from './utils/spotlight.js';
 export * from './utils/csv.js';
 export * from './utils/form-helpers.js';
+export * from './utils/updates.js';
 
 export function getWeekdayIndex(dateStr = '') {
   return _getWeekdayIndex(dateStr);
@@ -79,6 +80,21 @@ export const api = {
 
   downloadDb() {
     exportDb();
+  },
+
+  async getUpdates() {
+    try {
+      const res = await fetch(`${api.baseUrl}/api/updates`, { cache: 'no-store' });
+      if (!res.ok) return { updates: [], latestVersion: null };
+      const data = await res.json();
+      const updates = Array.isArray(data?.updates) ? data.updates : [];
+      return {
+        updates,
+        latestVersion: data?.latestVersion || (updates[0]?.version || null)
+      };
+    } catch {
+      return { updates: [], latestVersion: null };
+    }
   },
 
   async getItemCount() {

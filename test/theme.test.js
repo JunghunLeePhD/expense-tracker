@@ -25,7 +25,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(!indexHtml.includes('expense_theme') && !indexHtml.includes('expense_user_settings'), 'index.html removes theme switching storage script');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets fixed data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.13.1'), 'index.html references app.css v=3.13.1');
+assert.ok(indexHtml.includes('app.css?v=3.14.0'), 'index.html references app.css v=3.14.0');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -58,6 +58,11 @@ assert.ok(
   expenseAppJs.includes('id="btn-scroll-bottom"') &&
   expenseAppJs.includes('scrollToBottom'),
   'expense-app renders floating scroll-to-top and scroll-to-bottom controls'
+);
+assert.ok(
+  expenseAppJs.includes('dock-updates-badge') &&
+  expenseAppJs.includes('loadUpdateNotices'),
+  'expense-app loads 0.1.0 update notices and manages dock unread badge'
 );
 console.log('✓ expense-app UI elements, dock order, unified layout & month picker verified');
 
@@ -92,6 +97,13 @@ assert.ok(
   'expense-options uses streamlined harmonious AI settings layout classes'
 );
 assert.ok(expenseOptionsJs.includes('data-tab="migration"'), 'expense-options has migration tab button');
+assert.ok(
+  expenseOptionsJs.includes('data-tab="updates"') &&
+  expenseOptionsJs.includes('id="pane-updates"') &&
+  expenseOptionsJs.includes('tab-updates-badge') &&
+  expenseOptionsJs.includes('updates-list-container'),
+  'expense-options has updates tab, unread dot, and release notes list container'
+);
 assert.ok(!expenseOptionsJs.includes('data-tab="reset"'), 'expense-options merges reset into migration tab (no separate reset tab)');
 assert.ok(!expenseOptionsJs.includes('id="pane-reset"'), 'expense-options does not have separate pane-reset');
 console.log('✓ expense-options tabs verified (categories, user, ai, migration with reset)');
@@ -111,11 +123,12 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.13.1'), 'sw.js cache name updated to v3.13.1');
+assert.ok(swJs.includes('expense-tracker-v3.14.0'), 'sw.js cache name updated to v3.14.0');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
+assert.ok(swJs.includes('/js/utils/updates.js'), 'sw.js caches updates.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.13.1', 'package.json version is 3.13.1');
+assert.equal(pkgJson.version, '3.14.0', 'package.json version is 3.14.0');
 assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
@@ -234,6 +247,14 @@ assert.ok(
   modalsCss.includes('.modal-dialog .ai-key-input-shell input') &&
   modalsCss.includes('min-height: 0;'),
   'modals.css contains .ai-key-input-shell input inside mobile height constraints'
+);
+assert.ok(
+  modalsCss.includes('.updates-list') &&
+  modalsCss.includes('.update-note-card') &&
+  modalsCss.includes('.update-note-content') &&
+  modalsCss.includes('.tab-unread-dot') &&
+  modalsCss.includes('[data-theme="dark"] .update-note-card'),
+  'modals.css styles updates tab, release note cards, and unread dot across light and dark themes'
 );
 assert.ok(
   expenseOptionsJs.includes('class="tab-icon"') &&
@@ -585,7 +606,8 @@ const utilModules = [
   'public/js/utils/stats.js',
   'public/js/utils/spotlight.js',
   'public/js/utils/csv.js',
-  'public/js/utils/form-helpers.js'
+  'public/js/utils/form-helpers.js',
+  'public/js/utils/updates.js'
 ];
 for (const utilPath of utilModules) {
   assert.ok(fs.existsSync(path.join(ROOT, utilPath)), `${utilPath} exists`);
@@ -597,5 +619,29 @@ assert.ok(apiJsContent.includes("from './utils/format.js'") && apiJsContent.incl
 const expenseSearchJs = fs.readFileSync(path.join(ROOT, 'public/js/components/expense-search.js'), 'utf8');
 assert.ok(expenseSearchJs.includes("from '../utils/date.js'") && expenseSearchJs.includes("from '../utils/spotlight.js'"), 'expense-search.js composes utility modules');
 console.log('✓ Modular frontend & PocketBase shared helper structure verified');
+
+// Verify update notification utilities & updates/ directory (Issue #39)
+const {
+  parseMinorUpdateVersion,
+  isNewerMinorVersion,
+  hasUnreadUpdates,
+  getLastSeenUpdateVersion,
+  setLastSeenUpdateVersion
+} = await import('../public/js/utils/updates.js');
+assert.equal(parseMinorUpdateVersion('3.13.1'), null, '0.0.1 patch version is ignored for update notices');
+assert.deepEqual(parseMinorUpdateVersion('v3.14.0.md'), { major: 3, minor: 14, version: '3.14.0', tag: 'v3.14.0' }, '0.1.0 minor version filename parses cleanly');
+assert.equal(isNewerMinorVersion('3.14.0', '3.13.0'), true, '3.14.0 is newer than 3.13.0');
+assert.equal(isNewerMinorVersion('3.14.0', '3.14.0'), false, '3.14.0 is not newer than itself');
+assert.equal(hasUnreadUpdates([{ version: '3.14.0' }, { version: '3.13.0' }], '3.13.0'), true, 'hasUnreadUpdates detects unseen 0.1.0 release');
+assert.equal(hasUnreadUpdates([{ version: '3.14.0' }], '3.14.0'), false, 'hasUnreadUpdates clears after viewing latest 0.1.0 release');
+const memStorage = new Map();
+const mockStorage = {
+  getItem: (k) => (memStorage.has(k) ? memStorage.get(k) : null),
+  setItem: (k, v) => memStorage.set(k, String(v))
+};
+assert.equal(setLastSeenUpdateVersion('v3.14.0', mockStorage), '3.14.0', 'setLastSeenUpdateVersion normalizes and persists minor version');
+assert.equal(getLastSeenUpdateVersion(mockStorage), '3.14.0', 'getLastSeenUpdateVersion reads persisted minor version');
+assert.ok(fs.existsSync(path.join(ROOT_DIR, 'updates', 'v3.14.0.md')), 'updates/v3.14.0.md release note file exists');
+console.log('✓ Update notification utilities & updates/v3.14.0.md verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');
