@@ -34,6 +34,9 @@ class ExpenseStore {
         hasMore: false,
         isLoadingMore: false
       },
+      updates: [],
+      latestUpdateVersion: null,
+      hasUnreadUpdate: false,
       activeTheme: 'dark'
     };
     this.listeners = new Map();
@@ -332,6 +335,20 @@ class ExpenseStore {
       items: updatedItems,
       pagination: updatedPagination
     });
+  }
+
+  setUpdates(updates, latestVersion = null, hasUnreadUpdate = false) {
+    const list = Array.isArray(updates) ? updates : [];
+    const resolvedLatest = latestVersion || list[0]?.version || null;
+    this.setState({
+      updates: list,
+      latestUpdateVersion: resolvedLatest,
+      hasUnreadUpdate: Boolean(hasUnreadUpdate)
+    });
+  }
+
+  setHasUnreadUpdate(hasUnreadUpdate) {
+    this.setState({ hasUnreadUpdate: Boolean(hasUnreadUpdate) });
   }
 }
 

@@ -4,6 +4,7 @@ import { formatCurrencyTotalsHtml } from '../utils/format.js';
 import { formatDateWithWeekday, getTodayLocalDate } from '../utils/date.js';
 import { filterItemsByChartSelection } from '../utils/stats.js';
 import { exportDb, exportToCsv } from '../utils/csv.js';
+import { getLastSeenUpdateVersion, hasUnreadUpdates } from '../utils/updates.js';
 import './mode-toast.js';
 import './loading-progress-bar.js';
 import './expense-modal.js';
@@ -183,10 +184,13 @@ export class ExpenseApp extends HTMLElement {
             <!-- Unified Thumb-Zone Bottom Navigation Dock (설정 / 통계 / 검색 / 추가) -->
             <nav class="mobile-bottom-dock" id="mobile-bottom-dock" aria-label="메인 탐색">
               <button type="button" class="dock-item" id="dock-btn-options" data-dock="options">
-                <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="3"></circle>
-                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                </svg>
+                <span class="dock-icon-wrap">
+                  <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                  </svg>
+                  <span class="dock-badge dock-update-badge" id="dock-updates-badge" style="display: none;" aria-label="새 업데이트 안내 있음">N</span>
+                </span>
                 <span class="dock-label">설정</span>
               </button>
               <button type="button" class="dock-item" id="btn-toggle-stats-mobile" data-dock="stats">
@@ -338,6 +342,7 @@ export class ExpenseApp extends HTMLElement {
           this.scrollToTop();
         }
       }),
+      store.subscribe('hasUnreadUpdate', (hasUnread) => this.updateOptionsUpdateBadge(hasUnread)),
       store.subscribe('isOnline', (isOnline) => this.updateNetworkStatus(isOnline))
     );
   }
@@ -986,6 +991,7 @@ export class ExpenseApp extends HTMLElement {
       } catch (_) {}
 
       await this.reloadOptions();
+      void this.loadUpdateNotices();
 
       const searchEl = this.querySelector('#expense-search');
       if (searchEl) {
@@ -1009,6 +1015,29 @@ export class ExpenseApp extends HTMLElement {
 
   shouldSkipRealtimeOptionReload(now = Date.now(), windowMs = 300) {
     return now - this._lastLocalOptionReloadAt < windowMs;
+  }
+
+  updateOptionsUpdateBadge(hasUnread) {
+    const unread = Boolean(hasUnread);
+    const badge = this.querySelector('#dock-updates-badge');
+    if (badge) {
+      badge.style.display = unread ? 'inline-flex' : 'none';
+    }
+    const dockBtn = this.querySelector('#dock-btn-options');
+    if (dockBtn) {
+      dockBtn.title = unread ? '새 업데이트 안내가 있습니다' : '';
+    }
+  }
+
+  async loadUpdateNotices() {
+    try {
+      const { updates, latestVersion } = await api.getUpdates();
+      const lastSeen = getLastSeenUpdateVersion();
+      const unread = hasUnreadUpdates(updates, lastSeen);
+      store.setUpdates(updates, latestVersion, unread);
+    } catch (err) {
+      console.warn('Failed to load update notices:', err);
+    }
   }
 
   async reloadOptions() {

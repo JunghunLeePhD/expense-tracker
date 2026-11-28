@@ -3,19 +3,28 @@ import { store } from '../store.js';
 import { escapeHtml, formatFileSize, sanitizeOptionValue } from '../utils/format.js';
 import { exportDb, harvestOptionsFromItems, parseCsvToItems } from '../utils/csv.js';
 import { bindFileDropzone } from '../utils/form-helpers.js';
+import {
+  getLastSeenUpdateVersion,
+  hasUnreadUpdates,
+  isNewerMinorVersion,
+  setLastSeenUpdateVersion
+} from '../utils/updates.js';
 
 /**
  * <expense-options>
- * Manage category options (Currency, Kind, Method, Owner), User Theme Settings,
- * Gemini AI Settings, and Data Migration/Export/Reset.
+ * Manage category options (Currency, Kind, Method, Owner),
+ * Gemini AI Settings, Data Migration/Export/Reset, and Release Update Notices.
  */
 export class ExpenseOptions extends HTMLElement {
   constructor() {
     super();
     this.options = [];
-    this.activeTab = 'categories'; // 'categories' | 'user' | 'ai' | 'migration'
+    this.activeTab = 'categories'; // 'categories' | 'ai' | 'migration' | 'updates'
     this.selectedFile = null;
     this.isPromptExpanded = false;
+    this.updates = [];
+    this._updatesLoaded = false;
+    this._lastSeenUpdateVersionOnOpen = '';
     this._unsubs = [];
   }
 
@@ -28,6 +37,7 @@ export class ExpenseOptions extends HTMLElement {
             <button type="button" class="btn-modal-tab active" data-tab="categories" role="tab" aria-selected="true" aria-label="카테고리 관리" title="카테고리 관리"><span class="tab-icon" aria-hidden="true">⚙️</span><span class="tab-text">카테고리</span></button>
             <button type="button" class="btn-modal-tab" data-tab="ai" role="tab" aria-selected="false" aria-label="AI 설정" title="AI 설정"><span class="tab-icon" aria-hidden="true">✨</span><span class="tab-text">AI 설정</span></button>
             <button type="button" class="btn-modal-tab" data-tab="migration" role="tab" aria-selected="false" aria-label="백업·이관 및 초기화" title="백업·이관 및 초기화"><span class="tab-icon" aria-hidden="true">📦</span><span class="tab-text">백업·이관</span></button>
+            <button type="button" class="btn-modal-tab" data-tab="updates" role="tab" aria-selected="false" aria-label="업데이트 안내" title="업데이트 안내"><span class="tab-icon" aria-hidden="true">📢</span><span class="tab-text">업데이트</span><span class="tab-unread-dot" id="tab-updates-badge" style="display: none;" aria-hidden="true"></span></button>
           </div>
           <button type="button" class="btn-close" data-action="close" aria-label="Close" title="닫기">&times;</button>
         </div>
@@ -254,6 +264,25 @@ export class ExpenseOptions extends HTMLElement {
               </div>
             </div>
           </div>
+
+          <!-- Tab 4: Update Notices (0.1.0 minor releases) -->
+          <div class="tab-pane" id="pane-updates" style="display: none;">
+            <div class="ai-settings-shell updates-settings-shell">
+              <div class="ai-section-card updates-intro-card">
+                <div class="ai-section-header">
+                  <span class="ai-section-title">📢 업데이트 안내</span>
+                  <span class="ai-section-badge">0.1.0 단위 기능 업데이트</span>
+                </div>
+                <p class="updates-intro-desc">
+                  주요 기능 추가·개선·제거 내역(<code>0.1.0</code> 단위)을 최신순으로 안내합니다. 버그 수정(<code>0.0.1</code>)은 생략됩니다.
+                </p>
+              </div>
+              <div id="updates-status" class="migration-status ai-status-banner"></div>
+              <div class="updates-list" id="updates-list-container">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     `;
@@ -270,6 +299,16 @@ export class ExpenseOptions extends HTMLElement {
           this.open(false);
         } else {
           this.close(false);
+        }
+      }),
+      store.subscribe('updates', (updates) => {
+        this.updates = Array.isArray(updates) ? updates : [];
+        this.renderUpdatesList();
+      }),
+      store.subscribe('hasUnreadUpdate', (hasUnread) => {
+        const badge = this.querySelector('#tab-updates-badge');
+        if (badge) {
+          badge.style.display = hasUnread ? 'inline-block' : 'none';
         }
       })
     );
@@ -567,7 +606,8 @@ export class ExpenseOptions extends HTMLElement {
     const panes = {
       categories: this.querySelector('#pane-categories'),
       ai: this.querySelector('#pane-ai'),
-      migration: this.querySelector('#pane-migration')
+      migration: this.querySelector('#pane-migration'),
+      updates: this.querySelector('#pane-updates')
     };
     Object.entries(panes).forEach(([key, pane]) => {
       if (pane) pane.style.display = tabName === key ? 'block' : 'none';
@@ -575,7 +615,75 @@ export class ExpenseOptions extends HTMLElement {
 
     if (tabName === 'ai') {
       this.loadAiSettings();
+    } else if (tabName === 'updates') {
+      this.loadUpdates(true);
     }
+  }
+
+  async loadUpdates(markAsSeen = false) {
+    if (!this._updatesLoaded && this.updates.length === 0) {
+      this.setBannerStatus('#updates-status', 'info', '업데이트 안내를 불러오는 중...');
+    }
+    try {
+      const { updates, latestVersion } = await api.getUpdates();
+      const prevSeen = this._lastSeenUpdateVersionOnOpen || getLastSeenUpdateVersion();
+      if (!this._lastSeenUpdateVersionOnOpen) {
+        this._lastSeenUpdateVersionOnOpen = prevSeen;
+      }
+      this.updates = Array.isArray(updates) ? updates : [];
+      this._updatesLoaded = true;
+      this.setBannerStatus('#updates-status', '', '');
+      this.renderUpdatesList();
+
+      if (markAsSeen && latestVersion) {
+        setLastSeenUpdateVersion(latestVersion);
+        store.setUpdates(this.updates, latestVersion, false);
+      } else {
+        store.setUpdates(this.updates, latestVersion, hasUnreadUpdates(this.updates, prevSeen));
+      }
+    } catch (err) {
+      this.setBannerStatus('#updates-status', 'error', `❌ 업데이트 안내 불러오기 실패: ${err.message}`);
+    }
+  }
+
+  renderUpdatesList() {
+    const container = this.querySelector('#updates-list-container');
+    if (!container) return;
+
+    if (!Array.isArray(this.updates) || this.updates.length === 0) {
+      container.innerHTML = `
+        <div class="ai-section-card updates-empty-card">
+          <p class="updates-empty-text">등록된 0.1.0 업데이트 안내가 없습니다.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const prevSeen = this._lastSeenUpdateVersionOnOpen;
+    container.innerHTML = this.updates.map((item, idx) => {
+      const versionLabel = item.tag || (item.version ? `v${item.version}` : '');
+      const isNew = isNewerMinorVersion(item.version, prevSeen);
+      const isLatest = idx === 0;
+      const badges = [
+        isNew ? '<span class="update-note-new-badge">NEW</span>' : '',
+        isLatest ? '<span class="update-note-latest-badge">최신</span>' : '',
+        item.filename ? `<span class="ai-section-badge">${this.escape(item.filename)}</span>` : ''
+      ].filter(Boolean).join('');
+
+      return `
+        <article class="ai-section-card update-note-card${isNew ? ' is-unread' : ''}" data-update-version="${this.escape(item.version || '')}">
+          <div class="ai-section-header">
+            <div class="update-note-title-group">
+              <span class="update-note-version-badge">${this.escape(versionLabel)}</span>
+            </div>
+            <div class="update-note-badges">
+              ${badges}
+            </div>
+          </div>
+          <div class="update-note-content">${this.escape(item.content || '')}</div>
+        </article>
+      `;
+    }).join('');
   }
 
   async loadAiSettings() {
@@ -1007,11 +1115,15 @@ export class ExpenseOptions extends HTMLElement {
   }
 
   open(syncStore = true, initialTab = null) {
+    this._lastSeenUpdateVersionOnOpen = getLastSeenUpdateVersion();
     this.renderOptionsList();
+    this.renderUpdatesList();
     if (initialTab) {
       this.switchTab(initialTab);
     } else if (this.activeTab === 'ai') {
       this.loadAiSettings();
+    } else if (this.activeTab === 'updates') {
+      this.loadUpdates(true);
     }
     this.classList.add('open');
     if (syncStore && !store.getState().isOptionsOpen) {

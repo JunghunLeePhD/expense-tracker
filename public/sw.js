@@ -19,6 +19,7 @@ const STATIC_ASSETS = [
   '/js/utils/spotlight.js',
   '/js/utils/csv.js',
   '/js/utils/form-helpers.js',
+  '/js/utils/updates.js',
   '/js/api.js',
   '/js/components/loading-progress-bar.js',
   '/js/components/expense-app.js',
