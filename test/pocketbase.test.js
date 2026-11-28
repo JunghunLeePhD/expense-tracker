@@ -3100,6 +3100,41 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.strictEqual(stepCyclicOption(['A', 'B', 'C'], 'A', -1), 'C');
     console.log('✓ Modular pure utility exports verified');
 
+    // Verify /api/updates endpoint & ExpenseOptions updates tab (Issue #39)
+    const updatesRes = await fetch(`${BASE_URL}/api/updates`);
+    assert.equal(updatesRes.status, 200, 'GET /api/updates returns 200');
+    const updatesPayload = await updatesRes.json();
+    assert.equal(updatesPayload.success, true, 'GET /api/updates returns success: true');
+    assert.ok(Array.isArray(updatesPayload.updates) && updatesPayload.updates.length >= 1, 'GET /api/updates returns 0.1.0 update entries');
+    for (const u of updatesPayload.updates) {
+      assert.ok(/^\d+\.\d+\.0$/.test(u.version), `Update version ${u.version} is strictly 0.1.0 minor version`);
+    }
+    const latestUpdate = updatesPayload.updates[0];
+    const latestFileContent = fs.readFileSync(path.join(ROOT_DIR, 'updates', latestUpdate.filename), 'utf-8').replace(/\r\n/g, '\n').trim();
+    assert.equal(latestUpdate.content, latestFileContent, 'GET /api/updates serves exact trimmed content from updates/ file');
+
+    store.setUpdates(updatesPayload.updates, updatesPayload.latestVersion, true);
+    assert.equal(store.getState().hasUnreadUpdate, true, 'store tracks unread update status');
+    assert.equal(store.getState().latestUpdateVersion, updatesPayload.latestVersion, 'store tracks latest update version');
+
+    const { ExpenseOptions } = await import('../public/js/components/expense-options.js');
+    const optInst = new ExpenseOptions();
+    const mockUpdatesList = { innerHTML: '' };
+    const mockUpdatesStatus = { className: '', textContent: '' };
+    const mockTabUpdatesBadge = { style: { display: 'inline-block' } };
+    optInst.querySelector = (sel) => {
+      if (sel === '#updates-list-container') return mockUpdatesList;
+      if (sel === '#updates-status') return mockUpdatesStatus;
+      if (sel === '#tab-updates-badge') return mockTabUpdatesBadge;
+      return null;
+    };
+    optInst.querySelectorAll = () => [];
+    optInst.updates = updatesPayload.updates;
+    optInst._lastSeenUpdateVersionOnOpen = '3.13.0';
+    optInst.renderUpdatesList();
+    assert.ok(mockUpdatesList.innerHTML.includes('update-note-card') && mockUpdatesList.innerHTML.includes(latestUpdate.tag), 'ExpenseOptions renders update-note-card for 0.1.0 updates');
+    console.log('✓ /api/updates endpoint and ExpenseOptions updates tab verified');
+
     // Cleanup SSE connection
     sseReq.destroy();
     console.log('✓ Multi-Device Real-Time SSE Synchronization verified (create, update, delete, options)');
