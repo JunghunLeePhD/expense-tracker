@@ -205,7 +205,7 @@ export class ExpenseAdd extends HTMLElement {
                 </div>
 
                 <div class="form-group add-meta-field full-width add-linked-field" id="add-linked-field">
-                  <label for="add-linked-id-input" id="add-linked-label">🔗 연결된 항목 ID (선택)</label>
+                  <label for="add-linked-id-input" id="add-linked-label">🔗 연결된 항목 ID</label>
                   <div class="linked-id-input-row">
                     <input type="text" id="add-linked-id-input" placeholder="연결할 취소/관련 항목 ID 입력 후 Enter (여러 개 가능)" autocomplete="off" />
                     <button type="button" class="btn-add-linked-id" id="btn-add-linked-id" title="입력한 항목 ID 연결" aria-label="항목 ID 연결">+</button>
@@ -1016,7 +1016,7 @@ export class ExpenseAdd extends HTMLElement {
       linkedField.style.display = 'flex';
     }
     if (linkedLabel) {
-      linkedLabel.textContent = this.isCancellation ? '🔗 연결된 원본 항목 ID (선택)' : '🔗 연결된 항목 ID (선택)';
+      linkedLabel.textContent = this.isCancellation ? '🔗 연결된 원본 항목 ID' : '🔗 연결된 항목 ID';
     }
     if (linkedInput) {
       linkedInput.placeholder = this.isCancellation
