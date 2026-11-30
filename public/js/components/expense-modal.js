@@ -210,7 +210,10 @@ export class ExpenseModal extends HTMLElement {
                 </div>
 
                 <div class="form-group add-meta-field full-width add-linked-field" id="modal-linked-field">
-                  <label for="modal-linked-id-input" id="modal-linked-label">🔗 연결된 항목 ID (선택)</label>
+                  <div class="linked-field-header">
+                    <label for="modal-linked-id-input" id="modal-linked-label">🔗 연결된 항목 ID (선택)</label>
+                    <button type="button" class="btn btn-sm btn-cancellation-quick" id="modal-btn-create-cancellation" style="display: none;" title="이 항목과 연결된 취소/환급 항목을 새로 추가합니다">+ 취소 항목 추가</button>
+                  </div>
                   <div class="linked-id-input-row">
                     <input type="text" id="modal-linked-id-input" placeholder="연결할 취소/관련 항목 ID 입력 후 Enter (여러 개 가능)" autocomplete="off" />
                   </div>
@@ -263,7 +266,6 @@ export class ExpenseModal extends HTMLElement {
           </div>
 
           <div class="add-footer-actions">
-            <button type="button" class="btn btn-cancellation-quick" id="modal-btn-create-cancellation" style="display: none;" title="이 항목과 연결된 취소/환급 항목을 새로 추가합니다">↩️ 취소 항목 추가</button>
             <button type="button" class="btn btn-secondary" data-action="close">닫기</button>
             <button type="submit" form="edit-item-form" class="btn btn-primary" id="modal-btn-save">수정</button>
           </div>
