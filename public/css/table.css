@@ -498,6 +498,14 @@ td.col-memo .badge-installment {
   min-width: 0;
 }
 
+.card-date-full {
+  display: inline;
+}
+
+.card-date-compact {
+  display: none;
+}
+
 .weekday-label {
   font-weight: 700;
   opacity: 0.88;
@@ -718,6 +726,16 @@ td.col-memo .badge-installment {
   .card-prop-left .badge-method {
     flex: 1 0 100%;
     min-width: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .card-date-full {
+    display: none;
+  }
+
+  .card-date-compact {
+    display: inline;
   }
 }
 

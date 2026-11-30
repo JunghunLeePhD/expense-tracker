@@ -3038,6 +3038,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       memo: 'Sunday Brunch'
     });
     assert.ok(weekdayCardHtml.includes('26-11-22 <span class="weekday-label is-sun">(일)</span>'), 'Card date renders short date with Sunday accent class');
+    assert.ok(weekdayCardHtml.includes('class="card-date-compact"') && weekdayCardHtml.includes('11-22 <span class="weekday-label is-sun">(일)</span>'), 'Card date includes compact MM-DD format for narrow viewports');
     assert.ok(weekdayCardHtml.includes('data-filter-val="2026-11-22 2026-11-22"'), 'Card date preserves pure ISO filter value');
     assert.ok(weekdayCardHtml.includes("title=\"'2026-11-22 (일)' 필터링\""), 'Card date tooltip includes weekday');
 

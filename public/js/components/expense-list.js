@@ -688,10 +688,15 @@ export class ExpenseList extends HTMLElement {
     }));
   }
 
-  renderDateWithWeekdayHtml(dateStr, { short = false } = {}) {
+  renderDateWithWeekdayHtml(dateStr, { short = false, monthDayOnly = false } = {}) {
     const raw = String(dateStr || '').trim();
     if (!raw) return '';
-    const base = short && raw.length >= 10 ? raw.slice(2) : raw;
+    let base = raw;
+    if (monthDayOnly && raw.length >= 10) {
+      base = raw.slice(5, 10);
+    } else if (short && raw.length >= 10) {
+      base = raw.slice(2);
+    }
     const weekday = getKoreanWeekday(raw);
     if (!weekday) return this.escape(base);
     const dayIdx = getWeekdayIndex(raw);
@@ -763,7 +768,7 @@ export class ExpenseList extends HTMLElement {
             <div class="card-top-row">
               <div class="card-top-left">
                 ${this.renderCopyIdButton(item, 'card-id-copy')}
-                <span class="card-date${fullDate ? ' clickable-badge' : ''}"${dateFilterAttrs}><svg class="card-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CARD_PROP_ICONS.date}</svg><span>${this.renderDateWithWeekdayHtml(fullDate, { short: true })}</span></span>
+                <span class="card-date${fullDate ? ' clickable-badge' : ''}"${dateFilterAttrs}><svg class="card-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CARD_PROP_ICONS.date}</svg><span class="card-date-full">${this.renderDateWithWeekdayHtml(fullDate, { short: true })}</span><span class="card-date-compact">${this.renderDateWithWeekdayHtml(fullDate, { monthDayOnly: true })}</span></span>
                 ${badgeHtml}
               </div>
             </div>
