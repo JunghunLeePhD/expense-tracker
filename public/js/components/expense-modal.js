@@ -216,6 +216,7 @@ export class ExpenseModal extends HTMLElement {
                   </div>
                   <div class="linked-id-input-row">
                     <input type="text" id="modal-linked-id-input" placeholder="연결할 취소/관련 항목 ID 입력 후 Enter (여러 개 가능)" autocomplete="off" />
+                    <button type="button" class="btn-add-linked-id" id="modal-btn-add-linked-id" title="입력한 항목 ID 연결" aria-label="항목 ID 연결">+</button>
                   </div>
                   <div class="linked-items-chip-list" id="modal-linked-items-chips"></div>
                 </div>
@@ -410,6 +411,10 @@ export class ExpenseModal extends HTMLElement {
 
     this.querySelector('#modal-btn-toggle-cancellation')?.addEventListener('click', () => {
       this.setCancellationMode(!this.isCancellation);
+    });
+
+    this.querySelector('#modal-btn-add-linked-id')?.addEventListener('click', () => {
+      this.addLinkedItemIdsFromInput();
     });
 
     this.querySelector('#modal-linked-id-input')?.addEventListener('keydown', (e) => {

@@ -208,6 +208,7 @@ export class ExpenseAdd extends HTMLElement {
                   <label for="add-linked-id-input" id="add-linked-label">🔗 연결된 항목 ID (선택)</label>
                   <div class="linked-id-input-row">
                     <input type="text" id="add-linked-id-input" placeholder="연결할 취소/관련 항목 ID 입력 후 Enter (여러 개 가능)" autocomplete="off" />
+                    <button type="button" class="btn-add-linked-id" id="btn-add-linked-id" title="입력한 항목 ID 연결" aria-label="항목 ID 연결">+</button>
                   </div>
                   <div class="linked-items-chip-list" id="add-linked-items-chips"></div>
                 </div>
@@ -473,6 +474,10 @@ export class ExpenseAdd extends HTMLElement {
       if (!this.isAnalyzing && !this.isSubmitting) {
         this.setCancellationMode(!this.isCancellation);
       }
+    });
+
+    this.querySelector('#btn-add-linked-id')?.addEventListener('click', () => {
+      this.addLinkedItemIdsFromInput();
     });
 
     this.querySelector('#add-linked-id-input')?.addEventListener('keydown', (e) => {
