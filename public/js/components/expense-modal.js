@@ -220,11 +220,6 @@ export class ExpenseModal extends HTMLElement {
                   </div>
                   <div class="linked-items-chip-list" id="modal-linked-items-chips"></div>
                 </div>
-
-                <div class="form-group add-meta-field full-width modal-reverse-linked-field" id="modal-reverse-linked-field" style="display: none;">
-                  <label id="modal-reverse-linked-label">🔗 이 항목을 참조하는 연결 내역</label>
-                  <div class="linked-items-chip-list" id="modal-reverse-linked-chips"></div>
-                </div>
               </div>
             </div>
           </form>
@@ -327,7 +322,6 @@ export class ExpenseModal extends HTMLElement {
         this.allItems = Array.isArray(items) ? items : [];
         if (this.classList.contains('open')) {
           this.renderLinkedItemChips();
-          this.renderReverseLinkedItems();
         }
       }),
       store.subscribe('groupedOptions', (opts) => {
@@ -428,29 +422,6 @@ export class ExpenseModal extends HTMLElement {
       const removeBtn = e.target.closest?.('[data-remove-linked-id]');
       if (removeBtn) {
         this.removeLinkedItemId(removeBtn.getAttribute('data-remove-linked-id') || '');
-        return;
-      }
-      const openBtn = e.target.closest?.('[data-open-linked-id]');
-      if (openBtn) {
-        const id = openBtn.getAttribute('data-open-linked-id') || '';
-        if (id) {
-          this.dispatchEvent(new CustomEvent('open-linked-item', { bubbles: true, composed: true, detail: { id } }));
-        }
-      }
-    });
-
-    this.querySelector('#modal-reverse-linked-chips')?.addEventListener('click', (e) => {
-      const removeBtn = e.target.closest?.('[data-remove-linked-id]');
-      if (removeBtn) {
-        const sourceId = String(removeBtn.getAttribute('data-remove-linked-id') || '').trim();
-        const targetId = String(this.item?.id || '').trim();
-        if (sourceId && targetId) {
-          this.dispatchEvent(new CustomEvent('unlink-reverse-item', {
-            bubbles: true,
-            composed: true,
-            detail: { sourceId, targetId }
-          }));
-        }
         return;
       }
       const openBtn = e.target.closest?.('[data-open-linked-id]');
@@ -815,18 +786,15 @@ export class ExpenseModal extends HTMLElement {
       linkedField.style.display = 'flex';
     }
     if (linkedLabel) {
-      linkedLabel.textContent = on ? '🔗 연결된 원본 항목 ID' : '🔗 연결된 항목 ID';
+      linkedLabel.textContent = '🔗 연결된 항목 ID';
     }
     if (linkedInput) {
-      linkedInput.placeholder = on
-        ? '원본 항목 ID 입력 후 Enter (여러 개 가능)'
-        : '연결할 취소/관련 항목 ID 입력 후 Enter (여러 개 가능)';
+      linkedInput.placeholder = '연결할 항목 ID 입력 후 Enter (여러 개 가능)';
     }
     if (createCancelBtn) {
       createCancelBtn.style.display = (!on && this.item && !this.item.installment_group) ? 'inline-flex' : 'none';
     }
     this.renderLinkedItemChips();
-    this.renderReverseLinkedItems();
     if (priceLabel) {
       priceLabel.textContent = on
         ? '취소 금액 (-)'
@@ -921,61 +889,45 @@ export class ExpenseModal extends HTMLElement {
     this.renderLinkedItemChips();
   }
 
+  getReverseLinkedIds() {
+    if (!this.item?.id) return [];
+    const targetId = String(this.item.id).trim();
+    return (this.allItems || [])
+      .filter((candidate) => (
+        candidate?.id &&
+        candidate.id !== targetId &&
+        parseLinkedItemIds(candidate.linked_item_ids).includes(targetId)
+      ))
+      .map((candidate) => candidate.id);
+  }
+
   removeLinkedItemId(id) {
     const target = String(id || '').trim();
     if (!target) return;
-    this.linkedItemIds = this.linkedItemIds.filter((itemId) => itemId !== target);
-    this.renderLinkedItemChips();
+    const hadDirect = this.linkedItemIds.includes(target);
+    const hadReverse = this.getReverseLinkedIds().includes(target);
+
+    if (hadDirect) {
+      this.linkedItemIds = this.linkedItemIds.filter((itemId) => itemId !== target);
+      this.renderLinkedItemChips();
+    }
+    if (hadReverse && this.item?.id) {
+      this.dispatchEvent(new CustomEvent('unlink-reverse-item', {
+        bubbles: true,
+        composed: true,
+        detail: { sourceId: target, targetId: String(this.item.id).trim() }
+      }));
+    }
   }
 
   renderLinkedItemChips() {
     const container = this.querySelector('#modal-linked-items-chips');
     if (!container) return;
-    container.innerHTML = renderLinkedItemChipsHtml(this.linkedItemIds, this.allItems, {
+    const allLinkedIds = parseLinkedItemIds([...this.linkedItemIds, ...this.getReverseLinkedIds()]);
+    container.innerHTML = renderLinkedItemChipsHtml(allLinkedIds, this.allItems, {
       removable: true,
       clickable: true,
-      emptyText: this.isCancellation
-        ? '연결된 항목 없음 (독립 입금/환급인 경우 비워두세요)'
-        : '연결된 항목 없음 (취소/관련 항목 ID를 입력해 연결할 수 있습니다)'
-    });
-  }
-
-  renderReverseLinkedItems() {
-    const fieldEl = this.querySelector('#modal-reverse-linked-field');
-    const labelEl = this.querySelector('#modal-reverse-linked-label');
-    const container = this.querySelector('#modal-reverse-linked-chips');
-    if (!fieldEl || !container) return;
-
-    if (!this.item?.id) {
-      fieldEl.style.display = 'none';
-      container.innerHTML = '';
-      return;
-    }
-
-    const targetId = String(this.item.id).trim();
-    const directLinkedSet = new Set(this.linkedItemIds);
-    const reverseIds = (this.allItems || [])
-      .filter((candidate) => (
-        candidate?.id &&
-        candidate.id !== targetId &&
-        !directLinkedSet.has(candidate.id) &&
-        parseLinkedItemIds(candidate.linked_item_ids).includes(targetId)
-      ))
-      .map((candidate) => candidate.id);
-
-    if (reverseIds.length === 0) {
-      fieldEl.style.display = 'none';
-      container.innerHTML = '';
-      return;
-    }
-
-    if (labelEl) {
-      labelEl.textContent = this.isCancellation ? '🔗 이 취소 항목을 연결한 내역' : '↩️ 이 항목에 연결된 내역';
-    }
-    fieldEl.style.display = 'flex';
-    container.innerHTML = renderLinkedItemChipsHtml(reverseIds, this.allItems, {
-      removable: true,
-      clickable: true
+      emptyText: '연결된 항목 없음 (항목 ID를 입력해 연결할 수 있습니다)'
     });
   }
 

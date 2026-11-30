@@ -2759,8 +2759,7 @@ expense-options.open .modal-options {
   background: #dc2626;
 }
 
-.add-linked-field,
-.modal-reverse-linked-field {
+.add-linked-field {
   display: flex;
   flex-direction: column;
   gap: 0.28rem;

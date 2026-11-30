@@ -789,10 +789,11 @@ assert.ok(
 const expenseModalJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-modal.js'), 'utf-8');
 assert.ok(
   expenseModalJs.includes('unlink-reverse-item') &&
-  expenseModalJs.includes('#modal-reverse-linked-chips') &&
+  expenseModalJs.includes('#modal-linked-items-chips') &&
+  !expenseModalJs.includes('modal-reverse-linked-field') &&
   expenseAppJs.includes('unlink-reverse-item') &&
   expenseAppJs.includes('handleUnlinkReverseItem'),
-  'expense-modal.js and expense-app.js support unlinking reverse-linked chips'
+  'expense-modal.js unifies direct and reverse linked chips in #modal-linked-items-chips'
 );
 console.log('✓ Cancellation linking helpers, migration, and styles verified');
 

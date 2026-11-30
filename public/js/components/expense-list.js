@@ -725,8 +725,22 @@ export class ExpenseList extends HTMLElement {
     return `<span class="badge ${cls} clickable-badge" data-filter-type="${filterType}" data-filter-val="${this.escape(value)}" title="'${this.escape(value)}' 필터링">${this.escape(value)}</span>`;
   }
 
+  getConnectedItemIds(item) {
+    const directIds = parseLinkedItemIds(item?.linked_item_ids);
+    const itemId = String(item?.id || '').trim();
+    if (!itemId) return directIds;
+    const reverseIds = (this.items || [])
+      .filter((candidate) => (
+        candidate?.id &&
+        candidate.id !== itemId &&
+        parseLinkedItemIds(candidate.linked_item_ids).includes(itemId)
+      ))
+      .map((candidate) => candidate.id);
+    return parseLinkedItemIds([...directIds, ...reverseIds]).filter((id) => id !== itemId);
+  }
+
   renderLinkedItemButtons(item) {
-    const linkedIds = parseLinkedItemIds(item?.linked_item_ids);
+    const linkedIds = this.getConnectedItemIds(item);
     if (linkedIds.length === 0) return '';
     return linkedIds.map((id) => {
       const escapedId = this.escape(id);
