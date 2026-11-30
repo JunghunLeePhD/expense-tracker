@@ -1,5 +1,5 @@
 import { store } from '../store.js';
-import { escapeHtml, formatCopyablePrice, formatCurrency } from '../utils/format.js';
+import { escapeHtml, formatCopyablePrice, formatCurrency, formatShortId } from '../utils/format.js';
 import { formatDateWithWeekday, getKoreanWeekday, getWeekdayIndex } from '../utils/date.js';
 import { getInstallmentViewInfo } from '../utils/installment.js';
 import { filterItemsByDate, filterItemsByKinds } from '../utils/stats.js';
@@ -44,6 +44,7 @@ export class ExpenseList extends HTMLElement {
           <table class="expense-table" id="desktop-table">
             <thead class="expense-thead">
               <tr>
+                <th class="col-id">ID</th>
                 <th class="col-currency col-country">통화</th>
                 <th class="col-date sortable" data-sort="date" title="날짜 정렬">
                   <span>날짜</span>
@@ -245,6 +246,12 @@ export class ExpenseList extends HTMLElement {
     if (editBtn) {
       const item = this.findItemById(editBtn.dataset.id);
       if (item) this.openEditForItem(item);
+      return;
+    }
+
+    const copyIdBtn = e.target.closest('[data-action="copy-id"]');
+    if (copyIdBtn) {
+      this.handleCopyId(copyIdBtn);
       return;
     }
 
@@ -573,6 +580,35 @@ export class ExpenseList extends HTMLElement {
     }
   }
 
+  renderCopyIdButton(item, extraClass = '') {
+    if (!item || item.id === null || item.id === undefined) return '';
+    const fullId = String(item.id).trim();
+    if (!fullId) return '';
+    const shortId = formatShortId(fullId, 4);
+    const compactId = formatShortId(fullId, 2);
+    const cls = extraClass ? `btn-copy-id ${extraClass}` : 'btn-copy-id';
+    return `
+      <button
+        type="button"
+        class="${cls}"
+        data-action="copy-id"
+        data-id="${this.escape(fullId)}"
+        data-copy-value="${this.escape(fullId)}"
+        title="클릭하여 전체 ID 복사 (${this.escape(fullId)})"
+        aria-label="항목 ID ${this.escape(shortId)} 전체 복사"
+      >
+        <span class="id-prefix" aria-hidden="true">#</span><span class="id-text id-text-full">${this.escape(shortId)}</span><span class="id-text id-text-compact">${this.escape(compactId)}</span>
+        <svg class="copy-id-icon copy-icon-default" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2" stroke-width="2"></rect>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        <svg class="copy-id-icon copy-icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+          <polyline points="20 6 9 17 4 12" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></polyline>
+        </svg>
+      </button>
+    `;
+  }
+
   renderCopyPriceButton(item, curr, extraClass = '', showLeadingIcon = false) {
     const formattedPrice = formatCurrency(item.price, curr);
     const copyValue = formatCopyablePrice(item.price);
@@ -628,10 +664,40 @@ export class ExpenseList extends HTMLElement {
     }));
   }
 
-  renderDateWithWeekdayHtml(dateStr, { short = false } = {}) {
+  async handleCopyId(buttonEl) {
+    if (!buttonEl) return;
+    const item = this.findItemById(buttonEl.dataset.id);
+    const fullId = String(item?.id || buttonEl.dataset.copyValue || buttonEl.dataset.id || '').trim();
+    if (!fullId) return;
+
+    const success = await copyTextToClipboard(fullId);
+    if (success) {
+      const existingTimer = this._copyFeedbackTimers.get(buttonEl);
+      if (existingTimer) clearTimeout(existingTimer);
+      buttonEl.classList.add('is-copied');
+      const timer = setTimeout(() => {
+        buttonEl.classList.remove('is-copied');
+        this._copyFeedbackTimers.delete(buttonEl);
+      }, 1100);
+      this._copyFeedbackTimers.set(buttonEl, timer);
+    }
+
+    this.dispatchEvent(new CustomEvent('id-copied', {
+      bubbles: true,
+      composed: true,
+      detail: { value: fullId, shortId: formatShortId(fullId, 4), success, item }
+    }));
+  }
+
+  renderDateWithWeekdayHtml(dateStr, { short = false, monthDayOnly = false } = {}) {
     const raw = String(dateStr || '').trim();
     if (!raw) return '';
-    const base = short && raw.length >= 10 ? raw.slice(2) : raw;
+    let base = raw;
+    if (monthDayOnly && raw.length >= 10) {
+      base = raw.slice(5, 10);
+    } else if (short && raw.length >= 10) {
+      base = raw.slice(2);
+    }
     const weekday = getKoreanWeekday(raw);
     if (!weekday) return this.escape(base);
     const dayIdx = getWeekdayIndex(raw);
@@ -648,6 +714,7 @@ export class ExpenseList extends HTMLElement {
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
     return `
       <tr class="item-row" data-id="${item.id}">
+        <td class="col-id">${this.renderCopyIdButton(item)}</td>
         <td class="col-currency col-country">${this.renderFilterBadge('badge-country', 'currency', curr)}</td>
         <td class="col-date">${this.renderDateWithWeekdayHtml(item.date)}</td>
         <td class="col-kind">${this.renderFilterBadge('badge-kind', 'kind', item.kind)}</td>
@@ -701,7 +768,8 @@ export class ExpenseList extends HTMLElement {
           <div class="card-content-col">
             <div class="card-top-row">
               <div class="card-top-left">
-                <span class="card-date${fullDate ? ' clickable-badge' : ''}"${dateFilterAttrs}><svg class="card-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CARD_PROP_ICONS.date}</svg><span>${this.renderDateWithWeekdayHtml(fullDate, { short: true })}</span></span>
+                ${this.renderCopyIdButton(item, 'card-id-copy')}
+                <span class="card-date${fullDate ? ' clickable-badge' : ''}"${dateFilterAttrs}><svg class="card-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CARD_PROP_ICONS.date}</svg><span class="card-date-full">${this.renderDateWithWeekdayHtml(fullDate, { short: true })}</span><span class="card-date-compact">${this.renderDateWithWeekdayHtml(fullDate, { monthDayOnly: true })}</span></span>
                 ${badgeHtml}
               </div>
             </div>

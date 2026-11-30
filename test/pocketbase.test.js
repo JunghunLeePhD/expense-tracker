@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { api, sanitizeOptionValue, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, sanitizeOptionValue, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, formatShortId, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -3038,6 +3038,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       memo: 'Sunday Brunch'
     });
     assert.ok(weekdayCardHtml.includes('26-11-22 <span class="weekday-label is-sun">(일)</span>'), 'Card date renders short date with Sunday accent class');
+    assert.ok(weekdayCardHtml.includes('class="card-date-compact"') && weekdayCardHtml.includes('11-22 <span class="weekday-label is-sun">(일)</span>'), 'Card date includes compact MM-DD format for narrow viewports');
     assert.ok(weekdayCardHtml.includes('data-filter-val="2026-11-22 2026-11-22"'), 'Card date preserves pure ISO filter value');
     assert.ok(weekdayCardHtml.includes("title=\"'2026-11-22 (일)' 필터링\""), 'Card date tooltip includes weekday');
 
@@ -3134,6 +3135,101 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     optInst.renderUpdatesList();
     assert.ok(mockUpdatesList.innerHTML.includes('update-note-card') && mockUpdatesList.innerHTML.includes(latestUpdate.tag), 'ExpenseOptions renders update-note-card for 0.1.0 updates');
     console.log('✓ /api/updates endpoint and ExpenseOptions updates tab verified');
+
+    // Verify Item Short ID Display & Click-to-Copy Full ID (Issue #43)
+    const fullTestId = 'r7k3m9x2p4q8w1n';
+    assert.equal(formatShortId(fullTestId), 'r7k3', 'formatShortId extracts first 4 chars');
+    assert.equal(formatShortId('ab'), 'ab', 'formatShortId handles short strings');
+    assert.equal(formatShortId(''), '', 'formatShortId handles empty string');
+
+    const idCardHtml = listInst.renderMobileCard({
+      id: fullTestId,
+      currency: 'KRW',
+      date: '2026-11-30',
+      kind: 'Food',
+      method: 'Card',
+      owner: 'Dad',
+      price: 12000,
+      memo: 'ID Display Card'
+    });
+    assert.ok(
+      idCardHtml.includes('data-action="copy-id"') &&
+      idCardHtml.includes(`data-copy-value="${fullTestId}"`) &&
+      idCardHtml.includes('<span class="id-text id-text-full">r7k3</span>') &&
+      idCardHtml.includes('<span class="id-text id-text-compact">r7</span>') &&
+      idCardHtml.indexOf('card-id-copy') < idCardHtml.indexOf('card-date') &&
+      idCardHtml.indexOf('card-date') < idCardHtml.indexOf('card-price-row'),
+      'Mobile card places 4-char/2-char short ID before date in top row and stores full ID for clipboard copy'
+    );
+
+    const idRowHtml = listInst.renderDesktopRow({
+      id: fullTestId,
+      currency: 'KRW',
+      date: '2026-11-30',
+      kind: 'Food',
+      method: 'Card',
+      owner: 'Dad',
+      price: 12000,
+      memo: 'ID Display Row'
+    });
+    assert.ok(
+      idRowHtml.includes('class="col-id"') &&
+      idRowHtml.includes('data-action="copy-id"') &&
+      idRowHtml.includes(`data-copy-value="${fullTestId}"`) &&
+      idRowHtml.includes('<span class="id-text id-text-full">r7k3</span>'),
+      'Desktop row displays 4-char short ID in col-id and stores full ID for clipboard copy'
+    );
+
+    const modalIdCopyBtn = makeElMock();
+    modalIdCopyBtn.dataset = {};
+    modalIdCopyBtn.classList = makeClassList();
+    modalIdCopyBtn.setAttribute = () => {};
+    const modalShortIdSpan = makeElMock();
+    modalMockEls['#modal-btn-copy-id'] = modalIdCopyBtn;
+    modalMockEls['#modal-item-short-id'] = modalShortIdSpan;
+
+    modalInst.open({
+      id: fullTestId,
+      currency: 'KRW',
+      date: '2026-11-30',
+      kind: 'Food',
+      method: 'Card',
+      owner: 'Dad',
+      price: 12000,
+      memo: 'ID Display Modal'
+    }, modalSharedOpts);
+    assert.equal(modalShortIdSpan.textContent, 'r7k3', 'ExpenseModal displays 4-char short ID in header');
+    assert.equal(modalIdCopyBtn.dataset.copyValue, fullTestId, 'ExpenseModal stores full ID for copy');
+    assert.equal(modalIdCopyBtn.style.display, 'inline-flex', 'ExpenseModal shows ID copy button when item has ID');
+
+    const prevDocForIdCopy = globalThis.document;
+    globalThis.document = {
+      body: { appendChild() {}, removeChild() {} },
+      createElement() {
+        return {
+          value: '',
+          style: {},
+          setAttribute() {},
+          focus() {},
+          select() {},
+          setSelectionRange() {},
+          blur() {}
+        };
+      },
+      execCommand() { return true; }
+    };
+    try {
+      await modalInst.handleCopyId(modalIdCopyBtn);
+    } finally {
+      if (prevDocForIdCopy === undefined) delete globalThis.document;
+      else globalThis.document = prevDocForIdCopy;
+    }
+    const idCopiedEvt = modalEvents.find((e) => e.type === 'id-copied');
+    assert.ok(idCopiedEvt, 'ExpenseModal.handleCopyId dispatches id-copied event');
+    assert.equal(idCopiedEvt.detail.value, fullTestId, 'id-copied detail.value is full item ID');
+    assert.equal(idCopiedEvt.detail.shortId, 'r7k3', 'id-copied detail.shortId is 4-char prefix');
+    modalInst.close(false);
+    console.log('✓ Item short ID display & click-to-copy full ID verified');
 
     // Cleanup SSE connection
     sseReq.destroy();

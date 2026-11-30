@@ -133,6 +133,18 @@ export function formatCopyablePrice(amount) {
   });
 }
 
+/**
+ * Format a PocketBase record ID into a short display prefix (default 4 chars).
+ * Returns empty string for empty/null/undefined input.
+ */
+export function formatShortId(id, length = 4) {
+  if (id === null || id === undefined) return '';
+  const trimmed = String(id).trim();
+  if (!trimmed) return '';
+  const len = Math.max(1, Number(length) || 4);
+  return trimmed.slice(0, len);
+}
+
 export const CURRENCY_SYMBOL_RULES = [
   { symbol: '₩', aliases: ['korea', '한국', '대한민국', 'kr', 'kor', 'won', 'krw', '원'] },
   { symbol: '$', aliases: ['usa', 'us', '미국', 'usd', '달러', '$'] },

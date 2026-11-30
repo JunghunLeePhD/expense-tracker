@@ -573,6 +573,11 @@ export class ExpenseApp extends HTMLElement {
       if (!modeToast) return;
       modeToast.showMessage(e.detail?.success ? `✓ ${e.detail.value}` : '⚠️ 복사 실패');
     });
+    this.addEventListener('id-copied', (e) => {
+      const modeToast = this.querySelector('#mode-toast');
+      if (!modeToast) return;
+      modeToast.showMessage(e.detail?.success ? `✓ ${e.detail.value}` : '⚠️ 복사 실패');
+    });
 
     const refreshCurrentMonth = async () => {
       await this.reloadOptions();

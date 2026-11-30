@@ -25,7 +25,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(!indexHtml.includes('expense_theme') && !indexHtml.includes('expense_user_settings'), 'index.html removes theme switching storage script');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets fixed data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.14.0'), 'index.html references app.css v=3.14.0');
+assert.ok(indexHtml.includes('app.css?v=3.15.3'), 'index.html references app.css v=3.15.3');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -123,12 +123,12 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.14.0'), 'sw.js cache name updated to v3.14.0');
+assert.ok(swJs.includes('expense-tracker-v3.15.3'), 'sw.js cache name updated to v3.15.3');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(swJs.includes('/js/utils/updates.js'), 'sw.js caches updates.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.14.0', 'package.json version is 3.14.0');
+assert.equal(pkgJson.version, '3.15.3', 'package.json version is 3.15.3');
 assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
@@ -642,6 +642,53 @@ const mockStorage = {
 assert.equal(setLastSeenUpdateVersion('v3.14.0', mockStorage), '3.14.0', 'setLastSeenUpdateVersion normalizes and persists minor version');
 assert.equal(getLastSeenUpdateVersion(mockStorage), '3.14.0', 'getLastSeenUpdateVersion reads persisted minor version');
 assert.ok(fs.existsSync(path.join(ROOT_DIR, 'updates', 'v3.14.0.md')), 'updates/v3.14.0.md release note file exists');
-console.log('✓ Update notification utilities & updates/v3.14.0.md verified');
+assert.ok(fs.existsSync(path.join(ROOT_DIR, 'updates', 'v3.15.0.md')), 'updates/v3.15.0.md release note file exists');
+console.log('✓ Update notification utilities & updates/v3.15.0.md verified');
+
+// Verify Item Short ID Display & Click-to-Copy Full ID (Issue #43)
+const { formatShortId } = await import('../public/js/utils/format.js');
+assert.equal(formatShortId('r7k3m9x2p4q8w1n'), 'r7k3', 'formatShortId returns first 4 characters by default');
+assert.equal(formatShortId('abc12345', 3), 'abc', 'formatShortId supports custom prefix length');
+assert.equal(formatShortId(''), '', 'formatShortId handles empty string');
+assert.equal(formatShortId(null), '', 'formatShortId handles null');
+
+assert.ok(
+  expenseListJs.includes('formatShortId') &&
+  expenseListJs.includes('renderCopyIdButton') &&
+  expenseListJs.includes('data-action="copy-id"') &&
+  expenseListJs.includes('btn-copy-id') &&
+  expenseListJs.includes('id-copied'),
+  'expense-list.js renders short ID and dispatches id-copied with full ID'
+);
+assert.ok(
+  expenseModalJs.includes('formatShortId') &&
+  expenseModalJs.includes('modal-btn-copy-id') &&
+  expenseModalJs.includes('modal-item-short-id') &&
+  expenseModalJs.includes('syncItemIdDisplay') &&
+  expenseModalJs.includes('handleCopyId') &&
+  expenseModalJs.includes('id-copied'),
+  'expense-modal.js renders short ID in detail header and supports copying full ID'
+);
+assert.ok(expenseAppJs.includes("addEventListener('id-copied'"), 'expense-app.js listens for id-copied events');
+assert.ok(
+  tableCss.includes('.btn-copy-id') &&
+  tableCss.includes('.btn-copy-id.is-copied') &&
+  tableCss.includes('.card-id-copy.btn-copy-id') &&
+  tableCss.includes('.card-date-full') &&
+  tableCss.includes('.card-date-compact') &&
+  tableCss.includes('.id-text-full') &&
+  tableCss.includes('.id-text-compact') &&
+  tableCss.includes('[data-theme="dark"] .btn-copy-id') &&
+  tableCss.includes(':root:not([data-theme="light"]) .btn-copy-id'),
+  'table.css styles copyable ID buttons and compact MM-DD date across light, dark, and mobile card views'
+);
+assert.ok(
+  modalsCss.includes('.modal-title-group') &&
+  modalsCss.includes('.modal-id-copy.btn-copy-id') &&
+  modalsCss.includes('[data-theme="dark"] .modal-id-copy.btn-copy-id') &&
+  modalsCss.includes(':root:not([data-theme="light"]) .modal-id-copy.btn-copy-id'),
+  'modals.css styles modal header copyable ID button across light and dark themes'
+);
+console.log('✓ Item short ID display & click-to-copy full ID verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');
