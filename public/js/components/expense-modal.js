@@ -927,7 +927,7 @@ export class ExpenseModal extends HTMLElement {
     container.innerHTML = renderLinkedItemChipsHtml(allLinkedIds, this.allItems, {
       removable: true,
       clickable: true,
-      emptyText: '연결된 항목 없음 (항목 ID를 입력해 연결할 수 있습니다)'
+      emptyText: ''
     });
   }
 

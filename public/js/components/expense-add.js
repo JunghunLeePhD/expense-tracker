@@ -1093,9 +1093,7 @@ export class ExpenseAdd extends HTMLElement {
     container.innerHTML = renderLinkedItemChipsHtml(this.linkedItemIds, this.existingItems, {
       removable: true,
       clickable: false,
-      emptyText: this.isCancellation
-        ? '연결된 항목 없음 (독립 입금/환급인 경우 비워두세요)'
-        : '연결된 항목 없음 (취소/관련 항목 ID를 입력해 연결할 수 있습니다)'
+      emptyText: ''
     });
   }
 
