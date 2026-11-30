@@ -812,8 +812,8 @@ assert.ok(
   tableCss.includes('[data-theme="dark"] .expense-card.is-cancellation:not(.is-cancellation-confirmed)') &&
   tableCss.includes(':root:not([data-theme="light"]) .expense-card.is-cancellation:not(.is-cancellation-confirmed)') &&
   tableCss.includes('.expense-card.is-cancellation.is-cancellation-confirmed') &&
-  tableCss.includes('repeating-linear-gradient'),
-  'table.css styles unconfirmed cancellation items with diagonal hatch and clears hatch when confirmed in light and dark modes'
+  tableCss.includes('1.5px dashed'),
+  'table.css styles unconfirmed cancellation items with dashed outline/border and solid border when confirmed in light and dark modes'
 );
 
 const {
