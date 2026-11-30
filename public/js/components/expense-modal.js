@@ -792,7 +792,7 @@ export class ExpenseModal extends HTMLElement {
       linkedInput.placeholder = '연결할 항목 ID 입력 후 Enter (여러 개 가능)';
     }
     if (createCancelBtn) {
-      createCancelBtn.style.display = (!on && this.item && !this.item.installment_group) ? 'inline-flex' : 'none';
+      createCancelBtn.style.display = (this.item && !this.item.installment_group) ? 'inline-flex' : 'none';
     }
     this.renderLinkedItemChips();
     if (priceLabel) {
