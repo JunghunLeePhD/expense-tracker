@@ -212,7 +212,7 @@ export class ExpenseModal extends HTMLElement {
                 <div class="form-group add-meta-field full-width add-linked-field" id="modal-linked-field">
                   <div class="linked-field-header">
                     <label for="modal-linked-id-input" id="modal-linked-label">🔗 연결된 항목 ID (선택)</label>
-                    <button type="button" class="btn-cancellation-quick" id="modal-btn-create-cancellation" style="display: none;" title="이 항목과 연결된 취소/환급 항목을 새로 추가합니다" aria-label="취소 항목 추가"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
+                    <button type="button" class="btn-cancellation-quick" id="modal-btn-create-cancellation" style="display: none;" title="이 항목과 연결된 취소/환급 항목을 새로 추가합니다" aria-label="취소 항목 추가"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
                   </div>
                   <div class="linked-id-input-row">
                     <input type="text" id="modal-linked-id-input" placeholder="연결할 취소/관련 항목 ID 입력 후 Enter (여러 개 가능)" autocomplete="off" />

@@ -2751,7 +2751,7 @@ expense-options.open .modal-options {
 .modal-reverse-linked-field {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.28rem;
 }
 
 .linked-field-header {
@@ -2760,6 +2760,7 @@ expense-options.open .modal-options {
   justify-content: space-between;
   gap: 0.5rem;
   flex-wrap: wrap;
+  line-height: 1.4;
 }
 
 .linked-field-header label {
@@ -2849,10 +2850,10 @@ expense-options.open .modal-options {
   background: rgba(254, 226, 226, 0.85);
   border: 1px solid rgba(225, 29, 72, 0.35);
   color: #be123c;
-  width: 20px;
-  height: 20px;
-  min-width: 20px;
-  min-height: 20px;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 16px;
   padding: 0;
   flex-shrink: 0;
   cursor: pointer;
