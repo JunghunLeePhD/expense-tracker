@@ -1408,41 +1408,6 @@ expense-options.open .modal-options {
   flex-wrap: wrap;
 }
 
-.modal-add-dialog .cancellation-switch-control.active {
-  border-color: #fb7185;
-  background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
-  color: #be123c;
-  box-shadow: 0 2px 10px -2px rgba(225, 29, 72, 0.25);
-}
-
-.cancellation-switch-control.active .installment-switch-pill {
-  background: linear-gradient(135deg, #e11d48 0%, #f43f5e 100%);
-  box-shadow: 0 2px 8px rgba(225, 29, 72, 0.35);
-}
-
-.add-hero-card.is-cancellation {
-  border-color: rgba(244, 63, 94, 0.45);
-  background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
-}
-
-.add-hero-card.is-cancellation .add-hero-dot {
-  background: #e11d48;
-  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.16);
-}
-
-.add-hero-card.is-cancellation .add-price-eval-badge {
-  background: rgba(225, 29, 72, 0.12);
-  color: #be123c;
-}
-
-.btn-primary.is-cancellation-submit {
-  background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
-}
-
-.btn-primary.is-cancellation-submit:hover {
-  background: linear-gradient(135deg, #be123c 0%, #9f1239 100%);
-}
-
 .modal-add-dialog .installment-switch-control {
   display: inline-flex;
   align-items: center;
@@ -1518,6 +1483,41 @@ expense-options.open .modal-options {
 
 .installment-switch-control.active .installment-switch-thumb {
   transform: translateX(16px);
+}
+
+.modal-add-dialog .cancellation-switch-control.active {
+  border-color: #fb7185;
+  background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+  color: #be123c;
+  box-shadow: 0 2px 10px -2px rgba(225, 29, 72, 0.25);
+}
+
+.cancellation-switch-control.active .installment-switch-pill {
+  background: linear-gradient(135deg, #e11d48 0%, #f43f5e 100%);
+  box-shadow: 0 2px 8px rgba(225, 29, 72, 0.35);
+}
+
+.add-hero-card.is-cancellation {
+  border-color: rgba(244, 63, 94, 0.45);
+  background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+}
+
+.add-hero-card.is-cancellation .add-hero-dot {
+  background: #e11d48;
+  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.16);
+}
+
+.add-hero-card.is-cancellation .add-price-eval-badge {
+  background: rgba(225, 29, 72, 0.12);
+  color: #be123c;
+}
+
+.btn-primary.is-cancellation-submit {
+  background: linear-gradient(135deg, #e11d48 0%, #be123c 100%);
+}
+
+.btn-primary.is-cancellation-submit:hover {
+  background: linear-gradient(135deg, #be123c 0%, #9f1239 100%);
 }
 
 .add-step2-title-wrap {
@@ -2354,7 +2354,12 @@ expense-options.open .modal-options {
   }
 
   .modal-add-dialog .add-step1-footer {
-    gap: 0.45rem;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .modal-add-dialog .add-footer-switches {
+    flex: 1 1 100%;
   }
 
   .modal-add-dialog .installment-switch-control {
@@ -2364,6 +2369,8 @@ expense-options.open .modal-options {
   }
 
   .modal-add-dialog .add-footer-actions {
+    width: 100%;
+    justify-content: flex-end;
     gap: 0.42rem;
   }
 
@@ -3617,6 +3624,11 @@ expense-options.open .modal-options {
   color: #fda4af;
 }
 
+[data-theme="dark"] .cancellation-switch-control.active .installment-switch-pill {
+  background: linear-gradient(135deg, #e11d48 0%, #f43f5e 100%);
+  box-shadow: 0 2px 8px rgba(225, 29, 72, 0.4);
+}
+
 [data-theme="dark"] .add-hero-card.is-cancellation {
   border-color: rgba(251, 113, 133, 0.5);
   background: linear-gradient(135deg, rgba(136, 19, 55, 0.35) 0%, rgba(15, 23, 42, 0.95) 100%);
@@ -4376,6 +4388,11 @@ expense-options.open .modal-options {
     border-color: rgba(251, 113, 133, 0.65);
     background: rgba(225, 29, 72, 0.22);
     color: #fda4af;
+  }
+
+  :root:not([data-theme="light"]) .cancellation-switch-control.active .installment-switch-pill {
+    background: linear-gradient(135deg, #e11d48 0%, #f43f5e 100%);
+    box-shadow: 0 2px 8px rgba(225, 29, 72, 0.4);
   }
 
   :root:not([data-theme="light"]) .add-hero-card.is-cancellation {

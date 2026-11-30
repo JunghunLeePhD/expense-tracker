@@ -645,7 +645,8 @@ td.col-memo .badge-cancellation {
   opacity: 0.68;
 }
 
-.card-price.btn-copy-price.is-copied {
+.card-price.btn-copy-price.is-copied,
+.card-price.btn-copy-price.is-cancellation.is-copied {
   background: rgba(16, 185, 129, 0.14);
   border-color: rgba(16, 185, 129, 0.45);
   color: #059669;
@@ -738,7 +739,8 @@ td.col-memo .badge-cancellation {
     flex-wrap: nowrap;
   }
 
-  .card-top-left .badge-installment {
+  .card-top-left .badge-installment,
+  .card-top-left .badge-cancellation {
     flex-shrink: 0;
   }
 
@@ -773,6 +775,17 @@ td.col-memo .badge-cancellation {
 
   .card-id-copy .id-text-compact {
     display: inline;
+  }
+
+  .card-top-left .badge-cancellation {
+    padding: 0.22rem 0.42rem;
+    font-size: 0.72rem;
+    min-height: 32px;
+    border-radius: 9px;
+  }
+
+  .card-top-left .badge-cancellation .badge-cancel-icon {
+    display: none;
   }
 }
 
@@ -927,7 +940,9 @@ td.col-memo .badge-cancellation {
   border-color: rgba(56, 189, 248, 0.38);
 }
 
-[data-theme="dark"] .btn-copy-price.is-copied {
+[data-theme="dark"] .btn-copy-price.is-copied,
+[data-theme="dark"] .card-price.btn-copy-price.is-copied,
+[data-theme="dark"] .card-price.btn-copy-price.is-cancellation.is-copied {
   background: rgba(16, 185, 129, 0.22);
   border-color: rgba(52, 211, 153, 0.55);
   color: #34d399 !important;
@@ -1108,7 +1123,9 @@ td.col-memo .badge-cancellation {
     border-color: rgba(56, 189, 248, 0.38);
   }
 
-  :root:not([data-theme="light"]) .btn-copy-price.is-copied {
+  :root:not([data-theme="light"]) .btn-copy-price.is-copied,
+  :root:not([data-theme="light"]) .card-price.btn-copy-price.is-copied,
+  :root:not([data-theme="light"]) .card-price.btn-copy-price.is-cancellation.is-copied {
     background: rgba(16, 185, 129, 0.22);
     border-color: rgba(52, 211, 153, 0.55);
     color: #34d399 !important;

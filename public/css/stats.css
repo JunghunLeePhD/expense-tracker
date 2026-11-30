@@ -381,7 +381,32 @@
   justify-content: center;
   gap: 2px;
   width: 100%;
+  min-width: 0;
   height: 100%;
+}
+
+.daily-bar-col.has-cancellation .daily-bar-pillar {
+  width: clamp(4px, 52%, 14px);
+}
+
+.daily-bar-col.has-cancellation .daily-bar-cancelled-pillar {
+  width: clamp(3px, 40%, 10px);
+}
+
+@media (max-width: 768px) {
+  .daily-bar-pillars-wrap {
+    gap: 1px;
+  }
+
+  .daily-bar-col.has-cancellation .daily-bar-pillar {
+    width: 54%;
+    min-width: 3px;
+  }
+
+  .daily-bar-col.has-cancellation .daily-bar-cancelled-pillar {
+    width: 40%;
+    min-width: 3px;
+  }
 }
 
 .daily-bar-cancelled-pillar {
