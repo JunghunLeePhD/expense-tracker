@@ -3253,11 +3253,17 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(formatCurrency(-25.5, 'USD'), '-$25.5', 'Negative USD formats as -$25.5');
     assert.equal(formatCurrency(-1000, ''), '-1,000', 'Negative unknown currency formats as -1,000');
 
+    const unconfirmedCancelTotals = computeCurrencyTotals([
+      { currency: 'KRW', price: 50000 },
+      { currency: 'KRW', price: -15000, is_cancellation: true, is_cancellation_confirmed: false }
+    ]);
+    assert.equal(unconfirmedCancelTotals[0].total, 50000, 'computeCurrencyTotals excludes unconfirmed cancellation items');
+
     const cancelTotals = computeCurrencyTotals([
       { currency: 'KRW', price: 50000 },
-      { currency: 'KRW', price: -15000, is_cancellation: true }
+      { currency: 'KRW', price: -15000, is_cancellation: true, is_cancellation_confirmed: true }
     ]);
-    assert.equal(cancelTotals[0].total, 35000, 'computeCurrencyTotals subtracts cancellation items');
+    assert.equal(cancelTotals[0].total, 35000, 'computeCurrencyTotals subtracts confirmed cancellation items');
 
     const cancelCsv = buildCsvContent([
       { date: '2026-11-30', currency: 'KRW', kind: 'Shopping', method: 'Card', owner: 'Dad', price: -15000, memo: '반품 환불', is_cancellation: true }
@@ -3532,6 +3538,50 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     await api.deleteItem(linkedCancelRec.id);
     await api.deleteItem(origRec.id);
     console.log('✓ Cancellation linking PocketBase CRUD, CSV round-trip & UI verified');
+
+    // Issue #44: Cancellation confirmation toggle, filtering, CSV, and UI
+    const confirmTestRec = await api.addItem({
+      currency: 'KRW',
+      date: '2026-11-30',
+      kind: 'Food',
+      method: 'Card',
+      owner: 'Mom',
+      price: '8500',
+      memo: 'Pending Refund',
+      is_cancellation: true
+    });
+    assert.equal(Boolean(confirmTestRec.is_cancellation_confirmed), false, 'New cancellation starts unconfirmed');
+
+    const confirmedRec = await api.toggleCancellationConfirmed(confirmTestRec.id, true);
+    assert.equal(confirmedRec.is_cancellation_confirmed, true, 'toggleCancellationConfirmed sets is_cancellation_confirmed=true');
+    assert.equal(confirmedRec.price, -8500, 'toggleCancellationConfirmed preserves negative price');
+
+    const confirmedRowHtml = listInst.renderDesktopRow(confirmedRec);
+    const confirmedCardHtml = listInst.renderMobileCard(confirmedRec);
+    assert.ok(
+      confirmedRowHtml.includes('is-cancellation-confirmed') &&
+      confirmedRowHtml.includes('취소 확인') &&
+      confirmedCardHtml.includes('is-cancellation-confirmed') &&
+      !confirmedCardHtml.includes('badge-cancellation'),
+      'Confirmed cancellation renders hatch class on row/card without badge-cancellation on mobile card'
+    );
+
+    const confirmCsv = buildCsvContent([confirmedRec]);
+    assert.ok(confirmCsv.includes('취소확인'), 'CSV export includes 취소확인 column');
+    const parsedConfirmCsv = parseCsvToItems(confirmCsv);
+    assert.equal(parsedConfirmCsv[0].is_cancellation_confirmed, true, 'CSV round-trip preserves is_cancellation_confirmed');
+
+    const confirmedFilterClauses = buildFilterClauses({ cancelStatus: 'confirmed' });
+    const confirmedListRes = await api.getItems({ filter: confirmedFilterClauses.join(' && ') });
+    assert.ok(
+      confirmedListRes.items.some((it) => it.id === confirmTestRec.id),
+      'PocketBase query filters confirmed cancellation items'
+    );
+
+    const unconfirmedRec = await api.toggleCancellationConfirmed(confirmTestRec.id, false);
+    assert.equal(unconfirmedRec.is_cancellation_confirmed, false, 'toggleCancellationConfirmed toggles back to false');
+    await api.deleteItem(confirmTestRec.id);
+    console.log('✓ Cancellation confirmation toggle, filtering, CSV & UI verified');
 
     // Cleanup SSE connection
     sseReq.destroy();

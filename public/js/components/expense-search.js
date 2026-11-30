@@ -12,6 +12,8 @@ import {
 import {
   PREFIX_CATEGORY_MAP,
   SPOTLIGHT_FIELD_META,
+  formatCancelStatusLabel,
+  normalizeCancelStatusValue,
   parseSpotlightSyntax
 } from '../utils/spotlight.js';
 
@@ -29,6 +31,7 @@ export class ExpenseSearch extends HTMLElement {
     this.options = { countries: [], currencies: [], kinds: [], methods: [], owners: [] };
     this._committedQuery = '';
     this.searchMatchMode = 'similar'; // 'similar' | 'equivalent'
+    this.cancelStatus = ''; // '' | 'unconfirmed' | 'confirmed' | 'all'
     this._activeNavIndex = -1;
     this._isAdvancedOpen = false;
     this._isDateRangeOpen = false;
@@ -75,6 +78,7 @@ export class ExpenseSearch extends HTMLElement {
               <div class="spotlight-scope-pills">
                 <button type="button" class="spotlight-scope-pill" id="btn-spotlight-all-period">전체 기간</button>
                 <button type="button" class="spotlight-scope-pill" id="btn-spotlight-custom-period" aria-expanded="false">기간 선택</button>
+                <button type="button" class="spotlight-scope-pill spotlight-unconfirmed-pill" id="btn-spotlight-unconfirmed" aria-pressed="false" title="미확인 취소 항목만 필터링">미확인 취소</button>
                 <span class="spotlight-scope-summary" id="spotlight-scope-summary">${this.currentYear}년 ${this.currentMonth}월</span>
               </div>
               <div class="spotlight-scope-actions">
@@ -166,6 +170,15 @@ export class ExpenseSearch extends HTMLElement {
                 <label class="field-label" for="search-memo">메모</label>
                 <input type="text" id="search-memo" placeholder="Memo" />
               </div>
+              <div class="field-cell col-cancel-status">
+                <label class="field-label">취소 확인</label>
+                <div class="mobile-chip-picker cancel-status-chips" id="search-chips-cancel-status">
+                  <button type="button" class="mobile-option-chip active" data-cancel-status="">전체</button>
+                  <button type="button" class="mobile-option-chip" data-cancel-status="unconfirmed">미확인</button>
+                  <button type="button" class="mobile-option-chip" data-cancel-status="confirmed">확인 완료</button>
+                  <button type="button" class="mobile-option-chip" data-cancel-status="all">취소 전체</button>
+                </div>
+              </div>
             </div>
 
             <div class="spotlight-suggestions-section" id="spotlight-suggestions-section"></div>
@@ -221,6 +234,11 @@ export class ExpenseSearch extends HTMLElement {
       this._isCalendarOpen = false;
       this.syncDateRangePanelUI();
       this.applyPeriod(this.activePeriod === 'all' ? 'this-month' : 'all', true);
+      this.focusSpotlightInput();
+    });
+
+    this.querySelector('#btn-spotlight-unconfirmed')?.addEventListener('click', () => {
+      this.toggleQuickUnconfirmedFilter();
       this.focusSpotlightInput();
     });
 
@@ -441,6 +459,40 @@ export class ExpenseSearch extends HTMLElement {
     this.querySelector('#search-memo')?.addEventListener('input', () => {
       this.renderSpotlightTokens();
     });
+
+    this.querySelector('#search-chips-cancel-status')?.addEventListener('click', (e) => {
+      const chipBtn = e.target.closest('.mobile-option-chip');
+      if (!chipBtn) return;
+      this.cancelStatus = normalizeCancelStatusValue(chipBtn.dataset.cancelStatus || '');
+      this.syncCancelStatusUI();
+      this.renderSpotlightTokens();
+      this.renderSpotlightSuggestions();
+      this.triggerSearch();
+    });
+  }
+
+  syncCancelStatusUI() {
+    const container = this.querySelector('#search-chips-cancel-status');
+    if (container) {
+      container.querySelectorAll('.mobile-option-chip').forEach((btn) => {
+        const val = btn.dataset.cancelStatus || '';
+        btn.classList.toggle('active', val === (this.cancelStatus || ''));
+      });
+    }
+    const quickBtn = this.querySelector('#btn-spotlight-unconfirmed');
+    if (quickBtn) {
+      const isUnconfirmed = this.cancelStatus === 'unconfirmed';
+      quickBtn.classList.toggle('active', isUnconfirmed);
+      quickBtn.setAttribute('aria-pressed', String(isUnconfirmed));
+    }
+  }
+
+  toggleQuickUnconfirmedFilter() {
+    if (this.cancelStatus === 'unconfirmed') {
+      this.clearFilter('cancelStatus');
+    } else {
+      this.setFilter('cancelStatus', 'unconfirmed');
+    }
   }
 
   onSpotlightOpen() {
@@ -743,6 +795,9 @@ export class ExpenseSearch extends HTMLElement {
         this.activePeriod = val ? 'custom' : 'all';
         this.updateMonthLabel();
         this.updatePillUI();
+      } else if (key === 'cancelStatus') {
+        this.cancelStatus = normalizeCancelStatusValue(val);
+        this.syncCancelStatusUI();
       } else {
         const input = this.querySelector(`#search-${key}`);
         if (input) input.value = val;
@@ -768,6 +823,14 @@ export class ExpenseSearch extends HTMLElement {
         tokens.push({ key, label: SPOTLIGHT_FIELD_META[key]?.label || key, val, cls: SPOTLIGHT_FIELD_META[key]?.badgeCls || '' });
       }
     }
+    if (this.cancelStatus) {
+      tokens.push({
+        key: 'cancelStatus',
+        label: SPOTLIGHT_FIELD_META.cancelStatus.label,
+        val: formatCancelStatusLabel(this.cancelStatus),
+        cls: SPOTLIGHT_FIELD_META.cancelStatus.badgeCls
+      });
+    }
     if (this.activePeriod === 'custom') {
       const dateVal = this.querySelector('#search-date')?.value.trim();
       if (dateVal) {
@@ -788,8 +851,15 @@ export class ExpenseSearch extends HTMLElement {
   }
 
   removeLastActiveToken() {
+    if (this.activePeriod === 'custom' && this.querySelector('#search-date')?.value.trim()) {
+      this.clearFilter('date');
+      return true;
+    }
+    if (this.cancelStatus) {
+      this.clearFilter('cancelStatus');
+      return true;
+    }
     const tokenOrder = ['memo', 'price', 'owner', 'method', 'kind', 'currency'];
-    if (this.activePeriod === 'custom') tokenOrder.unshift('date');
     for (const key of tokenOrder) {
       const el = this.querySelector(`#search-${key}`);
       if (el && el.value.trim()) {
@@ -1188,7 +1258,8 @@ export class ExpenseSearch extends HTMLElement {
       method: this.querySelector('#search-method')?.value.trim() || '',
       owner: this.querySelector('#search-owner')?.value.trim() || '',
       price: this.querySelector('#search-price')?.value.trim() || '',
-      memo: this.querySelector('#search-memo')?.value.trim() || ''
+      memo: this.querySelector('#search-memo')?.value.trim() || '',
+      cancelStatus: this.cancelStatus || ''
     };
   }
 
@@ -1215,6 +1286,9 @@ export class ExpenseSearch extends HTMLElement {
       this.updateMonthLabel();
       this.updatePillUI();
       store.setChartSelectedDate(null);
+    } else if (type === 'cancelStatus') {
+      this.cancelStatus = normalizeCancelStatusValue(value || '');
+      this.syncCancelStatusUI();
     } else {
       const targetType = (type === 'country') ? 'currency' : type;
       const input = this.querySelector(`#search-${targetType}`) || this.querySelector(`#search-${type}`);
@@ -1236,6 +1310,9 @@ export class ExpenseSearch extends HTMLElement {
     } else if (type === 'date') {
       store.setChartSelectedDate(null);
       this.applyPeriod('this-month', false);
+    } else if (type === 'cancelStatus') {
+      this.cancelStatus = '';
+      this.syncCancelStatusUI();
     } else {
       const targetType = (type === 'country') ? 'currency' : type;
       const input = this.querySelector(`#search-${targetType}`) || this.querySelector(`#search-${type}`);
@@ -1260,6 +1337,9 @@ export class ExpenseSearch extends HTMLElement {
       if (val) {
         chips.push({ key, label: SPOTLIGHT_FIELD_META[key].label, val });
       }
+    }
+    if (this.cancelStatus) {
+      chips.push({ key: 'cancelStatus', label: SPOTLIGHT_FIELD_META.cancelStatus.label, val: formatCancelStatusLabel(this.cancelStatus) });
     }
     if (this.activePeriod === 'custom') {
       const dateVal = this.querySelector('#search-date')?.value.trim();
@@ -1287,6 +1367,8 @@ export class ExpenseSearch extends HTMLElement {
   resetFilters() {
     this._committedQuery = '';
     this.searchMatchMode = 'similar';
+    this.cancelStatus = '';
+    this.syncCancelStatusUI();
     const spotlightInput = this.querySelector('#spotlight-input');
     if (spotlightInput) spotlightInput.value = '';
     this.querySelectorAll('#spotlight-advanced-panel input[type="text"]').forEach((input) => {

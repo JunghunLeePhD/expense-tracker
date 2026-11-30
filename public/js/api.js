@@ -66,6 +66,7 @@ function buildItemRecordPayload(item = {}, defaultDate = '') {
     price,
     memo: item.memo || '',
     is_cancellation: isCancellation,
+    is_cancellation_confirmed: isCancellation ? Boolean(item.is_cancellation_confirmed) : false,
     linked_item_ids: serializeLinkedItemIds(item.linked_item_ids)
   };
 }
@@ -214,6 +215,16 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         linked_item_ids: serializeLinkedItemIds(linkedItemIds)
+      })
+    }, '');
+  },
+
+  async toggleCancellationConfirmed(id, confirmed) {
+    return requestJson(`${api.baseUrl}/api/collections/items/records/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        is_cancellation_confirmed: Boolean(confirmed)
       })
     }, '');
   },

@@ -12,7 +12,8 @@ export const SPOTLIGHT_FIELD_META = {
   owner: { label: '소유자', badgeCls: 'token-owner' },
   price: { label: '금액', badgeCls: 'token-price' },
   memo: { label: '메모', badgeCls: 'token-memo' },
-  date: { label: '날짜', badgeCls: 'token-date' }
+  date: { label: '날짜', badgeCls: 'token-date' },
+  cancelStatus: { label: '취소확인', badgeCls: 'token-cancel-status' }
 };
 
 export const PREFIX_CATEGORY_MAP = {
@@ -42,8 +43,30 @@ export const SPOTLIGHT_PREFIX_MAP = {
   d: 'date',
   금액: 'price',
   price: 'price',
-  p: 'price'
+  p: 'price',
+  취소: 'cancelStatus',
+  취소확인: 'cancelStatus',
+  확인: 'cancelStatus',
+  cancel: 'cancelStatus',
+  confirmed: 'cancelStatus'
 };
+
+export function normalizeCancelStatusValue(rawValue) {
+  const s = String(rawValue || '').trim().toLowerCase();
+  if (!s) return '';
+  if (['confirmed', '확인', '확인완료', '완료', 'done', 'yes', 'true', 'y'].includes(s)) return 'confirmed';
+  if (['unconfirmed', '미확인', '대기', 'pending', 'no', 'false', 'n'].includes(s)) return 'unconfirmed';
+  if (['all', '전체', '취소', 'any'].includes(s)) return 'all';
+  return '';
+}
+
+export function formatCancelStatusLabel(val) {
+  const normalized = normalizeCancelStatusValue(val);
+  if (normalized === 'confirmed') return '확인 완료';
+  if (normalized === 'unconfirmed') return '미확인';
+  if (normalized === 'all') return '취소 전체';
+  return '';
+}
 
 export function escapeFilterValue(value) {
   return String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -202,6 +225,15 @@ export function buildFilterClauses(filters = {}) {
     }
   }
 
+  const cancelStatus = normalizeCancelStatusValue(filters.cancelStatus);
+  if (cancelStatus === 'confirmed') {
+    filterClauses.push('((is_cancellation = true || price < 0) && is_cancellation_confirmed = true)');
+  } else if (cancelStatus === 'unconfirmed') {
+    filterClauses.push('((is_cancellation = true || price < 0) && is_cancellation_confirmed != true)');
+  } else if (cancelStatus === 'all') {
+    filterClauses.push('(is_cancellation = true || price < 0)');
+  }
+
   return filterClauses;
 }
 
@@ -232,6 +264,9 @@ export function parseSpotlightSyntax(rawInput = '') {
           } else if (mappedField === 'price') {
             const cleanPrice = val.replace(/,/g, '').trim();
             if (cleanPrice) parsed.price = cleanPrice;
+          } else if (mappedField === 'cancelStatus') {
+            const normStatus = normalizeCancelStatusValue(val);
+            if (normStatus) parsed.cancelStatus = normStatus;
           } else if (parsed[mappedField] && ['kind', 'method', 'owner', 'currency'].includes(mappedField)) {
             parsed[mappedField] = `${parsed[mappedField]}, ${val}`;
           } else {
@@ -334,6 +369,15 @@ export function matchesSpotlightItem(item, filters = {}) {
       });
       if (!orGroups.some(matchesGroup)) return false;
     }
+  }
+
+  const cancelStatus = normalizeCancelStatusValue(filters.cancelStatus);
+  if (cancelStatus) {
+    const isCancel = Boolean(item.is_cancellation) || (Number(item.price) || 0) < 0;
+    if (!isCancel) return false;
+    const isConfirmed = Boolean(item.is_cancellation_confirmed);
+    if (cancelStatus === 'confirmed' && !isConfirmed) return false;
+    if (cancelStatus === 'unconfirmed' && isConfirmed) return false;
   }
 
   return true;

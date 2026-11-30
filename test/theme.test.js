@@ -25,7 +25,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(!indexHtml.includes('expense_theme') && !indexHtml.includes('expense_user_settings'), 'index.html removes theme switching storage script');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets fixed data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.17.8'), 'index.html references app.css v=3.17.8');
+assert.ok(indexHtml.includes('app.css?v=3.18.6'), 'index.html references app.css v=3.18.6');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -123,12 +123,12 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.17.8'), 'sw.js cache name updated to v3.17.8');
+assert.ok(swJs.includes('expense-tracker-v3.18.6'), 'sw.js cache name updated to v3.18.6');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(swJs.includes('/js/utils/updates.js'), 'sw.js caches updates.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.17.8', 'package.json version is 3.17.8');
+assert.equal(pkgJson.version, '3.18.6', 'package.json version is 3.18.6');
 assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
@@ -796,5 +796,83 @@ assert.ok(
   'expense-modal.js unifies direct and reverse linked chips in #modal-linked-items-chips'
 );
 console.log('✓ Cancellation linking helpers, migration, and styles verified');
+
+// Issue #44: Cancellation confirmation toggle, diagonal hatch CSS, and filter helpers
+const confirmMigration = fs.readFileSync(
+  path.join(ROOT_DIR, 'pb_migrations/1794600000_add_cancellation_confirmed_field.js'),
+  'utf-8'
+);
+assert.ok(
+  confirmMigration.includes('is_cancellation_confirmed') && confirmMigration.includes('BoolField'),
+  'pb_migrations/1794600000_add_cancellation_confirmed_field.js adds is_cancellation_confirmed BoolField'
+);
+
+assert.ok(
+  tableCss.includes('.expense-card.is-cancellation:not(.is-cancellation-confirmed)') &&
+  tableCss.includes('[data-theme="dark"] .expense-card.is-cancellation:not(.is-cancellation-confirmed)') &&
+  tableCss.includes(':root:not([data-theme="light"]) .expense-card.is-cancellation:not(.is-cancellation-confirmed)') &&
+  tableCss.includes('.expense-card.is-cancellation.is-cancellation-confirmed') &&
+  tableCss.includes('1.5px dashed'),
+  'table.css styles unconfirmed cancellation items with dashed outline/border and solid border when confirmed in light and dark modes'
+);
+
+const {
+  buildFilterClauses,
+  matchesSpotlightItem,
+  normalizeCancelStatusValue,
+  parseSpotlightSyntax
+} = await import('../public/js/utils/spotlight.js');
+
+assert.equal(normalizeCancelStatusValue('확인'), 'confirmed', 'normalizeCancelStatusValue maps 확인 to confirmed');
+assert.equal(normalizeCancelStatusValue('미확인'), 'unconfirmed', 'normalizeCancelStatusValue maps 미확인 to unconfirmed');
+assert.equal(normalizeCancelStatusValue('취소'), 'all', 'normalizeCancelStatusValue maps 취소 to all');
+
+const parsedConfirmSyntax = parseSpotlightSyntax('취소확인:미확인 스타벅스');
+assert.equal(parsedConfirmSyntax.filters.cancelStatus, 'unconfirmed', 'parseSpotlightSyntax parses 취소확인:미확인');
+assert.equal(parsedConfirmSyntax.freeText, '스타벅스', 'parseSpotlightSyntax preserves freeText after cancelStatus');
+
+assert.ok(
+  buildFilterClauses({ cancelStatus: 'confirmed' }).some((c) => c.includes('is_cancellation_confirmed = true')),
+  'buildFilterClauses filters confirmed cancellations'
+);
+assert.ok(
+  buildFilterClauses({ cancelStatus: 'unconfirmed' }).some((c) => c.includes('is_cancellation_confirmed != true')),
+  'buildFilterClauses filters unconfirmed cancellations'
+);
+
+assert.equal(
+  matchesSpotlightItem({ price: -5000, is_cancellation: true, is_cancellation_confirmed: true }, { cancelStatus: 'confirmed' }),
+  true,
+  'matchesSpotlightItem matches confirmed cancellation'
+);
+assert.equal(
+  matchesSpotlightItem({ price: -5000, is_cancellation: true, is_cancellation_confirmed: false }, { cancelStatus: 'confirmed' }),
+  false,
+  'matchesSpotlightItem excludes unconfirmed cancellation from confirmed filter'
+);
+assert.equal(
+  matchesSpotlightItem({ price: 5000, is_cancellation: false }, { cancelStatus: 'unconfirmed' }),
+  false,
+  'matchesSpotlightItem excludes non-cancellation items from cancelStatus filter'
+);
+console.log('✓ Cancellation confirmation migration, hatch styles, and Spotlight filters verified');
+
+const layoutCss = fs.readFileSync(path.join(publicDir, 'css/layout.css'), 'utf-8');
+const formsCss = fs.readFileSync(path.join(publicDir, 'css/forms.css'), 'utf-8');
+const expenseSearchJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-search.js'), 'utf-8');
+assert.ok(
+  expenseAppJs.includes('btn-filter-unconfirmed') &&
+  expenseSearchJs.includes('btn-spotlight-unconfirmed') &&
+  expenseSearchJs.includes('toggleQuickUnconfirmedFilter') &&
+  expenseSearchJs.includes("this.setFilter('cancelStatus', 'unconfirmed')") &&
+  expenseSearchJs.includes("this.clearFilter('cancelStatus')") &&
+  layoutCss.includes('.summary-unconfirmed-pill') &&
+  layoutCss.includes('[data-theme="dark"] .summary-unconfirmed-pill') &&
+  layoutCss.includes(':root:not([data-theme="light"]) .summary-unconfirmed-pill') &&
+  formsCss.includes('.spotlight-unconfirmed-pill') &&
+  formsCss.includes('[data-theme="dark"] .spotlight-scope-pill.spotlight-unconfirmed-pill'),
+  'Quick unconfirmed cancellation filter pills and dark/light styles are wired'
+);
+console.log('✓ Quick unconfirmed cancellation filter pills verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');

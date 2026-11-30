@@ -299,6 +299,9 @@ export function computeCurrencyTotals(items = []) {
 
   const map = new Map();
   for (const item of items) {
+    if (isCancellationItem(item) && !item.is_cancellation_confirmed) {
+      continue;
+    }
     const { rawCurr, symbol, key } = resolveCurrencyGroupKey(item.currency || item.country || '');
     const price = Number(item.price) || 0;
 
