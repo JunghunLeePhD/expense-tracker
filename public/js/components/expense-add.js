@@ -1043,12 +1043,16 @@ export class ExpenseAdd extends HTMLElement {
   handlePriceInput(inputEl) {
     if (!inputEl) return;
     const trigger = detectMinusCancellationTrigger(inputEl.value);
+    if (trigger.cleanedValue !== inputEl.value) {
+      inputEl.value = trigger.cleanedValue;
+    }
     if (trigger.shouldEnableCancellation) {
-      if (trigger.cleanedValue !== inputEl.value) {
-        inputEl.value = trigger.cleanedValue;
-      }
       if (!this.isCancellation) {
         this.setCancellationMode(true);
+      }
+    } else if (trigger.shouldDisableCancellation) {
+      if (this.isCancellation) {
+        this.setCancellationMode(false);
       }
     }
     formatInputElementWithCommas(inputEl);
