@@ -470,13 +470,6 @@ td.col-memo .badge-cancellation {
   min-width: 0;
 }
 
-.card-actions-col {
-  display: flex;
-  align-items: stretch;
-  flex: 0 0 auto;
-  gap: clamp(0.32rem, 1vw, 0.5rem);
-}
-
 .card-memo-row {
   display: flex;
   align-items: flex-start;
@@ -625,7 +618,7 @@ td.col-memo .badge-cancellation {
   height: auto;
   min-height: clamp(36px, 5.5vw, 44px);
   justify-content: center;
-  flex: 1 1 auto;
+  flex: 6 1 56%;
   min-width: 0;
   width: auto;
   gap: clamp(0.28rem, 0.85vw, 0.45rem);
@@ -660,7 +653,7 @@ td.col-memo .badge-cancellation {
 }
 
 .card-id-copy.btn-copy-id {
-  flex: 0 0 auto;
+  flex: 2.4 0 auto;
   justify-content: center;
   min-height: clamp(36px, 5.5vw, 44px);
   padding: clamp(0.36rem, 1vw, 0.52rem) clamp(0.55rem, 1.4vw, 0.85rem);
