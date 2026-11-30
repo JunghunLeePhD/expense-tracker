@@ -321,7 +321,7 @@ export class ExpenseAdd extends HTMLElement {
           </div>
 
           <div class="add-footer-actions">
-            <button type="button" class="btn btn-secondary" data-action="close" id="btn-add-cancel">취소</button>
+            <button type="button" class="btn btn-secondary" data-action="close" id="btn-add-cancel">닫기</button>
             <button type="submit" form="add-form" class="btn btn-primary" id="btn-add">추가</button>
             <button type="button" class="btn btn-primary" id="btn-ai-submit" style="display: none;">✨ 이미지에서 추출</button>
           </div>
@@ -1112,7 +1112,10 @@ export class ExpenseAdd extends HTMLElement {
 
     const priceEl = this.querySelector('#add-price');
     const numericPrice = Number(ext.price) || 0;
-    const isCancel = Boolean(ext.is_cancellation) || numericPrice < 0;
+    const instMonths = Number(ext.installment_months) || 1;
+    const isCancel = instMonths >= 2
+      ? false
+      : Boolean(this.isCancellation || ext.is_cancellation || numericPrice < 0);
     if (priceEl) {
       const absPrice = Math.abs(numericPrice);
       priceEl.value = absPrice > 0 ? formatNumberWithCommas(absPrice) : '';
@@ -1125,7 +1128,6 @@ export class ExpenseAdd extends HTMLElement {
       memoEl.value = String(ext.memo || '');
     }
 
-    const instMonths = Number(ext.installment_months) || 1;
     const monthsInput = this.querySelector('#add-installment-months');
     const firstInput = this.querySelector('#add-installment-first');
     const monthlyInput = this.querySelector('#add-installment-monthly');

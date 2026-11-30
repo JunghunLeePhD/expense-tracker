@@ -714,7 +714,7 @@ export class ExpenseList extends HTMLElement {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
     const isCancel = isCancellationItem(item);
-    const cancelBadgeHtml = isCancel ? '<span class="badge badge-cancellation">↩️ 취소</span>' : '';
+    const cancelBadgeHtml = isCancel ? '<span class="badge badge-cancellation"><span class="badge-cancel-icon" aria-hidden="true">↩️ </span>취소</span>' : '';
     return `
       <tr class="item-row${isCancel ? ' is-cancellation' : ''}" data-id="${item.id}">
         <td class="col-id">${this.renderCopyIdButton(item)}</td>
@@ -752,7 +752,7 @@ export class ExpenseList extends HTMLElement {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
     const isCancel = isCancellationItem(item);
-    const cancelBadgeHtml = isCancel ? '<span class="badge badge-cancellation">↩️ 취소</span>' : '';
+    const cancelBadgeHtml = isCancel ? '<span class="badge badge-cancellation"><span class="badge-cancel-icon" aria-hidden="true">↩️ </span>취소</span>' : '';
     const hasMemo = Boolean(displayMemo && displayMemo.trim());
 
     const kindBadgeHtml = this.renderCardPropertyBadge('badge-kind', 'kind', item.kind, CARD_PROP_ICONS.kind);

@@ -2,14 +2,14 @@
  * CSV serialization/parsing, option harvesting, clipboard copy, file encoding, and download helpers.
  */
 
-import { parsePrice } from './format.js';
+import { isCancellationItem, normalizeSignedPrice, parsePrice } from './format.js';
 import { getTodayLocalDate } from './date.js';
 
 /**
  * Build UTF-8 BOM CSV string including installment metadata columns.
  */
 export function buildCsvContent(items = []) {
-  const headers = ['날짜', '통화', '분류', '결제수단', '소유자', '금액', '메모', '할부그룹', '할부회차', '할부개월', '할부총액'];
+  const headers = ['날짜', '통화', '분류', '결제수단', '소유자', '금액', '메모', '할부그룹', '할부회차', '할부개월', '할부총액', '취소여부'];
   const rows = items.map((item) => {
     const hasInstallment = Boolean(item.installment_group);
     return [
@@ -23,7 +23,8 @@ export function buildCsvContent(items = []) {
       `"${hasInstallment ? String(item.installment_group).replace(/"/g, '""') : ''}"`,
       hasInstallment && item.installment_index ? Number(item.installment_index) : '',
       hasInstallment && item.installment_total ? Number(item.installment_total) : '',
-      hasInstallment && item.installment_total_price ? Number(item.installment_total_price) : ''
+      hasInstallment && item.installment_total_price ? Number(item.installment_total_price) : '',
+      isCancellationItem(item) ? 'Y' : ''
     ];
   });
 
@@ -80,6 +81,7 @@ export function parseCsvToItems(csvText) {
   const instIndexIdx = findIndex(['할부회차', 'installment_index']);
   const instTotalIdx = findIndex(['할부개월', '할부총개월', 'installment_total']);
   const instTotalPriceIdx = findIndex(['할부총액', 'installment_total_price']);
+  const cancelIdx = findIndex(['취소여부', '취소', 'is_cancellation', 'cancellation']);
 
   const items = [];
   for (let i = 1; i < lines.length; i++) {
@@ -87,7 +89,10 @@ export function parseCsvToItems(csvText) {
     if (row.length < 2) continue;
 
     const rawPrice = priceIdx >= 0 ? row[priceIdx] : '0';
-    const price = parsePrice(rawPrice);
+    const rawNumericPrice = parsePrice(rawPrice);
+    const rawCancel = cancelIdx >= 0 ? String(row[cancelIdx] || '').trim().toLowerCase() : '';
+    const isCancellation = ['y', 'yes', 'true', '1', '취소'].includes(rawCancel) || rawNumericPrice < 0;
+    const price = normalizeSignedPrice(rawNumericPrice, isCancellation);
     const curr = currIdx >= 0 ? row[currIdx] : '';
     const rawDate = dateIdx >= 0 ? row[dateIdx] : '';
     const instGroup = instGroupIdx >= 0 ? (row[instGroupIdx] || '').trim() : '';
@@ -100,7 +105,8 @@ export function parseCsvToItems(csvText) {
       method: methodIdx >= 0 ? row[methodIdx] : '',
       owner: ownerIdx >= 0 ? row[ownerIdx] : '',
       price,
-      memo: memoIdx >= 0 ? row[memoIdx] : ''
+      memo: memoIdx >= 0 ? row[memoIdx] : '',
+      is_cancellation: isCancellation
     };
 
     if (instGroup) {

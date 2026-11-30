@@ -83,10 +83,16 @@ export function computeStatsBreakdown(items = [], key = 'kind') {
     entry.items.push(item);
   }
 
-  const denominator = total > 0 ? total : absTotal;
-  const groups = Array.from(map.entries())
+  const entries = Array.from(map.entries());
+  const hasNegativeGroup = entries.some(([, d]) => d.amount < 0);
+  const sumAbsGroups = entries.reduce((acc, [, d]) => acc + Math.abs(d.amount), 0);
+  const useSignedTotal = !hasNegativeGroup && total > 0;
+  const denominator = useSignedTotal ? total : (sumAbsGroups > 0 ? sumAbsGroups : absTotal);
+  const groups = entries
     .map(([name, data]) => {
-      const basis = total > 0 ? data.amount : data.absAmount;
+      const basis = useSignedTotal
+        ? data.amount
+        : (sumAbsGroups > 0 ? Math.abs(data.amount) : data.absAmount);
       const percent = denominator > 0 ? (basis / denominator) * 100 : 0;
       return {
         name,

@@ -217,14 +217,17 @@ export function getCurrencySymbol(currencyOrCountry = '') {
  * returns only the cleanly formatted number with commas.
  */
 export function formatCurrency(amount, currencyOrCountry = '') {
-  const num = Number(amount) || 0;
-  const formattedNum = num.toLocaleString(undefined, {
+  const raw = Number(amount) || 0;
+  const num = Object.is(raw, -0) ? 0 : raw;
+  const isNegative = num < 0;
+  const formattedAbs = Math.abs(num).toLocaleString(undefined, {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
     useGrouping: true
   });
   const symbol = getCurrencySymbol(currencyOrCountry);
-  return symbol ? `${symbol}${formattedNum}` : formattedNum;
+  const sign = isNegative ? '-' : '';
+  return symbol ? `${sign}${symbol}${formattedAbs}` : `${sign}${formattedAbs}`;
 }
 
 export function resolveCurrencyGroupKey(rawCurr = '') {

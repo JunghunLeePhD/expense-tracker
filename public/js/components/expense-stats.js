@@ -248,7 +248,7 @@ export class ExpenseStats extends HTMLElement {
     }
     return `
       <span class="daily-chart-hint">
-        💡 막대를 클릭하면 날짜별 분류 내역을 볼 수 있습니다${peakDay ? ` · 최고 지출일: <strong>${this.escape(formatDateWithWeekday(peakDay.date))}</strong> (${this.escape(formatCurrency(peakDay.total, activeCurrency))})` : ''}
+        💡 막대를 클릭하면 날짜별 분류 내역을 볼 수 있습니다${peakDay ? ` · 최고 지출일: <strong>${this.escape(formatDateWithWeekday(peakDay.date))}</strong> (${this.escape(formatCurrency(peakDay.netTotal !== undefined ? peakDay.netTotal : peakDay.total, activeCurrency))})` : ''}
       </span>
     `;
   }
@@ -275,7 +275,9 @@ export class ExpenseStats extends HTMLElement {
 
     let peakDay = null;
     for (const day of chartSeries.days) {
-      if (day.total > 0 && (!peakDay || day.total > peakDay.total)) {
+      const dayNet = day.netTotal !== undefined ? day.netTotal : day.total;
+      const peakNet = peakDay ? (peakDay.netTotal !== undefined ? peakDay.netTotal : peakDay.total) : 0;
+      if (dayNet > 0 && (!peakDay || dayNet > peakNet)) {
         peakDay = day;
       }
     }

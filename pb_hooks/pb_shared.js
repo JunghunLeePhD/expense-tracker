@@ -122,7 +122,8 @@ try:
     if has_items:
         cols = [c[1] for c in cur.execute("PRAGMA table_info(items)").fetchall()]
         wanted = ['currency', 'country', 'date', 'kind', 'method', 'owner', 'price', 'memo',
-                  'installment_group', 'installment_index', 'installment_total', 'installment_total_price']
+                  'installment_group', 'installment_index', 'installment_total', 'installment_total_price',
+                  'is_cancellation']
         sel_cols = [c for c in wanted if c in cols]
         if sel_cols:
             rows = cur.execute(f"SELECT {', '.join(sel_cols)} FROM items").fetchall()
