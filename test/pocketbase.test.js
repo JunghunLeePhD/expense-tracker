@@ -3253,11 +3253,17 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(formatCurrency(-25.5, 'USD'), '-$25.5', 'Negative USD formats as -$25.5');
     assert.equal(formatCurrency(-1000, ''), '-1,000', 'Negative unknown currency formats as -1,000');
 
+    const unconfirmedCancelTotals = computeCurrencyTotals([
+      { currency: 'KRW', price: 50000 },
+      { currency: 'KRW', price: -15000, is_cancellation: true, is_cancellation_confirmed: false }
+    ]);
+    assert.equal(unconfirmedCancelTotals[0].total, 50000, 'computeCurrencyTotals excludes unconfirmed cancellation items');
+
     const cancelTotals = computeCurrencyTotals([
       { currency: 'KRW', price: 50000 },
-      { currency: 'KRW', price: -15000, is_cancellation: true }
+      { currency: 'KRW', price: -15000, is_cancellation: true, is_cancellation_confirmed: true }
     ]);
-    assert.equal(cancelTotals[0].total, 35000, 'computeCurrencyTotals subtracts cancellation items');
+    assert.equal(cancelTotals[0].total, 35000, 'computeCurrencyTotals subtracts confirmed cancellation items');
 
     const cancelCsv = buildCsvContent([
       { date: '2026-11-30', currency: 'KRW', kind: 'Shopping', method: 'Card', owner: 'Dad', price: -15000, memo: '반품 환불', is_cancellation: true }
