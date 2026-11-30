@@ -164,6 +164,89 @@
   opacity: 1;
 }
 
+.expense-table th.col-id,
+.expense-table td.col-id {
+  width: 88px;
+  text-align: center;
+}
+
+.btn-copy-id {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  max-width: 100%;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 0.2rem 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #475569;
+  cursor: pointer;
+  line-height: 1.25;
+  vertical-align: middle;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.btn-copy-id .id-prefix {
+  opacity: 0.65;
+}
+
+.btn-copy-id .id-text {
+  letter-spacing: 0.02em;
+}
+
+.copy-id-icon {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  opacity: 0.52;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.copy-id-icon.copy-icon-check {
+  display: none;
+}
+
+.btn-copy-id:hover {
+  background: rgba(30, 115, 233, 0.1);
+  border-color: rgba(30, 115, 233, 0.28);
+  color: #1d4ed8;
+}
+
+.btn-copy-id:hover .copy-id-icon,
+.btn-copy-id:focus-visible .copy-id-icon {
+  opacity: 0.95;
+}
+
+.btn-copy-id:active {
+  transform: scale(0.97);
+}
+
+.btn-copy-id:focus-visible {
+  outline: 2px solid var(--color-add-border);
+  outline-offset: 2px;
+}
+
+.btn-copy-id.is-copied {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #059669;
+}
+
+.btn-copy-id.is-copied .copy-icon-default {
+  display: none;
+}
+
+.btn-copy-id.is-copied .copy-icon-check {
+  display: inline-block;
+  opacity: 1;
+}
+
 .expense-table td.col-memo {
   text-align: left;
   padding-left: 0.8rem;
@@ -486,6 +569,8 @@ td.col-memo .badge-installment {
 
 .card-price-row {
   display: flex;
+  align-items: stretch;
+  gap: clamp(0.36rem, 1vw, 0.55rem);
   width: 100%;
   min-width: 0;
 }
@@ -527,6 +612,16 @@ td.col-memo .badge-installment {
   background: rgba(16, 185, 129, 0.14);
   border-color: rgba(16, 185, 129, 0.45);
   color: #059669;
+}
+
+.card-id-copy.btn-copy-id {
+  flex: 0 0 auto;
+  min-height: clamp(36px, 5.5vw, 44px);
+  padding: clamp(0.38rem, 1vw, 0.52rem) clamp(0.5rem, 1.3vw, 0.72rem);
+  border-radius: 10px;
+  font-size: clamp(0.76rem, 1.5vw, 0.9rem);
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .card-btn-edit,
@@ -650,6 +745,12 @@ td.col-memo .badge-installment {
     min-height: 36px;
   }
 
+  .card-id-copy.btn-copy-id {
+    padding: 0.34rem 0.46rem;
+    min-height: 36px;
+    font-size: 0.74rem;
+  }
+
   .card-btn-edit,
   .card-btn-delete {
     width: auto;
@@ -753,6 +854,25 @@ td.col-memo .badge-installment {
 }
 
 [data-theme="dark"] .btn-copy-price.is-copied {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #34d399 !important;
+}
+
+[data-theme="dark"] .btn-copy-id,
+[data-theme="dark"] .card-id-copy.btn-copy-id {
+  background: #1e293b;
+  border-color: #334155;
+  color: #cbd5e1 !important;
+}
+
+[data-theme="dark"] .btn-copy-id:hover {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.4);
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .btn-copy-id.is-copied {
   background: rgba(16, 185, 129, 0.22);
   border-color: rgba(52, 211, 153, 0.55);
   color: #34d399 !important;
@@ -896,6 +1016,25 @@ td.col-memo .badge-installment {
   }
 
   :root:not([data-theme="light"]) .btn-copy-price.is-copied {
+    background: rgba(16, 185, 129, 0.22);
+    border-color: rgba(52, 211, 153, 0.55);
+    color: #34d399 !important;
+  }
+
+  :root:not([data-theme="light"]) .btn-copy-id,
+  :root:not([data-theme="light"]) .card-id-copy.btn-copy-id {
+    background: #1e293b;
+    border-color: #334155;
+    color: #cbd5e1 !important;
+  }
+
+  :root:not([data-theme="light"]) .btn-copy-id:hover {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.4);
+    color: #ffffff !important;
+  }
+
+  :root:not([data-theme="light"]) .btn-copy-id.is-copied {
     background: rgba(16, 185, 129, 0.22);
     border-color: rgba(52, 211, 153, 0.55);
     color: #34d399 !important;

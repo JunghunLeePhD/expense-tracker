@@ -59,6 +59,22 @@ expense-add.open {
   font-weight: 700;
 }
 
+.modal-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.modal-id-copy.btn-copy-id {
+  padding: 0.22rem 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border-radius: 8px;
+  line-height: 1.25;
+}
+
 .btn-close {
   background: transparent;
   border: none;
@@ -3535,6 +3551,24 @@ expense-options.open .modal-options {
   border-color: #1e293b;
 }
 
+[data-theme="dark"] .modal-id-copy.btn-copy-id {
+  background: #1e293b;
+  border-color: #334155;
+  color: #cbd5e1 !important;
+}
+
+[data-theme="dark"] .modal-id-copy.btn-copy-id:hover {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.4);
+  color: #ffffff !important;
+}
+
+[data-theme="dark"] .modal-id-copy.btn-copy-id.is-copied {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #34d399 !important;
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .modal-dialog {
     background: #0f172a;
@@ -4260,6 +4294,24 @@ expense-options.open .modal-options {
 
   :root:not([data-theme="light"]) .update-note-content {
     color: #e2e8f0;
+  }
+
+  :root:not([data-theme="light"]) .modal-id-copy.btn-copy-id {
+    background: #1e293b;
+    border-color: #334155;
+    color: #cbd5e1 !important;
+  }
+
+  :root:not([data-theme="light"]) .modal-id-copy.btn-copy-id:hover {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.4);
+    color: #ffffff !important;
+  }
+
+  :root:not([data-theme="light"]) .modal-id-copy.btn-copy-id.is-copied {
+    background: rgba(16, 185, 129, 0.22);
+    border-color: rgba(52, 211, 153, 0.55);
+    color: #34d399 !important;
   }
 
 }
