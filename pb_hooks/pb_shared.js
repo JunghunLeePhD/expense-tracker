@@ -82,6 +82,9 @@ function normalizeCancellationFields(record) {
   if (record.collection && record.collection().fields.getByName("linked_item_ids")) {
     record.set("linked_item_ids", serializeLinkedItemIds(record.get("linked_item_ids")));
   }
+  if (record.collection && record.collection().fields.getByName("is_cancellation_confirmed")) {
+    record.set("is_cancellation_confirmed", isCancellation ? Boolean(record.get("is_cancellation_confirmed")) : false);
+  }
 }
 
 function parseStrictPrice(val) {
@@ -181,7 +184,7 @@ try:
         cols = [c[1] for c in cur.execute("PRAGMA table_info(items)").fetchall()]
         wanted = ['currency', 'country', 'date', 'kind', 'method', 'owner', 'price', 'memo',
                   'installment_group', 'installment_index', 'installment_total', 'installment_total_price',
-                  'is_cancellation', 'linked_item_ids']
+                  'is_cancellation', 'linked_item_ids', 'is_cancellation_confirmed']
         sel_cols = [c for c in wanted if c in cols]
         if sel_cols:
             rows = cur.execute(f"SELECT {', '.join(sel_cols)} FROM items").fetchall()

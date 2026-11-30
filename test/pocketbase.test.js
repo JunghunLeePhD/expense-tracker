@@ -3533,6 +3533,50 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     await api.deleteItem(origRec.id);
     console.log('✓ Cancellation linking PocketBase CRUD, CSV round-trip & UI verified');
 
+    // Issue #44: Cancellation confirmation toggle, filtering, CSV, and UI
+    const confirmTestRec = await api.addItem({
+      currency: 'KRW',
+      date: '2026-11-30',
+      kind: 'Food',
+      method: 'Card',
+      owner: 'Mom',
+      price: '8500',
+      memo: 'Pending Refund',
+      is_cancellation: true
+    });
+    assert.equal(Boolean(confirmTestRec.is_cancellation_confirmed), false, 'New cancellation starts unconfirmed');
+
+    const confirmedRec = await api.toggleCancellationConfirmed(confirmTestRec.id, true);
+    assert.equal(confirmedRec.is_cancellation_confirmed, true, 'toggleCancellationConfirmed sets is_cancellation_confirmed=true');
+    assert.equal(confirmedRec.price, -8500, 'toggleCancellationConfirmed preserves negative price');
+
+    const confirmedRowHtml = listInst.renderDesktopRow(confirmedRec);
+    const confirmedCardHtml = listInst.renderMobileCard(confirmedRec);
+    assert.ok(
+      confirmedRowHtml.includes('is-cancellation-confirmed') &&
+      confirmedRowHtml.includes('취소 확인') &&
+      confirmedCardHtml.includes('is-cancellation-confirmed') &&
+      !confirmedCardHtml.includes('badge-cancellation'),
+      'Confirmed cancellation renders hatch class on row/card without badge-cancellation on mobile card'
+    );
+
+    const confirmCsv = buildCsvContent([confirmedRec]);
+    assert.ok(confirmCsv.includes('취소확인'), 'CSV export includes 취소확인 column');
+    const parsedConfirmCsv = parseCsvToItems(confirmCsv);
+    assert.equal(parsedConfirmCsv[0].is_cancellation_confirmed, true, 'CSV round-trip preserves is_cancellation_confirmed');
+
+    const confirmedFilterClauses = buildFilterClauses({ cancelStatus: 'confirmed' });
+    const confirmedListRes = await api.getItems({ filter: confirmedFilterClauses.join(' && ') });
+    assert.ok(
+      confirmedListRes.items.some((it) => it.id === confirmTestRec.id),
+      'PocketBase query filters confirmed cancellation items'
+    );
+
+    const unconfirmedRec = await api.toggleCancellationConfirmed(confirmTestRec.id, false);
+    assert.equal(unconfirmedRec.is_cancellation_confirmed, false, 'toggleCancellationConfirmed toggles back to false');
+    await api.deleteItem(confirmTestRec.id);
+    console.log('✓ Cancellation confirmation toggle, filtering, CSV & UI verified');
+
     // Cleanup SSE connection
     sseReq.destroy();
     console.log('✓ Multi-Device Real-Time SSE Synchronization verified (create, update, delete, options)');

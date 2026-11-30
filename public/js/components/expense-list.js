@@ -122,6 +122,7 @@ export class ExpenseList extends HTMLElement {
 
   bindEvents() {
     this.addEventListener('click', (e) => this.handleClick(e));
+    this.addEventListener('dblclick', (e) => this.handleDoubleClick(e));
 
     this._onKeyDown = (e) => {
       if (e.key !== 'Escape') return;
@@ -361,6 +362,7 @@ export class ExpenseList extends HTMLElement {
         (prev.memo || '') !== (next.memo || '') ||
         (prev.installment_group || '') !== (next.installment_group || '') ||
         Boolean(prev.is_cancellation) !== Boolean(next.is_cancellation) ||
+        Boolean(prev.is_cancellation_confirmed) !== Boolean(next.is_cancellation_confirmed) ||
         (prev.linked_item_ids || '') !== (next.linked_item_ids || '') ||
         Number(prev.installment_index || 0) !== Number(next.installment_index || 0) ||
         Number(prev.installment_total || 0) !== Number(next.installment_total || 0) ||
@@ -749,14 +751,39 @@ export class ExpenseList extends HTMLElement {
     }).join('');
   }
 
+  handleDoubleClick(e) {
+    if (e.target.closest('button, a, input, select, textarea, .clickable-badge')) return;
+    const cancelTarget = e.target.closest('.expense-card.is-cancellation, tr.item-row.is-cancellation');
+    if (!cancelTarget) return;
+    const id = String(cancelTarget.dataset.id || '').trim();
+    if (!id) return;
+    const item = this.items.find((it) => String(it?.id || '').trim() === id);
+    this.dispatchEvent(new CustomEvent('toggle-cancellation-confirmed', {
+      bubbles: true,
+      composed: true,
+      detail: {
+        id,
+        confirmed: !Boolean(item?.is_cancellation_confirmed)
+      }
+    }));
+  }
+
   renderDesktopRow(item) {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
     const isCancel = isCancellationItem(item);
-    const cancelBadgeHtml = isCancel ? '<span class="badge badge-cancellation"><span class="badge-cancel-icon" aria-hidden="true">↩️ </span>취소</span>' : '';
+    const isCancelConfirmed = isCancel && Boolean(item.is_cancellation_confirmed);
+    const cancelBadgeHtml = isCancel
+      ? (isCancelConfirmed
+        ? '<span class="badge badge-cancellation is-confirmed"><span class="badge-cancel-icon" aria-hidden="true">✓ </span>취소 확인</span>'
+        : '<span class="badge badge-cancellation"><span class="badge-cancel-icon" aria-hidden="true">↩️ </span>취소</span>')
+      : '';
+    const rowTitle = isCancel
+      ? (isCancelConfirmed ? '더블클릭하여 취소 확인 해제' : '더블클릭하여 취소 확인 표시')
+      : '';
     const linkedBtnsHtml = this.renderLinkedItemButtons(item);
     return `
-      <tr class="item-row${isCancel ? ' is-cancellation' : ''}" data-id="${item.id}">
+      <tr class="item-row${isCancel ? ' is-cancellation' : ''}${isCancelConfirmed ? ' is-cancellation-confirmed' : ''}" data-id="${item.id}"${rowTitle ? ` title="${rowTitle}"` : ''}>
         <td class="col-id">${this.renderCopyIdButton(item)}</td>
         <td class="col-currency col-country">${this.renderFilterBadge('badge-country', 'currency', curr)}</td>
         <td class="col-date">${this.renderDateWithWeekdayHtml(item.date)}</td>
@@ -792,6 +819,10 @@ export class ExpenseList extends HTMLElement {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
     const isCancel = isCancellationItem(item);
+    const isCancelConfirmed = isCancel && Boolean(item.is_cancellation_confirmed);
+    const cardTitle = isCancel
+      ? (isCancelConfirmed ? '더블클릭하여 취소 확인 해제' : '더블클릭하여 취소 확인 표시')
+      : '';
     const hasMemo = Boolean(displayMemo && displayMemo.trim());
 
     const kindBadgeHtml = this.renderCardPropertyBadge('badge-kind', 'kind', item.kind, CARD_PROP_ICONS.kind);
@@ -809,7 +840,7 @@ export class ExpenseList extends HTMLElement {
       ? ` data-filter-type="date" data-filter-val="${this.escape(`${fullDate} ${fullDate}`)}" title="'${this.escape(fullDateLabel)}' 필터링"`
       : '';
     return `
-      <div class="expense-card${isCancel ? ' is-cancellation' : ''}" data-id="${item.id}">
+      <div class="expense-card${isCancel ? ' is-cancellation' : ''}${isCancelConfirmed ? ' is-cancellation-confirmed' : ''}" data-id="${item.id}"${cardTitle ? ` title="${cardTitle}"` : ''}>
         <div class="card-main-band">
           <div class="card-content-col">
             <div class="card-top-row">

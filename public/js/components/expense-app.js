@@ -601,6 +601,7 @@ export class ExpenseApp extends HTMLElement {
       }
     });
     this.addEventListener('unlink-reverse-item', (e) => this.handleUnlinkReverseItem(e.detail));
+    this.addEventListener('toggle-cancellation-confirmed', (e) => this.handleToggleCancellationConfirmed(e.detail));
 
     const refreshCurrentMonth = async () => {
       await this.reloadOptions();
@@ -1456,6 +1457,19 @@ export class ExpenseApp extends HTMLElement {
       {
         errorLabel: '연결 해제 실패',
         toastMessage: '🔗 연결이 해제되었습니다'
+      }
+    );
+  }
+
+  async handleToggleCancellationConfirmed({ id, confirmed } = {}) {
+    const cleanId = String(id || '').trim();
+    if (!cleanId) return;
+
+    await this.runCrudAction(
+      () => api.toggleCancellationConfirmed(cleanId, Boolean(confirmed)),
+      {
+        errorLabel: '취소 확인 변경 실패',
+        toastMessage: confirmed ? '✓ 취소 확인 완료' : '↩️ 취소 확인 해제'
       }
     );
   }

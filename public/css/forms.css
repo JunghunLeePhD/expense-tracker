@@ -166,6 +166,13 @@
 .col-owner   { flex: 1.0; min-width: 95px; }
 .col-price   { flex: 1.2; min-width: 110px; }
 .col-memo    { flex: 2.2; min-width: 160px; }
+.col-cancel-status { flex: 1 1 100%; min-width: 0; }
+
+.cancel-status-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.38rem;
+}
 
 /* Input Base Styles */
 .expense-form select,
@@ -1163,6 +1170,7 @@
   /* Search sheet fields */
 
   .search-fields-row .col-memo,
+  .search-fields-row .col-cancel-status,
   .search-fields-row .col-kind,
   .search-fields-row .col-method,
   .search-fields-row .col-owner,
