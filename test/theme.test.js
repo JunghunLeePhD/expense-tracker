@@ -25,7 +25,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(!indexHtml.includes('expense_theme') && !indexHtml.includes('expense_user_settings'), 'index.html removes theme switching storage script');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets fixed data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.15.3'), 'index.html references app.css v=3.15.3');
+assert.ok(indexHtml.includes('app.css?v=3.16.0'), 'index.html references app.css v=3.16.0');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -123,12 +123,12 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.15.3'), 'sw.js cache name updated to v3.15.3');
+assert.ok(swJs.includes('expense-tracker-v3.16.0'), 'sw.js cache name updated to v3.16.0');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(swJs.includes('/js/utils/updates.js'), 'sw.js caches updates.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.15.3', 'package.json version is 3.15.3');
+assert.equal(pkgJson.version, '3.16.0', 'package.json version is 3.16.0');
 assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
@@ -643,7 +643,8 @@ assert.equal(setLastSeenUpdateVersion('v3.14.0', mockStorage), '3.14.0', 'setLas
 assert.equal(getLastSeenUpdateVersion(mockStorage), '3.14.0', 'getLastSeenUpdateVersion reads persisted minor version');
 assert.ok(fs.existsSync(path.join(ROOT_DIR, 'updates', 'v3.14.0.md')), 'updates/v3.14.0.md release note file exists');
 assert.ok(fs.existsSync(path.join(ROOT_DIR, 'updates', 'v3.15.0.md')), 'updates/v3.15.0.md release note file exists');
-console.log('✓ Update notification utilities & updates/v3.15.0.md verified');
+assert.ok(fs.existsSync(path.join(ROOT_DIR, 'updates', 'v3.16.0.md')), 'updates/v3.16.0.md release note file exists');
+console.log('✓ Update notification utilities & updates/v3.16.0.md verified');
 
 // Verify Item Short ID Display & Click-to-Copy Full ID (Issue #43)
 const { formatShortId } = await import('../public/js/utils/format.js');
@@ -690,5 +691,59 @@ assert.ok(
   'modals.css styles modal header copyable ID button across light and dark themes'
 );
 console.log('✓ Item short ID display & click-to-copy full ID verified');
+
+// Verify Cancellation Item UI, Helpers & Stats Styling (Issue #41)
+const { isCancellationItem, normalizeSignedPrice } = await import('../public/js/utils/format.js');
+assert.equal(isCancellationItem({ price: -15000 }), true, 'isCancellationItem detects negative price');
+assert.equal(isCancellationItem({ price: 15000, is_cancellation: true }), true, 'isCancellationItem detects is_cancellation flag');
+assert.equal(isCancellationItem({ price: 15000, is_cancellation: false }), false, 'isCancellationItem returns false for normal expense');
+assert.equal(normalizeSignedPrice('15,000', true), -15000, 'normalizeSignedPrice converts cancellation amount to negative');
+assert.equal(normalizeSignedPrice('15,000', false), 15000, 'normalizeSignedPrice keeps normal expense positive');
+
+assert.ok(
+  expenseAddJs.includes('btn-toggle-cancellation') &&
+  expenseAddJs.includes('setCancellationMode') &&
+  expenseAddJs.includes('is_cancellation'),
+  'expense-add.js provides cancellation switch toggle and negative item dispatch'
+);
+assert.ok(
+  expenseModalJs.includes('modal-btn-toggle-cancellation') &&
+  expenseModalJs.includes('setCancellationMode') &&
+  expenseModalJs.includes('is_cancellation'),
+  'expense-modal.js supports viewing and toggling cancellation items'
+);
+assert.ok(
+  expenseListJs.includes('isCancellationItem') &&
+  expenseListJs.includes('badge-cancellation') &&
+  expenseListJs.includes('is-cancellation'),
+  'expense-list.js renders cancellation badge and row/card styling'
+);
+assert.ok(
+  expenseStatsJs.includes('daily-bar-cancelled-pillar') &&
+  expenseStatsJs.includes('daily-chart-cancelled-badge'),
+  'expense-stats.js renders hatched cancellation chart bars and summary badge'
+);
+assert.ok(
+  modalsCss.includes('.cancellation-switch-control.active') &&
+  modalsCss.includes('.add-hero-card.is-cancellation') &&
+  modalsCss.includes('[data-theme="dark"] .add-hero-card.is-cancellation') &&
+  modalsCss.includes(':root:not([data-theme="light"]) .add-hero-card.is-cancellation'),
+  'modals.css styles cancellation switch and hero card in light and dark modes'
+);
+assert.ok(
+  tableCss.includes('.badge-cancellation') &&
+  tableCss.includes('.expense-card.is-cancellation') &&
+  tableCss.includes('[data-theme="dark"] .badge-cancellation') &&
+  tableCss.includes(':root:not([data-theme="light"]) .badge-cancellation'),
+  'table.css styles cancellation badges and cards in light and dark modes'
+);
+assert.ok(
+  statsCss.includes('.daily-bar-cancelled-pillar') &&
+  statsCss.includes('.daily-chart-cancelled-badge') &&
+  statsCss.includes('[data-theme="dark"] .daily-chart-cancelled-badge') &&
+  statsCss.includes(':root:not([data-theme="light"]) .daily-chart-cancelled-badge'),
+  'stats.css styles hatched cancellation bars and badges in light and dark modes'
+);
+console.log('✓ Cancellation item UI, helpers, and stats styling verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');

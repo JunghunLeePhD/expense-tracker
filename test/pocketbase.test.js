@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { api, sanitizeOptionValue, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, formatShortId, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, sanitizeOptionValue, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, formatShortId, isCancellationItem, normalizeSignedPrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -3230,6 +3230,84 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(idCopiedEvt.detail.shortId, 'r7k3', 'id-copied detail.shortId is 4-char prefix');
     modalInst.close(false);
     console.log('✓ Item short ID display & click-to-copy full ID verified');
+
+    // Verify Cancellation Item Creation, Totals, Stats & UI (Issue #41)
+    assert.equal(isCancellationItem({ price: -5000 }), true);
+    assert.equal(isCancellationItem({ price: 5000, is_cancellation: true }), true);
+    assert.equal(isCancellationItem({ price: 5000 }), false);
+    assert.equal(normalizeSignedPrice('12,000', true), -12000);
+    assert.equal(normalizeSignedPrice('12,000', false), 12000);
+
+    const cancelTotals = computeCurrencyTotals([
+      { currency: 'KRW', price: 50000 },
+      { currency: 'KRW', price: -15000, is_cancellation: true }
+    ]);
+    assert.equal(cancelTotals[0].total, 35000, 'computeCurrencyTotals subtracts cancellation items');
+
+    const cancelSeries = computeDailyCategorySeries([
+      { currency: 'KRW', date: '2026-11-05', kind: 'Shopping', price: 50000 },
+      { currency: 'KRW', date: '2026-11-05', kind: 'Shopping', price: -15000, is_cancellation: true },
+      { currency: 'KRW', date: '2026-11-08', kind: 'Food', price: -8000, is_cancellation: true }
+    ], { dateFilter: '2026-11-01 2026-11-30' });
+    assert.equal(cancelSeries.totalSpending, 50000, 'Chart tracks gross spending');
+    assert.equal(cancelSeries.totalCancelled, 23000, 'Chart tracks total cancelled amount');
+    assert.equal(cancelSeries.totalAmount, 27000, 'Chart net total subtracts cancellation items');
+    const cancelNov5 = cancelSeries.days.find((d) => d.date === '2026-11-05');
+    assert.equal(cancelNov5.cancelledTotal, 15000, 'Nov 5 tracks cancelled amount');
+    assert.equal(cancelNov5.netTotal, 35000, 'Nov 5 computes net total');
+    const cancelNov8 = cancelSeries.days.find((d) => d.date === '2026-11-08');
+    assert.equal(cancelNov8.total, 0);
+    assert.equal(cancelNov8.cancelledTotal, 8000, 'Cancellation-only day tracks cancelledTotal');
+
+    const cancelCardHtml = listInst.renderMobileCard({
+      id: 'cancel_item_1',
+      currency: 'KRW',
+      date: '2026-11-30',
+      kind: 'Shopping',
+      method: 'Card',
+      owner: 'Dad',
+      price: -15000,
+      memo: '반품 환불',
+      is_cancellation: true
+    });
+    assert.ok(
+      cancelCardHtml.includes('expense-card is-cancellation') &&
+      cancelCardHtml.includes('badge-cancellation') &&
+      cancelCardHtml.includes('card-price is-cancellation'),
+      'Mobile card renders cancellation badge and styling'
+    );
+
+    const cancelRowHtml = listInst.renderDesktopRow({
+      id: 'cancel_item_1',
+      currency: 'KRW',
+      date: '2026-11-30',
+      kind: 'Shopping',
+      method: 'Card',
+      owner: 'Dad',
+      price: -15000,
+      memo: '반품 환불',
+      is_cancellation: true
+    });
+    assert.ok(
+      cancelRowHtml.includes('item-row is-cancellation') &&
+      cancelRowHtml.includes('badge-cancellation'),
+      'Desktop row renders cancellation badge and styling'
+    );
+
+    const createdCancelRec = await api.addItem({
+      currency: 'KRW',
+      date: '2026-11-30',
+      kind: 'Shopping',
+      method: 'Card',
+      owner: 'Dad',
+      price: '15000',
+      memo: 'E2E Cancellation',
+      is_cancellation: true
+    });
+    assert.equal(createdCancelRec.price, -15000, 'PocketBase stores cancellation item with negative price');
+    assert.equal(createdCancelRec.is_cancellation, true, 'PocketBase stores is_cancellation=true');
+    await api.deleteItem(createdCancelRec.id);
+    console.log('✓ Cancellation item creation, totals, stats & UI verified');
 
     // Cleanup SSE connection
     sseReq.destroy();
