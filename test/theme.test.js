@@ -781,7 +781,7 @@ assert.ok(
 );
 assert.ok(
   tableCss.includes('.btn-linked-item-ref') &&
-  tableCss.includes('.card-linked-row') &&
+  tableCss.includes('.card-memo-content') &&
   tableCss.includes('[data-theme="dark"] .btn-linked-item-ref') &&
   tableCss.includes(':root:not([data-theme="light"]) .btn-linked-item-ref'),
   'table.css styles linked-item reference chips in light and dark modes'

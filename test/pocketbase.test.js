@@ -3467,11 +3467,11 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       'Desktop row renders clickable linked-item reference chips'
     );
     assert.ok(
-      linkedCardHtml.includes('card-linked-row') &&
+      linkedCardHtml.includes('card-memo-row') &&
       linkedCardHtml.includes(`data-linked-id="${origRec.id}"`) &&
-      linkedCardHtml.indexOf('card-price-row') < linkedCardHtml.indexOf('card-linked-row') &&
-      linkedCardHtml.indexOf('card-linked-row') < linkedCardHtml.indexOf('card-memo-row'),
-      'Mobile card renders card-linked-row between card-price-row and card-memo-row'
+      linkedCardHtml.indexOf('card-price-row') < linkedCardHtml.indexOf('card-memo-row') &&
+      linkedCardHtml.indexOf('card-memo-row') < linkedCardHtml.indexOf(`data-linked-id="${origRec.id}"`),
+      'Mobile card renders linked-item reference chips inside card-memo-row'
     );
 
     const csvWithLinks = buildCsvContent([origRec, linkedCancelRec]);

@@ -815,12 +815,13 @@ td.col-memo .badge-cancellation {
   }
 }
 
-.card-linked-row {
+.card-memo-content {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.32rem;
-  margin-top: 0.25rem;
+  gap: 0.32rem 0.42rem;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .btn-linked-item-ref {
