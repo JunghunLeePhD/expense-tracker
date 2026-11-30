@@ -752,7 +752,6 @@ export class ExpenseList extends HTMLElement {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
     const isCancel = isCancellationItem(item);
-    const cancelBadgeHtml = isCancel ? '<span class="badge badge-cancellation"><span class="badge-cancel-icon" aria-hidden="true">↩️ </span>취소</span>' : '';
     const hasMemo = Boolean(displayMemo && displayMemo.trim());
 
     const kindBadgeHtml = this.renderCardPropertyBadge('badge-kind', 'kind', item.kind, CARD_PROP_ICONS.kind);
@@ -775,7 +774,6 @@ export class ExpenseList extends HTMLElement {
               <div class="card-top-left">
                 ${this.renderCopyIdButton(item, 'card-id-copy')}
                 <span class="card-date${fullDate ? ' clickable-badge' : ''}"${dateFilterAttrs}><svg class="card-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CARD_PROP_ICONS.date}</svg><span class="card-date-full">${this.renderDateWithWeekdayHtml(fullDate, { short: true })}</span><span class="card-date-compact">${this.renderDateWithWeekdayHtml(fullDate, { monthDayOnly: true })}</span></span>
-                ${cancelBadgeHtml}
                 ${badgeHtml}
               </div>
             </div>

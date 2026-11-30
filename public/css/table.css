@@ -739,8 +739,7 @@ td.col-memo .badge-cancellation {
     flex-wrap: nowrap;
   }
 
-  .card-top-left .badge-installment,
-  .card-top-left .badge-cancellation {
+  .card-top-left .badge-installment {
     flex-shrink: 0;
   }
 
@@ -775,17 +774,6 @@ td.col-memo .badge-cancellation {
 
   .card-id-copy .id-text-compact {
     display: inline;
-  }
-
-  .card-top-left .badge-cancellation {
-    padding: 0.22rem 0.42rem;
-    font-size: 0.72rem;
-    min-height: 32px;
-    border-radius: 9px;
-  }
-
-  .card-top-left .badge-cancellation .badge-cancel-icon {
-    display: none;
   }
 }
 

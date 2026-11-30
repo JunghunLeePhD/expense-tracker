@@ -3372,9 +3372,9 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     });
     assert.ok(
       cancelCardHtml.includes('expense-card is-cancellation') &&
-      cancelCardHtml.includes('badge-cancellation') &&
+      !cancelCardHtml.includes('badge-cancellation') &&
       cancelCardHtml.includes('card-price is-cancellation'),
-      'Mobile card renders cancellation badge and styling'
+      'Mobile card renders cancellation styling without badge-cancellation span'
     );
 
     const cancelRowHtml = listInst.renderDesktopRow({
