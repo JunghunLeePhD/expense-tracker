@@ -145,6 +145,26 @@ export function formatShortId(id, length = 4) {
   return trimmed.slice(0, len);
 }
 
+/**
+ * Return true when an item represents a cancellation/refund entry.
+ */
+export function isCancellationItem(item) {
+  if (!item || typeof item !== 'object') return false;
+  return Boolean(item.is_cancellation) || Number(item.price) < 0;
+}
+
+/**
+ * Normalize a price value with sign: cancellation items are always stored as negative numbers.
+ */
+export function normalizeSignedPrice(price, isCancellation = false) {
+  const numeric = parsePrice(price);
+  if (!Number.isFinite(numeric) || numeric === 0) return 0;
+  if (isCancellation || numeric < 0) {
+    return -Math.abs(numeric);
+  }
+  return numeric;
+}
+
 export const CURRENCY_SYMBOL_RULES = [
   { symbol: '₩', aliases: ['korea', '한국', '대한민국', 'kr', 'kor', 'won', 'krw', '원'] },
   { symbol: '$', aliases: ['usa', 'us', '미국', 'usd', '달러', '$'] },

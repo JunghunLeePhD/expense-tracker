@@ -135,7 +135,7 @@ export class ExpenseStats extends HTMLElement {
 
     if (
       Array.isArray(chartDays) &&
-      !chartDays.some((d) => d.date === target && d.total > 0)
+      !chartDays.some((d) => d.date === target && (d.total > 0 || (d.cancelledTotal || 0) > 0))
     ) {
       this.selectedChartDate = null;
       store.setChartSelectedDate(null);
@@ -212,11 +212,21 @@ export class ExpenseStats extends HTMLElement {
 
   renderChartDetailHtml(selectedDay, peakDay, kindColorMap, activeCurrency) {
     if (selectedDay) {
+      const cancelledSum = Number(selectedDay.cancelledTotal) || 0;
+      const netSum = selectedDay.netTotal !== undefined ? selectedDay.netTotal : (selectedDay.total - cancelledSum);
+      const cancelledChipsHtml = (selectedDay.cancelledEntries || []).map((entry) => `
+        <span class="daily-chart-detail-chip daily-chart-detail-cancelled">
+          <span class="legend-dot legend-dot-cancelled"></span>
+          <span>↩️ ${this.escape(entry.kind)} 취소</span>
+          <strong>${this.escape(formatCurrency(-entry.amount, activeCurrency))}</strong>
+        </span>
+      `).join('');
       return `
         <div class="daily-chart-detail-top">
           <span class="daily-chart-detail-date">${this.escape(formatDateWithWeekday(selectedDay.date))}</span>
           <div class="daily-chart-detail-actions">
-            <span class="daily-chart-detail-sum">합계 <strong>${this.escape(formatCurrency(selectedDay.total, activeCurrency))}</strong></span>
+            ${cancelledSum > 0 ? `<span class="daily-chart-detail-cancel-sum">취소 <strong>${this.escape(formatCurrency(-cancelledSum, activeCurrency))}</strong></span>` : ''}
+            <span class="daily-chart-detail-sum">${cancelledSum > 0 ? '순 합계' : '합계'} <strong>${this.escape(formatCurrency(netSum, activeCurrency))}</strong></span>
             <button type="button" class="btn-clear-chart-date" id="btn-clear-chart-date" title="날짜 필터 해제" aria-label="날짜 필터 해제">&times;</button>
           </div>
         </div>
@@ -232,6 +242,7 @@ export class ExpenseStats extends HTMLElement {
               </span>
             `;
           }).join('')}
+          ${cancelledChipsHtml}
         </div>
       `;
     }
@@ -301,6 +312,7 @@ export class ExpenseStats extends HTMLElement {
           </div>
           <div class="daily-chart-total">
             ${filterTagLabel ? `<span class="daily-chart-filter-tag">${this.escape(filterTagLabel)}</span>` : ''}
+            ${chartSeries.totalCancelled > 0 ? `<span class="daily-chart-cancelled-badge">↩️ 취소 ${this.escape(formatCurrency(-chartSeries.totalCancelled, activeCurrency))}</span>` : ''}
             <strong>${this.escape(formatCurrency(chartSeries.totalAmount, activeCurrency))}</strong>
             <span class="daily-chart-days-count">(${chartSeries.activeDaysCount}일)</span>
           </div>
@@ -350,11 +362,14 @@ export class ExpenseStats extends HTMLElement {
                 <div class="daily-chart-bars" role="list" aria-label="날짜별 지출 막대 그래프">
                   ${chartSeries.days.map((day, idx) => {
                     const displayDate = formatDateWithWeekday(day.date);
+                    const cancelledSum = Number(day.cancelledTotal) || 0;
+                    const hasActivity = day.total > 0 || cancelledSum > 0;
                     const segSummary = day.segments
                       .map((seg) => `${seg.kind} ${formatCurrency(seg.amount, activeCurrency)}`)
                       .join(', ');
-                    const barTitle = day.total > 0
-                      ? `${displayDate} · 합계 ${formatCurrency(day.total, activeCurrency)}${segSummary ? ` (${segSummary})` : ''}`
+                    const cancelSummary = cancelledSum > 0 ? ` · 취소 ${formatCurrency(-cancelledSum, activeCurrency)}` : '';
+                    const barTitle = hasActivity
+                      ? `${displayDate} · 순 합계 ${formatCurrency(day.netTotal !== undefined ? day.netTotal : day.total, activeCurrency)}${segSummary ? ` (${segSummary})` : ''}${cancelSummary}`
                       : `${displayDate} · 지출 없음`;
                     const isSelected = selectedDay?.date === day.date;
                     const isMobileTick = isMobileTickIndex(day, idx);
@@ -362,23 +377,34 @@ export class ExpenseStats extends HTMLElement {
                       <button
                         type="button"
                         role="listitem"
-                        class="daily-bar-col ${day.total > 0 ? 'has-data' : 'is-empty'} ${isSelected ? 'is-selected' : ''} ${isMobileTick ? 'is-mobile-tick' : ''}"
+                        class="daily-bar-col ${hasActivity ? 'has-data' : 'is-empty'} ${cancelledSum > 0 ? 'has-cancellation' : ''} ${isSelected ? 'is-selected' : ''} ${isMobileTick ? 'is-mobile-tick' : ''}"
                         data-chart-date="${this.escape(day.date)}"
                         title="${this.escape(barTitle)}"
                         aria-label="${this.escape(barTitle)}"
-                        ${day.total === 0 ? 'disabled' : ''}
+                        ${!hasActivity ? 'disabled' : ''}
                       >
                         <span class="daily-bar-track">
-                          ${day.total > 0 ? `
-                            <span class="daily-bar-pillar" style="height: ${day.heightPercent.toFixed(3)}%;">
-                              ${day.segments.map((seg) => `
+                          ${hasActivity ? `
+                            <span class="daily-bar-pillars-wrap">
+                              ${day.total > 0 ? `
+                                <span class="daily-bar-pillar" style="height: ${day.heightPercent.toFixed(3)}%;">
+                                  ${day.segments.map((seg) => `
+                                    <span
+                                      class="daily-bar-segment"
+                                      data-kind="${this.escape(seg.kind)}"
+                                      style="height: ${seg.heightPercent.toFixed(3)}%; background-color: ${kindColorMap.get(seg.kind) || this.getColorForIndex(0)};"
+                                      title="${this.escape(`${displayDate} · ${seg.kind}: ${formatCurrency(seg.amount, activeCurrency)} (${seg.percentOfDay}%)`)}"
+                                    ></span>
+                                  `).join('')}
+                                </span>
+                              ` : ''}
+                              ${cancelledSum > 0 ? `
                                 <span
-                                  class="daily-bar-segment"
-                                  data-kind="${this.escape(seg.kind)}"
-                                  style="height: ${seg.heightPercent.toFixed(3)}%; background-color: ${kindColorMap.get(seg.kind) || this.getColorForIndex(0)};"
-                                  title="${this.escape(`${displayDate} · ${seg.kind}: ${formatCurrency(seg.amount, activeCurrency)} (${seg.percentOfDay}%)`)}"
+                                  class="daily-bar-cancelled-pillar"
+                                  style="height: ${(day.cancelledHeightPercent || 0).toFixed(3)}%;"
+                                  title="${this.escape(`${displayDate} · 취소/환급: ${formatCurrency(-cancelledSum, activeCurrency)}`)}"
                                 ></span>
-                              `).join('')}
+                              ` : ''}
                             </span>
                           ` : ''}
                         </span>
@@ -496,9 +522,9 @@ export class ExpenseStats extends HTMLElement {
     const prevScrollLeft = this.querySelector('#daily-chart-scroll')?.scrollLeft || 0;
     const prevCurrencyKey = this._renderedCurrencyKey;
 
-    const allTotalSpending = this.items.reduce((acc, item) => acc + (Number(item.price) || 0), 0);
+    const hasNonZeroActivity = this.items.some((item) => (Number(item.price) || 0) !== 0);
 
-    if (this.items.length === 0 || allTotalSpending === 0) {
+    if (this.items.length === 0 || !hasNonZeroActivity) {
       this.syncChartSelection([]);
       this.selectedChartDate = null;
       this.syncChartDateSelection([]);

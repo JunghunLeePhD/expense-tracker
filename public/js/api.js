@@ -3,7 +3,7 @@
  * Domain utilities are modularized in ./utils/*.js and re-exported here for backwards compatibility.
  */
 
-import { parsePrice, sanitizeOptionValue } from './utils/format.js';
+import { normalizeSignedPrice, parsePrice, sanitizeOptionValue } from './utils/format.js';
 import {
   getTodayLocalDate,
   getWeekdayIndex as _getWeekdayIndex,
@@ -53,6 +53,9 @@ async function requestJson(url, options = {}, defaultErrorPrefix = '요청 실�
 
 function buildItemRecordPayload(item = {}, defaultDate = '') {
   const currencyVal = item.currency || item.country || '';
+  const rawPrice = parsePrice(item.price);
+  const isCancellation = Boolean(item.is_cancellation) || rawPrice < 0;
+  const price = normalizeSignedPrice(rawPrice, isCancellation);
   return {
     currency: currencyVal,
     country: currencyVal,
@@ -60,8 +63,9 @@ function buildItemRecordPayload(item = {}, defaultDate = '') {
     kind: item.kind || '',
     method: item.method || '',
     owner: item.owner || '',
-    price: parsePrice(item.price),
-    memo: item.memo || ''
+    price,
+    memo: item.memo || '',
+    is_cancellation: isCancellation
   };
 }
 
