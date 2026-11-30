@@ -786,6 +786,14 @@ assert.ok(
   tableCss.includes(':root:not([data-theme="light"]) .btn-linked-item-ref'),
   'table.css styles linked-item reference chips in light and dark modes'
 );
+const expenseModalJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-modal.js'), 'utf-8');
+assert.ok(
+  expenseModalJs.includes('unlink-reverse-item') &&
+  expenseModalJs.includes('#modal-reverse-linked-chips') &&
+  expenseAppJs.includes('unlink-reverse-item') &&
+  expenseAppJs.includes('handleUnlinkReverseItem'),
+  'expense-modal.js and expense-app.js support unlinking reverse-linked chips'
+);
 console.log('✓ Cancellation linking helpers, migration, and styles verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');

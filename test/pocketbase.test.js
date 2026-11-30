@@ -3516,6 +3516,16 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       'CSV round-trip preserves linked_item_ids on normal (non-cancellation) items'
     );
 
+    const unlinkedCancelRec = await api.updateItemLinkedIds(linkedCancelRec.id, ['extra_id_1']);
+    assert.equal(
+      unlinkedCancelRec.linked_item_ids,
+      'extra_id_1',
+      'api.updateItemLinkedIds removes unlinked ID via partial PATCH'
+    );
+    assert.equal(unlinkedCancelRec.price, -15000, 'Partial PATCH preserves negative cancellation price');
+    assert.equal(unlinkedCancelRec.is_cancellation, true, 'Partial PATCH preserves is_cancellation');
+    assert.equal(unlinkedCancelRec.memo, 'Partial Refund', 'Partial PATCH preserves memo');
+
     await api.deleteItem(normalLinkedRec.id);
     await api.deleteItem(linkedCancelRec.id);
     await api.deleteItem(origRec.id);

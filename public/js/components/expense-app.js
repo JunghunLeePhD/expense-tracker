@@ -1,6 +1,6 @@
 import { api, fetchAllItemsForExport } from '../api.js';
 import { store } from '../store.js';
-import { formatCurrencyTotalsHtml } from '../utils/format.js';
+import { formatCurrencyTotalsHtml, parseLinkedItemIds, serializeLinkedItemIds } from '../utils/format.js';
 import { formatDateWithWeekday, getTodayLocalDate } from '../utils/date.js';
 import { filterItemsByChartSelection } from '../utils/stats.js';
 import { exportDb, exportToCsv } from '../utils/csv.js';
@@ -600,6 +600,7 @@ export class ExpenseApp extends HTMLElement {
         store.openEditModal(targetItem);
       }
     });
+    this.addEventListener('unlink-reverse-item', (e) => this.handleUnlinkReverseItem(e.detail));
 
     const refreshCurrentMonth = async () => {
       await this.reloadOptions();
@@ -1433,6 +1434,29 @@ export class ExpenseApp extends HTMLElement {
     await this.runCrudAction(
       () => api.updateItem(itemData.id, itemData),
       { errorLabel: '항목 수정 실패' }
+    );
+  }
+
+  async handleUnlinkReverseItem({ sourceId, targetId } = {}) {
+    const cleanSourceId = String(sourceId || '').trim();
+    const cleanTargetId = String(targetId || '').trim();
+    if (!cleanSourceId || !cleanTargetId) return;
+
+    await this.runCrudAction(
+      async () => {
+        const items = store.getState().items || [];
+        let sourceItem = items.find((item) => String(item?.id || '').trim() === cleanSourceId);
+        if (!sourceItem) {
+          sourceItem = await api.getItem(cleanSourceId);
+        }
+        const nextLinkedIds = parseLinkedItemIds(sourceItem?.linked_item_ids)
+          .filter((id) => id !== cleanTargetId);
+        return api.updateItemLinkedIds(cleanSourceId, serializeLinkedItemIds(nextLinkedIds));
+      },
+      {
+        errorLabel: '연결 해제 실패',
+        toastMessage: '🔗 연결이 해제되었습니다'
+      }
     );
   }
 

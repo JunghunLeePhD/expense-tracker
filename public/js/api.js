@@ -208,6 +208,16 @@ export const api = {
     }, '');
   },
 
+  async updateItemLinkedIds(id, linkedItemIds) {
+    return requestJson(`${api.baseUrl}/api/collections/items/records/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        linked_item_ids: serializeLinkedItemIds(linkedItemIds)
+      })
+    }, '');
+  },
+
   async deleteItem(id) {
     const res = await fetch(`${api.baseUrl}/api/collections/items/records/${id}`, {
       method: 'DELETE'

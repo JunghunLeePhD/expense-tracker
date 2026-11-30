@@ -433,6 +433,19 @@ export class ExpenseModal extends HTMLElement {
     });
 
     this.querySelector('#modal-reverse-linked-chips')?.addEventListener('click', (e) => {
+      const removeBtn = e.target.closest?.('[data-remove-linked-id]');
+      if (removeBtn) {
+        const sourceId = String(removeBtn.getAttribute('data-remove-linked-id') || '').trim();
+        const targetId = String(this.item?.id || '').trim();
+        if (sourceId && targetId) {
+          this.dispatchEvent(new CustomEvent('unlink-reverse-item', {
+            bubbles: true,
+            composed: true,
+            detail: { sourceId, targetId }
+          }));
+        }
+        return;
+      }
       const openBtn = e.target.closest?.('[data-open-linked-id]');
       if (openBtn) {
         const id = openBtn.getAttribute('data-open-linked-id') || '';
@@ -954,7 +967,7 @@ export class ExpenseModal extends HTMLElement {
     }
     fieldEl.style.display = 'flex';
     container.innerHTML = renderLinkedItemChipsHtml(reverseIds, this.allItems, {
-      removable: false,
+      removable: true,
       clickable: true
     });
   }
