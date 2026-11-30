@@ -438,7 +438,7 @@ export class ExpenseModal extends HTMLElement {
         this.dispatchEvent(new CustomEvent('create-linked-cancellation', {
           bubbles: true,
           composed: true,
-          detail: { item: this.item }
+          detail: { item: { ...this.item, is_cancellation: this.isCancellation } }
         }));
       }
     });
@@ -793,6 +793,11 @@ export class ExpenseModal extends HTMLElement {
     }
     if (createCancelBtn) {
       createCancelBtn.style.display = (this.item && !this.item.installment_group) ? 'inline-flex' : 'none';
+      createCancelBtn.classList?.toggle?.('is-normal-quick', on);
+      createCancelBtn.title = on
+        ? '이 취소 항목과 연결된 일반(+) 지출 항목을 새로 추가합니다'
+        : '이 항목과 연결된 취소/환급 항목을 새로 추가합니다';
+      createCancelBtn.setAttribute?.('aria-label', on ? '연결된 일반 항목 추가' : '취소 항목 추가');
     }
     this.renderLinkedItemChips();
     if (priceLabel) {

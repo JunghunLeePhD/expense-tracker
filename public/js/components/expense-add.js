@@ -768,7 +768,10 @@ export class ExpenseAdd extends HTMLElement {
 
   openForCancellation(sourceItem = null) {
     this.open(true, 'manual');
-    this.setCancellationMode(true);
+    const sourceIsCancellation = Boolean(
+      sourceItem && (sourceItem.is_cancellation || Number(sourceItem.price) < 0)
+    );
+    this.setCancellationMode(!sourceIsCancellation);
 
     if (!sourceItem) return;
 
@@ -795,7 +798,9 @@ export class ExpenseAdd extends HTMLElement {
     const memoInput = this.querySelector('#add-memo');
     if (memoInput) {
       const baseMemo = String(sourceItem.memo || '').trim();
-      memoInput.value = baseMemo ? `${baseMemo} 취소` : '';
+      memoInput.value = sourceIsCancellation
+        ? baseMemo.replace(/\s*취소$/, '').trim()
+        : (baseMemo ? `${baseMemo} 취소` : '');
     }
 
     if (sourceItem.id) {
