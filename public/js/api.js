@@ -66,7 +66,7 @@ function buildItemRecordPayload(item = {}, defaultDate = '') {
     price,
     memo: item.memo || '',
     is_cancellation: isCancellation,
-    linked_item_ids: isCancellation ? serializeLinkedItemIds(item.linked_item_ids) : ''
+    linked_item_ids: serializeLinkedItemIds(item.linked_item_ids)
   };
 }
 

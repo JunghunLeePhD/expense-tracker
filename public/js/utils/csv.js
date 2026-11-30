@@ -26,7 +26,7 @@ export function buildCsvContent(items = []) {
       hasInstallment && item.installment_total ? Number(item.installment_total) : '',
       hasInstallment && item.installment_total_price ? Number(item.installment_total_price) : '',
       isCancel ? 'Y' : '',
-      `"${isCancel ? serializeLinkedItemIds(item.linked_item_ids).replace(/"/g, '""') : ''}"`
+      `"${serializeLinkedItemIds(item.linked_item_ids).replace(/"/g, '""')}"`
     ];
   });
 
@@ -110,7 +110,7 @@ export function parseCsvToItems(csvText) {
       price,
       memo: memoIdx >= 0 ? row[memoIdx] : '',
       is_cancellation: isCancellation,
-      linked_item_ids: isCancellation && linkedIdsIdx >= 0 ? serializeLinkedItemIds(row[linkedIdsIdx]) : ''
+      linked_item_ids: linkedIdsIdx >= 0 ? serializeLinkedItemIds(row[linkedIdsIdx]) : ''
     };
 
     if (instGroup) {

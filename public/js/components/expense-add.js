@@ -204,10 +204,10 @@ export class ExpenseAdd extends HTMLElement {
                   <input type="text" id="add-memo" name="memo" placeholder="어디서 무엇을 지출했나요? (선택)" />
                 </div>
 
-                <div class="form-group add-meta-field full-width add-linked-field" id="add-linked-field" style="display: none;">
-                  <label for="add-linked-id-input">🔗 연결된 원본 항목 ID (선택)</label>
+                <div class="form-group add-meta-field full-width add-linked-field" id="add-linked-field">
+                  <label for="add-linked-id-input" id="add-linked-label">🔗 연결된 항목 ID (선택)</label>
                   <div class="linked-id-input-row">
-                    <input type="text" id="add-linked-id-input" placeholder="원본 항목 ID 입력 후 Enter (여러 개 가능)" autocomplete="off" />
+                    <input type="text" id="add-linked-id-input" placeholder="연결할 취소/관련 항목 ID 입력 후 Enter (여러 개 가능)" autocomplete="off" />
                   </div>
                   <div class="linked-items-chip-list" id="add-linked-items-chips"></div>
                 </div>
@@ -994,6 +994,8 @@ export class ExpenseAdd extends HTMLElement {
     const priceInput = this.querySelector('#add-price');
     const submitBtn = this.querySelector('#btn-add');
     const linkedField = this.querySelector('#add-linked-field');
+    const linkedLabel = this.querySelector('#add-linked-label');
+    const linkedInput = this.querySelector('#add-linked-id-input');
 
     if (cancellationSwitch) {
       cancellationSwitch.classList?.toggle?.('active', this.isCancellation);
@@ -1006,7 +1008,15 @@ export class ExpenseAdd extends HTMLElement {
 
     heroCard?.classList?.toggle?.('is-cancellation', this.isCancellation);
     if (linkedField) {
-      linkedField.style.display = this.isCancellation ? 'flex' : 'none';
+      linkedField.style.display = 'flex';
+    }
+    if (linkedLabel) {
+      linkedLabel.textContent = this.isCancellation ? '🔗 연결된 원본 항목 ID (선택)' : '🔗 연결된 항목 ID (선택)';
+    }
+    if (linkedInput) {
+      linkedInput.placeholder = this.isCancellation
+        ? '원본 항목 ID 입력 후 Enter (여러 개 가능)'
+        : '연결할 취소/관련 항목 ID 입력 후 Enter (여러 개 가능)';
     }
     this.renderLinkedItemChips();
 
@@ -1046,7 +1056,7 @@ export class ExpenseAdd extends HTMLElement {
       price: (this.querySelector('#add-price')?.value || '').trim(),
       memo: (this.querySelector('#add-memo')?.value || '').trim(),
       is_cancellation: this.isCancellation,
-      linked_item_ids: this.isCancellation ? serializeLinkedItemIds(this.linkedItemIds) : ''
+      linked_item_ids: serializeLinkedItemIds(this.linkedItemIds)
     };
   }
 
@@ -1078,7 +1088,9 @@ export class ExpenseAdd extends HTMLElement {
     container.innerHTML = renderLinkedItemChipsHtml(this.linkedItemIds, this.existingItems, {
       removable: true,
       clickable: false,
-      emptyText: '연결된 항목 없음 (독립 입금/환급인 경우 비워두세요)'
+      emptyText: this.isCancellation
+        ? '연결된 항목 없음 (독립 입금/환급인 경우 비워두세요)'
+        : '연결된 항목 없음 (취소/관련 항목 ID를 입력해 연결할 수 있습니다)'
     });
   }
 
@@ -1525,9 +1537,7 @@ export class ExpenseAdd extends HTMLElement {
   submitItem() {
     if (this.isSubmitting) return;
 
-    if (this.isCancellation) {
-      this.addLinkedItemIdsFromInput();
-    }
+    this.addLinkedItemIdsFromInput();
 
     const data = this.validateStep1();
     if (!data) return;
@@ -1553,7 +1563,7 @@ export class ExpenseAdd extends HTMLElement {
         ...data,
         price: numericPrice,
         is_cancellation: isCancellation,
-        linked_item_ids: isCancellation ? serializeLinkedItemIds(this.linkedItemIds) : ''
+        linked_item_ids: serializeLinkedItemIds(this.linkedItemIds)
       }
     }));
   }

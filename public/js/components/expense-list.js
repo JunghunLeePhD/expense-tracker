@@ -731,7 +731,7 @@ export class ExpenseList extends HTMLElement {
     return linkedIds.map((id) => {
       const escapedId = this.escape(id);
       const shortId = this.escape(formatShortId(id));
-      return `<button type="button" class="btn-linked-item-ref" data-linked-id="${escapedId}" title="연결된 원본 항목 보기 (${escapedId})">🔗 #${shortId}</button>`;
+      return `<button type="button" class="btn-linked-item-ref" data-linked-id="${escapedId}" title="연결된 항목 보기 (${escapedId})">🔗 #${shortId}</button>`;
     }).join('');
   }
 
@@ -740,7 +740,7 @@ export class ExpenseList extends HTMLElement {
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
     const isCancel = isCancellationItem(item);
     const cancelBadgeHtml = isCancel ? '<span class="badge badge-cancellation"><span class="badge-cancel-icon" aria-hidden="true">↩️ </span>취소</span>' : '';
-    const linkedBtnsHtml = isCancel ? this.renderLinkedItemButtons(item) : '';
+    const linkedBtnsHtml = this.renderLinkedItemButtons(item);
     return `
       <tr class="item-row${isCancel ? ' is-cancellation' : ''}" data-id="${item.id}">
         <td class="col-id">${this.renderCopyIdButton(item)}</td>
@@ -783,7 +783,7 @@ export class ExpenseList extends HTMLElement {
     const kindBadgeHtml = this.renderCardPropertyBadge('badge-kind', 'kind', item.kind, CARD_PROP_ICONS.kind);
     const methodBadgeHtml = this.renderCardPropertyBadge('badge-method', 'method', item.method, CARD_PROP_ICONS.method);
     const ownerBadgeHtml = this.renderCardPropertyBadge('badge-owner', 'owner', item.owner, CARD_PROP_ICONS.owner);
-    const linkedBtnsHtml = isCancel ? this.renderLinkedItemButtons(item) : '';
+    const linkedBtnsHtml = this.renderLinkedItemButtons(item);
     const memoTextHtml = hasMemo ? `<span class="card-memo">${this.escape(displayMemo)}</span>` : '';
     const memoRowHtml = (hasMemo || linkedBtnsHtml)
       ? `<div class="card-memo-row"><svg class="card-prop-icon card-memo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CARD_PROP_ICONS.memo}</svg><div class="card-memo-content">${linkedBtnsHtml}${memoTextHtml}</div></div>`

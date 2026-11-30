@@ -80,10 +80,7 @@ function normalizeCancellationFields(record) {
     record.set("is_cancellation", isCancellation);
   }
   if (record.collection && record.collection().fields.getByName("linked_item_ids")) {
-    const serializedLinks = isCancellation
-      ? serializeLinkedItemIds(record.get("linked_item_ids"))
-      : "";
-    record.set("linked_item_ids", serializedLinks);
+    record.set("linked_item_ids", serializeLinkedItemIds(record.get("linked_item_ids")));
   }
 }
 

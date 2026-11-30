@@ -3484,6 +3484,39 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       'CSV import preserves linked_item_ids on cancellation items'
     );
 
+    const normalLinkedRec = await api.addItem({
+      currency: 'KRW',
+      date: '2026-11-30',
+      kind: 'Shopping',
+      method: 'Card',
+      owner: 'Dad',
+      price: '30000',
+      memo: 'Original with Cancel Link',
+      linked_item_ids: `${linkedCancelRec.id}, ${linkedCancelRec.id}`
+    });
+    assert.equal(
+      normalLinkedRec.linked_item_ids,
+      linkedCancelRec.id,
+      'PocketBase persists and deduplicates linked_item_ids on normal (non-cancellation) items'
+    );
+    const normalLinkedRowHtml = listInst.renderDesktopRow(normalLinkedRec);
+    const normalLinkedCardHtml = listInst.renderMobileCard(normalLinkedRec);
+    assert.ok(
+      normalLinkedRowHtml.includes('btn-linked-item-ref') &&
+      normalLinkedRowHtml.includes(`data-linked-id="${linkedCancelRec.id}"`) &&
+      normalLinkedCardHtml.includes('card-memo-row') &&
+      normalLinkedCardHtml.includes(`data-linked-id="${linkedCancelRec.id}"`),
+      'Desktop row and mobile card render linked-item reference chips on normal items inside memo'
+    );
+    const normalCsv = buildCsvContent([normalLinkedRec]);
+    const parsedNormalCsv = parseCsvToItems(normalCsv);
+    assert.equal(
+      parsedNormalCsv[0].linked_item_ids,
+      linkedCancelRec.id,
+      'CSV round-trip preserves linked_item_ids on normal (non-cancellation) items'
+    );
+
+    await api.deleteItem(normalLinkedRec.id);
     await api.deleteItem(linkedCancelRec.id);
     await api.deleteItem(origRec.id);
     console.log('✓ Cancellation linking PocketBase CRUD, CSV round-trip & UI verified');

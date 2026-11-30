@@ -268,7 +268,7 @@ export function renderLinkedItemChipsHtml(linkedIds = [], items = [], { removabl
     const label = formatLinkedItemLabel(id, items);
     const escapedLabel = escapeHtml(label);
     const chipInner = clickable
-      ? `<button type="button" class="linked-item-chip-btn" data-open-linked-id="${escapedId}" title="원본 항목 보기 (${escapedId})">${escapedLabel}</button>`
+      ? `<button type="button" class="linked-item-chip-btn" data-open-linked-id="${escapedId}" title="연결된 항목 보기 (${escapedId})">${escapedLabel}</button>`
       : `<span class="linked-item-chip-label" title="${escapedId}">${escapedLabel}</span>`;
     const removeBtn = removable
       ? `<button type="button" class="linked-item-chip-remove" data-remove-linked-id="${escapedId}" aria-label="연결 항목 제거 (${escapedId})" title="연결 해제">&times;</button>`
