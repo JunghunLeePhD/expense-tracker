@@ -5,20 +5,28 @@
  * Handles arithmetic price inputs and validations
  */
 
-onRecordCreate((e) => {
-  const priceVal = e.record.get("price");
-  if (typeof priceVal === "string") {
-    const pbShared = require(__hooks + "/pb_shared.js");
-    e.record.set("price", pbShared.parsePrice(priceVal));
+function normalizeCancellationFields(record) {
+  const pbShared = require(__hooks + "/pb_shared.js");
+  const rawPrice = record.get("price");
+  let numericPrice = typeof rawPrice === "string"
+    ? pbShared.parsePrice(rawPrice)
+    : (Number(rawPrice) || 0);
+
+  const isCancellation = Boolean(record.get("is_cancellation")) || numericPrice < 0;
+  if (isCancellation) {
+    numericPrice = numericPrice === 0 ? 0 : -Math.abs(numericPrice);
   }
+
+  record.set("price", numericPrice);
+  record.set("is_cancellation", isCancellation);
+}
+
+onRecordCreate((e) => {
+  normalizeCancellationFields(e.record);
   return e.next();
 }, "items");
 
 onRecordUpdate((e) => {
-  const priceVal = e.record.get("price");
-  if (typeof priceVal === "string") {
-    const pbShared = require(__hooks + "/pb_shared.js");
-    e.record.set("price", pbShared.parsePrice(priceVal));
-  }
+  normalizeCancellationFields(e.record);
   return e.next();
 }, "items");
