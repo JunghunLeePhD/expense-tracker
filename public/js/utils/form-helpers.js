@@ -90,11 +90,12 @@ export function syncCurrencySymbolBadge(symbolEl, currencyValue) {
   }
 }
 
-export function updatePriceEvaluationBadge(badgeEl, sum, currencyValue) {
+export function updatePriceEvaluationBadge(badgeEl, sum, currencyValue, { isCancellation = false } = {}) {
   if (!badgeEl) return;
   const numeric = Number(sum) || 0;
-  if (numeric > 0) {
-    badgeEl.textContent = `= ${formatCurrency(numeric, currencyValue || '')}`;
+  if (numeric !== 0) {
+    const signed = isCancellation ? -Math.abs(numeric) : numeric;
+    badgeEl.textContent = `= ${formatCurrency(signed, currencyValue || '')}`;
     badgeEl.style.display = 'inline-flex';
   } else {
     badgeEl.textContent = '';

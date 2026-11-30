@@ -26,6 +26,23 @@ function parsePrice(val) {
     .reduce((acc, v) => acc + v, 0);
 }
 
+function normalizeCancellationFields(record) {
+  const rawPrice = record.get("price");
+  let numericPrice = typeof rawPrice === "string"
+    ? parsePrice(rawPrice)
+    : (Number(rawPrice) || 0);
+
+  const isCancellation = Boolean(record.get("is_cancellation")) || numericPrice < 0;
+  if (isCancellation) {
+    numericPrice = numericPrice === 0 ? 0 : -Math.abs(numericPrice);
+  }
+
+  record.set("price", numericPrice);
+  if (record.collection && record.collection().fields.getByName("is_cancellation")) {
+    record.set("is_cancellation", isCancellation);
+  }
+}
+
 function parseStrictPrice(val) {
   if (typeof val === "number") return Number.isFinite(val) ? val : NaN;
   if (val === null || val === undefined) return NaN;
@@ -122,7 +139,8 @@ try:
     if has_items:
         cols = [c[1] for c in cur.execute("PRAGMA table_info(items)").fetchall()]
         wanted = ['currency', 'country', 'date', 'kind', 'method', 'owner', 'price', 'memo',
-                  'installment_group', 'installment_index', 'installment_total', 'installment_total_price']
+                  'installment_group', 'installment_index', 'installment_total', 'installment_total_price',
+                  'is_cancellation']
         sel_cols = [c for c in wanted if c in cols]
         if sel_cols:
             rows = cur.execute(f"SELECT {', '.join(sel_cols)} FROM items").fetchall()
@@ -210,6 +228,7 @@ function buildGeminiErrorResponse(e, geminiRes, model, actionLabel) {
 module.exports = {
   localToday,
   parsePrice,
+  normalizeCancellationFields,
   parseStrictPrice,
   addMonthsClamped,
   DEFAULT_FACTORY_OPTIONS,

@@ -105,7 +105,9 @@ routerAdd("POST", "/api/migrate-legacy", (e) => {
 
       for (const item of itemsToImport) {
         const dateVal = String(item.date || "").trim();
-        const priceVal = pbShared.parsePrice(item.price);
+        const rawPriceVal = pbShared.parsePrice(item.price);
+        const isCancellationVal = Boolean(item.is_cancellation) || rawPriceVal < 0;
+        const priceVal = isCancellationVal && rawPriceVal !== 0 ? -Math.abs(rawPriceVal) : rawPriceVal;
         const ownerVal = String(item.owner || "").trim();
         const memoVal = String(item.memo || "").trim();
 
@@ -133,7 +135,8 @@ routerAdd("POST", "/api/migrate-legacy", (e) => {
           method: methodVal ? methodVal.charAt(0).toUpperCase() + methodVal.slice(1) : "",
           owner: ownerVal,
           price: priceVal,
-          memo: memoVal
+          memo: memoVal,
+          is_cancellation: isCancellationVal
         };
 
         if (instGroupVal) {

@@ -1,12 +1,14 @@
 import { api } from '../api.js';
 import { store } from '../store.js';
 import {
+  detectMinusCancellationTrigger,
   escapeHtml,
   formatCurrency,
   formatFileSize,
   formatInputElementWithCommas,
   formatNumberWithCommas,
   getCurrencySymbol,
+  normalizeSignedPrice,
   parsePrice
 } from '../utils/format.js';
 import {
@@ -51,6 +53,7 @@ export class ExpenseAdd extends HTMLElement {
     this.step = 1; // 1 | 2
     this.isSubmitting = false;
     this.isInstallment = false;
+    this.isCancellation = false;
     this.isAiPrefilled = false;
     this.pendingInstallmentMonths = '';
     this._lastStep2TotalPrice = null;
@@ -286,23 +289,40 @@ export class ExpenseAdd extends HTMLElement {
 
         <!-- Step 1 Unified Footer -->
         <div class="modal-footer add-step1-footer" id="add-step1-footer">
-          <button
-            type="button"
-            class="installment-switch-control"
-            id="btn-toggle-installment"
-            role="switch"
-            aria-checked="false"
-            aria-pressed="false"
-            title="켜면 다음 단계에서 할부 개월수와 월별 금액을 설정합니다."
-          >
-            <span class="installment-switch-pill" aria-hidden="true">
-              <span class="installment-switch-thumb"></span>
-            </span>
-            <span class="installment-switch-label">💳 할부</span>
-          </button>
+          <div class="add-footer-switches">
+            <button
+              type="button"
+              class="installment-switch-control"
+              id="btn-toggle-installment"
+              role="switch"
+              aria-checked="false"
+              aria-pressed="false"
+              title="켜면 다음 단계에서 할부 개월수와 월별 금액을 설정합니다."
+            >
+              <span class="installment-switch-pill" aria-hidden="true">
+                <span class="installment-switch-thumb"></span>
+              </span>
+              <span class="installment-switch-label">💳 할부</span>
+            </button>
+
+            <button
+              type="button"
+              class="installment-switch-control cancellation-switch-control"
+              id="btn-toggle-cancellation"
+              role="switch"
+              aria-checked="false"
+              aria-pressed="false"
+              title="켜면 기존 지출을 상쇄하는 취소(-) 항목으로 등록합니다."
+            >
+              <span class="installment-switch-pill" aria-hidden="true">
+                <span class="installment-switch-thumb"></span>
+              </span>
+              <span class="installment-switch-label">↩️ 취소</span>
+            </button>
+          </div>
 
           <div class="add-footer-actions">
-            <button type="button" class="btn btn-secondary" data-action="close" id="btn-add-cancel">취소</button>
+            <button type="button" class="btn btn-secondary" data-action="close" id="btn-add-cancel">닫기</button>
             <button type="submit" form="add-form" class="btn btn-primary" id="btn-add">추가</button>
             <button type="button" class="btn btn-primary" id="btn-ai-submit" style="display: none;">✨ 이미지에서 추출</button>
           </div>
@@ -437,6 +457,12 @@ export class ExpenseAdd extends HTMLElement {
       }
     });
 
+    this.querySelector('#btn-toggle-cancellation')?.addEventListener('click', () => {
+      if (!this.isAnalyzing && !this.isSubmitting) {
+        this.setCancellationMode(!this.isCancellation);
+      }
+    });
+
     this.querySelector('#btn-go-ai-settings')?.addEventListener('click', () => {
       this.dispatchEvent(new CustomEvent('open-ai-settings', { bubbles: true, composed: true }));
     });
@@ -445,8 +471,7 @@ export class ExpenseAdd extends HTMLElement {
 
     const priceInput = this.querySelector('#add-price');
     priceInput?.addEventListener('input', (e) => {
-      formatInputElementWithCommas(e.target);
-      this.updatePriceEvalBadge(parsePrice(e.target.value));
+      this.handlePriceInput(e.target);
     });
 
     const firstInput = this.querySelector('#add-installment-first');
@@ -597,6 +622,7 @@ export class ExpenseAdd extends HTMLElement {
     this.syncDateWeekdayBadge();
     this.updatePriceEvalBadge(0);
     this.setInstallmentMode(false);
+    this.setCancellationMode(false);
     this.isAiPrefilled = false;
 
     this.clearSelectedImage();
@@ -854,6 +880,9 @@ export class ExpenseAdd extends HTMLElement {
 
   setInstallmentMode(enabled) {
     this.isInstallment = Boolean(enabled);
+    if (this.isInstallment && this.isCancellation) {
+      this.setCancellationMode(false);
+    }
     const installmentSwitch = this.querySelector('#btn-toggle-installment');
     const priceLabel = this.querySelector('#add-price-label');
     const priceInput = this.querySelector('#add-price');
@@ -868,18 +897,65 @@ export class ExpenseAdd extends HTMLElement {
         : '켜면 다음 단계에서 할부 개월수와 월별 금액을 설정합니다.';
     }
 
-    if (priceLabel) {
+    if (priceLabel && !this.isCancellation) {
       priceLabel.textContent = this.isInstallment ? '총 금액 (Total)' : '금액 (Price)';
     }
-    if (priceInput) {
+    if (priceInput && !this.isCancellation) {
       priceInput.placeholder = this.isInstallment
         ? '총 할부 금액 (예: 100,000)'
         : '금액 입력 (예: 15,000 또는 10 20)';
     }
-    if (submitBtn && !this.isSubmitting) {
+    if (submitBtn && !this.isSubmitting && !this.isCancellation) {
       submitBtn.classList.toggle('is-next-step', this.isInstallment);
+      submitBtn.classList.remove('is-cancellation-submit');
       submitBtn.textContent = this.isInstallment ? '다음 →' : '추가';
     }
+  }
+
+  setCancellationMode(enabled) {
+    this.isCancellation = Boolean(enabled);
+    if (this.isCancellation && this.isInstallment) {
+      this.setInstallmentMode(false);
+    }
+    const cancellationSwitch = this.querySelector('#btn-toggle-cancellation');
+    const heroCard = this.querySelector('#add-pane-manual .add-hero-card');
+    const priceLabel = this.querySelector('#add-price-label');
+    const priceInput = this.querySelector('#add-price');
+    const submitBtn = this.querySelector('#btn-add');
+
+    if (cancellationSwitch) {
+      cancellationSwitch.classList?.toggle?.('active', this.isCancellation);
+      cancellationSwitch.setAttribute?.('aria-pressed', String(this.isCancellation));
+      cancellationSwitch.setAttribute?.('aria-checked', String(this.isCancellation));
+      cancellationSwitch.title = this.isCancellation
+        ? '취소 항목 ON (금액이 음수(-)로 기록됩니다) · 클릭하여 해제'
+        : '켜면 기존 지출을 상쇄하는 취소(-) 항목으로 등록합니다.';
+    }
+
+    heroCard?.classList?.toggle?.('is-cancellation', this.isCancellation);
+
+    if (priceLabel) {
+      priceLabel.textContent = this.isCancellation
+        ? '취소 금액 (-)'
+        : (this.isInstallment ? '총 금액 (Total)' : '금액 (Price)');
+    }
+    if (priceInput) {
+      priceInput.placeholder = this.isCancellation
+        ? '취소 금액 입력 (예: 15,000)'
+        : (this.isInstallment ? '총 할부 금액 (예: 100,000)' : '금액 입력 (예: 15,000 또는 10 20)');
+    }
+    if (submitBtn && !this.isSubmitting) {
+      submitBtn.classList?.toggle?.('is-cancellation-submit', this.isCancellation);
+      if (this.isCancellation) {
+        submitBtn.classList?.remove?.('is-next-step');
+        submitBtn.textContent = '↩️ 취소 등록';
+      } else {
+        submitBtn.classList?.toggle?.('is-next-step', this.isInstallment);
+        submitBtn.textContent = this.isInstallment ? '다음 →' : '추가';
+      }
+    }
+
+    this.updatePriceEvalBadge(parsePrice(priceInput?.value || ''));
   }
 
   getStep1Data() {
@@ -892,7 +968,8 @@ export class ExpenseAdd extends HTMLElement {
       method: this.querySelector('#add-method')?.value || '',
       owner: this.querySelector('#add-owner')?.value || '',
       price: (this.querySelector('#add-price')?.value || '').trim(),
-      memo: (this.querySelector('#add-memo')?.value || '').trim()
+      memo: (this.querySelector('#add-memo')?.value || '').trim(),
+      is_cancellation: this.isCancellation
     };
   }
 
@@ -963,11 +1040,31 @@ export class ExpenseAdd extends HTMLElement {
     return escapeHtml(str);
   }
 
+  handlePriceInput(inputEl) {
+    if (!inputEl) return;
+    const trigger = detectMinusCancellationTrigger(inputEl.value);
+    if (trigger.cleanedValue !== inputEl.value) {
+      inputEl.value = trigger.cleanedValue;
+    }
+    if (trigger.shouldEnableCancellation) {
+      if (!this.isCancellation) {
+        this.setCancellationMode(true);
+      }
+    } else if (trigger.shouldDisableCancellation) {
+      if (this.isCancellation) {
+        this.setCancellationMode(false);
+      }
+    }
+    formatInputElementWithCommas(inputEl);
+    this.updatePriceEvalBadge(parsePrice(inputEl.value));
+  }
+
   updatePriceEvalBadge(sum) {
     updatePriceEvaluationBadge(
       this.querySelector('#add-price-eval-badge'),
       sum,
-      this.querySelector('#add-currency')?.value || ''
+      this.querySelector('#add-currency')?.value || '',
+      { isCancellation: this.isCancellation }
     );
   }
 
@@ -980,7 +1077,9 @@ export class ExpenseAdd extends HTMLElement {
     if (submitBtn) {
       submitBtn.disabled = this.isSubmitting;
       submitBtn.classList.toggle('loading', this.isSubmitting);
-      submitBtn.textContent = this.isSubmitting ? '등록 중...' : (this.isInstallment ? '다음 →' : '추가');
+      submitBtn.textContent = this.isSubmitting
+        ? '등록 중...'
+        : (this.isCancellation ? '↩️ 취소 등록' : (this.isInstallment ? '다음 →' : '추가'));
     }
     if (step2SubmitBtn) {
       step2SubmitBtn.disabled = this.isSubmitting;
@@ -1032,17 +1131,22 @@ export class ExpenseAdd extends HTMLElement {
 
     const priceEl = this.querySelector('#add-price');
     const numericPrice = Number(ext.price) || 0;
+    const instMonths = Number(ext.installment_months) || 1;
+    const isCancel = instMonths >= 2
+      ? false
+      : Boolean(this.isCancellation || ext.is_cancellation || numericPrice < 0);
     if (priceEl) {
-      priceEl.value = numericPrice > 0 ? formatNumberWithCommas(numericPrice) : '';
-      this.updatePriceEvalBadge(numericPrice);
+      const absPrice = Math.abs(numericPrice);
+      priceEl.value = absPrice > 0 ? formatNumberWithCommas(absPrice) : '';
     }
+    this.setCancellationMode(isCancel);
+    this.updatePriceEvalBadge(Math.abs(numericPrice));
 
     const memoEl = this.querySelector('#add-memo');
     if (memoEl && ext.memo !== undefined) {
       memoEl.value = String(ext.memo || '');
     }
 
-    const instMonths = Number(ext.installment_months) || 1;
     const monthsInput = this.querySelector('#add-installment-months');
     const firstInput = this.querySelector('#add-installment-first');
     const monthlyInput = this.querySelector('#add-installment-monthly');
@@ -1320,7 +1424,9 @@ export class ExpenseAdd extends HTMLElement {
       return;
     }
 
-    const numericPrice = parsePrice(data.price);
+    const rawPrice = parsePrice(data.price);
+    const isCancellation = Boolean(this.isCancellation || data.is_cancellation || rawPrice < 0);
+    const numericPrice = normalizeSignedPrice(rawPrice, isCancellation);
     if (!this.confirmDuplicateItemIfNeeded(data, numericPrice)) return;
 
     if (!this.isAiPrefilled) {
@@ -1330,7 +1436,11 @@ export class ExpenseAdd extends HTMLElement {
     this.dispatchEvent(new CustomEvent('add-item', {
       bubbles: true,
       composed: true,
-      detail: { ...data }
+      detail: {
+        ...data,
+        price: numericPrice,
+        is_cancellation: isCancellation
+      }
     }));
   }
 

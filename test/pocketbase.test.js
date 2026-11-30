@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { api, sanitizeOptionValue, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, formatShortId, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, sanitizeOptionValue, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, formatShortId, isCancellationItem, normalizeSignedPrice, detectMinusCancellationTrigger, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -3230,6 +3230,207 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(idCopiedEvt.detail.shortId, 'r7k3', 'id-copied detail.shortId is 4-char prefix');
     modalInst.close(false);
     console.log('✓ Item short ID display & click-to-copy full ID verified');
+
+    // Verify Cancellation Item Creation, Totals, Stats & UI (Issue #41)
+    assert.equal(isCancellationItem({ price: -5000 }), true);
+    assert.equal(isCancellationItem({ price: 5000, is_cancellation: true }), true);
+    assert.equal(isCancellationItem({ price: 5000 }), false);
+    assert.equal(normalizeSignedPrice('12,000', true), -12000);
+    assert.equal(normalizeSignedPrice('12,000', false), 12000);
+    assert.deepEqual(detectMinusCancellationTrigger('-'), { shouldEnableCancellation: true, shouldDisableCancellation: false, cleanedValue: '' });
+    assert.deepEqual(detectMinusCancellationTrigger('-15000'), { shouldEnableCancellation: true, shouldDisableCancellation: false, cleanedValue: '15000' });
+    assert.deepEqual(detectMinusCancellationTrigger('15,000-'), { shouldEnableCancellation: true, shouldDisableCancellation: false, cleanedValue: '15,000' });
+    assert.deepEqual(detectMinusCancellationTrigger('20000 -5000'), { shouldEnableCancellation: false, shouldDisableCancellation: false, cleanedValue: '20000 -5000' });
+    assert.deepEqual(detectMinusCancellationTrigger('5000 -20000'), { shouldEnableCancellation: true, shouldDisableCancellation: false, cleanedValue: '5000 -20000' });
+    assert.deepEqual(detectMinusCancellationTrigger('+'), { shouldEnableCancellation: false, shouldDisableCancellation: true, cleanedValue: '' });
+    assert.deepEqual(detectMinusCancellationTrigger('+15000'), { shouldEnableCancellation: false, shouldDisableCancellation: true, cleanedValue: '15000' });
+    assert.deepEqual(detectMinusCancellationTrigger('15,000+'), { shouldEnableCancellation: false, shouldDisableCancellation: true, cleanedValue: '15,000' });
+    assert.deepEqual(detectMinusCancellationTrigger('10000 +5000'), { shouldEnableCancellation: false, shouldDisableCancellation: true, cleanedValue: '10000 5000' });
+    assert.deepEqual(detectMinusCancellationTrigger('10000+5000'), { shouldEnableCancellation: false, shouldDisableCancellation: true, cleanedValue: '10000 5000' });
+    assert.equal(formatCurrency(-15000, 'KRW'), '-₩15,000', 'Negative KRW formats as -₩15,000');
+    assert.equal(formatCurrency(-25.5, 'USD'), '-$25.5', 'Negative USD formats as -$25.5');
+    assert.equal(formatCurrency(-1000, ''), '-1,000', 'Negative unknown currency formats as -1,000');
+
+    const cancelTotals = computeCurrencyTotals([
+      { currency: 'KRW', price: 50000 },
+      { currency: 'KRW', price: -15000, is_cancellation: true }
+    ]);
+    assert.equal(cancelTotals[0].total, 35000, 'computeCurrencyTotals subtracts cancellation items');
+
+    const cancelCsv = buildCsvContent([
+      { date: '2026-11-30', currency: 'KRW', kind: 'Shopping', method: 'Card', owner: 'Dad', price: -15000, memo: '반품 환불', is_cancellation: true }
+    ]);
+    assert.ok(cancelCsv.includes('취소여부'), 'CSV header includes 취소여부 column');
+    const parsedCancelCsv = parseCsvToItems(cancelCsv);
+    assert.equal(parsedCancelCsv[0].price, -15000, 'CSV round-trip preserves negative price');
+    assert.equal(parsedCancelCsv[0].is_cancellation, true, 'CSV round-trip preserves is_cancellation=true');
+
+    // Verify ExpenseAdd cancellation switch, mutual exclusion, AI preservation & negative dispatch
+    const addCancelBtn = makeElMock();
+    addCancelBtn.classList = makeClassList();
+    addCancelBtn.setAttribute = () => {};
+    mockEls['#btn-toggle-cancellation'] = addCancelBtn;
+    const origConfirm = globalThis.confirm;
+    globalThis.confirm = () => true;
+    const addCancelEvents = [];
+    const origAddDispatch = addInst.dispatchEvent;
+    addInst.dispatchEvent = (evt) => addCancelEvents.push(evt);
+    try {
+      addInst.open(false);
+      mockEls['#add-price'].value = '-15000';
+      addInst.handlePriceInput(mockEls['#add-price']);
+      assert.equal(addInst.isCancellation, true, 'Typing minus in #add-price auto-enables cancellation mode without prompt');
+      assert.equal(mockEls['#add-price'].value, '15,000', 'Leading minus is stripped and formatted when auto-enabling cancellation');
+
+      mockEls['#add-price'].value = '+15000';
+      addInst.handlePriceInput(mockEls['#add-price']);
+      assert.equal(addInst.isCancellation, false, 'Typing plus in #add-price auto-disables cancellation mode without prompt');
+      assert.equal(mockEls['#add-price'].value, '15,000', 'Leading plus is stripped and formatted when auto-disabling cancellation');
+
+      addInst.setCancellationMode(false);
+      addInst.setInstallmentMode(true);
+      assert.equal(addInst.isInstallment, true);
+      addInst.setCancellationMode(true);
+      assert.equal(addInst.isCancellation, true, 'ExpenseAdd.setCancellationMode(true) enables cancellation');
+      assert.equal(addInst.isInstallment, false, 'Enabling cancellation disables installment mode');
+      assert.equal(mockEls['#btn-add'].textContent, '↩️ 취소 등록', 'Primary CTA updates for cancellation submission');
+
+      addInst.switchTab('text');
+      addInst.applyAiResult({
+        inputType: 'text',
+        filename: 'refund.txt',
+        extracted: {
+          currency: 'Korea',
+          date: '2026-11-30',
+          kind: 'Shopping',
+          method: 'Card',
+          owner: 'Dad',
+          price: 15000,
+          memo: '부분 취소',
+          installment_months: 1
+        }
+      });
+      assert.equal(addInst.isCancellation, true, 'applyAiResult preserves pre-enabled cancellation toggle for 1-month receipts');
+
+      mockEls['#add-currency'].value = 'Korea';
+      mockEls['#add-date'].value = '2026-11-30';
+      mockEls['#add-kind'].value = 'Shopping';
+      mockEls['#add-method'].value = 'Card';
+      mockEls['#add-owner'].value = 'Dad';
+      mockEls['#add-price'].value = '15,000';
+      mockEls['#add-memo'].value = '부분 취소';
+      addInst.submitItem();
+      const addCancelEvt = addCancelEvents.find((e) => e.type === 'add-item');
+      assert.ok(addCancelEvt, 'ExpenseAdd.submitItem dispatches add-item');
+      assert.equal(addCancelEvt.detail.price, -15000, 'ExpenseAdd dispatches negative price in cancellation mode');
+      assert.equal(addCancelEvt.detail.is_cancellation, true, 'ExpenseAdd dispatches is_cancellation=true');
+      addInst.close(false);
+    } finally {
+      addInst.dispatchEvent = origAddDispatch;
+      globalThis.confirm = origConfirm;
+    }
+
+    // Verify ExpenseModal cancellation viewing, toggling & saving
+    const modalCancelBtn = makeElMock();
+    modalCancelBtn.classList = makeClassList();
+    modalCancelBtn.setAttribute = () => {};
+    modalMockEls['#modal-btn-toggle-cancellation'] = modalCancelBtn;
+    modalEvents.length = 0;
+    modalInst.open({
+      id: 'cancel_edit_1',
+      currency: 'KRW',
+      date: '2026-11-30',
+      kind: 'Shopping',
+      method: 'Card',
+      owner: 'Dad',
+      price: -15000,
+      memo: '환불 건',
+      is_cancellation: true
+    }, modalSharedOpts);
+    const mockModalPrice = modalMockEls['#modal-price'];
+    assert.equal(modalInst.isCancellation, true, 'ExpenseModal.open detects cancellation item');
+    assert.equal(modalMockEls['#modal-price'].value, '15,000', 'ExpenseModal displays positive magnitude in input');
+    modalInst.handleSave();
+    modalInst.confirmSave();
+    const savedCancelEvt = modalEvents.find((e) => e.type === 'save-item');
+    assert.ok(savedCancelEvt, 'ExpenseModal saves cancellation item');
+    assert.equal(savedCancelEvt.detail.price, -15000, 'ExpenseModal saves negative price when cancellation is ON');
+    assert.equal(savedCancelEvt.detail.is_cancellation, true, 'ExpenseModal saves is_cancellation=true');
+    modalInst.setCancellationMode(false);
+    mockModalPrice.value = '-8000';
+    modalInst.handlePriceInput(mockModalPrice);
+    assert.equal(modalInst.isCancellation, true, 'Typing minus in #modal-price auto-enables cancellation mode');
+    assert.equal(mockModalPrice.value, '8,000', 'ExpenseModal strips leading minus and formats price');
+    mockModalPrice.value = '+8000';
+    modalInst.handlePriceInput(mockModalPrice);
+    assert.equal(modalInst.isCancellation, false, 'Typing plus in #modal-price auto-disables cancellation mode');
+    assert.equal(mockModalPrice.value, '8,000', 'ExpenseModal strips leading plus and formats price');
+    modalInst.close(false);
+
+    const cancelSeries = computeDailyCategorySeries([
+      { currency: 'KRW', date: '2026-11-05', kind: 'Shopping', price: 50000 },
+      { currency: 'KRW', date: '2026-11-05', kind: 'Shopping', price: -15000, is_cancellation: true },
+      { currency: 'KRW', date: '2026-11-08', kind: 'Food', price: -8000, is_cancellation: true }
+    ], { dateFilter: '2026-11-01 2026-11-30' });
+    assert.equal(cancelSeries.totalSpending, 50000, 'Chart tracks gross spending');
+    assert.equal(cancelSeries.totalCancelled, 23000, 'Chart tracks total cancelled amount');
+    assert.equal(cancelSeries.totalAmount, 27000, 'Chart net total subtracts cancellation items');
+    const cancelNov5 = cancelSeries.days.find((d) => d.date === '2026-11-05');
+    assert.equal(cancelNov5.cancelledTotal, 15000, 'Nov 5 tracks cancelled amount');
+    assert.equal(cancelNov5.netTotal, 35000, 'Nov 5 computes net total');
+    const cancelNov8 = cancelSeries.days.find((d) => d.date === '2026-11-08');
+    assert.equal(cancelNov8.total, 0);
+    assert.equal(cancelNov8.cancelledTotal, 8000, 'Cancellation-only day tracks cancelledTotal');
+
+    const cancelCardHtml = listInst.renderMobileCard({
+      id: 'cancel_item_1',
+      currency: 'KRW',
+      date: '2026-11-30',
+      kind: 'Shopping',
+      method: 'Card',
+      owner: 'Dad',
+      price: -15000,
+      memo: '반품 환불',
+      is_cancellation: true
+    });
+    assert.ok(
+      cancelCardHtml.includes('expense-card is-cancellation') &&
+      !cancelCardHtml.includes('badge-cancellation') &&
+      cancelCardHtml.includes('card-price is-cancellation'),
+      'Mobile card renders cancellation styling without badge-cancellation span'
+    );
+
+    const cancelRowHtml = listInst.renderDesktopRow({
+      id: 'cancel_item_1',
+      currency: 'KRW',
+      date: '2026-11-30',
+      kind: 'Shopping',
+      method: 'Card',
+      owner: 'Dad',
+      price: -15000,
+      memo: '반품 환불',
+      is_cancellation: true
+    });
+    assert.ok(
+      cancelRowHtml.includes('item-row is-cancellation') &&
+      cancelRowHtml.includes('badge-cancellation'),
+      'Desktop row renders cancellation badge and styling'
+    );
+
+    const createdCancelRec = await api.addItem({
+      currency: 'KRW',
+      date: '2026-11-30',
+      kind: 'Shopping',
+      method: 'Card',
+      owner: 'Dad',
+      price: '15000',
+      memo: 'E2E Cancellation',
+      is_cancellation: true
+    });
+    assert.equal(createdCancelRec.price, -15000, 'PocketBase stores cancellation item with negative price');
+    assert.equal(createdCancelRec.is_cancellation, true, 'PocketBase stores is_cancellation=true');
+    await api.deleteItem(createdCancelRec.id);
+    console.log('✓ Cancellation item creation, totals, stats & UI verified');
 
     // Cleanup SSE connection
     sseReq.destroy();

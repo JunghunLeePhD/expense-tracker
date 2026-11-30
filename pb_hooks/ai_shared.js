@@ -213,7 +213,7 @@ function normalizeDateString(rawDate) {
 
 function normalizePriceNumber(rawPrice) {
   if (typeof rawPrice === "number") {
-    return Number.isFinite(rawPrice) && rawPrice >= 0
+    return Number.isFinite(rawPrice)
       ? Math.round(rawPrice * 1000000) / 1000000
       : 0;
   }
@@ -223,7 +223,7 @@ function normalizePriceNumber(rawPrice) {
   const match = /-?\d+(?:\.\d+)?/.exec(cleaned);
   if (!match) return 0;
   const num = Number(match[0]);
-  if (!Number.isFinite(num) || num < 0) return 0;
+  if (!Number.isFinite(num)) return 0;
   return Math.round(num * 1000000) / 1000000;
 }
 
@@ -291,15 +291,19 @@ function normalizeExtractedExpense(rawObj, groupedOptions) {
       ? rawMonths
       : 1;
 
+  const normalizedPrice = normalizePriceNumber(obj.price);
+  const isCancellation = Boolean(obj.is_cancellation) || normalizedPrice < 0;
+
   return {
     date: normalizeDateString(obj.date),
     currency: matchRegisteredOption(obj.currency || obj.country, opts.currencies, currencyAliases),
     kind: matchRegisteredOption(obj.kind, opts.kinds, kindAliases),
     method: matchRegisteredOption(obj.method, opts.methods, methodAliases),
     owner: matchRegisteredOption(obj.owner, opts.owners, null),
-    price: normalizePriceNumber(obj.price),
+    price: normalizedPrice,
     memo: String(obj.memo || "").trim(),
-    installment_months: installmentMonths
+    installment_months: installmentMonths,
+    is_cancellation: isCancellation
   };
 }
 

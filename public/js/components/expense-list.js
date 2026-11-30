@@ -1,5 +1,5 @@
 import { store } from '../store.js';
-import { escapeHtml, formatCopyablePrice, formatCurrency, formatShortId } from '../utils/format.js';
+import { escapeHtml, formatCopyablePrice, formatCurrency, formatShortId, isCancellationItem } from '../utils/format.js';
 import { formatDateWithWeekday, getKoreanWeekday, getWeekdayIndex } from '../utils/date.js';
 import { getInstallmentViewInfo } from '../utils/installment.js';
 import { filterItemsByDate, filterItemsByKinds } from '../utils/stats.js';
@@ -346,6 +346,7 @@ export class ExpenseList extends HTMLElement {
         (prev.currency || prev.country || '') !== (next.currency || next.country || '') ||
         (prev.memo || '') !== (next.memo || '') ||
         (prev.installment_group || '') !== (next.installment_group || '') ||
+        Boolean(prev.is_cancellation) !== Boolean(next.is_cancellation) ||
         Number(prev.installment_index || 0) !== Number(next.installment_index || 0) ||
         Number(prev.installment_total || 0) !== Number(next.installment_total || 0) ||
         Number(prev.installment_total_price || 0) !== Number(next.installment_total_price || 0)
@@ -712,16 +713,18 @@ export class ExpenseList extends HTMLElement {
   renderDesktopRow(item) {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
+    const isCancel = isCancellationItem(item);
+    const cancelBadgeHtml = isCancel ? '<span class="badge badge-cancellation"><span class="badge-cancel-icon" aria-hidden="true">↩️ </span>취소</span>' : '';
     return `
-      <tr class="item-row" data-id="${item.id}">
+      <tr class="item-row${isCancel ? ' is-cancellation' : ''}" data-id="${item.id}">
         <td class="col-id">${this.renderCopyIdButton(item)}</td>
         <td class="col-currency col-country">${this.renderFilterBadge('badge-country', 'currency', curr)}</td>
         <td class="col-date">${this.renderDateWithWeekdayHtml(item.date)}</td>
         <td class="col-kind">${this.renderFilterBadge('badge-kind', 'kind', item.kind)}</td>
         <td class="col-method">${this.renderFilterBadge('badge-method', 'method', item.method)}</td>
         <td class="col-owner">${this.renderFilterBadge('badge-owner', 'owner', item.owner)}</td>
-        <td class="col-price">${this.renderCopyPriceButton(item, curr)}</td>
-        <td class="col-memo" title="${this.escape(item.memo)}">${badgeHtml}${displayMemo ? `<span class="memo-text">${this.escape(displayMemo)}</span>` : ''}</td>
+        <td class="col-price">${this.renderCopyPriceButton(item, curr, isCancel ? 'is-cancellation' : '')}</td>
+        <td class="col-memo" title="${this.escape(item.memo)}">${cancelBadgeHtml}${badgeHtml}${displayMemo ? `<span class="memo-text">${this.escape(displayMemo)}</span>` : ''}</td>
         <td class="col-actions">
           <div class="row-actions">
             <button type="button" class="btn-action btn-delete" data-action="delete" data-id="${item.id}" title="삭제">
@@ -748,6 +751,7 @@ export class ExpenseList extends HTMLElement {
   renderMobileCard(item) {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
+    const isCancel = isCancellationItem(item);
     const hasMemo = Boolean(displayMemo && displayMemo.trim());
 
     const kindBadgeHtml = this.renderCardPropertyBadge('badge-kind', 'kind', item.kind, CARD_PROP_ICONS.kind);
@@ -763,7 +767,7 @@ export class ExpenseList extends HTMLElement {
       ? ` data-filter-type="date" data-filter-val="${this.escape(`${fullDate} ${fullDate}`)}" title="'${this.escape(fullDateLabel)}' 필터링"`
       : '';
     return `
-      <div class="expense-card" data-id="${item.id}">
+      <div class="expense-card${isCancel ? ' is-cancellation' : ''}" data-id="${item.id}">
         <div class="card-main-band">
           <div class="card-content-col">
             <div class="card-top-row">
@@ -793,7 +797,7 @@ export class ExpenseList extends HTMLElement {
           </button>
         </div>
         <div class="card-price-row">
-          ${this.renderCopyPriceButton(item, curr, 'card-price', true)}
+          ${this.renderCopyPriceButton(item, curr, isCancel ? 'card-price is-cancellation' : 'card-price', true)}
         </div>
         ${memoRowHtml}
       </div>

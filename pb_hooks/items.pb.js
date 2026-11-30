@@ -6,19 +6,13 @@
  */
 
 onRecordCreate((e) => {
-  const priceVal = e.record.get("price");
-  if (typeof priceVal === "string") {
-    const pbShared = require(__hooks + "/pb_shared.js");
-    e.record.set("price", pbShared.parsePrice(priceVal));
-  }
+  const pbShared = require(__hooks + "/pb_shared.js");
+  pbShared.normalizeCancellationFields(e.record);
   return e.next();
 }, "items");
 
 onRecordUpdate((e) => {
-  const priceVal = e.record.get("price");
-  if (typeof priceVal === "string") {
-    const pbShared = require(__hooks + "/pb_shared.js");
-    e.record.set("price", pbShared.parsePrice(priceVal));
-  }
+  const pbShared = require(__hooks + "/pb_shared.js");
+  pbShared.normalizeCancellationFields(e.record);
   return e.next();
 }, "items");
