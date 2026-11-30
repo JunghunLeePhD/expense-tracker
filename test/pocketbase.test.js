@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { api, sanitizeOptionValue, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, formatShortId, isCancellationItem, normalizeSignedPrice, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, sanitizeOptionValue, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, formatShortId, isCancellationItem, normalizeSignedPrice, detectMinusCancellationTrigger, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -3237,6 +3237,11 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(isCancellationItem({ price: 5000 }), false);
     assert.equal(normalizeSignedPrice('12,000', true), -12000);
     assert.equal(normalizeSignedPrice('12,000', false), 12000);
+    assert.deepEqual(detectMinusCancellationTrigger('-'), { shouldEnableCancellation: true, cleanedValue: '' });
+    assert.deepEqual(detectMinusCancellationTrigger('-15000'), { shouldEnableCancellation: true, cleanedValue: '15000' });
+    assert.deepEqual(detectMinusCancellationTrigger('15,000-'), { shouldEnableCancellation: true, cleanedValue: '15,000' });
+    assert.deepEqual(detectMinusCancellationTrigger('20000 -5000'), { shouldEnableCancellation: false, cleanedValue: '20000 -5000' });
+    assert.deepEqual(detectMinusCancellationTrigger('5000 -20000'), { shouldEnableCancellation: true, cleanedValue: '5000 -20000' });
     assert.equal(formatCurrency(-15000, 'KRW'), '-₩15,000', 'Negative KRW formats as -₩15,000');
     assert.equal(formatCurrency(-25.5, 'USD'), '-$25.5', 'Negative USD formats as -$25.5');
     assert.equal(formatCurrency(-1000, ''), '-1,000', 'Negative unknown currency formats as -1,000');
@@ -3275,6 +3280,12 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     addInst.dispatchEvent = (evt) => addCancelEvents.push(evt);
     try {
       addInst.open(false);
+      mockEls['#add-price'].value = '-15000';
+      addInst.handlePriceInput(mockEls['#add-price']);
+      assert.equal(addInst.isCancellation, true, 'Typing minus in #add-price auto-enables cancellation mode without prompt');
+      assert.equal(mockEls['#add-price'].value, '15,000', 'Leading minus is stripped and formatted when auto-enabling cancellation');
+
+      addInst.setCancellationMode(false);
       addInst.setInstallmentMode(true);
       assert.equal(addInst.isInstallment, true);
       addInst.setCancellationMode(true);
@@ -3334,6 +3345,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       memo: '환불 건',
       is_cancellation: true
     }, modalSharedOpts);
+    const mockModalPrice = modalMockEls['#modal-price'];
     assert.equal(modalInst.isCancellation, true, 'ExpenseModal.open detects cancellation item');
     assert.equal(modalMockEls['#modal-price'].value, '15,000', 'ExpenseModal displays positive magnitude in input');
     modalInst.handleSave();
@@ -3342,6 +3354,11 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.ok(savedCancelEvt, 'ExpenseModal saves cancellation item');
     assert.equal(savedCancelEvt.detail.price, -15000, 'ExpenseModal saves negative price when cancellation is ON');
     assert.equal(savedCancelEvt.detail.is_cancellation, true, 'ExpenseModal saves is_cancellation=true');
+    modalInst.setCancellationMode(false);
+    mockModalPrice.value = '-8000';
+    modalInst.handlePriceInput(mockModalPrice);
+    assert.equal(modalInst.isCancellation, true, 'Typing minus in #modal-price auto-enables cancellation mode');
+    assert.equal(mockModalPrice.value, '8,000', 'ExpenseModal strips leading minus and formats price');
     modalInst.close(false);
 
     const cancelSeries = computeDailyCategorySeries([

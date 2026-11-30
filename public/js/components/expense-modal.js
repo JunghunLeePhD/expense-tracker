@@ -1,5 +1,6 @@
 import { store } from '../store.js';
 import {
+  detectMinusCancellationTrigger,
   escapeHtml,
   formatCurrency,
   formatInputElementWithCommas,
@@ -366,11 +367,7 @@ export class ExpenseModal extends HTMLElement {
 
     const modalPriceInput = this.querySelector('#modal-price');
     modalPriceInput?.addEventListener('input', () => {
-      formatInputElementWithCommas(modalPriceInput);
-      this.updatePriceEvalBadge(parsePrice(modalPriceInput.value));
-      if (this.isConvertingToInstallment && this.step === 2) {
-        this.autofillInstallmentSplit();
-      }
+      this.handlePriceInput(modalPriceInput);
     });
 
     this.querySelector('#modal-currency')?.addEventListener('change', () => {
@@ -491,6 +488,26 @@ export class ExpenseModal extends HTMLElement {
       this.querySelector('#modal-price-currency-symbol'),
       this.querySelector('#modal-currency')?.value || ''
     );
+  }
+
+  handlePriceInput(inputEl) {
+    if (!inputEl) return;
+    if (!this.item?.installment_group) {
+      const trigger = detectMinusCancellationTrigger(inputEl.value);
+      if (trigger.shouldEnableCancellation) {
+        if (trigger.cleanedValue !== inputEl.value) {
+          inputEl.value = trigger.cleanedValue;
+        }
+        if (!this.isCancellation) {
+          this.setCancellationMode(true);
+        }
+      }
+    }
+    formatInputElementWithCommas(inputEl);
+    this.updatePriceEvalBadge(parsePrice(inputEl.value));
+    if (this.isConvertingToInstallment && this.step === 2) {
+      this.autofillInstallmentSplit();
+    }
   }
 
   updatePriceEvalBadge(sum) {

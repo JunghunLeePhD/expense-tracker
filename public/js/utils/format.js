@@ -165,6 +165,39 @@ export function normalizeSignedPrice(price, isCancellation = false) {
   return numeric;
 }
 
+/**
+ * Detect whether a price input should automatically enable cancellation mode.
+ * - Leading minus (e.g. "-", "-15000") or trailing minus on a single number (e.g. "15000-"):
+ *   strips the minus sign and enables cancellation mode.
+ * - Space-separated arithmetic with negative result (e.g. "5000 -20000"): enables cancellation mode.
+ * - Space-separated arithmetic with non-negative result (e.g. "20000 -5000"): leaves normal mode intact.
+ */
+export function detectMinusCancellationTrigger(rawValue) {
+  const str = String(rawValue ?? '');
+  if (!str.includes('-')) {
+    return { shouldEnableCancellation: false, cleanedValue: str };
+  }
+  if (/^\s*-/.test(str)) {
+    return {
+      shouldEnableCancellation: true,
+      cleanedValue: str.replace(/^\s*-+/, '')
+    };
+  }
+  if (/^\S+-\s*$/.test(str.trim())) {
+    return {
+      shouldEnableCancellation: true,
+      cleanedValue: str.replace(/-+\s*$/, '')
+    };
+  }
+  if (parsePrice(str) < 0) {
+    return {
+      shouldEnableCancellation: true,
+      cleanedValue: str
+    };
+  }
+  return { shouldEnableCancellation: false, cleanedValue: str };
+}
+
 export const CURRENCY_SYMBOL_RULES = [
   { symbol: '₩', aliases: ['korea', '한국', '대한민국', 'kr', 'kor', 'won', 'krw', '원'] },
   { symbol: '$', aliases: ['usa', 'us', '미국', 'usd', '달러', '$'] },

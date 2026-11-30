@@ -1,6 +1,7 @@
 import { api } from '../api.js';
 import { store } from '../store.js';
 import {
+  detectMinusCancellationTrigger,
   escapeHtml,
   formatCurrency,
   formatFileSize,
@@ -470,8 +471,7 @@ export class ExpenseAdd extends HTMLElement {
 
     const priceInput = this.querySelector('#add-price');
     priceInput?.addEventListener('input', (e) => {
-      formatInputElementWithCommas(e.target);
-      this.updatePriceEvalBadge(parsePrice(e.target.value));
+      this.handlePriceInput(e.target);
     });
 
     const firstInput = this.querySelector('#add-installment-first');
@@ -1038,6 +1038,21 @@ export class ExpenseAdd extends HTMLElement {
 
   escape(str) {
     return escapeHtml(str);
+  }
+
+  handlePriceInput(inputEl) {
+    if (!inputEl) return;
+    const trigger = detectMinusCancellationTrigger(inputEl.value);
+    if (trigger.shouldEnableCancellation) {
+      if (trigger.cleanedValue !== inputEl.value) {
+        inputEl.value = trigger.cleanedValue;
+      }
+      if (!this.isCancellation) {
+        this.setCancellationMode(true);
+      }
+    }
+    formatInputElementWithCommas(inputEl);
+    this.updatePriceEvalBadge(parsePrice(inputEl.value));
   }
 
   updatePriceEvalBadge(sum) {
