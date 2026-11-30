@@ -3155,10 +3155,11 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.ok(
       idCardHtml.includes('data-action="copy-id"') &&
       idCardHtml.includes(`data-copy-value="${fullTestId}"`) &&
-      idCardHtml.includes('<span class="id-text">r7k3</span>') &&
+      idCardHtml.includes('<span class="id-text id-text-full">r7k3</span>') &&
+      idCardHtml.includes('<span class="id-text id-text-compact">r7</span>') &&
       idCardHtml.indexOf('card-id-copy') < idCardHtml.indexOf('card-date') &&
       idCardHtml.indexOf('card-date') < idCardHtml.indexOf('card-price-row'),
-      'Mobile card places 4-char short ID before date in top row and stores full ID for clipboard copy'
+      'Mobile card places 4-char/2-char short ID before date in top row and stores full ID for clipboard copy'
     );
 
     const idRowHtml = listInst.renderDesktopRow({
@@ -3175,7 +3176,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       idRowHtml.includes('class="col-id"') &&
       idRowHtml.includes('data-action="copy-id"') &&
       idRowHtml.includes(`data-copy-value="${fullTestId}"`) &&
-      idRowHtml.includes('<span class="id-text">r7k3</span>'),
+      idRowHtml.includes('<span class="id-text id-text-full">r7k3</span>'),
       'Desktop row displays 4-char short ID in col-id and stores full ID for clipboard copy'
     );
 

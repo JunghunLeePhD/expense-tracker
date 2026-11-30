@@ -585,6 +585,7 @@ export class ExpenseList extends HTMLElement {
     const fullId = String(item.id).trim();
     if (!fullId) return '';
     const shortId = formatShortId(fullId, 4);
+    const compactId = formatShortId(fullId, 2);
     const cls = extraClass ? `btn-copy-id ${extraClass}` : 'btn-copy-id';
     return `
       <button
@@ -596,7 +597,7 @@ export class ExpenseList extends HTMLElement {
         title="클릭하여 전체 ID 복사 (${this.escape(fullId)})"
         aria-label="항목 ID ${this.escape(shortId)} 전체 복사"
       >
-        <span class="id-prefix" aria-hidden="true">#</span><span class="id-text">${this.escape(shortId)}</span>
+        <span class="id-prefix" aria-hidden="true">#</span><span class="id-text id-text-full">${this.escape(shortId)}</span><span class="id-text id-text-compact">${this.escape(compactId)}</span>
         <svg class="copy-id-icon copy-icon-default" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
           <rect x="9" y="9" width="13" height="13" rx="2" ry="2" stroke-width="2"></rect>
           <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>

@@ -200,6 +200,14 @@
   letter-spacing: 0.02em;
 }
 
+.id-text-full {
+  display: inline;
+}
+
+.id-text-compact {
+  display: none;
+}
+
 .copy-id-icon {
   width: 12px;
   height: 12px;
@@ -735,6 +743,14 @@ td.col-memo .badge-installment {
   }
 
   .card-date-compact {
+    display: inline;
+  }
+
+  .card-id-copy .id-text-full {
+    display: none;
+  }
+
+  .card-id-copy .id-text-compact {
     display: inline;
   }
 }
