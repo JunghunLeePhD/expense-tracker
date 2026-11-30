@@ -25,7 +25,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(!indexHtml.includes('expense_theme') && !indexHtml.includes('expense_user_settings'), 'index.html removes theme switching storage script');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets fixed data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.16.0'), 'index.html references app.css v=3.16.0');
+assert.ok(indexHtml.includes('app.css?v=3.16.1'), 'index.html references app.css v=3.16.1');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -123,12 +123,12 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.16.0'), 'sw.js cache name updated to v3.16.0');
+assert.ok(swJs.includes('expense-tracker-v3.16.1'), 'sw.js cache name updated to v3.16.1');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(swJs.includes('/js/utils/updates.js'), 'sw.js caches updates.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.16.0', 'package.json version is 3.16.0');
+assert.equal(pkgJson.version, '3.16.1', 'package.json version is 3.16.1');
 assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
@@ -727,18 +727,23 @@ assert.ok(
   modalsCss.includes('.cancellation-switch-control.active') &&
   modalsCss.includes('.add-hero-card.is-cancellation') &&
   modalsCss.includes('[data-theme="dark"] .add-hero-card.is-cancellation') &&
-  modalsCss.includes(':root:not([data-theme="light"]) .add-hero-card.is-cancellation'),
-  'modals.css styles cancellation switch and hero card in light and dark modes'
+  modalsCss.includes(':root:not([data-theme="light"]) .add-hero-card.is-cancellation') &&
+  modalsCss.includes('[data-theme="dark"] .cancellation-switch-control.active .installment-switch-pill') &&
+  modalsCss.includes(':root:not([data-theme="light"]) .cancellation-switch-control.active .installment-switch-pill') &&
+  modalsCss.indexOf('.modal-add-dialog .installment-switch-control.active') < modalsCss.indexOf('.modal-add-dialog .cancellation-switch-control.active'),
+  'modals.css styles cancellation switch and hero card in light and dark modes with proper cascade order'
 );
 assert.ok(
   tableCss.includes('.badge-cancellation') &&
   tableCss.includes('.expense-card.is-cancellation') &&
   tableCss.includes('[data-theme="dark"] .badge-cancellation') &&
-  tableCss.includes(':root:not([data-theme="light"]) .badge-cancellation'),
-  'table.css styles cancellation badges and cards in light and dark modes'
+  tableCss.includes(':root:not([data-theme="light"]) .badge-cancellation') &&
+  tableCss.indexOf('[data-theme="dark"] .card-price.btn-copy-price.is-cancellation') < tableCss.indexOf('[data-theme="dark"] .card-price.btn-copy-price.is-copied'),
+  'table.css styles cancellation badges, cards, and copied feedback in light and dark modes'
 );
 assert.ok(
   statsCss.includes('.daily-bar-cancelled-pillar') &&
+  statsCss.includes('.daily-bar-col.has-cancellation .daily-bar-pillar') &&
   statsCss.includes('.daily-chart-cancelled-badge') &&
   statsCss.includes('[data-theme="dark"] .daily-chart-cancelled-badge') &&
   statsCss.includes(':root:not([data-theme="light"]) .daily-chart-cancelled-badge'),
