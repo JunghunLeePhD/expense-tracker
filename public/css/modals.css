@@ -1083,8 +1083,10 @@ expense-options.open .modal-options {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  scrollbar-gutter: stable;
   -webkit-overflow-scrolling: touch;
-  padding: 2px;
+  padding: 2px 0.85rem 2px 2px;
+  margin-right: -0.85rem;
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
@@ -2336,6 +2338,11 @@ expense-options.open .modal-options {
   .modal-options {
     border-radius: 22px 22px 0 0;
     padding: 0.65rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  }
+
+  .modal-add-dialog .add-dialog-scroll {
+    padding-right: 0.6rem;
+    margin-right: -0.6rem;
   }
 
   .modal-add-dialog .add-meta-grid {
