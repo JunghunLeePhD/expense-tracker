@@ -375,89 +375,6 @@
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
-.daily-bar-pillars-wrap {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 2px;
-  width: 100%;
-  min-width: 0;
-  height: 100%;
-}
-
-.daily-bar-col.has-cancellation .daily-bar-pillar {
-  width: clamp(4px, 52%, 14px);
-}
-
-.daily-bar-col.has-cancellation .daily-bar-cancelled-pillar {
-  width: clamp(3px, 40%, 10px);
-}
-
-@media (max-width: 768px) {
-  .daily-bar-pillars-wrap {
-    gap: 1px;
-  }
-
-  .daily-bar-col.has-cancellation .daily-bar-pillar {
-    width: 54%;
-    min-width: 3px;
-  }
-
-  .daily-bar-col.has-cancellation .daily-bar-cancelled-pillar {
-    width: 40%;
-    min-width: 3px;
-  }
-}
-
-.daily-bar-cancelled-pillar {
-  width: clamp(6px, 46%, 14px);
-  min-height: 3px;
-  border-radius: 4px 4px 1px 1px;
-  border: 1px solid rgba(225, 29, 72, 0.75);
-  background: repeating-linear-gradient(
-    -45deg,
-    rgba(244, 63, 94, 0.75),
-    rgba(244, 63, 94, 0.75) 3px,
-    rgba(255, 228, 230, 0.45) 3px,
-    rgba(255, 228, 230, 0.45) 6px
-  );
-}
-
-.daily-chart-cancelled-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.14rem 0.45rem;
-  border-radius: 9999px;
-  background: #ffe4e6;
-  color: #be123c;
-  border: 1px solid #fecdd3;
-  font-size: 0.75rem;
-  font-weight: 700;
-  margin-right: 0.3rem;
-}
-
-.daily-chart-detail-cancelled {
-  border-color: #fecdd3;
-  background: #fff1f2;
-  color: #be123c;
-}
-
-.daily-chart-detail-cancel-sum {
-  font-family: var(--font-mono);
-  color: #be123c;
-  font-size: 0.8rem;
-}
-
-.legend-dot-cancelled {
-  background: repeating-linear-gradient(
-    -45deg,
-    #f43f5e,
-    #f43f5e 2px,
-    #ffe4e6 2px,
-    #ffe4e6 4px
-  );
-}
-
 .daily-bar-col.has-data:hover .daily-bar-pillar,
 .daily-bar-col.is-selected .daily-bar-pillar {
   transform: scaleX(1.1);
@@ -782,17 +699,6 @@
   color: #ffffff !important;
 }
 
-[data-theme="dark"] .daily-chart-cancelled-badge,
-[data-theme="dark"] .daily-chart-detail-cancelled {
-  background: rgba(244, 63, 94, 0.22);
-  border-color: rgba(251, 113, 133, 0.5);
-  color: #fda4af !important;
-}
-
-[data-theme="dark"] .daily-chart-detail-cancel-sum {
-  color: #fda4af !important;
-}
-
 [data-theme="dark"] .daily-chart-scope-note,
 [data-theme="dark"] .daily-chart-days-count,
 [data-theme="dark"] .daily-chart-ytick,
@@ -1013,16 +919,5 @@
     background: #1e293b;
     border-color: #475569;
     color: #ffffff;
-  }
-
-  :root:not([data-theme="light"]) .daily-chart-cancelled-badge,
-  :root:not([data-theme="light"]) .daily-chart-detail-cancelled {
-    background: rgba(244, 63, 94, 0.22);
-    border-color: rgba(251, 113, 133, 0.5);
-    color: #fda4af !important;
-  }
-
-  :root:not([data-theme="light"]) .daily-chart-detail-cancel-sum {
-    color: #fda4af !important;
   }
 }

@@ -3252,14 +3252,6 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     ]);
     assert.equal(cancelTotals[0].total, 35000, 'computeCurrencyTotals subtracts cancellation items');
 
-    const mixedBreakdown = computeStatsBreakdown([
-      { currency: 'KRW', kind: 'Food', price: 50000 },
-      { currency: 'KRW', kind: 'Shopping', price: -15000, is_cancellation: true }
-    ], 'kind');
-    assert.equal(mixedBreakdown.total, 35000, 'Mixed breakdown keeps net total 35,000');
-    assert.equal(mixedBreakdown.groups.find((g) => g.name === 'Food').percent, '76.9', 'Mixed breakdown bounds Food share within [0, 100]');
-    assert.equal(mixedBreakdown.groups.find((g) => g.name === 'Shopping').percent, '23.1', 'Mixed breakdown bounds cancelled Shopping share within [0, 100]');
-
     const cancelCsv = buildCsvContent([
       { date: '2026-11-30', currency: 'KRW', kind: 'Shopping', method: 'Card', owner: 'Dad', price: -15000, memo: '반품 환불', is_cancellation: true }
     ]);

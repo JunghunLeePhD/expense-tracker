@@ -25,7 +25,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(!indexHtml.includes('expense_theme') && !indexHtml.includes('expense_user_settings'), 'index.html removes theme switching storage script');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets fixed data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.16.4'), 'index.html references app.css v=3.16.4');
+assert.ok(indexHtml.includes('app.css?v=3.16.5'), 'index.html references app.css v=3.16.5');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -123,12 +123,12 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.16.4'), 'sw.js cache name updated to v3.16.4');
+assert.ok(swJs.includes('expense-tracker-v3.16.5'), 'sw.js cache name updated to v3.16.5');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(swJs.includes('/js/utils/updates.js'), 'sw.js caches updates.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.16.4', 'package.json version is 3.16.4');
+assert.equal(pkgJson.version, '3.16.5', 'package.json version is 3.16.5');
 assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
@@ -723,11 +723,6 @@ assert.ok(
   'expense-list.js renders cancellation badge and row/card styling'
 );
 assert.ok(
-  expenseStatsJs.includes('daily-bar-cancelled-pillar') &&
-  expenseStatsJs.includes('daily-chart-cancelled-badge'),
-  'expense-stats.js renders hatched cancellation chart bars and summary badge'
-);
-assert.ok(
   modalsCss.includes('.cancellation-switch-control.active') &&
   modalsCss.includes('.add-hero-card.is-cancellation') &&
   modalsCss.includes('[data-theme="dark"] .add-hero-card.is-cancellation') &&
@@ -745,15 +740,7 @@ assert.ok(
   tableCss.indexOf('[data-theme="dark"] .card-price.btn-copy-price.is-cancellation') < tableCss.indexOf('[data-theme="dark"] .card-price.btn-copy-price.is-copied'),
   'table.css styles cancellation badges, cards, and copied feedback in light and dark modes'
 );
-assert.ok(
-  statsCss.includes('.daily-bar-cancelled-pillar') &&
-  statsCss.includes('.daily-bar-col.has-cancellation .daily-bar-pillar') &&
-  statsCss.includes('.daily-chart-cancelled-badge') &&
-  statsCss.includes('[data-theme="dark"] .daily-chart-cancelled-badge') &&
-  statsCss.includes(':root:not([data-theme="light"]) .daily-chart-cancelled-badge'),
-  'stats.css styles hatched cancellation bars and badges in light and dark modes'
-);
-console.log('✓ Cancellation item UI, helpers, and stats styling verified');
+console.log('✓ Cancellation item UI and helpers verified');
 
 const itemsPbJs = fs.readFileSync(path.join(ROOT_DIR, 'pb_hooks/items.pb.js'), 'utf-8');
 assert.ok(

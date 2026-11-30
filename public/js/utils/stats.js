@@ -6,7 +6,6 @@ import {
   formatCurrency,
   formatCurrencyTotals,
   getCurrencySymbol,
-  isCancellationItem,
   resolveCurrencyGroupKey
 } from './format.js';
 import { normalizeItemDateKey } from './date.js';
@@ -63,37 +62,24 @@ export function groupItemsByCurrency(items = []) {
  * Compute category or owner breakdown strictly within a single-currency item list.
  */
 export function computeStatsBreakdown(items = [], key = 'kind') {
-  const list = Array.isArray(items) ? items : [];
-  if (list.length === 0) return { total: 0, groups: [] };
-
-  const total = list.reduce((acc, item) => acc + (Number(item.price) || 0), 0);
-  const absTotal = list.reduce((acc, item) => acc + Math.abs(Number(item.price) || 0), 0);
-  if (absTotal === 0) return { total: 0, groups: [] };
+  const total = items.reduce((acc, item) => acc + (Number(item.price) || 0), 0);
+  if (total === 0) return { total: 0, groups: [] };
 
   const map = new Map();
-  for (const item of list) {
+  for (const item of items) {
     const name = item[key] || '미지정';
     const price = Number(item.price) || 0;
     if (!map.has(name)) {
-      map.set(name, { amount: 0, absAmount: 0, items: [] });
+      map.set(name, { amount: 0, items: [] });
     }
     const entry = map.get(name);
     entry.amount += price;
-    entry.absAmount += Math.abs(price);
     entry.items.push(item);
   }
 
-  const entries = Array.from(map.entries());
-  const hasNegativeGroup = entries.some(([, d]) => d.amount < 0);
-  const sumAbsGroups = entries.reduce((acc, [, d]) => acc + Math.abs(d.amount), 0);
-  const useSignedTotal = !hasNegativeGroup && total > 0;
-  const denominator = useSignedTotal ? total : (sumAbsGroups > 0 ? sumAbsGroups : absTotal);
-  const groups = entries
+  const groups = Array.from(map.entries())
     .map(([name, data]) => {
-      const basis = useSignedTotal
-        ? data.amount
-        : (sumAbsGroups > 0 ? Math.abs(data.amount) : data.absAmount);
-      const percent = denominator > 0 ? (basis / denominator) * 100 : 0;
+      const percent = (data.amount / total) * 100;
       return {
         name,
         amount: data.amount,
@@ -197,40 +183,24 @@ export function computeDailyCategorySeries(items = [], options = {}) {
   const categoryTotals = new Map();
   const allDatesSet = new Set();
   const dailyMap = new Map();
-  const dailyCancelledMap = new Map();
-  const dailyCancelledKindsMap = new Map();
 
   for (const item of list) {
     const dateKey = normalizeItemDateKey(item?.date);
     const kindName = String(item?.kind || '').trim() || '미지정';
-    const rawPrice = Number(item?.price) || 0;
-    const isCancel = isCancellationItem(item);
-    const positivePrice = isCancel ? 0 : Math.max(0, rawPrice);
-    const cancelledMag = isCancel ? Math.abs(rawPrice) : 0;
+    const price = Math.max(0, Number(item?.price) || 0);
 
     allDatesSet.add(dateKey);
-    categoryTotals.set(kindName, (categoryTotals.get(kindName) || 0) + positivePrice);
+    categoryTotals.set(kindName, (categoryTotals.get(kindName) || 0) + price);
 
     if (allowedKindsSet && !allowedKindsSet.has(kindName)) {
       continue;
     }
 
-    if (positivePrice > 0) {
-      if (!dailyMap.has(dateKey)) {
-        dailyMap.set(dateKey, new Map());
-      }
-      const dayKinds = dailyMap.get(dateKey);
-      dayKinds.set(kindName, (dayKinds.get(kindName) || 0) + positivePrice);
+    if (!dailyMap.has(dateKey)) {
+      dailyMap.set(dateKey, new Map());
     }
-
-    if (cancelledMag > 0) {
-      dailyCancelledMap.set(dateKey, (dailyCancelledMap.get(dateKey) || 0) + cancelledMag);
-      if (!dailyCancelledKindsMap.has(dateKey)) {
-        dailyCancelledKindsMap.set(dateKey, new Map());
-      }
-      const cancelKinds = dailyCancelledKindsMap.get(dateKey);
-      cancelKinds.set(kindName, (cancelKinds.get(kindName) || 0) + cancelledMag);
-    }
+    const dayKinds = dailyMap.get(dateKey);
+    dayKinds.set(kindName, (dayKinds.get(kindName) || 0) + price);
   }
 
   const orderedCategories = [];
@@ -297,8 +267,6 @@ export function computeDailyCategorySeries(items = [], options = {}) {
   let maxDayTotal = 0;
   const rawDays = timelineDates.map((dateStr) => {
     const dayKinds = dailyMap.get(dateStr) || new Map();
-    const cancelKinds = dailyCancelledKindsMap.get(dateStr) || new Map();
-    const cancelledTotal = dailyCancelledMap.get(dateStr) || 0;
     let dayTotal = 0;
     const entries = [];
     for (const kind of categories) {
@@ -308,42 +276,28 @@ export function computeDailyCategorySeries(items = [], options = {}) {
         entries.push({ kind, amount });
       }
     }
-    const cancelledEntries = [];
-    for (const [kind, amount] of cancelKinds.entries()) {
-      if (amount > 0) {
-        cancelledEntries.push({ kind, amount });
-      }
-    }
-    const dayPeak = Math.max(dayTotal, cancelledTotal);
-    if (dayPeak > maxDayTotal) {
-      maxDayTotal = dayPeak;
+    if (dayTotal > maxDayTotal) {
+      maxDayTotal = dayTotal;
     }
     return {
       date: dateStr,
       shortLabel: formatShortDateLabel(dateStr),
       total: dayTotal,
-      cancelledTotal,
-      netTotal: dayTotal - cancelledTotal,
-      entries,
-      cancelledEntries
+      entries
     };
   });
 
   const yMax = maxDayTotal > 0 ? computeNiceChartMax(maxDayTotal) : 0;
   const ticks = yMax > 0 ? [0, yMax * 0.25, yMax * 0.5, yMax * 0.75, yMax] : [0];
 
-  let totalSpending = 0;
-  let totalCancelled = 0;
+  let totalAmount = 0;
   let activeDaysCount = 0;
   const days = rawDays.map((day) => {
-    const hasActivity = day.total > 0 || day.cancelledTotal > 0;
-    if (hasActivity) {
-      totalSpending += day.total;
-      totalCancelled += day.cancelledTotal;
+    if (day.total > 0) {
+      totalAmount += day.total;
       activeDaysCount += 1;
     }
     const heightPercentOfMax = yMax > 0 ? (day.total / yMax) * 100 : 0;
-    const cancelledHeightPercent = yMax > 0 ? (day.cancelledTotal / yMax) * 100 : 0;
     const segments = day.entries.map((entry) => ({
       kind: entry.kind,
       amount: entry.amount,
@@ -354,16 +308,10 @@ export function computeDailyCategorySeries(items = [], options = {}) {
       date: day.date,
       shortLabel: day.shortLabel,
       total: day.total,
-      cancelledTotal: day.cancelledTotal,
-      netTotal: day.netTotal,
       heightPercent: heightPercentOfMax,
-      cancelledHeightPercent,
-      segments,
-      cancelledEntries: day.cancelledEntries
+      segments
     };
   });
-
-  const totalAmount = totalSpending - totalCancelled;
 
   return {
     days,
@@ -373,8 +321,6 @@ export function computeDailyCategorySeries(items = [], options = {}) {
     maxDayTotal,
     yMax,
     ticks,
-    totalSpending,
-    totalCancelled,
     totalAmount,
     activeDaysCount,
     isContinuousRange,
