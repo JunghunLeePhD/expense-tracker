@@ -26,6 +26,44 @@ function parsePrice(val) {
     .reduce((acc, v) => acc + v, 0);
 }
 
+function parseLinkedItemIds(value) {
+  let rawItems = [];
+  if (Array.isArray(value)) {
+    rawItems = value;
+  } else if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          rawItems = parsed;
+        }
+      } catch {
+        rawItems = trimmed.split(/[\s,;]+/);
+      }
+    } else {
+      rawItems = trimmed.split(/[\s,;]+/);
+    }
+  } else if (value != null) {
+    rawItems = [String(value)];
+  }
+
+  const seen = new Set();
+  const result = [];
+  for (const item of rawItems) {
+    const id = String(item || "").trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    result.push(id);
+  }
+  return result;
+}
+
+function serializeLinkedItemIds(value) {
+  return parseLinkedItemIds(value).join(",");
+}
+
 function normalizeCancellationFields(record) {
   const rawPrice = record.get("price");
   let numericPrice = typeof rawPrice === "string"
@@ -40,6 +78,12 @@ function normalizeCancellationFields(record) {
   record.set("price", numericPrice);
   if (record.collection && record.collection().fields.getByName("is_cancellation")) {
     record.set("is_cancellation", isCancellation);
+  }
+  if (record.collection && record.collection().fields.getByName("linked_item_ids")) {
+    const serializedLinks = isCancellation
+      ? serializeLinkedItemIds(record.get("linked_item_ids"))
+      : "";
+    record.set("linked_item_ids", serializedLinks);
   }
 }
 
@@ -140,7 +184,7 @@ try:
         cols = [c[1] for c in cur.execute("PRAGMA table_info(items)").fetchall()]
         wanted = ['currency', 'country', 'date', 'kind', 'method', 'owner', 'price', 'memo',
                   'installment_group', 'installment_index', 'installment_total', 'installment_total_price',
-                  'is_cancellation']
+                  'is_cancellation', 'linked_item_ids']
         sel_cols = [c for c in wanted if c in cols]
         if sel_cols:
             rows = cur.execute(f"SELECT {', '.join(sel_cols)} FROM items").fetchall()
@@ -228,6 +272,8 @@ function buildGeminiErrorResponse(e, geminiRes, model, actionLabel) {
 module.exports = {
   localToday,
   parsePrice,
+  parseLinkedItemIds,
+  serializeLinkedItemIds,
   normalizeCancellationFields,
   parseStrictPrice,
   addMonthsClamped,

@@ -3432,6 +3432,62 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     await api.deleteItem(createdCancelRec.id);
     console.log('✓ Cancellation item creation, totals, stats & UI verified');
 
+    // Issue #42: Cancellation linking E2E (PocketBase CRUD, CSV round-trip, UI rendering)
+    const origRec = await api.addItem({
+      currency: 'KRW',
+      date: '2026-11-30',
+      kind: 'Shopping',
+      method: 'Card',
+      owner: 'Dad',
+      price: '30000',
+      memo: 'Original Purchase'
+    });
+    const linkedCancelRec = await api.addItem({
+      currency: 'KRW',
+      date: '2026-11-30',
+      kind: 'Shopping',
+      method: 'Card',
+      owner: 'Dad',
+      price: '15000',
+      memo: 'Partial Refund',
+      is_cancellation: true,
+      linked_item_ids: `${origRec.id}, extra_id_1, ${origRec.id}`
+    });
+    assert.equal(
+      linkedCancelRec.linked_item_ids,
+      `${origRec.id},extra_id_1`,
+      'PocketBase normalizes and deduplicates linked_item_ids on cancellation record'
+    );
+
+    const linkedRowHtml = listInst.renderDesktopRow(linkedCancelRec);
+    const linkedCardHtml = listInst.renderMobileCard(linkedCancelRec);
+    assert.ok(
+      linkedRowHtml.includes('btn-linked-item-ref') &&
+      linkedRowHtml.includes(`data-linked-id="${origRec.id}"`),
+      'Desktop row renders clickable linked-item reference chips'
+    );
+    assert.ok(
+      linkedCardHtml.includes('card-linked-row') &&
+      linkedCardHtml.includes(`data-linked-id="${origRec.id}"`) &&
+      linkedCardHtml.indexOf('card-price-row') < linkedCardHtml.indexOf('card-linked-row') &&
+      linkedCardHtml.indexOf('card-linked-row') < linkedCardHtml.indexOf('card-memo-row'),
+      'Mobile card renders card-linked-row between card-price-row and card-memo-row'
+    );
+
+    const csvWithLinks = buildCsvContent([origRec, linkedCancelRec]);
+    assert.ok(csvWithLinks.includes('연결항목ID'), 'CSV export includes 연결항목ID column');
+    const parsedFromCsv = parseCsvToItems(csvWithLinks);
+    assert.equal(parsedFromCsv.length, 2, 'CSV import parses both original and linked cancellation items');
+    assert.equal(
+      parsedFromCsv[1].linked_item_ids,
+      `${origRec.id},extra_id_1`,
+      'CSV import preserves linked_item_ids on cancellation items'
+    );
+
+    await api.deleteItem(linkedCancelRec.id);
+    await api.deleteItem(origRec.id);
+    console.log('✓ Cancellation linking PocketBase CRUD, CSV round-trip & UI verified');
+
     // Cleanup SSE connection
     sseReq.destroy();
     console.log('✓ Multi-Device Real-Time SSE Synchronization verified (create, update, delete, options)');

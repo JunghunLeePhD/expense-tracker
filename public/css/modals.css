@@ -2747,6 +2747,109 @@ expense-options.open .modal-options {
   background: #dc2626;
 }
 
+.add-linked-field,
+.modal-reverse-linked-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.linked-id-input-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.linked-id-input-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.btn-add-linked-id {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.linked-items-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.linked-items-empty {
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+}
+
+.linked-item-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 100%;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid rgba(225, 29, 72, 0.28);
+  background: rgba(254, 226, 226, 0.65);
+  color: #be123c;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.linked-item-chip-btn,
+.linked-item-chip-label {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linked-item-chip-btn {
+  cursor: pointer;
+}
+
+.linked-item-chip-btn:hover {
+  text-decoration: underline;
+}
+
+.linked-item-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(190, 18, 60, 0.14);
+  color: inherit;
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+
+.linked-item-chip-remove:hover {
+  background: rgba(190, 18, 60, 0.28);
+}
+
+.btn-cancellation-quick {
+  background: rgba(254, 226, 226, 0.85);
+  border: 1px solid rgba(225, 29, 72, 0.35);
+  color: #be123c;
+  font-weight: 600;
+}
+
+.btn-cancellation-quick:hover {
+  background: rgba(254, 205, 211, 0.95);
+  border-color: rgba(225, 29, 72, 0.55);
+}
+
 /* ==========================================================================
    Dark Mode Overrides
    ========================================================================== */
@@ -3639,6 +3742,31 @@ expense-options.open .modal-options {
   color: #fda4af;
 }
 
+[data-theme="dark"] .linked-item-chip {
+  background: rgba(136, 19, 55, 0.35);
+  border-color: rgba(251, 113, 133, 0.42);
+  color: #fda4af;
+}
+
+[data-theme="dark"] .linked-item-chip-remove {
+  background: rgba(251, 113, 133, 0.2);
+}
+
+[data-theme="dark"] .linked-item-chip-remove:hover {
+  background: rgba(251, 113, 133, 0.35);
+}
+
+[data-theme="dark"] .btn-cancellation-quick {
+  background: rgba(136, 19, 55, 0.4);
+  border-color: rgba(251, 113, 133, 0.45);
+  color: #fda4af;
+}
+
+[data-theme="dark"] .btn-cancellation-quick:hover {
+  background: rgba(159, 18, 57, 0.55);
+  border-color: rgba(251, 113, 133, 0.65);
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .modal-dialog {
     background: #0f172a;
@@ -4403,6 +4531,31 @@ expense-options.open .modal-options {
   :root:not([data-theme="light"]) .add-hero-card.is-cancellation .add-price-eval-badge {
     background: rgba(244, 63, 94, 0.22);
     color: #fda4af;
+  }
+
+  :root:not([data-theme="light"]) .linked-item-chip {
+    background: rgba(136, 19, 55, 0.35);
+    border-color: rgba(251, 113, 133, 0.42);
+    color: #fda4af;
+  }
+
+  :root:not([data-theme="light"]) .linked-item-chip-remove {
+    background: rgba(251, 113, 133, 0.2);
+  }
+
+  :root:not([data-theme="light"]) .linked-item-chip-remove:hover {
+    background: rgba(251, 113, 133, 0.35);
+  }
+
+  :root:not([data-theme="light"]) .btn-cancellation-quick {
+    background: rgba(136, 19, 55, 0.4);
+    border-color: rgba(251, 113, 133, 0.45);
+    color: #fda4af;
+  }
+
+  :root:not([data-theme="light"]) .btn-cancellation-quick:hover {
+    background: rgba(159, 18, 57, 0.55);
+    border-color: rgba(251, 113, 133, 0.65);
   }
 
 }

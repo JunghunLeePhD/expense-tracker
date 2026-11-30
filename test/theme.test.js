@@ -25,7 +25,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(!indexHtml.includes('expense_theme') && !indexHtml.includes('expense_user_settings'), 'index.html removes theme switching storage script');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets fixed data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.16.6'), 'index.html references app.css v=3.16.6');
+assert.ok(indexHtml.includes('app.css?v=3.17.0'), 'index.html references app.css v=3.17.0');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -123,12 +123,12 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.16.6'), 'sw.js cache name updated to v3.16.6');
+assert.ok(swJs.includes('expense-tracker-v3.17.0'), 'sw.js cache name updated to v3.17.0');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(swJs.includes('/js/utils/updates.js'), 'sw.js caches updates.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.16.6', 'package.json version is 3.16.6');
+assert.equal(pkgJson.version, '3.17.0', 'package.json version is 3.17.0');
 assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
@@ -749,5 +749,43 @@ assert.ok(
   'pb_hooks/items.pb.js loads normalizeCancellationFields from pb_shared.js inside isolated hook callbacks'
 );
 console.log('✓ PocketBase items.pb.js JSVM isolation guard verified');
+
+// Issue #42: Cancellation linking helpers, schema, and CSS verification
+const linkedMigration = fs.readFileSync(
+  path.join(ROOT_DIR, 'pb_migrations/1794500000_add_linked_item_ids_field.js'),
+  'utf-8'
+);
+assert.ok(
+  linkedMigration.includes('linked_item_ids') && linkedMigration.includes('TextField'),
+  'pb_migrations/1794500000_add_linked_item_ids_field.js adds linked_item_ids TextField'
+);
+
+const { parseLinkedItemIds, serializeLinkedItemIds } = await import('../public/js/utils/format.js');
+assert.equal(
+  serializeLinkedItemIds('id_a, id_b, id_a; id_c\nid_b'),
+  'id_a,id_b,id_c',
+  'serializeLinkedItemIds normalizes and deduplicates mixed separators'
+);
+assert.deepEqual(
+  parseLinkedItemIds('["id_1","id_2","id_1"]'),
+  ['id_1', 'id_2'],
+  'parseLinkedItemIds supports JSON array strings'
+);
+
+assert.ok(
+  modalsCss.includes('.linked-item-chip') &&
+  modalsCss.includes('[data-theme="dark"] .linked-item-chip') &&
+  modalsCss.includes(':root:not([data-theme="light"]) .linked-item-chip') &&
+  modalsCss.includes('.btn-cancellation-quick'),
+  'modals.css styles linked-item chips and quick cancellation button in light and dark modes'
+);
+assert.ok(
+  tableCss.includes('.btn-linked-item-ref') &&
+  tableCss.includes('.card-linked-row') &&
+  tableCss.includes('[data-theme="dark"] .btn-linked-item-ref') &&
+  tableCss.includes(':root:not([data-theme="light"]) .btn-linked-item-ref'),
+  'table.css styles linked-item reference chips in light and dark modes'
+);
+console.log('✓ Cancellation linking helpers, migration, and styles verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');

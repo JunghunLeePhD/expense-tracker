@@ -578,6 +578,28 @@ export class ExpenseApp extends HTMLElement {
       if (!modeToast) return;
       modeToast.showMessage(e.detail?.success ? `✓ ${e.detail.value}` : '⚠️ 복사 실패');
     });
+    this.addEventListener('create-linked-cancellation', (e) => {
+      const sourceItem = e.detail?.item || null;
+      store.closeEditModal();
+      this.querySelector('#expense-add')?.openForCancellation(sourceItem);
+    });
+    this.addEventListener('open-linked-item', async (e) => {
+      const targetId = String(e.detail?.id || '').trim();
+      if (!targetId) return;
+      const items = store.getState().items || [];
+      let targetItem = items.find((item) => String(item?.id || '').trim() === targetId);
+      if (!targetItem) {
+        try {
+          targetItem = await api.getItem(targetId);
+        } catch (_) {
+          this.querySelector('#mode-toast')?.showMessage(`⚠️ 연결 항목을 찾을 수 없습니다 (#${targetId.slice(0, 8)})`);
+          return;
+        }
+      }
+      if (targetItem) {
+        store.openEditModal(targetItem);
+      }
+    });
 
     const refreshCurrentMonth = async () => {
       await this.reloadOptions();

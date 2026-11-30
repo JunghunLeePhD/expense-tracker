@@ -368,3 +368,47 @@ export function formatCurrencyTotalsHtml(items = [], separator = ' · ') {
     })
     .join(`<span class="currency-total-sep">${separator}</span>`);
 }
+
+/**
+ * Parse linked_item_ids (comma-separated string, JSON array string, or array) into deduplicated ID list.
+ */
+export function parseLinkedItemIds(value) {
+  let rawItems = [];
+  if (Array.isArray(value)) {
+    rawItems = value;
+  } else if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          rawItems = parsed;
+        }
+      } catch {
+        rawItems = trimmed.split(/[\s,;]+/);
+      }
+    } else {
+      rawItems = trimmed.split(/[\s,;]+/);
+    }
+  } else if (value != null) {
+    rawItems = [String(value)];
+  }
+
+  const seen = new Set();
+  const result = [];
+  for (const item of rawItems) {
+    const id = String(item || '').trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    result.push(id);
+  }
+  return result;
+}
+
+/**
+ * Serialize linked_item_ids into a canonical comma-separated string.
+ */
+export function serializeLinkedItemIds(value) {
+  return parseLinkedItemIds(value).join(',');
+}
