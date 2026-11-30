@@ -212,8 +212,7 @@ export class ExpenseModal extends HTMLElement {
                 <div class="form-group add-meta-field full-width add-linked-field" id="modal-linked-field" style="display: none;">
                   <label for="modal-linked-id-input">🔗 연결된 원본 항목 ID (선택)</label>
                   <div class="linked-id-input-row">
-                    <input type="text" id="modal-linked-id-input" placeholder="원본 항목 ID 입력 후 추가 또는 Enter (여러 개 가능)" autocomplete="off" />
-                    <button type="button" class="btn btn-secondary btn-sm btn-add-linked-id" id="modal-btn-add-linked-id">+ 연결</button>
+                    <input type="text" id="modal-linked-id-input" placeholder="원본 항목 ID 입력 후 Enter (여러 개 가능)" autocomplete="off" />
                   </div>
                   <div class="linked-items-chip-list" id="modal-linked-items-chips"></div>
                 </div>
@@ -409,10 +408,6 @@ export class ExpenseModal extends HTMLElement {
 
     this.querySelector('#modal-btn-toggle-cancellation')?.addEventListener('click', () => {
       this.setCancellationMode(!this.isCancellation);
-    });
-
-    this.querySelector('#modal-btn-add-linked-id')?.addEventListener('click', () => {
-      this.addLinkedItemIdsFromInput();
     });
 
     this.querySelector('#modal-linked-id-input')?.addEventListener('keydown', (e) => {

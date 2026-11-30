@@ -2765,11 +2765,6 @@ expense-options.open .modal-options {
   min-width: 0;
 }
 
-.btn-add-linked-id {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
 .linked-items-chip-list {
   display: flex;
   flex-wrap: wrap;
