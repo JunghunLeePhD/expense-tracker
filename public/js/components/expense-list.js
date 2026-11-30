@@ -762,6 +762,7 @@ export class ExpenseList extends HTMLElement {
           <div class="card-content-col">
             <div class="card-top-row">
               <div class="card-top-left">
+                ${this.renderCopyIdButton(item, 'card-id-copy')}
                 <span class="card-date${fullDate ? ' clickable-badge' : ''}"${dateFilterAttrs}><svg class="card-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CARD_PROP_ICONS.date}</svg><span>${this.renderDateWithWeekdayHtml(fullDate, { short: true })}</span></span>
                 ${badgeHtml}
               </div>
@@ -786,7 +787,6 @@ export class ExpenseList extends HTMLElement {
           </button>
         </div>
         <div class="card-price-row">
-          ${this.renderCopyIdButton(item, 'card-id-copy')}
           ${this.renderCopyPriceButton(item, curr, 'card-price', true)}
         </div>
         ${memoRowHtml}

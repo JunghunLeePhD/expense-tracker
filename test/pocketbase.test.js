@@ -3154,8 +3154,10 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.ok(
       idCardHtml.includes('data-action="copy-id"') &&
       idCardHtml.includes(`data-copy-value="${fullTestId}"`) &&
-      idCardHtml.includes('<span class="id-text">r7k3</span>'),
-      'Mobile card displays 4-char short ID and stores full ID for clipboard copy'
+      idCardHtml.includes('<span class="id-text">r7k3</span>') &&
+      idCardHtml.indexOf('card-id-copy') < idCardHtml.indexOf('card-date') &&
+      idCardHtml.indexOf('card-date') < idCardHtml.indexOf('card-price-row'),
+      'Mobile card places 4-char short ID before date in top row and stores full ID for clipboard copy'
     );
 
     const idRowHtml = listInst.renderDesktopRow({
