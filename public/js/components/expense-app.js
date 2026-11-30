@@ -138,7 +138,7 @@ export class ExpenseApp extends HTMLElement {
                       id="btn-filter-unconfirmed"
                       style="display: none;"
                       aria-pressed="false"
-                      title="전체 기간에서 미확인 취소 항목만 보기 / 해제"
+                      title="미확인 취소 항목만 보기 / 해제"
                     ></button>
                   </div>
                   <div class="mobile-summary-amount" id="mobile-summary-amount">0</div>

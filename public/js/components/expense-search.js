@@ -78,7 +78,7 @@ export class ExpenseSearch extends HTMLElement {
               <div class="spotlight-scope-pills">
                 <button type="button" class="spotlight-scope-pill" id="btn-spotlight-all-period">전체 기간</button>
                 <button type="button" class="spotlight-scope-pill" id="btn-spotlight-custom-period" aria-expanded="false">기간 선택</button>
-                <button type="button" class="spotlight-scope-pill spotlight-unconfirmed-pill" id="btn-spotlight-unconfirmed" aria-pressed="false" title="전체 기간에서 미확인 취소 항목만 필터링">미확인 취소</button>
+                <button type="button" class="spotlight-scope-pill spotlight-unconfirmed-pill" id="btn-spotlight-unconfirmed" aria-pressed="false" title="미확인 취소 항목만 필터링">미확인 취소</button>
                 <span class="spotlight-scope-summary" id="spotlight-scope-summary">${this.currentYear}년 ${this.currentMonth}월</span>
               </div>
               <div class="spotlight-scope-actions">
@@ -489,30 +489,10 @@ export class ExpenseSearch extends HTMLElement {
 
   toggleQuickUnconfirmedFilter() {
     if (this.cancelStatus === 'unconfirmed') {
-      this.cancelStatus = '';
-      this.syncCancelStatusUI();
-      if (this.activePeriod === 'all') {
-        this.applyPeriod('this-month', false);
-      }
-      this.renderSpotlightTokens();
-      this.renderSpotlightSuggestions();
-      this.triggerSearch();
-      return;
+      this.clearFilter('cancelStatus');
+    } else {
+      this.setFilter('cancelStatus', 'unconfirmed');
     }
-
-    this.cancelStatus = 'unconfirmed';
-    this._isDateRangeOpen = false;
-    this._isCalendarOpen = false;
-    this.syncDateRangePanelUI();
-    store.setChartSelectedDate(null);
-    this.setDateInputs('');
-    this.activePeriod = 'all';
-    this.updateMonthLabel();
-    this.updatePillUI();
-    this.syncCancelStatusUI();
-    this.renderSpotlightTokens();
-    this.renderSpotlightSuggestions();
-    this.triggerSearch();
   }
 
   onSpotlightOpen() {
