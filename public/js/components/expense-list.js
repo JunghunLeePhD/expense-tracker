@@ -838,10 +838,10 @@ export class ExpenseList extends HTMLElement {
               </svg>
             </button>
           </div>
-          ${this.renderCopyIdButton(item, 'card-id-copy')}
         </div>
         <div class="card-price-row">
           ${this.renderCopyPriceButton(item, curr, isCancel ? 'card-price is-cancellation' : 'card-price', true)}
+          ${this.renderCopyIdButton(item, 'card-id-copy')}
         </div>
         ${memoRowHtml}
       </div>

@@ -3158,9 +3158,10 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       idCardHtml.includes('<span class="id-text id-text-full">r7k3</span>') &&
       idCardHtml.includes('<span class="id-text id-text-compact">r7</span>') &&
       idCardHtml.indexOf('card-date') < idCardHtml.indexOf('card-btn-delete') &&
-      idCardHtml.indexOf('card-btn-delete') < idCardHtml.indexOf('card-id-copy') &&
-      idCardHtml.indexOf('card-id-copy') < idCardHtml.indexOf('card-price-row'),
-      'Mobile card places 4-char/2-char short ID in the bottom row below edit/delete and stores full ID for clipboard copy'
+      idCardHtml.indexOf('card-btn-delete') < idCardHtml.indexOf('card-price-row') &&
+      idCardHtml.indexOf('card-price-row') < idCardHtml.indexOf('card-id-copy') &&
+      idCardHtml.indexOf('card-id-copy') < idCardHtml.indexOf('card-memo-row'),
+      'Mobile card places 4-char/2-char short ID in the price row below edit/delete and stores full ID for clipboard copy'
     );
 
     const idRowHtml = listInst.renderDesktopRow({
