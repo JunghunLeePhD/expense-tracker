@@ -4,8 +4,10 @@ import {
   formatCurrency,
   formatInputElementWithCommas,
   formatNumberWithCommas,
+  formatShortId,
   parsePrice
 } from '../utils/format.js';
+import { copyTextToClipboard } from '../utils/csv.js';
 import { formatDateWithWeekday, stepIsoDate } from '../utils/date.js';
 import {
   computeDefaultInstallmentSplit,
@@ -40,6 +42,7 @@ export class ExpenseModal extends HTMLElement {
     this.isConfirmingSave = false;
     this._pendingSavePayload = null;
     this._lastStep2TotalPrice = null;
+    this._idCopyFeedbackTimer = null;
     this._unsubs = [];
   }
 
@@ -49,7 +52,28 @@ export class ExpenseModal extends HTMLElement {
       <div class="modal-dialog modal-add-dialog modal-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-edit-title">
         <!-- Step 1 Header -->
         <div class="modal-header" id="modal-header-step1">
-          <h3 class="modal-title" id="modal-edit-title">📋 지출 상세보기</h3>
+          <div class="modal-title-group">
+            <h3 class="modal-title" id="modal-edit-title">📋 지출 상세보기</h3>
+            <button
+              type="button"
+              class="btn-copy-id modal-id-copy"
+              id="modal-btn-copy-id"
+              data-action="copy-id"
+              data-copy-value=""
+              style="display: none;"
+              title="클릭하여 전체 ID 복사"
+              aria-label="항목 ID 전체 복사"
+            >
+              <span class="id-prefix" aria-hidden="true">#</span><span class="id-text" id="modal-item-short-id"></span>
+              <svg class="copy-id-icon copy-icon-default" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" stroke-width="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+              <svg class="copy-id-icon copy-icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></polyline>
+              </svg>
+            </button>
+          </div>
           <button type="button" class="btn-close" data-action="close" id="btn-modal-close-x" aria-label="Close">&times;</button>
         </div>
 
@@ -276,8 +300,13 @@ export class ExpenseModal extends HTMLElement {
 
   bindEvents() {
     this.addEventListener('click', (e) => {
-      if (e.target.dataset.action === 'close') {
+      if (e.target.dataset?.action === 'close') {
         this.close();
+        return;
+      }
+      const copyIdBtn = e.target.closest?.('[data-action="copy-id"]');
+      if (copyIdBtn) {
+        this.handleCopyId(copyIdBtn);
       }
     });
 
@@ -388,6 +417,10 @@ export class ExpenseModal extends HTMLElement {
   }
 
   disconnectedCallback() {
+    if (this._idCopyFeedbackTimer) {
+      clearTimeout(this._idCopyFeedbackTimer);
+      this._idCopyFeedbackTimer = null;
+    }
     window.removeEventListener('keydown', this._onKeyDown);
     this._unsubs.forEach((unsub) => unsub());
     this._unsubs = [];
@@ -479,6 +512,7 @@ export class ExpenseModal extends HTMLElement {
 
     const titleEl = this.querySelector('#modal-edit-title');
     if (titleEl) titleEl.textContent = '📋 지출 상세보기';
+    this.syncItemIdDisplay(item);
     const cancelBtn = this.querySelector('#modal-step1-footer [data-action="close"]');
     if (cancelBtn) cancelBtn.textContent = '닫기';
 
@@ -712,7 +746,62 @@ export class ExpenseModal extends HTMLElement {
     return escapeHtml(str);
   }
 
+  syncItemIdDisplay(item) {
+    if (this._idCopyFeedbackTimer) {
+      clearTimeout(this._idCopyFeedbackTimer);
+      this._idCopyFeedbackTimer = null;
+    }
+    const copyBtn = this.querySelector('#modal-btn-copy-id');
+    const shortIdEl = this.querySelector('#modal-item-short-id');
+    const fullId = String(item?.id || '').trim();
+    const shortId = formatShortId(fullId, 4);
+
+    if (copyBtn) {
+      copyBtn.classList?.remove?.('is-copied');
+      if (shortId) {
+        if (copyBtn.dataset) copyBtn.dataset.copyValue = fullId;
+        copyBtn.title = `클릭하여 전체 ID 복사 (${fullId})`;
+        copyBtn.setAttribute?.('aria-label', `항목 ID ${shortId} 전체 복사`);
+        copyBtn.style.display = 'inline-flex';
+      } else {
+        if (copyBtn.dataset) copyBtn.dataset.copyValue = '';
+        copyBtn.title = '클릭하여 전체 ID 복사';
+        copyBtn.setAttribute?.('aria-label', '항목 ID 전체 복사');
+        copyBtn.style.display = 'none';
+      }
+    }
+    if (shortIdEl) {
+      shortIdEl.textContent = shortId;
+    }
+  }
+
+  async handleCopyId(buttonEl = null) {
+    const btn = buttonEl || this.querySelector('#modal-btn-copy-id');
+    const fullId = String(this.item?.id || btn?.dataset?.copyValue || '').trim();
+    if (!fullId) return;
+
+    const success = await copyTextToClipboard(fullId);
+    if (success && btn) {
+      if (this._idCopyFeedbackTimer) clearTimeout(this._idCopyFeedbackTimer);
+      btn.classList?.add?.('is-copied');
+      this._idCopyFeedbackTimer = setTimeout(() => {
+        btn.classList?.remove?.('is-copied');
+        this._idCopyFeedbackTimer = null;
+      }, 1100);
+    }
+
+    this.dispatchEvent(new CustomEvent('id-copied', {
+      bubbles: true,
+      composed: true,
+      detail: { value: fullId, shortId: formatShortId(fullId, 4), success, item: this.item }
+    }));
+  }
+
   close(syncStore = true) {
+    if (this._idCopyFeedbackTimer) {
+      clearTimeout(this._idCopyFeedbackTimer);
+      this._idCopyFeedbackTimer = null;
+    }
     this.closeSaveConfirmation();
     this.classList.remove('open');
     if (syncStore && store.getState().editItem) {
