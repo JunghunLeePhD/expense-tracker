@@ -1,6 +1,6 @@
 import { api, fetchAllItemsForExport } from '../api.js';
 import { store } from '../store.js';
-import { formatCurrencyTotalsHtml, parseLinkedItemIds, serializeLinkedItemIds } from '../utils/format.js';
+import { formatCurrencyTotalsHtml, isCancellationItem, parseLinkedItemIds, serializeLinkedItemIds } from '../utils/format.js';
 import { formatDateWithWeekday, getTodayLocalDate } from '../utils/date.js';
 import { filterItemsByChartSelection } from '../utils/stats.js';
 import { exportDb, exportToCsv } from '../utils/csv.js';
@@ -132,6 +132,14 @@ export class ExpenseApp extends HTMLElement {
                   <div class="mobile-summary-meta">
                     <span class="mobile-summary-dot" aria-hidden="true"></span>
                     <span class="mobile-summary-count" id="mobile-summary-count">0건</span>
+                    <button
+                      type="button"
+                      class="summary-unconfirmed-pill"
+                      id="btn-filter-unconfirmed"
+                      style="display: none;"
+                      aria-pressed="false"
+                      title="전체 기간에서 미확인 취소 항목만 보기 / 해제"
+                    ></button>
                   </div>
                   <div class="mobile-summary-amount" id="mobile-summary-amount">0</div>
                 </div>
@@ -546,6 +554,12 @@ export class ExpenseApp extends HTMLElement {
           handleSummaryCurrencyClick(badge);
         }
       }
+    });
+
+    this.querySelector('#btn-filter-unconfirmed')?.addEventListener('click', () => {
+      store.closeMobileSheets();
+      this.querySelector('#expense-search')?.toggleQuickUnconfirmedFilter();
+      this.updateMobileContextStrip();
     });
   }
 
@@ -983,6 +997,18 @@ export class ExpenseApp extends HTMLElement {
         : `${total.toLocaleString()}건`;
     }
     mobileAmount.innerHTML = formatCurrencyTotalsHtml(displayItems);
+    const unconfirmedCount = displayItems.filter(
+      (it) => isCancellationItem(it) && !it.is_cancellation_confirmed
+    ).length;
+    const unconfirmedBtn = this.querySelector('#btn-filter-unconfirmed');
+    if (unconfirmedBtn) {
+      const isUnconfirmedActive = (store.getState().filters?.cancelStatus || '') === 'unconfirmed';
+      const shouldShow = unconfirmedCount > 0 || isUnconfirmedActive;
+      unconfirmedBtn.style.display = shouldShow ? 'inline-flex' : 'none';
+      unconfirmedBtn.textContent = `미확인 ${unconfirmedCount}`;
+      unconfirmedBtn.classList.toggle('is-active', isUnconfirmedActive);
+      unconfirmedBtn.setAttribute('aria-pressed', String(isUnconfirmedActive));
+    }
     const activeCurrFilter = (store.getState().filters?.currency || '').trim();
     mobileAmount.querySelectorAll?.('.currency-total-item[data-filter-type="currency"]')?.forEach((el) => {
       const isActive = Boolean(activeCurrFilter) && (el.dataset?.filterVal || '').trim() === activeCurrFilter;
