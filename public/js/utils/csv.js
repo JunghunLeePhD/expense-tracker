@@ -2,16 +2,17 @@
  * CSV serialization/parsing, option harvesting, clipboard copy, file encoding, and download helpers.
  */
 
-import { isCancellationItem, normalizeSignedPrice, parsePrice } from './format.js';
+import { isCancellationItem, normalizeSignedPrice, parsePrice, serializeLinkedItemIds } from './format.js';
 import { getTodayLocalDate } from './date.js';
 
 /**
  * Build UTF-8 BOM CSV string including installment metadata columns.
  */
 export function buildCsvContent(items = []) {
-  const headers = ['날짜', '통화', '분류', '결제수단', '소유자', '금액', '메모', '할부그룹', '할부회차', '할부개월', '할부총액', '취소여부'];
+  const headers = ['날짜', '통화', '분류', '결제수단', '소유자', '금액', '메모', '할부그룹', '할부회차', '할부개월', '할부총액', '취소여부', '연결항목ID'];
   const rows = items.map((item) => {
     const hasInstallment = Boolean(item.installment_group);
+    const isCancel = isCancellationItem(item);
     return [
       item.date || '',
       `"${String(item.currency || item.country || '').replace(/"/g, '""')}"`,
@@ -24,7 +25,8 @@ export function buildCsvContent(items = []) {
       hasInstallment && item.installment_index ? Number(item.installment_index) : '',
       hasInstallment && item.installment_total ? Number(item.installment_total) : '',
       hasInstallment && item.installment_total_price ? Number(item.installment_total_price) : '',
-      isCancellationItem(item) ? 'Y' : ''
+      isCancel ? 'Y' : '',
+      `"${serializeLinkedItemIds(item.linked_item_ids).replace(/"/g, '""')}"`
     ];
   });
 
@@ -82,6 +84,7 @@ export function parseCsvToItems(csvText) {
   const instTotalIdx = findIndex(['할부개월', '할부총개월', 'installment_total']);
   const instTotalPriceIdx = findIndex(['할부총액', 'installment_total_price']);
   const cancelIdx = findIndex(['취소여부', '취소', 'is_cancellation', 'cancellation']);
+  const linkedIdsIdx = findIndex(['연결항목id', '연결항목', 'linked_item_ids', 'linked_ids']);
 
   const items = [];
   for (let i = 1; i < lines.length; i++) {
@@ -106,7 +109,8 @@ export function parseCsvToItems(csvText) {
       owner: ownerIdx >= 0 ? row[ownerIdx] : '',
       price,
       memo: memoIdx >= 0 ? row[memoIdx] : '',
-      is_cancellation: isCancellation
+      is_cancellation: isCancellation,
+      linked_item_ids: linkedIdsIdx >= 0 ? serializeLinkedItemIds(row[linkedIdsIdx]) : ''
     };
 
     if (instGroup) {

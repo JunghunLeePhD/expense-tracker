@@ -2,7 +2,7 @@
  * Shared DOM & form composition helpers used by Add and Edit expense dialogs and upload dropzones.
  */
 
-import { escapeHtml, formatCurrency, getCurrencySymbol, parsePrice } from './format.js';
+import { escapeHtml, formatCurrency, formatShortId, getCurrencySymbol, parseLinkedItemIds, parsePrice } from './format.js';
 import { formatDateWithWeekday, getKoreanWeekday, getWeekdayIndex } from './date.js';
 import { computeInstallmentSchedule, formatInstallmentPreviewHtml } from './installment.js';
 
@@ -239,4 +239,40 @@ export function bindFileDropzone(
       onRemove?.();
     }
   });
+}
+
+export function formatLinkedItemLabel(id, items = []) {
+  const cleanId = String(id || '').trim();
+  const shortId = `#${formatShortId(cleanId)}`;
+  const matched = Array.isArray(items)
+    ? items.find((item) => String(item?.id || '').trim() === cleanId)
+    : null;
+  if (!matched) {
+    return shortId;
+  }
+  const priceText = formatCurrency(matched.price, matched.currency || matched.country || '');
+  const summaryParts = [matched.date, matched.kind, priceText, matched.memo]
+    .map((v) => String(v || '').trim())
+    .filter(Boolean);
+  return summaryParts.length > 0 ? `${shortId} · ${summaryParts.join(' · ')}` : shortId;
+}
+
+export function renderLinkedItemChipsHtml(linkedIds = [], items = [], { removable = true, clickable = false, emptyText = '' } = {}) {
+  const normalizedIds = parseLinkedItemIds(linkedIds);
+  if (normalizedIds.length === 0) {
+    return emptyText ? `<span class="linked-items-empty">${escapeHtml(emptyText)}</span>` : '';
+  }
+
+  return normalizedIds.map((id) => {
+    const escapedId = escapeHtml(id);
+    const label = formatLinkedItemLabel(id, items);
+    const escapedLabel = escapeHtml(label);
+    const chipInner = clickable
+      ? `<button type="button" class="linked-item-chip-btn" data-open-linked-id="${escapedId}" title="연결된 항목 보기 (${escapedId})">${escapedLabel}</button>`
+      : `<span class="linked-item-chip-label" title="${escapedId}">${escapedLabel}</span>`;
+    const removeBtn = removable
+      ? `<button type="button" class="linked-item-chip-remove" data-remove-linked-id="${escapedId}" aria-label="연결 항목 제거 (${escapedId})" title="연결 해제">&times;</button>`
+      : '';
+    return `<span class="linked-item-chip" data-linked-id="${escapedId}">${chipInner}${removeBtn}</span>`;
+  }).join('');
 }

@@ -3,7 +3,7 @@
  * Domain utilities are modularized in ./utils/*.js and re-exported here for backwards compatibility.
  */
 
-import { normalizeSignedPrice, parsePrice, sanitizeOptionValue } from './utils/format.js';
+import { normalizeSignedPrice, parsePrice, sanitizeOptionValue, serializeLinkedItemIds } from './utils/format.js';
 import {
   getTodayLocalDate,
   getWeekdayIndex as _getWeekdayIndex,
@@ -65,7 +65,8 @@ function buildItemRecordPayload(item = {}, defaultDate = '') {
     owner: item.owner || '',
     price,
     memo: item.memo || '',
-    is_cancellation: isCancellation
+    is_cancellation: isCancellation,
+    linked_item_ids: serializeLinkedItemIds(item.linked_item_ids)
   };
 }
 
@@ -204,6 +205,16 @@ export const api = {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(buildItemRecordPayload(item, ''))
+    }, '');
+  },
+
+  async updateItemLinkedIds(id, linkedItemIds) {
+    return requestJson(`${api.baseUrl}/api/collections/items/records/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        linked_item_ids: serializeLinkedItemIds(linkedItemIds)
+      })
     }, '');
   },
 

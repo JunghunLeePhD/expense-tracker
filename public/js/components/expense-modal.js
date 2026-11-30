@@ -8,7 +8,9 @@ import {
   formatShortId,
   isCancellationItem,
   normalizeSignedPrice,
-  parsePrice
+  parseLinkedItemIds,
+  parsePrice,
+  serializeLinkedItemIds
 } from '../utils/format.js';
 import { copyTextToClipboard } from '../utils/csv.js';
 import { formatDateWithWeekday, stepIsoDate } from '../utils/date.js';
@@ -22,6 +24,7 @@ import {
   formatCurrencyOptionLabel,
   populateSelectElement,
   renderInstallmentStep2SummaryHtml,
+  renderLinkedItemChipsHtml,
   selectOptionValue,
   stepCyclicOption,
   syncCurrencySymbolBadge,
@@ -39,10 +42,12 @@ export class ExpenseModal extends HTMLElement {
   constructor() {
     super();
     this.item = null;
+    this.allItems = [];
     this.options = { countries: [], currencies: [], kinds: [], methods: [], owners: [] };
     this.step = 1; // 1 | 2
     this.isConvertingToInstallment = false;
     this.isCancellation = false;
+    this.linkedItemIds = [];
     this.isConfirmingSave = false;
     this._pendingSavePayload = null;
     this._lastStep2TotalPrice = null;
@@ -203,6 +208,18 @@ export class ExpenseModal extends HTMLElement {
                   <label for="modal-memo">📝 메모</label>
                   <input type="text" id="modal-memo" name="memo" placeholder="어디서 무엇을 지출했나요? (선택)" />
                 </div>
+
+                <div class="form-group add-meta-field full-width add-linked-field" id="modal-linked-field">
+                  <div class="linked-field-header">
+                    <label for="modal-linked-id-input" id="modal-linked-label">🔗 연결된 항목 ID</label>
+                    <button type="button" class="btn-cancellation-quick" id="modal-btn-create-cancellation" style="display: none;" title="이 항목과 연결된 취소/환급 항목을 새로 추가합니다" aria-label="취소 항목 추가"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></button>
+                  </div>
+                  <div class="linked-id-input-row">
+                    <input type="text" id="modal-linked-id-input" placeholder="연결할 취소/관련 항목 ID 입력 후 Enter (여러 개 가능)" autocomplete="off" />
+                    <button type="button" class="btn-add-linked-id" id="modal-btn-add-linked-id" title="입력한 항목 ID 연결" aria-label="항목 ID 연결">+</button>
+                  </div>
+                  <div class="linked-items-chip-list" id="modal-linked-items-chips"></div>
+                </div>
               </div>
             </div>
           </form>
@@ -301,6 +318,12 @@ export class ExpenseModal extends HTMLElement {
     this.bindEvents();
 
     this._unsubs.push(
+      store.subscribe('items', (items) => {
+        this.allItems = Array.isArray(items) ? items : [];
+        if (this.classList.contains('open')) {
+          this.renderLinkedItemChips();
+        }
+      }),
       store.subscribe('groupedOptions', (opts) => {
         if (opts) {
           this.options = opts;
@@ -382,6 +405,42 @@ export class ExpenseModal extends HTMLElement {
 
     this.querySelector('#modal-btn-toggle-cancellation')?.addEventListener('click', () => {
       this.setCancellationMode(!this.isCancellation);
+    });
+
+    this.querySelector('#modal-btn-add-linked-id')?.addEventListener('click', () => {
+      this.addLinkedItemIdsFromInput();
+    });
+
+    this.querySelector('#modal-linked-id-input')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        this.addLinkedItemIdsFromInput();
+      }
+    });
+
+    this.querySelector('#modal-linked-items-chips')?.addEventListener('click', (e) => {
+      const removeBtn = e.target.closest?.('[data-remove-linked-id]');
+      if (removeBtn) {
+        this.removeLinkedItemId(removeBtn.getAttribute('data-remove-linked-id') || '');
+        return;
+      }
+      const openBtn = e.target.closest?.('[data-open-linked-id]');
+      if (openBtn) {
+        const id = openBtn.getAttribute('data-open-linked-id') || '';
+        if (id) {
+          this.dispatchEvent(new CustomEvent('open-linked-item', { bubbles: true, composed: true, detail: { id } }));
+        }
+      }
+    });
+
+    this.querySelector('#modal-btn-create-cancellation')?.addEventListener('click', () => {
+      if (this.item) {
+        this.dispatchEvent(new CustomEvent('create-linked-cancellation', {
+          bubbles: true,
+          composed: true,
+          detail: { item: { ...this.item, is_cancellation: this.isCancellation } }
+        }));
+      }
     });
 
     this.querySelector('#modal-installment-months')?.addEventListener('input', () => {
@@ -605,6 +664,10 @@ export class ExpenseModal extends HTMLElement {
       const el = this.querySelector(sel);
       if (el) el.value = '';
     });
+    this.allItems = store.getState().items || this.allItems || [];
+    this.linkedItemIds = parseLinkedItemIds(item.linked_item_ids);
+    const linkedInput = this.querySelector('#modal-linked-id-input');
+    if (linkedInput) linkedInput.value = '';
     this.setConvertMode(false);
     this.setCancellationMode(isCancel);
     this.updatePriceEvalBadge(parsePrice(priceEl?.value || ''));
@@ -705,6 +768,10 @@ export class ExpenseModal extends HTMLElement {
     const heroCard = this.querySelector('#modal-pane-manual .add-hero-card');
     const priceLabel = this.querySelector('#modal-price-label');
     const saveBtn = this.querySelector('#modal-btn-save');
+    const linkedField = this.querySelector('#modal-linked-field');
+    const linkedLabel = this.querySelector('#modal-linked-label');
+    const linkedInput = this.querySelector('#modal-linked-id-input');
+    const createCancelBtn = this.querySelector('#modal-btn-create-cancellation');
 
     if (btn) {
       btn.classList?.toggle?.('active', on);
@@ -715,6 +782,24 @@ export class ExpenseModal extends HTMLElement {
         : '켜면 취소(-) 항목으로 전환합니다.';
     }
     heroCard?.classList?.toggle?.('is-cancellation', on);
+    if (linkedField) {
+      linkedField.style.display = 'flex';
+    }
+    if (linkedLabel) {
+      linkedLabel.textContent = '🔗 연결된 항목 ID';
+    }
+    if (linkedInput) {
+      linkedInput.placeholder = '연결할 항목 ID 입력 후 Enter (여러 개 가능)';
+    }
+    if (createCancelBtn) {
+      createCancelBtn.style.display = (this.item && !this.item.installment_group) ? 'inline-flex' : 'none';
+      createCancelBtn.classList?.toggle?.('is-normal-quick', on);
+      createCancelBtn.title = on
+        ? '이 취소 항목과 연결된 일반(+) 지출 항목을 새로 추가합니다'
+        : '이 항목과 연결된 취소/환급 항목을 새로 추가합니다';
+      createCancelBtn.setAttribute?.('aria-label', on ? '연결된 일반 항목 추가' : '취소 항목 추가');
+    }
+    this.renderLinkedItemChips();
     if (priceLabel) {
       priceLabel.textContent = on
         ? '취소 금액 (-)'
@@ -789,8 +874,66 @@ export class ExpenseModal extends HTMLElement {
       method: this.querySelector('#modal-method')?.value || '',
       owner: (this.querySelector('#modal-owner')?.value || '').trim(),
       price: (this.querySelector('#modal-price')?.value || '').trim(),
-      memo: (this.querySelector('#modal-memo')?.value || '').trim()
+      memo: (this.querySelector('#modal-memo')?.value || '').trim(),
+      linked_item_ids: serializeLinkedItemIds(this.linkedItemIds)
     };
+  }
+
+  setLinkedItemIds(ids) {
+    this.linkedItemIds = parseLinkedItemIds(ids);
+    this.renderLinkedItemChips();
+  }
+
+  addLinkedItemIdsFromInput() {
+    const inputEl = this.querySelector('#modal-linked-id-input');
+    const raw = inputEl?.value || '';
+    const newIds = parseLinkedItemIds(raw).filter((id) => id !== this.item?.id);
+    if (newIds.length === 0) return;
+    this.linkedItemIds = parseLinkedItemIds([...this.linkedItemIds, ...newIds]);
+    if (inputEl) inputEl.value = '';
+    this.renderLinkedItemChips();
+  }
+
+  getReverseLinkedIds() {
+    if (!this.item?.id) return [];
+    const targetId = String(this.item.id).trim();
+    return (this.allItems || [])
+      .filter((candidate) => (
+        candidate?.id &&
+        candidate.id !== targetId &&
+        parseLinkedItemIds(candidate.linked_item_ids).includes(targetId)
+      ))
+      .map((candidate) => candidate.id);
+  }
+
+  removeLinkedItemId(id) {
+    const target = String(id || '').trim();
+    if (!target) return;
+    const hadDirect = this.linkedItemIds.includes(target);
+    const hadReverse = this.getReverseLinkedIds().includes(target);
+
+    if (hadDirect) {
+      this.linkedItemIds = this.linkedItemIds.filter((itemId) => itemId !== target);
+      this.renderLinkedItemChips();
+    }
+    if (hadReverse && this.item?.id) {
+      this.dispatchEvent(new CustomEvent('unlink-reverse-item', {
+        bubbles: true,
+        composed: true,
+        detail: { sourceId: target, targetId: String(this.item.id).trim() }
+      }));
+    }
+  }
+
+  renderLinkedItemChips() {
+    const container = this.querySelector('#modal-linked-items-chips');
+    if (!container) return;
+    const allLinkedIds = parseLinkedItemIds([...this.linkedItemIds, ...this.getReverseLinkedIds()]);
+    container.innerHTML = renderLinkedItemChipsHtml(allLinkedIds, this.allItems, {
+      removable: true,
+      clickable: true,
+      emptyText: ''
+    });
   }
 
   validateStep1() {
@@ -969,6 +1112,8 @@ export class ExpenseModal extends HTMLElement {
       return this.submitInstallment();
     }
 
+    this.addLinkedItemIdsFromInput();
+
     const data = this.validateStep1();
     if (!data) return;
 
@@ -991,7 +1136,8 @@ export class ExpenseModal extends HTMLElement {
       owner: data.owner,
       price: signedPrice,
       memo: data.memo,
-      is_cancellation: isCancellation
+      is_cancellation: isCancellation,
+      linked_item_ids: serializeLinkedItemIds(this.linkedItemIds)
     });
   }
 

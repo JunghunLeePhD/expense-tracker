@@ -3432,6 +3432,105 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     await api.deleteItem(createdCancelRec.id);
     console.log('✓ Cancellation item creation, totals, stats & UI verified');
 
+    // Issue #42: Cancellation linking E2E (PocketBase CRUD, CSV round-trip, UI rendering)
+    const origRec = await api.addItem({
+      currency: 'KRW',
+      date: '2026-11-30',
+      kind: 'Shopping',
+      method: 'Card',
+      owner: 'Dad',
+      price: '30000',
+      memo: 'Original Purchase'
+    });
+    const linkedCancelRec = await api.addItem({
+      currency: 'KRW',
+      date: '2026-11-30',
+      kind: 'Shopping',
+      method: 'Card',
+      owner: 'Dad',
+      price: '15000',
+      memo: 'Partial Refund',
+      is_cancellation: true,
+      linked_item_ids: `${origRec.id}, extra_id_1, ${origRec.id}`
+    });
+    assert.equal(
+      linkedCancelRec.linked_item_ids,
+      `${origRec.id},extra_id_1`,
+      'PocketBase normalizes and deduplicates linked_item_ids on cancellation record'
+    );
+
+    const linkedRowHtml = listInst.renderDesktopRow(linkedCancelRec);
+    const linkedCardHtml = listInst.renderMobileCard(linkedCancelRec);
+    assert.ok(
+      linkedRowHtml.includes('btn-linked-item-ref') &&
+      linkedRowHtml.includes(`data-linked-id="${origRec.id}"`),
+      'Desktop row renders clickable linked-item reference chips'
+    );
+    assert.ok(
+      linkedCardHtml.includes('card-memo-row') &&
+      linkedCardHtml.includes(`data-linked-id="${origRec.id}"`) &&
+      linkedCardHtml.indexOf('card-price-row') < linkedCardHtml.indexOf('card-memo-row') &&
+      linkedCardHtml.indexOf('card-memo-row') < linkedCardHtml.indexOf(`data-linked-id="${origRec.id}"`),
+      'Mobile card renders linked-item reference chips inside card-memo-row'
+    );
+
+    const csvWithLinks = buildCsvContent([origRec, linkedCancelRec]);
+    assert.ok(csvWithLinks.includes('연결항목ID'), 'CSV export includes 연결항목ID column');
+    const parsedFromCsv = parseCsvToItems(csvWithLinks);
+    assert.equal(parsedFromCsv.length, 2, 'CSV import parses both original and linked cancellation items');
+    assert.equal(
+      parsedFromCsv[1].linked_item_ids,
+      `${origRec.id},extra_id_1`,
+      'CSV import preserves linked_item_ids on cancellation items'
+    );
+
+    const normalLinkedRec = await api.addItem({
+      currency: 'KRW',
+      date: '2026-11-30',
+      kind: 'Shopping',
+      method: 'Card',
+      owner: 'Dad',
+      price: '30000',
+      memo: 'Original with Cancel Link',
+      linked_item_ids: `${linkedCancelRec.id}, ${linkedCancelRec.id}`
+    });
+    assert.equal(
+      normalLinkedRec.linked_item_ids,
+      linkedCancelRec.id,
+      'PocketBase persists and deduplicates linked_item_ids on normal (non-cancellation) items'
+    );
+    const normalLinkedRowHtml = listInst.renderDesktopRow(normalLinkedRec);
+    const normalLinkedCardHtml = listInst.renderMobileCard(normalLinkedRec);
+    assert.ok(
+      normalLinkedRowHtml.includes('btn-linked-item-ref') &&
+      normalLinkedRowHtml.includes(`data-linked-id="${linkedCancelRec.id}"`) &&
+      normalLinkedCardHtml.includes('card-memo-row') &&
+      normalLinkedCardHtml.includes(`data-linked-id="${linkedCancelRec.id}"`),
+      'Desktop row and mobile card render linked-item reference chips on normal items inside memo'
+    );
+    const normalCsv = buildCsvContent([normalLinkedRec]);
+    const parsedNormalCsv = parseCsvToItems(normalCsv);
+    assert.equal(
+      parsedNormalCsv[0].linked_item_ids,
+      linkedCancelRec.id,
+      'CSV round-trip preserves linked_item_ids on normal (non-cancellation) items'
+    );
+
+    const unlinkedCancelRec = await api.updateItemLinkedIds(linkedCancelRec.id, ['extra_id_1']);
+    assert.equal(
+      unlinkedCancelRec.linked_item_ids,
+      'extra_id_1',
+      'api.updateItemLinkedIds removes unlinked ID via partial PATCH'
+    );
+    assert.equal(unlinkedCancelRec.price, -15000, 'Partial PATCH preserves negative cancellation price');
+    assert.equal(unlinkedCancelRec.is_cancellation, true, 'Partial PATCH preserves is_cancellation');
+    assert.equal(unlinkedCancelRec.memo, 'Partial Refund', 'Partial PATCH preserves memo');
+
+    await api.deleteItem(normalLinkedRec.id);
+    await api.deleteItem(linkedCancelRec.id);
+    await api.deleteItem(origRec.id);
+    console.log('✓ Cancellation linking PocketBase CRUD, CSV round-trip & UI verified');
+
     // Cleanup SSE connection
     sseReq.destroy();
     console.log('✓ Multi-Device Real-Time SSE Synchronization verified (create, update, delete, options)');

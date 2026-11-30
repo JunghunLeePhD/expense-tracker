@@ -1,6 +1,6 @@
 import { api, fetchAllItemsForExport } from '../api.js';
 import { store } from '../store.js';
-import { formatCurrencyTotalsHtml } from '../utils/format.js';
+import { formatCurrencyTotalsHtml, parseLinkedItemIds, serializeLinkedItemIds } from '../utils/format.js';
 import { formatDateWithWeekday, getTodayLocalDate } from '../utils/date.js';
 import { filterItemsByChartSelection } from '../utils/stats.js';
 import { exportDb, exportToCsv } from '../utils/csv.js';
@@ -578,6 +578,29 @@ export class ExpenseApp extends HTMLElement {
       if (!modeToast) return;
       modeToast.showMessage(e.detail?.success ? `✓ ${e.detail.value}` : '⚠️ 복사 실패');
     });
+    this.addEventListener('create-linked-cancellation', (e) => {
+      const sourceItem = e.detail?.item || null;
+      store.closeEditModal();
+      this.querySelector('#expense-add')?.openForCancellation(sourceItem);
+    });
+    this.addEventListener('open-linked-item', async (e) => {
+      const targetId = String(e.detail?.id || '').trim();
+      if (!targetId) return;
+      const items = store.getState().items || [];
+      let targetItem = items.find((item) => String(item?.id || '').trim() === targetId);
+      if (!targetItem) {
+        try {
+          targetItem = await api.getItem(targetId);
+        } catch (_) {
+          this.querySelector('#mode-toast')?.showMessage(`⚠️ 연결 항목을 찾을 수 없습니다 (#${targetId.slice(0, 8)})`);
+          return;
+        }
+      }
+      if (targetItem) {
+        store.openEditModal(targetItem);
+      }
+    });
+    this.addEventListener('unlink-reverse-item', (e) => this.handleUnlinkReverseItem(e.detail));
 
     const refreshCurrentMonth = async () => {
       await this.reloadOptions();
@@ -1411,6 +1434,29 @@ export class ExpenseApp extends HTMLElement {
     await this.runCrudAction(
       () => api.updateItem(itemData.id, itemData),
       { errorLabel: '항목 수정 실패' }
+    );
+  }
+
+  async handleUnlinkReverseItem({ sourceId, targetId } = {}) {
+    const cleanSourceId = String(sourceId || '').trim();
+    const cleanTargetId = String(targetId || '').trim();
+    if (!cleanSourceId || !cleanTargetId) return;
+
+    await this.runCrudAction(
+      async () => {
+        const items = store.getState().items || [];
+        let sourceItem = items.find((item) => String(item?.id || '').trim() === cleanSourceId);
+        if (!sourceItem) {
+          sourceItem = await api.getItem(cleanSourceId);
+        }
+        const nextLinkedIds = parseLinkedItemIds(sourceItem?.linked_item_ids)
+          .filter((id) => id !== cleanTargetId);
+        return api.updateItemLinkedIds(cleanSourceId, serializeLinkedItemIds(nextLinkedIds));
+      },
+      {
+        errorLabel: '연결 해제 실패',
+        toastMessage: '🔗 연결이 해제되었습니다'
+      }
     );
   }
 

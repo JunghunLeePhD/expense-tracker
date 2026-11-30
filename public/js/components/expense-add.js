@@ -9,7 +9,9 @@ import {
   formatNumberWithCommas,
   getCurrencySymbol,
   normalizeSignedPrice,
-  parsePrice
+  parseLinkedItemIds,
+  parsePrice,
+  serializeLinkedItemIds
 } from '../utils/format.js';
 import {
   formatDateWithWeekday,
@@ -27,6 +29,7 @@ import {
   formatCurrencyOptionLabel,
   populateSelectElement,
   renderInstallmentStep2SummaryHtml,
+  renderLinkedItemChipsHtml,
   selectOptionValue,
   stepCyclicOption,
   syncCurrencySymbolBadge,
@@ -54,6 +57,7 @@ export class ExpenseAdd extends HTMLElement {
     this.isSubmitting = false;
     this.isInstallment = false;
     this.isCancellation = false;
+    this.linkedItemIds = [];
     this.isAiPrefilled = false;
     this.pendingInstallmentMonths = '';
     this._lastStep2TotalPrice = null;
@@ -198,6 +202,15 @@ export class ExpenseAdd extends HTMLElement {
                 <div class="form-group add-meta-field full-width add-memo-field">
                   <label for="add-memo">📝 메모</label>
                   <input type="text" id="add-memo" name="memo" placeholder="어디서 무엇을 지출했나요? (선택)" />
+                </div>
+
+                <div class="form-group add-meta-field full-width add-linked-field" id="add-linked-field">
+                  <label for="add-linked-id-input" id="add-linked-label">🔗 연결된 항목 ID</label>
+                  <div class="linked-id-input-row">
+                    <input type="text" id="add-linked-id-input" placeholder="연결할 취소/관련 항목 ID 입력 후 Enter (여러 개 가능)" autocomplete="off" />
+                    <button type="button" class="btn-add-linked-id" id="btn-add-linked-id" title="입력한 항목 ID 연결" aria-label="항목 ID 연결">+</button>
+                  </div>
+                  <div class="linked-items-chip-list" id="add-linked-items-chips"></div>
                 </div>
               </div>
             </div>
@@ -463,6 +476,24 @@ export class ExpenseAdd extends HTMLElement {
       }
     });
 
+    this.querySelector('#btn-add-linked-id')?.addEventListener('click', () => {
+      this.addLinkedItemIdsFromInput();
+    });
+
+    this.querySelector('#add-linked-id-input')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        this.addLinkedItemIdsFromInput();
+      }
+    });
+
+    this.querySelector('#add-linked-items-chips')?.addEventListener('click', (e) => {
+      const removeBtn = e.target.closest?.('[data-remove-linked-id]');
+      if (removeBtn) {
+        this.removeLinkedItemId(removeBtn.getAttribute('data-remove-linked-id') || '');
+      }
+    });
+
     this.querySelector('#btn-go-ai-settings')?.addEventListener('click', () => {
       this.dispatchEvent(new CustomEvent('open-ai-settings', { bubbles: true, composed: true }));
     });
@@ -621,6 +652,10 @@ export class ExpenseAdd extends HTMLElement {
     this.syncCurrencySymbol();
     this.syncDateWeekdayBadge();
     this.updatePriceEvalBadge(0);
+    this.linkedItemIds = [];
+    const linkedInput = this.querySelector('#add-linked-id-input');
+    if (linkedInput) linkedInput.value = '';
+    this.renderLinkedItemChips();
     this.setInstallmentMode(false);
     this.setCancellationMode(false);
     this.isAiPrefilled = false;
@@ -729,6 +764,52 @@ export class ExpenseAdd extends HTMLElement {
     if (this.activeTab === 'manual' && (typeof window === 'undefined' || window.innerWidth > 768)) {
       this.querySelector('#add-price')?.focus?.();
     }
+  }
+
+  openForCancellation(sourceItem = null) {
+    this.open(true, 'manual');
+    const sourceIsCancellation = Boolean(
+      sourceItem && (sourceItem.is_cancellation || Number(sourceItem.price) < 0)
+    );
+    this.setCancellationMode(!sourceIsCancellation);
+
+    if (!sourceItem) return;
+
+    const curr = sourceItem.currency || sourceItem.country || '';
+    if (curr) {
+      selectOptionValue(this.querySelector('#add-currency'), curr, this.options.currencies);
+    }
+    if (sourceItem.kind) {
+      selectOptionValue(this.querySelector('#add-kind'), sourceItem.kind, this.options.kinds);
+    }
+    if (sourceItem.method) {
+      selectOptionValue(this.querySelector('#add-method'), sourceItem.method, this.options.methods);
+    }
+    if (sourceItem.owner) {
+      selectOptionValue(this.querySelector('#add-owner'), sourceItem.owner, this.options.owners);
+    }
+
+    const absPrice = Math.abs(Number(sourceItem.price) || 0);
+    const priceInput = this.querySelector('#add-price');
+    if (priceInput) {
+      priceInput.value = absPrice > 0 ? formatNumberWithCommas(String(absPrice)) : '';
+    }
+
+    const memoInput = this.querySelector('#add-memo');
+    if (memoInput) {
+      const baseMemo = String(sourceItem.memo || '').trim();
+      memoInput.value = sourceIsCancellation
+        ? baseMemo.replace(/\s*취소$/, '').trim()
+        : (baseMemo ? `${baseMemo} 취소` : '');
+    }
+
+    if (sourceItem.id) {
+      this.setLinkedItemIds([sourceItem.id]);
+    }
+
+    this.syncCurrencySymbol();
+    this.syncDateWeekdayBadge();
+    this.updatePriceEvalBadge(absPrice);
   }
 
   close(syncStore = true) {
@@ -922,6 +1003,9 @@ export class ExpenseAdd extends HTMLElement {
     const priceLabel = this.querySelector('#add-price-label');
     const priceInput = this.querySelector('#add-price');
     const submitBtn = this.querySelector('#btn-add');
+    const linkedField = this.querySelector('#add-linked-field');
+    const linkedLabel = this.querySelector('#add-linked-label');
+    const linkedInput = this.querySelector('#add-linked-id-input');
 
     if (cancellationSwitch) {
       cancellationSwitch.classList?.toggle?.('active', this.isCancellation);
@@ -933,6 +1017,18 @@ export class ExpenseAdd extends HTMLElement {
     }
 
     heroCard?.classList?.toggle?.('is-cancellation', this.isCancellation);
+    if (linkedField) {
+      linkedField.style.display = 'flex';
+    }
+    if (linkedLabel) {
+      linkedLabel.textContent = this.isCancellation ? '🔗 연결된 원본 항목 ID' : '🔗 연결된 항목 ID';
+    }
+    if (linkedInput) {
+      linkedInput.placeholder = this.isCancellation
+        ? '원본 항목 ID 입력 후 Enter (여러 개 가능)'
+        : '연결할 취소/관련 항목 ID 입력 후 Enter (여러 개 가능)';
+    }
+    this.renderLinkedItemChips();
 
     if (priceLabel) {
       priceLabel.textContent = this.isCancellation
@@ -969,8 +1065,41 @@ export class ExpenseAdd extends HTMLElement {
       owner: this.querySelector('#add-owner')?.value || '',
       price: (this.querySelector('#add-price')?.value || '').trim(),
       memo: (this.querySelector('#add-memo')?.value || '').trim(),
-      is_cancellation: this.isCancellation
+      is_cancellation: this.isCancellation,
+      linked_item_ids: serializeLinkedItemIds(this.linkedItemIds)
     };
+  }
+
+  setLinkedItemIds(ids) {
+    this.linkedItemIds = parseLinkedItemIds(ids);
+    this.renderLinkedItemChips();
+  }
+
+  addLinkedItemIdsFromInput() {
+    const inputEl = this.querySelector('#add-linked-id-input');
+    const raw = inputEl?.value || '';
+    const newIds = parseLinkedItemIds(raw);
+    if (newIds.length === 0) return;
+    this.linkedItemIds = parseLinkedItemIds([...this.linkedItemIds, ...newIds]);
+    if (inputEl) inputEl.value = '';
+    this.renderLinkedItemChips();
+  }
+
+  removeLinkedItemId(id) {
+    const target = String(id || '').trim();
+    if (!target) return;
+    this.linkedItemIds = this.linkedItemIds.filter((itemId) => itemId !== target);
+    this.renderLinkedItemChips();
+  }
+
+  renderLinkedItemChips() {
+    const container = this.querySelector('#add-linked-items-chips');
+    if (!container) return;
+    container.innerHTML = renderLinkedItemChipsHtml(this.linkedItemIds, this.existingItems, {
+      removable: true,
+      clickable: false,
+      emptyText: ''
+    });
   }
 
   renderStep2Summary(data) {
@@ -1416,6 +1545,8 @@ export class ExpenseAdd extends HTMLElement {
   submitItem() {
     if (this.isSubmitting) return;
 
+    this.addLinkedItemIdsFromInput();
+
     const data = this.validateStep1();
     if (!data) return;
 
@@ -1439,7 +1570,8 @@ export class ExpenseAdd extends HTMLElement {
       detail: {
         ...data,
         price: numericPrice,
-        is_cancellation: isCancellation
+        is_cancellation: isCancellation,
+        linked_item_ids: serializeLinkedItemIds(this.linkedItemIds)
       }
     }));
   }
