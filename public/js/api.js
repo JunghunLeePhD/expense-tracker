@@ -114,6 +114,27 @@ export const api = {
     }
   },
 
+  async getUnconfirmedCancellationCount(signal = null) {
+    try {
+      const filterClauses = buildFilterClauses({ cancelStatus: 'unconfirmed' });
+      const params = new URLSearchParams({
+        perPage: '1',
+        fields: 'id'
+      });
+      if (filterClauses.length > 0) {
+        params.append('filter', filterClauses.join(' && '));
+      }
+      const fetchOptions = signal ? { signal, cache: 'no-store' } : { cache: 'no-store' };
+      const res = await fetch(`${api.baseUrl}/api/collections/items/records?${params.toString()}`, fetchOptions);
+      if (!res.ok) return null;
+      const data = await res.json();
+      return typeof data.totalItems === 'number' ? data.totalItems : null;
+    } catch (err) {
+      if (err?.name === 'AbortError') throw err;
+      return null;
+    }
+  },
+
   async resetData(mode = 'clear_items') {
     return requestJson(`${api.baseUrl}/api/reset-data`, {
       method: 'POST',

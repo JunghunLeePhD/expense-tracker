@@ -138,7 +138,7 @@ export class ExpenseApp extends HTMLElement {
                       id="btn-filter-unconfirmed"
                       style="display: none;"
                       aria-pressed="false"
-                      title="미확인 취소 항목만 보기 / 해제"
+                      title="전체 기간 미확인 취소 항목 보기 / 해제"
                     ></button>
                   </div>
                   <div class="mobile-summary-amount" id="mobile-summary-amount">0</div>
@@ -346,6 +346,7 @@ export class ExpenseApp extends HTMLElement {
       store.subscribe('chartSelectedKinds', onSummaryChange),
       store.subscribe('chartSelectedDate', onSummaryChange),
       store.subscribe('chartSelectedDates', onSummaryChange),
+      store.subscribe('globalUnconfirmedCount', onSummaryChange),
       store.subscribe('isStatsOpen', (isOpen) => {
         this.querySelector('#btn-toggle-stats-mobile')?.classList.toggle('active', isOpen);
         if (isOpen) {
@@ -1005,7 +1006,10 @@ export class ExpenseApp extends HTMLElement {
         : `${total.toLocaleString()}건`;
     }
     mobileAmount.innerHTML = formatCurrencyTotalsHtml(displayItems);
-    const unconfirmedCount = displayItems.filter(isUnconfirmedCancellation).length;
+    const { globalUnconfirmedCount } = store.getState();
+    const unconfirmedCount = typeof globalUnconfirmedCount === 'number'
+      ? globalUnconfirmedCount
+      : displayItems.filter(isUnconfirmedCancellation).length;
     const unconfirmedBtn = this.querySelector('#btn-filter-unconfirmed');
     if (unconfirmedBtn) {
       const isUnconfirmedActive = (store.getState().filters?.cancelStatus || '') === 'unconfirmed';
@@ -1218,11 +1222,18 @@ export class ExpenseApp extends HTMLElement {
     try {
       store.setLoading(true, { loaded: 0, total: 0, percent: 0, message: '데이터를 불러오는 중입니다...' });
       const activeFilters = filters || store.getState().filters;
-      const result = await api.getItemsPage(activeFilters, 1, 1000, this._currentSort, controller.signal);
+      const [result, unconfirmedCount] = await Promise.all([
+        api.getItemsPage(activeFilters, 1, 1000, this._currentSort, controller.signal),
+        api.getUnconfirmedCancellationCount(controller.signal).catch((err) => {
+          if (err?.name === 'AbortError') throw err;
+          return null;
+        })
+      ]);
 
       if (!controller.signal.aborted && loadEpoch === this._itemLoadEpoch) {
         this.syncEarliestLoadedMonthFromSearch();
         this.updateMobileContextStrip();
+        store.setGlobalUnconfirmedCount(unconfirmedCount);
         store.setItems(result.items);
         store.setPagination({
           page: result.page,
@@ -1274,8 +1285,15 @@ export class ExpenseApp extends HTMLElement {
 
     try {
       const activeFilters = store.getState().filters;
-      const result = await api.getItemsPage(activeFilters, 1, 1000, this._currentSort, controller.signal);
+      const [result, unconfirmedCount] = await Promise.all([
+        api.getItemsPage(activeFilters, 1, 1000, this._currentSort, controller.signal),
+        api.getUnconfirmedCancellationCount(controller.signal).catch((err) => {
+          if (err?.name === 'AbortError') throw err;
+          return null;
+        })
+      ]);
       if (!controller.signal.aborted && loadEpoch === this._itemLoadEpoch) {
+        store.setGlobalUnconfirmedCount(unconfirmedCount);
         store.setItems(result.items);
         store.setPagination({
           page: result.page,

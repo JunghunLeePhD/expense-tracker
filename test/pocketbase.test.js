@@ -3551,10 +3551,21 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       is_cancellation: true
     });
     assert.equal(Boolean(confirmTestRec.is_cancellation_confirmed), false, 'New cancellation starts unconfirmed');
+    const unconfirmedCountBeforeConfirm = await api.getUnconfirmedCancellationCount();
+    assert.ok(
+      typeof unconfirmedCountBeforeConfirm === 'number' && unconfirmedCountBeforeConfirm >= 1,
+      'getUnconfirmedCancellationCount counts unconfirmed cancellation across all periods'
+    );
 
     const confirmedRec = await api.toggleCancellationConfirmed(confirmTestRec.id, true);
     assert.equal(confirmedRec.is_cancellation_confirmed, true, 'toggleCancellationConfirmed sets is_cancellation_confirmed=true');
     assert.equal(confirmedRec.price, -8500, 'toggleCancellationConfirmed preserves negative price');
+    const unconfirmedCountAfterConfirm = await api.getUnconfirmedCancellationCount();
+    assert.equal(
+      unconfirmedCountAfterConfirm,
+      unconfirmedCountBeforeConfirm - 1,
+      'getUnconfirmedCancellationCount decrements after confirming cancellation'
+    );
 
     const confirmedRowHtml = listInst.renderDesktopRow(confirmedRec);
     const confirmedCardHtml = listInst.renderMobileCard(confirmedRec);
