@@ -38,6 +38,7 @@ class ExpenseStore {
       updates: [],
       latestUpdateVersion: null,
       hasUnreadUpdate: false,
+      globalUnconfirmedCount: null,
       activeTheme: 'dark'
     };
     this.listeners = new Map();
@@ -130,6 +131,13 @@ class ExpenseStore {
 
   setItems(items) {
     this.setState({ items: Array.isArray(items) ? items : [] });
+  }
+
+  setGlobalUnconfirmedCount(count) {
+    const normalized = typeof count === 'number' && Number.isFinite(count)
+      ? Math.max(0, count)
+      : null;
+    this.setState({ globalUnconfirmedCount: normalized });
   }
 
   setOptions(options) {

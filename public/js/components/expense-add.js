@@ -1,7 +1,6 @@
 import { api } from '../api.js';
 import { store } from '../store.js';
 import {
-  detectMinusCancellationTrigger,
   escapeHtml,
   formatCurrency,
   formatFileSize,
@@ -25,13 +24,16 @@ import {
   recalculateMonthlyFromFirstMonth
 } from '../utils/installment.js';
 import {
+  applyMinusCancellationTrigger,
   bindFileDropzone,
   formatCurrencyOptionLabel,
+  mergeLinkedItemIds,
   populateSelectElement,
   renderInstallmentStep2SummaryHtml,
   renderLinkedItemChipsHtml,
   selectOptionValue,
   stepCyclicOption,
+  syncCancellationToggleButton,
   syncCurrencySymbolBadge,
   syncWeekdayBadgeElement,
   updateInstallmentPreviewElement,
@@ -1007,14 +1009,10 @@ export class ExpenseAdd extends HTMLElement {
     const linkedLabel = this.querySelector('#add-linked-label');
     const linkedInput = this.querySelector('#add-linked-id-input');
 
-    if (cancellationSwitch) {
-      cancellationSwitch.classList?.toggle?.('active', this.isCancellation);
-      cancellationSwitch.setAttribute?.('aria-pressed', String(this.isCancellation));
-      cancellationSwitch.setAttribute?.('aria-checked', String(this.isCancellation));
-      cancellationSwitch.title = this.isCancellation
-        ? '취소 항목 ON (금액이 음수(-)로 기록됩니다) · 클릭하여 해제'
-        : '켜면 기존 지출을 상쇄하는 취소(-) 항목으로 등록합니다.';
-    }
+    syncCancellationToggleButton(cancellationSwitch, this.isCancellation, {
+      onTitle: '취소 항목 ON (금액이 음수(-)로 기록됩니다) · 클릭하여 해제',
+      offTitle: '켜면 기존 지출을 상쇄하는 취소(-) 항목으로 등록합니다.'
+    });
 
     heroCard?.classList?.toggle?.('is-cancellation', this.isCancellation);
     if (linkedField) {
@@ -1077,10 +1075,9 @@ export class ExpenseAdd extends HTMLElement {
 
   addLinkedItemIdsFromInput() {
     const inputEl = this.querySelector('#add-linked-id-input');
-    const raw = inputEl?.value || '';
-    const newIds = parseLinkedItemIds(raw);
-    if (newIds.length === 0) return;
-    this.linkedItemIds = parseLinkedItemIds([...this.linkedItemIds, ...newIds]);
+    const merged = mergeLinkedItemIds(this.linkedItemIds, inputEl?.value || '');
+    if (!merged) return;
+    this.linkedItemIds = merged;
     if (inputEl) inputEl.value = '';
     this.renderLinkedItemChips();
   }
@@ -1171,19 +1168,7 @@ export class ExpenseAdd extends HTMLElement {
 
   handlePriceInput(inputEl) {
     if (!inputEl) return;
-    const trigger = detectMinusCancellationTrigger(inputEl.value);
-    if (trigger.cleanedValue !== inputEl.value) {
-      inputEl.value = trigger.cleanedValue;
-    }
-    if (trigger.shouldEnableCancellation) {
-      if (!this.isCancellation) {
-        this.setCancellationMode(true);
-      }
-    } else if (trigger.shouldDisableCancellation) {
-      if (this.isCancellation) {
-        this.setCancellationMode(false);
-      }
-    }
+    applyMinusCancellationTrigger(inputEl, this.isCancellation, (on) => this.setCancellationMode(on));
     formatInputElementWithCommas(inputEl);
     this.updatePriceEvalBadge(parsePrice(inputEl.value));
   }

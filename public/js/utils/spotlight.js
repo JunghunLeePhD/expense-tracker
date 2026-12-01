@@ -3,6 +3,7 @@
  */
 
 import { normalizeDateRangeValue, normalizeSingleDateToken } from './date.js';
+import { isCancellationItem, isConfirmedCancellation } from './format.js';
 
 export const SPOTLIGHT_FIELD_META = {
   query: { label: '검색', badgeCls: 'token-query' },
@@ -373,9 +374,8 @@ export function matchesSpotlightItem(item, filters = {}) {
 
   const cancelStatus = normalizeCancelStatusValue(filters.cancelStatus);
   if (cancelStatus) {
-    const isCancel = Boolean(item.is_cancellation) || (Number(item.price) || 0) < 0;
-    if (!isCancel) return false;
-    const isConfirmed = Boolean(item.is_cancellation_confirmed);
+    if (!isCancellationItem(item)) return false;
+    const isConfirmed = isConfirmedCancellation(item);
     if (cancelStatus === 'confirmed' && !isConfirmed) return false;
     if (cancelStatus === 'unconfirmed' && isConfirmed) return false;
   }

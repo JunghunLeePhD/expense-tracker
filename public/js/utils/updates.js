@@ -1,3 +1,5 @@
+import { escapeHtml } from './format.js';
+
 export const LAST_SEEN_UPDATE_STORAGE_KEY = 'expense_last_seen_update_version';
 
 const MINOR_VERSION_REGEX = /^v?(\d+)\.(\d+)\.0(?:\.md)?$/i;
@@ -91,4 +93,141 @@ export function hasUnreadUpdates(updates = [], lastSeenVersion = '') {
 
   if (valid.length === 0) return false;
   return isNewerMinorVersion(valid[0].version, lastSeenVersion);
+}
+
+function formatInlineUpdateMarkdown(text = '') {
+  const codeTokens = [];
+  const cleanText = String(text || '').replace(/\u0000/g, '');
+  const withPlaceholders = cleanText.replace(/`([^`]+)`/g, (_, code) => {
+    const token = `\u0000CODE_${codeTokens.length}\u0000`;
+    codeTokens.push(`<code>${escapeHtml(code)}</code>`);
+    return token;
+  });
+
+  return escapeHtml(withPlaceholders)
+    .replace(/\*\*([\s\S]+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\u0000CODE_(\d+)\u0000/g, (_, idx) => codeTokens[Number(idx)] || '');
+}
+
+/**
+ * Tokenize release update markdown into structural block tokens.
+ */
+export function tokenizeUpdateMarkdown(markdown = '', { stripLeadingH1 = true } = {}) {
+  const lines = String(markdown || '').replace(/\r\n/g, '\n').split('\n');
+  const tokens = [];
+  let sawFirstNonEmpty = false;
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      tokens.push({ type: 'blank' });
+      continue;
+    }
+
+    if (!sawFirstNonEmpty) {
+      sawFirstNonEmpty = true;
+      if (stripLeadingH1 && /^#\s+(.+)$/.test(trimmed)) {
+        continue;
+      }
+    }
+
+    const h3Match = /^###\s+(.+)$/.exec(trimmed);
+    if (h3Match) {
+      tokens.push({ type: 'h3', text: h3Match[1] });
+      continue;
+    }
+
+    const h2Match = /^##\s+(.+)$/.exec(trimmed);
+    if (h2Match) {
+      tokens.push({ type: 'h2', text: h2Match[1] });
+      continue;
+    }
+
+    const h1Match = /^#\s+(.+)$/.exec(trimmed);
+    if (h1Match) {
+      tokens.push({ type: 'h1', text: h1Match[1] });
+      continue;
+    }
+
+    const listMatch = /^(\s*)[-*]\s+(.+)$/.exec(rawLine);
+    if (listMatch) {
+      tokens.push({
+        type: 'li',
+        level: Math.floor(listMatch[1].length / 2) + 1,
+        text: listMatch[2]
+      });
+      continue;
+    }
+
+    tokens.push({ type: 'p', text: trimmed });
+  }
+
+  return tokens;
+}
+
+/**
+ * Emit sanitized HTML from tokenized update markdown blocks.
+ */
+export function renderUpdateTokensHtml(tokens = []) {
+  const html = [];
+  const listStack = [];
+
+  const closeListsTo = (targetDepth) => {
+    while (listStack.length > targetDepth) {
+      const open = listStack.pop();
+      if (open.hasOpenLi) html.push('</li>');
+      html.push('</ul>');
+    }
+  };
+
+  for (const token of tokens) {
+    if (!token || token.type === 'blank') {
+      closeListsTo(0);
+      continue;
+    }
+
+    if (token.type === 'h3') {
+      closeListsTo(0);
+      html.push(`<h5 class="update-md-h3">${formatInlineUpdateMarkdown(token.text)}</h5>`);
+    } else if (token.type === 'h2') {
+      closeListsTo(0);
+      html.push(`<h4 class="update-md-h2">${formatInlineUpdateMarkdown(token.text)}</h4>`);
+    } else if (token.type === 'h1') {
+      closeListsTo(0);
+      html.push(`<h4 class="update-md-h1">${formatInlineUpdateMarkdown(token.text)}</h4>`);
+    } else if (token.type === 'li') {
+      const level = Math.max(1, Number(token.level) || 1);
+      if (level > listStack.length) {
+        while (listStack.length < level) {
+          const cls = listStack.length === 0 ? ' class="update-md-list"' : '';
+          html.push(`<ul${cls}>`);
+          listStack.push({ hasOpenLi: false });
+        }
+      } else {
+        closeListsTo(level);
+        const top = listStack[listStack.length - 1];
+        if (top && top.hasOpenLi) {
+          html.push('</li>');
+          top.hasOpenLi = false;
+        }
+      }
+      const top = listStack[listStack.length - 1];
+      html.push(`<li>${formatInlineUpdateMarkdown(token.text)}`);
+      top.hasOpenLi = true;
+    } else if (token.type === 'p') {
+      closeListsTo(0);
+      html.push(`<p class="update-md-p">${formatInlineUpdateMarkdown(token.text)}</p>`);
+    }
+  }
+
+  closeListsTo(0);
+  return html.join('');
+}
+
+/**
+ * Render release update markdown (`#`/`##`/`###`, nested `-`/`*` lists, `**bold**`, `` `code` ``)
+ * into sanitized HTML.
+ */
+export function renderUpdateMarkdownHtml(markdown = '', options = {}) {
+  return renderUpdateTokensHtml(tokenizeUpdateMarkdown(markdown, options));
 }

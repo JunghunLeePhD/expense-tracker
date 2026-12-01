@@ -2,6 +2,10 @@
  * Shared formatting, escaping, numeric parsing, and currency calculation utilities.
  */
 
+import { isUnconfirmedCancellation } from './cancellation.js';
+
+export * from './cancellation.js';
+
 export function escapeHtml(str) {
   if (!str) return '';
   return String(str)
@@ -145,79 +149,6 @@ export function formatShortId(id, length = 4) {
   return trimmed.slice(0, len);
 }
 
-/**
- * Return true when an item represents a cancellation/refund entry.
- */
-export function isCancellationItem(item) {
-  if (!item || typeof item !== 'object') return false;
-  return Boolean(item.is_cancellation) || Number(item.price) < 0;
-}
-
-/**
- * Normalize a price value with sign: cancellation items are always stored as negative numbers.
- */
-export function normalizeSignedPrice(price, isCancellation = false) {
-  const numeric = parsePrice(price);
-  if (!Number.isFinite(numeric) || numeric === 0) return 0;
-  if (isCancellation || numeric < 0) {
-    return -Math.abs(numeric);
-  }
-  return numeric;
-}
-
-/**
- * Detect whether a price input should automatically enable or disable cancellation mode.
- * - Any '+' (when appearing after any '-') strips '+' and disables cancellation mode.
- * - Leading minus (e.g. "-", "-15000") or trailing minus on a single number (e.g. "15000-"):
- *   strips the minus sign and enables cancellation mode.
- * - Space-separated arithmetic with negative result (e.g. "5000 -20000"): enables cancellation mode.
- * - Space-separated arithmetic with non-negative result (e.g. "20000 -5000"): leaves normal mode intact.
- */
-export function detectMinusCancellationTrigger(rawValue) {
-  const str = String(rawValue ?? '');
-  const lastPlus = str.lastIndexOf('+');
-  const lastMinus = str.lastIndexOf('-');
-
-  if (lastPlus >= 0 && lastPlus > lastMinus) {
-    const cleaned = str
-      .replace(/^\s*\++\s*/, '')
-      .replace(/\s*\++\s*$/, '')
-      .replace(/(\S)\++(\S)/g, '$1 $2')
-      .replace(/\++/g, '');
-    return {
-      shouldEnableCancellation: false,
-      shouldDisableCancellation: true,
-      cleanedValue: cleaned
-    };
-  }
-
-  if (!str.includes('-')) {
-    return { shouldEnableCancellation: false, shouldDisableCancellation: false, cleanedValue: str };
-  }
-  if (/^\s*-/.test(str)) {
-    return {
-      shouldEnableCancellation: true,
-      shouldDisableCancellation: false,
-      cleanedValue: str.replace(/^\s*-+/, '')
-    };
-  }
-  if (/^\S+-\s*$/.test(str.trim())) {
-    return {
-      shouldEnableCancellation: true,
-      shouldDisableCancellation: false,
-      cleanedValue: str.replace(/-+\s*$/, '')
-    };
-  }
-  if (parsePrice(str) < 0) {
-    return {
-      shouldEnableCancellation: true,
-      shouldDisableCancellation: false,
-      cleanedValue: str
-    };
-  }
-  return { shouldEnableCancellation: false, shouldDisableCancellation: false, cleanedValue: str };
-}
-
 export const CURRENCY_SYMBOL_RULES = [
   { symbol: '₩', aliases: ['korea', '한국', '대한민국', 'kr', 'kor', 'won', 'krw', '원'] },
   { symbol: '$', aliases: ['usa', 'us', '미국', 'usd', '달러', '$'] },
@@ -299,7 +230,7 @@ export function computeCurrencyTotals(items = []) {
 
   const map = new Map();
   for (const item of items) {
-    if (isCancellationItem(item) && !item.is_cancellation_confirmed) {
+    if (isUnconfirmedCancellation(item)) {
       continue;
     }
     const { rawCurr, symbol, key } = resolveCurrencyGroupKey(item.currency || item.country || '');
@@ -370,48 +301,4 @@ export function formatCurrencyTotalsHtml(items = [], separator = ' · ') {
       return `<span class="currency-total-item is-clickable" data-filter-type="currency" data-filter-val="${escapedVal}" role="button" tabindex="0" title="'${escapedVal}' 통화 필터링">${t.formatted}</span>`;
     })
     .join(`<span class="currency-total-sep">${separator}</span>`);
-}
-
-/**
- * Parse linked_item_ids (comma-separated string, JSON array string, or array) into deduplicated ID list.
- */
-export function parseLinkedItemIds(value) {
-  let rawItems = [];
-  if (Array.isArray(value)) {
-    rawItems = value;
-  } else if (typeof value === 'string') {
-    const trimmed = value.trim();
-    if (!trimmed) return [];
-    if (trimmed.startsWith('[')) {
-      try {
-        const parsed = JSON.parse(trimmed);
-        if (Array.isArray(parsed)) {
-          rawItems = parsed;
-        }
-      } catch {
-        rawItems = trimmed.split(/[\s,;]+/);
-      }
-    } else {
-      rawItems = trimmed.split(/[\s,;]+/);
-    }
-  } else if (value != null) {
-    rawItems = [String(value)];
-  }
-
-  const seen = new Set();
-  const result = [];
-  for (const item of rawItems) {
-    const id = String(item || '').trim();
-    if (!id || seen.has(id)) continue;
-    seen.add(id);
-    result.push(id);
-  }
-  return result;
-}
-
-/**
- * Serialize linked_item_ids into a canonical comma-separated string.
- */
-export function serializeLinkedItemIds(value) {
-  return parseLinkedItemIds(value).join(',');
 }

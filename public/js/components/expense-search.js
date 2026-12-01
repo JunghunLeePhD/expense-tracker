@@ -32,6 +32,7 @@ export class ExpenseSearch extends HTMLElement {
     this._committedQuery = '';
     this.searchMatchMode = 'similar'; // 'similar' | 'equivalent'
     this.cancelStatus = ''; // '' | 'unconfirmed' | 'confirmed' | 'all'
+    this._periodBeforeQuickUnconfirmed = null;
     this._activeNavIndex = -1;
     this._isAdvancedOpen = false;
     this._isDateRangeOpen = false;
@@ -487,10 +488,44 @@ export class ExpenseSearch extends HTMLElement {
     }
   }
 
+  capturePeriodSnapshot() {
+    return {
+      activePeriod: this.activePeriod,
+      currentYear: this.currentYear,
+      currentMonth: this.currentMonth,
+      dateValue: this.querySelector('#search-date')?.value || ''
+    };
+  }
+
+  applyPeriodSnapshot(snapshot) {
+    if (!snapshot) return;
+    if (snapshot.activePeriod === 'month') {
+      this.setYearMonth(snapshot.currentYear, snapshot.currentMonth, false);
+    } else if (snapshot.activePeriod === 'custom') {
+      this.setDateInputs(snapshot.dateValue || '');
+      this.activePeriod = 'custom';
+      this.updateMonthLabel();
+      this.updatePillUI();
+      this.renderSpotlightTokens();
+      this.emitSearchStateChanged();
+    } else {
+      this.applyPeriod(snapshot.activePeriod || 'this-month', false);
+    }
+  }
+
+  restorePeriodBeforeQuickUnconfirmed() {
+    const prev = this._periodBeforeQuickUnconfirmed;
+    this._periodBeforeQuickUnconfirmed = null;
+    this.applyPeriodSnapshot(prev);
+  }
+
   toggleQuickUnconfirmedFilter() {
     if (this.cancelStatus === 'unconfirmed') {
       this.clearFilter('cancelStatus');
     } else {
+      this._periodBeforeQuickUnconfirmed = this.capturePeriodSnapshot();
+      this.applyPeriod('all', false);
+      store.setChartSelectedDate(null);
       this.setFilter('cancelStatus', 'unconfirmed');
     }
   }
@@ -762,6 +797,7 @@ export class ExpenseSearch extends HTMLElement {
       rangeVal = `1900-01-01 ${endVal}`;
     }
 
+    this._periodBeforeQuickUnconfirmed = null;
     store.setChartSelectedDate(null);
     this.setDateInputs(rangeVal);
     this.activePeriod = 'custom';
@@ -1146,6 +1182,7 @@ export class ExpenseSearch extends HTMLElement {
     this.emitSearchStateChanged();
 
     if (trigger) {
+      this._periodBeforeQuickUnconfirmed = null;
       store.setChartSelectedDate(null);
       this.triggerSearch();
     }
@@ -1179,6 +1216,7 @@ export class ExpenseSearch extends HTMLElement {
     this.emitSearchStateChanged();
 
     if (trigger) {
+      this._periodBeforeQuickUnconfirmed = null;
       store.setChartSelectedDate(null);
       this.triggerSearch();
     }
@@ -1280,6 +1318,7 @@ export class ExpenseSearch extends HTMLElement {
       const spotlightInput = this.querySelector('#spotlight-input');
       if (spotlightInput) spotlightInput.value = this._committedQuery;
     } else if (type === 'date') {
+      this._periodBeforeQuickUnconfirmed = null;
       const normalized = normalizeDateRangeValue(value || '');
       this.setDateInputs(normalized);
       this.activePeriod = normalized ? 'custom' : 'all';
@@ -1313,6 +1352,7 @@ export class ExpenseSearch extends HTMLElement {
     } else if (type === 'cancelStatus') {
       this.cancelStatus = '';
       this.syncCancelStatusUI();
+      this.restorePeriodBeforeQuickUnconfirmed();
     } else {
       const targetType = (type === 'country') ? 'currency' : type;
       const input = this.querySelector(`#search-${targetType}`) || this.querySelector(`#search-${type}`);
@@ -1368,6 +1408,7 @@ export class ExpenseSearch extends HTMLElement {
     this._committedQuery = '';
     this.searchMatchMode = 'similar';
     this.cancelStatus = '';
+    this._periodBeforeQuickUnconfirmed = null;
     this.syncCancelStatusUI();
     const spotlightInput = this.querySelector('#spotlight-input');
     if (spotlightInput) spotlightInput.value = '';

@@ -2,7 +2,7 @@
  * Shared DOM & form composition helpers used by Add and Edit expense dialogs and upload dropzones.
  */
 
-import { escapeHtml, formatCurrency, formatShortId, getCurrencySymbol, parseLinkedItemIds, parsePrice } from './format.js';
+import { detectMinusCancellationTrigger, escapeHtml, formatCurrency, formatShortId, getCurrencySymbol, parseLinkedItemIds, parsePrice } from './format.js';
 import { formatDateWithWeekday, getKoreanWeekday, getWeekdayIndex } from './date.js';
 import { computeInstallmentSchedule, formatInstallmentPreviewHtml } from './installment.js';
 
@@ -275,4 +275,42 @@ export function renderLinkedItemChipsHtml(linkedIds = [], items = [], { removabl
       : '';
     return `<span class="linked-item-chip" data-linked-id="${escapedId}">${chipInner}${removeBtn}</span>`;
   }).join('');
+}
+
+/**
+ * Detect leading/trailing '-' or '+' in a price input and sync cancellation mode.
+ */
+export function applyMinusCancellationTrigger(inputEl, isCancellation, setCancellationMode) {
+  if (!inputEl) return;
+  const trigger = detectMinusCancellationTrigger(inputEl.value);
+  if (trigger.cleanedValue !== inputEl.value) {
+    inputEl.value = trigger.cleanedValue;
+  }
+  if (trigger.shouldEnableCancellation) {
+    if (!isCancellation) setCancellationMode(true);
+  } else if (trigger.shouldDisableCancellation) {
+    if (isCancellation) setCancellationMode(false);
+  }
+}
+
+/**
+ * Sync cancellation toggle button active state, ARIA attributes, and tooltip title.
+ */
+export function syncCancellationToggleButton(btn, on, { onTitle, offTitle }) {
+  if (!btn) return;
+  btn.classList?.toggle?.('active', on);
+  btn.setAttribute?.('aria-pressed', String(on));
+  btn.setAttribute?.('aria-checked', String(on));
+  btn.title = on ? onTitle : offTitle;
+}
+
+/**
+ * Parse new linked item IDs from raw input, filter out `excludeId`, and merge with `currentIds`.
+ * Returns null when no new IDs are parsed.
+ */
+export function mergeLinkedItemIds(currentIds = [], rawInput = '', excludeId = '') {
+  const cleanExclude = String(excludeId || '').trim();
+  const newIds = parseLinkedItemIds(rawInput).filter((id) => !cleanExclude || id !== cleanExclude);
+  if (newIds.length === 0) return null;
+  return parseLinkedItemIds([...currentIds, ...newIds]);
 }

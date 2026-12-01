@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { api, sanitizeOptionValue, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, formatShortId, isCancellationItem, normalizeSignedPrice, detectMinusCancellationTrigger, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, resolveChartFilterDates, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, sanitizeOptionValue, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, formatShortId, isCancellationItem, isConfirmedCancellation, isUnconfirmedCancellation, getEffectiveItemPrice, buildConnectedItemLookup, getReverseLinkedItemIds, getConnectedItemIds, getCancellationViewInfo, normalizeSignedPrice, detectMinusCancellationTrigger, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeBidirectionalAxisLayout, computeDailyCategorySeries, normalizeItemDateKey, resolveChartFilterDates, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule, tokenizeUpdateMarkdown, renderUpdateMarkdownHtml } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -3134,6 +3134,19 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     optInst._lastSeenUpdateVersionOnOpen = '3.13.0';
     optInst.renderUpdatesList();
     assert.ok(mockUpdatesList.innerHTML.includes('update-note-card') && mockUpdatesList.innerHTML.includes(latestUpdate.tag), 'ExpenseOptions renders update-note-card for 0.1.0 updates');
+    const renderedUpdateHtml = renderUpdateMarkdownHtml('# v3.20.0 업데이트 안내\n\n## 요약\n- **강조** `코드` <script>alert(1)</script>\n- **연결 항목 탐색 헬퍼 통합 (`format.js`)** `**유지**`\n  - 하위 항목');
+    assert.ok(
+      !renderedUpdateHtml.includes('v3.20.0 업데이트 안내') &&
+      renderedUpdateHtml.includes('<h4 class="update-md-h2">요약</h4>') &&
+      renderedUpdateHtml.includes('<strong>강조</strong>') &&
+      renderedUpdateHtml.includes('<strong>연결 항목 탐색 헬퍼 통합 (<code>format.js</code>)</strong>') &&
+      renderedUpdateHtml.includes('<code>**유지**</code>') &&
+      renderedUpdateHtml.includes('<code>코드</code>') &&
+      renderedUpdateHtml.includes('&lt;script&gt;alert(1)&lt;/script&gt;') &&
+      renderedUpdateHtml.includes('<ul class="update-md-list">') &&
+      renderedUpdateHtml.includes('<ul><li>하위 항목</li></ul>'),
+      'renderUpdateMarkdownHtml renders headings, nested lists, inline formatting including code inside bold, strips leading H1, and escapes HTML'
+    );
     console.log('✓ /api/updates endpoint and ExpenseOptions updates tab verified');
 
     // Verify Item Short ID Display & Click-to-Copy Full ID (Issue #43)
@@ -3551,10 +3564,21 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       is_cancellation: true
     });
     assert.equal(Boolean(confirmTestRec.is_cancellation_confirmed), false, 'New cancellation starts unconfirmed');
+    const unconfirmedCountBeforeConfirm = await api.getUnconfirmedCancellationCount();
+    assert.ok(
+      typeof unconfirmedCountBeforeConfirm === 'number' && unconfirmedCountBeforeConfirm >= 1,
+      'getUnconfirmedCancellationCount counts unconfirmed cancellation across all periods'
+    );
 
     const confirmedRec = await api.toggleCancellationConfirmed(confirmTestRec.id, true);
     assert.equal(confirmedRec.is_cancellation_confirmed, true, 'toggleCancellationConfirmed sets is_cancellation_confirmed=true');
     assert.equal(confirmedRec.price, -8500, 'toggleCancellationConfirmed preserves negative price');
+    const unconfirmedCountAfterConfirm = await api.getUnconfirmedCancellationCount();
+    assert.equal(
+      unconfirmedCountAfterConfirm,
+      unconfirmedCountBeforeConfirm - 1,
+      'getUnconfirmedCancellationCount decrements after confirming cancellation'
+    );
 
     const confirmedRowHtml = listInst.renderDesktopRow(confirmedRec);
     const confirmedCardHtml = listInst.renderMobileCard(confirmedRec);
@@ -3646,6 +3670,40 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     store.setChartSelectedDate(null);
     assert.equal(store.getState().chartSelectedDate, null, 'store clears chartSelectedDate');
     assert.equal(store.getState().chartSelectedDates, null, 'store clears chartSelectedDates');
+
+    // Issue #46: Composable cancellation status & link-graph helpers
+    const confirmedCancelItem = { id: 'rf_c1', price: -5, is_cancellation: true, is_cancellation_confirmed: true, linked_item_ids: 'rf_n1' };
+    const unconfirmedCancelItem = { id: 'rf_c2', price: -5, is_cancellation: true, is_cancellation_confirmed: false };
+    const normalItem = { id: 'rf_n1', price: 10, is_cancellation: false, linked_item_ids: '' };
+    assert.equal(isConfirmedCancellation(confirmedCancelItem), true, 'isConfirmedCancellation true for confirmed cancel');
+    assert.equal(isConfirmedCancellation(unconfirmedCancelItem), false, 'isConfirmedCancellation false for unconfirmed cancel');
+    assert.equal(isConfirmedCancellation(normalItem), false, 'isConfirmedCancellation false for normal item');
+    assert.equal(isUnconfirmedCancellation(unconfirmedCancelItem), true, 'isUnconfirmedCancellation true for unconfirmed cancel');
+    assert.equal(isUnconfirmedCancellation(confirmedCancelItem), false, 'isUnconfirmedCancellation false for confirmed cancel');
+    assert.equal(isUnconfirmedCancellation(normalItem), false, 'isUnconfirmedCancellation false for normal item');
+    assert.equal(getEffectiveItemPrice(unconfirmedCancelItem), 0, 'getEffectiveItemPrice returns 0 for unconfirmed cancel');
+    assert.equal(getEffectiveItemPrice(confirmedCancelItem), -5, 'getEffectiveItemPrice returns -5 for confirmed cancel');
+    assert.equal(getEffectiveItemPrice(normalItem), 10, 'getEffectiveItemPrice returns 10 for normal item');
+    const linkItems = [normalItem, confirmedCancelItem];
+    assert.deepEqual(getConnectedItemIds(confirmedCancelItem, linkItems), ['rf_n1'], 'getConnectedItemIds returns forward link');
+    assert.deepEqual(getConnectedItemIds(normalItem, linkItems), ['rf_c1'], 'getConnectedItemIds returns reverse link');
+    assert.deepEqual(getReverseLinkedItemIds('rf_n1', [normalItem, { ...confirmedCancelItem, linked_item_ids: 'rf_n1,rf_c1' }]), ['rf_c1'], 'getReverseLinkedItemIds excludes self');
+    const lookup46 = buildConnectedItemLookup(linkItems);
+    assert.deepEqual(getConnectedItemIds(normalItem, lookup46), ['rf_c1'], 'getConnectedItemIds resolves O(1) via buildConnectedItemLookup');
+    const normalViewInfo = getCancellationViewInfo(normalItem);
+    const unconfViewInfo = getCancellationViewInfo(unconfirmedCancelItem);
+    const confViewInfo = getCancellationViewInfo(confirmedCancelItem);
+    assert.equal(normalViewInfo.isCancel, false, 'getCancellationViewInfo marks normal item false');
+    assert.equal(unconfViewInfo.stateClasses, ' is-cancellation', 'getCancellationViewInfo sets unconfirmed stateClasses');
+    assert.ok(confViewInfo.stateClasses.includes('is-cancellation-confirmed') && confViewInfo.desktopBadgeHtml.includes('취소 확인'), 'getCancellationViewInfo sets confirmed classes and badge');
+    const biAxis = computeBidirectionalAxisLayout(50000, 10000);
+    assert.ok(biAxis.hasNegativeBars && biAxis.yMax >= 50000 && biAxis.yMin <= -10000 && biAxis.zeroLineBottomPercent > 0, 'computeBidirectionalAxisLayout computes positive/negative axis layout');
+    const mdTokens = tokenizeUpdateMarkdown('# Title\n\n## Sec\n- Item\n  - Sub');
+    assert.deepEqual(
+      mdTokens.map((t) => t.type),
+      ['blank', 'h2', 'li', 'li'],
+      'tokenizeUpdateMarkdown strips leading H1 and emits structured block tokens'
+    );
     console.log('✓ Stats chart 4-case cancellation rendering & total exclusion verified');
 
     // Cleanup SSE connection
