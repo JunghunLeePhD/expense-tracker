@@ -26,6 +26,9 @@ export class ExpenseList extends HTMLElement {
       ? [...store.getState().chartSelectedKinds]
       : null;
     this.chartSelectedDate = store.getState().chartSelectedDate || null;
+    this.chartSelectedDates = Array.isArray(store.getState().chartSelectedDates)
+      ? [...store.getState().chartSelectedDates]
+      : null;
     this.sortField = null; // 'date' | 'price' | null
     this.sortOrder = 'desc'; // 'asc' | 'desc'
     this._previousMonthTarget = null;
@@ -172,6 +175,10 @@ export class ExpenseList extends HTMLElement {
       }),
       store.subscribe('chartSelectedDate', (date) => {
         this.chartSelectedDate = date || null;
+        this.render();
+      }),
+      store.subscribe('chartSelectedDates', (dates) => {
+        this.chartSelectedDates = Array.isArray(dates) ? [...dates] : null;
         this.render();
       })
     );
@@ -375,9 +382,12 @@ export class ExpenseList extends HTMLElement {
   }
 
   getVisibleItems() {
+    const effectiveDates = Array.isArray(this.chartSelectedDates) && this.chartSelectedDates.length > 0
+      ? this.chartSelectedDates
+      : this.chartSelectedDate;
     return filterItemsByDate(
       filterItemsByKinds(this.items, this.chartSelectedKinds),
-      this.chartSelectedDate
+      effectiveDates
     );
   }
 
@@ -932,9 +942,12 @@ export class ExpenseList extends HTMLElement {
         </div>
       `;
     } else if (hasChartFilter) {
+      const chartDateDesc = Array.isArray(this.chartSelectedDates) && this.chartSelectedDates.length > 1
+        ? this.chartSelectedDates.map((d) => this.escape(d)).join(', ')
+        : (this.chartSelectedDate ? this.escape(this.chartSelectedDate) : '');
       const chartFilterDesc = [
         Array.isArray(this.chartSelectedKinds) ? '분류' : '',
-        this.chartSelectedDate ? this.escape(this.chartSelectedDate) : ''
+        chartDateDesc
       ].filter(Boolean).join(' · ');
       sentinel.innerHTML = `
         <div class="sentinel-card sentinel-end">

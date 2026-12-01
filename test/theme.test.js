@@ -25,7 +25,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(!indexHtml.includes('expense_theme') && !indexHtml.includes('expense_user_settings'), 'index.html removes theme switching storage script');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets fixed data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.18.6'), 'index.html references app.css v=3.18.6');
+assert.ok(indexHtml.includes('app.css?v=3.19.1'), 'index.html references app.css v=3.19.1');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -123,12 +123,13 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.18.6'), 'sw.js cache name updated to v3.18.6');
+assert.ok(swJs.includes('expense-tracker-v3.19.1'), 'sw.js cache name updated to v3.19.1');
+assert.ok(swJs.includes("cache: 'reload'"), 'sw.js pre-caches static assets with cache: reload');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(swJs.includes('/js/utils/updates.js'), 'sw.js caches updates.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.18.6', 'package.json version is 3.18.6');
+assert.equal(pkgJson.version, '3.19.1', 'package.json version is 3.19.1');
 assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
@@ -874,5 +875,61 @@ assert.ok(
   'Quick unconfirmed cancellation filter pills and dark/light styles are wired'
 );
 console.log('✓ Quick unconfirmed cancellation filter pills verified');
+
+// Issue #45: Cancellation chart representation (above/below baseline, hatched, dashed)
+const statsCss = fs.readFileSync(path.join(publicDir, 'css/stats.css'), 'utf-8');
+assert.ok(
+  statsCss.includes('.daily-bar-subseg.is-hatched-solid') &&
+  statsCss.includes('.daily-bar-subseg.is-hatched-dashed') &&
+  statsCss.includes('.daily-bar-segment.is-neg-confirmed') &&
+  statsCss.includes('.daily-bar-segment.is-neg-unconfirmed') &&
+  statsCss.includes('[data-theme="dark"] .daily-bar-subseg.is-hatched-dashed') &&
+  statsCss.includes(':root:not([data-theme="light"]) .daily-bar-subseg.is-hatched-dashed'),
+  'stats.css defines hatched, dashed, and below-baseline cancellation bar styles in light and dark modes'
+);
+
+const {
+  computeDailyCategorySeries: computeSeries45,
+  formatChartAxisTick: formatTick45
+} = await import('../public/js/utils/stats.js');
+assert.equal(formatTick45(-15000, 'KRW'), '-₩1.5만', 'formatChartAxisTick formats negative KRW ticks');
+
+const series45 = computeSeries45([
+  { id: 'n1', currency: 'KRW', date: '2026-11-10', kind: 'Shopping', price: 50000 },
+  { id: 'c1', currency: 'KRW', date: '2026-11-12', kind: 'Shopping', price: -15000, is_cancellation: true, is_cancellation_confirmed: true, linked_item_ids: 'n1' },
+  { id: 'n2', currency: 'KRW', date: '2026-11-11', kind: 'Food', price: 40000 },
+  { id: 'c2', currency: 'KRW', date: '2026-11-13', kind: 'Food', price: -10000, is_cancellation: true, is_cancellation_confirmed: false, linked_item_ids: 'n2' },
+  { id: 'c3', currency: 'KRW', date: '2026-11-14', kind: 'Transport', price: -8000, is_cancellation: true, is_cancellation_confirmed: true },
+  { id: 'c4', currency: 'KRW', date: '2026-11-15', kind: 'Cafe', price: -5000, is_cancellation: true, is_cancellation_confirmed: false }
+], { dateFilter: '2026-11-10 2026-11-15' });
+
+const nov10 = series45.days.find((d) => d.date === '2026-11-10');
+assert.equal(nov10.segments[0].confirmedHatchedAmount, 15000, '확인 O 연결 O renders confirmedHatchedAmount on linked item date');
+assert.equal(nov10.total, 35000, '확인 O 연결 O subtracts confirmed cancellation from net total');
+
+const nov11 = series45.days.find((d) => d.date === '2026-11-11');
+assert.equal(nov11.segments[0].unconfirmedHatchedAmount, 10000, '확인 X 연결 O renders unconfirmedHatchedAmount on linked item date');
+assert.equal(nov11.total, 40000, '확인 X 연결 O does not subtract unconfirmed cancellation from net total');
+
+const nov14 = series45.days.find((d) => d.date === '2026-11-14');
+assert.equal(nov14.negativeSegments[0].variant, 'confirmed-solid', '확인 O 연결 X renders below baseline with solid border');
+assert.equal(nov14.total, -8000, '확인 O 연결 X subtracts confirmed unlinked cancellation from net total');
+
+const nov15 = series45.days.find((d) => d.date === '2026-11-15');
+assert.equal(nov15.negativeSegments[0].variant, 'unconfirmed-dashed', '확인 X 연결 X renders below baseline with dashed border');
+assert.equal(nov15.total, 0, '확인 X 연결 X does not count unconfirmed cancellation in net total');
+assert.equal(series45.totalAmount, 67000, 'Series totalAmount excludes all unconfirmed cancellations');
+const storeJs = fs.readFileSync(path.join(publicDir, 'js/store.js'), 'utf-8');
+assert.ok(
+  statsJs.includes('resolveChartFilterDates') && expenseStatsJs.includes('resolveChartFilterDates'),
+  'stats.js and expense-stats.js resolve both clicked bar date and linked cancellation dates'
+);
+assert.ok(
+  storeJs.includes('chartSelectedDates') &&
+  expenseAppJs.includes('chartSelectedDates') &&
+  expenseListJs.includes('chartSelectedDates'),
+  'store.js, expense-app.js, and expense-list.js sync multi-date chartSelectedDates filter state'
+);
+console.log('✓ Cancellation stats chart calculation & styles verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');

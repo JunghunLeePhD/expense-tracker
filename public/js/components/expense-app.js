@@ -338,12 +338,14 @@ export class ExpenseApp extends HTMLElement {
       store.subscribe('filters', onContextFilterChange),
       store.subscribe('chartSelectedKinds', onContextFilterChange),
       store.subscribe('chartSelectedDate', onContextFilterChange),
+      store.subscribe('chartSelectedDates', onContextFilterChange),
       store.subscribe('chartSelectedDate', (date) => this.handleChartSelectedDateChanged(date)),
       store.subscribe('items', onSummaryChange),
       store.subscribe('pagination', onSummaryChange),
       store.subscribe('filters', onSummaryChange),
       store.subscribe('chartSelectedKinds', onSummaryChange),
       store.subscribe('chartSelectedDate', onSummaryChange),
+      store.subscribe('chartSelectedDates', onSummaryChange),
       store.subscribe('isStatsOpen', (isOpen) => {
         this.querySelector('#btn-toggle-stats-mobile')?.classList.toggle('active', isOpen);
         if (isOpen) {
@@ -920,7 +922,7 @@ export class ExpenseApp extends HTMLElement {
       const searchChips = typeof searchEl.getActiveChips === 'function' ? searchEl.getActiveChips() : [];
       const customDateActive = searchEl.activePeriod === 'custom' && searchEl.querySelector('#search-date')?.value.trim();
       const hasDateChip = searchChips.some((c) => c.key === 'date');
-      const { chartSelectedKinds, chartSelectedDate } = store.getState();
+      const { chartSelectedKinds, chartSelectedDate, chartSelectedDates } = store.getState();
 
       const chartChips = [];
       if (Array.isArray(chartSelectedKinds)) {
@@ -930,7 +932,10 @@ export class ExpenseApp extends HTMLElement {
         chartChips.push({ key: 'chartKinds', label: '분류', val: kindsVal });
       }
       if (chartSelectedDate) {
-        chartChips.push({ key: 'chartDate', label: '날짜', val: formatDateWithWeekday(chartSelectedDate) });
+        const dateVal = Array.isArray(chartSelectedDates) && chartSelectedDates.length > 1
+          ? chartSelectedDates.map((d) => formatDateWithWeekday(d)).join(', ')
+          : formatDateWithWeekday(chartSelectedDate);
+        chartChips.push({ key: 'chartDate', label: '날짜', val: dateVal });
       }
 
       const chips = [...searchChips, ...chartChips];
@@ -982,10 +987,13 @@ export class ExpenseApp extends HTMLElement {
     const mobileAmount = this.querySelector('#mobile-summary-amount');
     if (!mobileCount || !mobileAmount) return;
 
-    const { items, pagination, chartSelectedKinds, chartSelectedDate } = store.getState();
+    const { items, pagination, chartSelectedKinds, chartSelectedDate, chartSelectedDates } = store.getState();
     const hasChartFilter = Array.isArray(chartSelectedKinds) || Boolean(chartSelectedDate);
+    const effectiveChartDates = Array.isArray(chartSelectedDates) && chartSelectedDates.length > 0
+      ? chartSelectedDates
+      : chartSelectedDate;
     const displayItems = hasChartFilter
-      ? filterItemsByChartSelection(items, chartSelectedKinds, chartSelectedDate)
+      ? filterItemsByChartSelection(items, chartSelectedKinds, effectiveChartDates)
       : items;
     const total = hasChartFilter ? displayItems.length : (pagination?.totalItems || items.length);
 

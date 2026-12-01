@@ -1,10 +1,10 @@
-const CACHE_NAME = 'expense-tracker-v3.18.6';
+const CACHE_NAME = 'expense-tracker-v3.19.1';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
   '/css/app.css',
-  '/css/app.css?v=3.18.6',
+  '/css/app.css?v=3.19.1',
   '/css/base.css',
   '/css/layout.css',
   '/css/forms.css',
@@ -23,7 +23,7 @@ const STATIC_ASSETS = [
   '/js/api.js',
   '/js/components/loading-progress-bar.js',
   '/js/components/expense-app.js',
-  '/js/components/expense-app.js?v=3.18.6',
+  '/js/components/expense-app.js?v=3.19.1',
   '/js/components/expense-modal.js',
   '/js/components/expense-options.js',
   '/js/components/expense-search.js',
@@ -37,7 +37,7 @@ const STATIC_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS);
+      return cache.addAll(STATIC_ASSETS.map((url) => new Request(url, { cache: 'reload' })));
     }).then(() => self.skipWaiting())
   );
 });

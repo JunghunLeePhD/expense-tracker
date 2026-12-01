@@ -15,6 +15,7 @@ class ExpenseStore {
       },
       chartSelectedKinds: null,
       chartSelectedDate: null,
+      chartSelectedDates: null,
       isOnline: typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
       realtimeStatus: 'connecting', // 'connected' | 'connecting' | 'disconnected'
       isStatsOpen: false,
@@ -81,6 +82,9 @@ class ExpenseStore {
       }
       if (this.state.chartSelectedDate !== null) {
         updates.chartSelectedDate = null;
+      }
+      if (this.state.chartSelectedDates !== null) {
+        updates.chartSelectedDates = null;
       }
       if (Object.keys(updates).length > 0) {
         partialState = { ...partialState, ...updates };
@@ -169,13 +173,37 @@ class ExpenseStore {
     this.setState({ chartSelectedKinds: next });
   }
 
-  setChartSelectedDate(date) {
+  setChartSelectedDate(date, relatedDates = null) {
     const next = date ? String(date).trim() : null;
     const normalized = next || null;
-    if (this.state.chartSelectedDate === normalized) {
+    if (!normalized) {
+      if (this.state.chartSelectedDate === null && this.state.chartSelectedDates === null) {
+        return;
+      }
+      this.setState({ chartSelectedDate: null, chartSelectedDates: null });
       return;
     }
-    this.setState({ chartSelectedDate: normalized });
+
+    const nextDates = [normalized];
+    if (Array.isArray(relatedDates) || relatedDates instanceof Set) {
+      for (const d of relatedDates) {
+        const clean = d ? String(d).trim() : '';
+        if (clean && !nextDates.includes(clean)) {
+          nextDates.push(clean);
+        }
+      }
+    }
+
+    const prevDates = this.state.chartSelectedDates;
+    if (
+      this.state.chartSelectedDate === normalized &&
+      Array.isArray(prevDates) &&
+      prevDates.length === nextDates.length &&
+      prevDates.every((val, idx) => val === nextDates[idx])
+    ) {
+      return;
+    }
+    this.setState({ chartSelectedDate: normalized, chartSelectedDates: nextDates });
   }
 
   setIsOnline(isOnline) {
