@@ -25,7 +25,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(!indexHtml.includes('expense_theme') && !indexHtml.includes('expense_user_settings'), 'index.html removes theme switching storage script');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets fixed data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.19.1'), 'index.html references app.css v=3.19.1');
+assert.ok(indexHtml.includes('app.css?v=3.20.0'), 'index.html references app.css v=3.20.0');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -123,13 +123,13 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.19.1'), 'sw.js cache name updated to v3.19.1');
+assert.ok(swJs.includes('expense-tracker-v3.20.0'), 'sw.js cache name updated to v3.20.0');
 assert.ok(swJs.includes("cache: 'reload'"), 'sw.js pre-caches static assets with cache: reload');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(swJs.includes('/js/utils/updates.js'), 'sw.js caches updates.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.19.1', 'package.json version is 3.19.1');
+assert.equal(pkgJson.version, '3.20.0', 'package.json version is 3.20.0');
 assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
@@ -929,6 +929,20 @@ assert.ok(
   expenseAppJs.includes('chartSelectedDates') &&
   expenseListJs.includes('chartSelectedDates'),
   'store.js, expense-app.js, and expense-list.js sync multi-date chartSelectedDates filter state'
+);
+const formHelpersJs = fs.readFileSync(path.join(publicDir, 'js/utils/form-helpers.js'), 'utf-8');
+const expenseAddJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-add.js'), 'utf-8');
+const expenseModalJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-modal.js'), 'utf-8');
+assert.ok(
+  formHelpersJs.includes('export function applyMinusCancellationTrigger') &&
+  formHelpersJs.includes('export function syncCancellationToggleButton') &&
+  formHelpersJs.includes('export function mergeLinkedItemIds'),
+  'form-helpers.js exports composable cancellation and link helpers'
+);
+assert.ok(
+  !expenseAddJs.includes('detectMinusCancellationTrigger(') &&
+  !expenseModalJs.includes('detectMinusCancellationTrigger('),
+  'expense-add.js and expense-modal.js delegate minus cancellation trigger to form-helpers.js'
 );
 console.log('✓ Cancellation stats chart calculation & styles verified');
 

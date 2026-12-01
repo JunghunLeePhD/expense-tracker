@@ -1,5 +1,5 @@
 import { store } from '../store.js';
-import { escapeHtml, formatCopyablePrice, formatCurrency, formatShortId, isCancellationItem, parseLinkedItemIds } from '../utils/format.js';
+import { escapeHtml, formatCopyablePrice, formatCurrency, formatShortId, getConnectedItemIds as resolveConnectedItemIds, isCancellationItem, isConfirmedCancellation, parseLinkedItemIds } from '../utils/format.js';
 import { formatDateWithWeekday, getKoreanWeekday, getWeekdayIndex } from '../utils/date.js';
 import { getInstallmentViewInfo } from '../utils/installment.js';
 import { filterItemsByDate, filterItemsByKinds } from '../utils/stats.js';
@@ -738,17 +738,7 @@ export class ExpenseList extends HTMLElement {
   }
 
   getConnectedItemIds(item) {
-    const directIds = parseLinkedItemIds(item?.linked_item_ids);
-    const itemId = String(item?.id || '').trim();
-    if (!itemId) return directIds;
-    const reverseIds = (this.items || [])
-      .filter((candidate) => (
-        candidate?.id &&
-        candidate.id !== itemId &&
-        parseLinkedItemIds(candidate.linked_item_ids).includes(itemId)
-      ))
-      .map((candidate) => candidate.id);
-    return parseLinkedItemIds([...directIds, ...reverseIds]).filter((id) => id !== itemId);
+    return resolveConnectedItemIds(item, this.items);
   }
 
   renderLinkedItemButtons(item) {
@@ -782,7 +772,7 @@ export class ExpenseList extends HTMLElement {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
     const isCancel = isCancellationItem(item);
-    const isCancelConfirmed = isCancel && Boolean(item.is_cancellation_confirmed);
+    const isCancelConfirmed = isConfirmedCancellation(item);
     const cancelBadgeHtml = isCancel
       ? (isCancelConfirmed
         ? '<span class="badge badge-cancellation is-confirmed"><span class="badge-cancel-icon" aria-hidden="true">✓ </span>취소 확인</span>'
@@ -829,7 +819,7 @@ export class ExpenseList extends HTMLElement {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
     const isCancel = isCancellationItem(item);
-    const isCancelConfirmed = isCancel && Boolean(item.is_cancellation_confirmed);
+    const isCancelConfirmed = isConfirmedCancellation(item);
     const cardTitle = isCancel
       ? (isCancelConfirmed ? '더블클릭하여 취소 확인 해제' : '더블클릭하여 취소 확인 표시')
       : '';

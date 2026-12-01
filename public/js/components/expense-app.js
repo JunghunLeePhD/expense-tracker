@@ -1,6 +1,6 @@
 import { api, fetchAllItemsForExport } from '../api.js';
 import { store } from '../store.js';
-import { formatCurrencyTotalsHtml, isCancellationItem, parseLinkedItemIds, serializeLinkedItemIds } from '../utils/format.js';
+import { formatCurrencyTotalsHtml, isUnconfirmedCancellation, parseLinkedItemIds, serializeLinkedItemIds } from '../utils/format.js';
 import { formatDateWithWeekday, getTodayLocalDate } from '../utils/date.js';
 import { filterItemsByChartSelection } from '../utils/stats.js';
 import { exportDb, exportToCsv } from '../utils/csv.js';
@@ -1005,9 +1005,7 @@ export class ExpenseApp extends HTMLElement {
         : `${total.toLocaleString()}건`;
     }
     mobileAmount.innerHTML = formatCurrencyTotalsHtml(displayItems);
-    const unconfirmedCount = displayItems.filter(
-      (it) => isCancellationItem(it) && !it.is_cancellation_confirmed
-    ).length;
+    const unconfirmedCount = displayItems.filter(isUnconfirmedCancellation).length;
     const unconfirmedBtn = this.querySelector('#btn-filter-unconfirmed');
     if (unconfirmedBtn) {
       const isUnconfirmedActive = (store.getState().filters?.cancelStatus || '') === 'unconfirmed';

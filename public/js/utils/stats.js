@@ -6,6 +6,7 @@ import {
   formatCurrency,
   formatCurrencyTotals,
   getCurrencySymbol,
+  getEffectiveItemPrice,
   isCancellationItem,
   parseLinkedItemIds,
   resolveCurrencyGroupKey
@@ -39,8 +40,7 @@ export function groupItemsByCurrency(items = []) {
   const map = new Map();
   for (const item of items) {
     const { rawCurr, symbol, key } = resolveCurrencyGroupKey(item.currency || item.country || '');
-    const isUnconfirmedCancel = isCancellationItem(item) && !item.is_cancellation_confirmed;
-    const price = isUnconfirmedCancel ? 0 : (Number(item.price) || 0);
+    const price = getEffectiveItemPrice(item);
 
     if (!map.has(key)) {
       const label = rawCurr
@@ -67,17 +67,12 @@ export function groupItemsByCurrency(items = []) {
 export function computeStatsBreakdown(items = [], key = 'kind') {
   if (!Array.isArray(items) || items.length === 0) return { total: 0, groups: [] };
 
-  const getEffectivePrice = (item) => (
-    isCancellationItem(item) && !item.is_cancellation_confirmed
-      ? 0
-      : (Number(item.price) || 0)
-  );
-  const total = items.reduce((acc, item) => acc + getEffectivePrice(item), 0);
+  const total = items.reduce((acc, item) => acc + getEffectiveItemPrice(item), 0);
 
   const map = new Map();
   for (const item of items) {
     const name = item[key] || '미지정';
-    const price = getEffectivePrice(item);
+    const price = getEffectiveItemPrice(item);
     if (!map.has(name)) {
       map.set(name, { amount: 0, items: [] });
     }

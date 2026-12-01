@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { api, sanitizeOptionValue, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, formatShortId, isCancellationItem, normalizeSignedPrice, detectMinusCancellationTrigger, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, resolveChartFilterDates, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, sanitizeOptionValue, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, formatShortId, isCancellationItem, isConfirmedCancellation, isUnconfirmedCancellation, getEffectiveItemPrice, getReverseLinkedItemIds, getConnectedItemIds, normalizeSignedPrice, detectMinusCancellationTrigger, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, resolveChartFilterDates, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -3646,6 +3646,24 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     store.setChartSelectedDate(null);
     assert.equal(store.getState().chartSelectedDate, null, 'store clears chartSelectedDate');
     assert.equal(store.getState().chartSelectedDates, null, 'store clears chartSelectedDates');
+
+    // Issue #46: Composable cancellation status & link-graph helpers
+    const confirmedCancelItem = { id: 'rf_c1', price: -5, is_cancellation: true, is_cancellation_confirmed: true, linked_item_ids: 'rf_n1' };
+    const unconfirmedCancelItem = { id: 'rf_c2', price: -5, is_cancellation: true, is_cancellation_confirmed: false };
+    const normalItem = { id: 'rf_n1', price: 10, is_cancellation: false, linked_item_ids: '' };
+    assert.equal(isConfirmedCancellation(confirmedCancelItem), true, 'isConfirmedCancellation true for confirmed cancel');
+    assert.equal(isConfirmedCancellation(unconfirmedCancelItem), false, 'isConfirmedCancellation false for unconfirmed cancel');
+    assert.equal(isConfirmedCancellation(normalItem), false, 'isConfirmedCancellation false for normal item');
+    assert.equal(isUnconfirmedCancellation(unconfirmedCancelItem), true, 'isUnconfirmedCancellation true for unconfirmed cancel');
+    assert.equal(isUnconfirmedCancellation(confirmedCancelItem), false, 'isUnconfirmedCancellation false for confirmed cancel');
+    assert.equal(isUnconfirmedCancellation(normalItem), false, 'isUnconfirmedCancellation false for normal item');
+    assert.equal(getEffectiveItemPrice(unconfirmedCancelItem), 0, 'getEffectiveItemPrice returns 0 for unconfirmed cancel');
+    assert.equal(getEffectiveItemPrice(confirmedCancelItem), -5, 'getEffectiveItemPrice returns -5 for confirmed cancel');
+    assert.equal(getEffectiveItemPrice(normalItem), 10, 'getEffectiveItemPrice returns 10 for normal item');
+    const linkItems = [normalItem, confirmedCancelItem];
+    assert.deepEqual(getConnectedItemIds(confirmedCancelItem, linkItems), ['rf_n1'], 'getConnectedItemIds returns forward link');
+    assert.deepEqual(getConnectedItemIds(normalItem, linkItems), ['rf_c1'], 'getConnectedItemIds returns reverse link');
+    assert.deepEqual(getReverseLinkedItemIds('rf_n1', [normalItem, { ...confirmedCancelItem, linked_item_ids: 'rf_n1,rf_c1' }]), ['rf_c1'], 'getReverseLinkedItemIds excludes self');
     console.log('✓ Stats chart 4-case cancellation rendering & total exclusion verified');
 
     // Cleanup SSE connection

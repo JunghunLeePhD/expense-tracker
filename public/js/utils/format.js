@@ -154,6 +154,27 @@ export function isCancellationItem(item) {
 }
 
 /**
+ * Return true when an item is a confirmed cancellation/refund entry.
+ */
+export function isConfirmedCancellation(item) {
+  return isCancellationItem(item) && Boolean(item.is_cancellation_confirmed);
+}
+
+/**
+ * Return true when an item is an unconfirmed cancellation/refund entry.
+ */
+export function isUnconfirmedCancellation(item) {
+  return isCancellationItem(item) && !item.is_cancellation_confirmed;
+}
+
+/**
+ * Return effective price for totals: unconfirmed cancellations contribute 0.
+ */
+export function getEffectiveItemPrice(item) {
+  return isUnconfirmedCancellation(item) ? 0 : (Number(item?.price) || 0);
+}
+
+/**
  * Normalize a price value with sign: cancellation items are always stored as negative numbers.
  */
 export function normalizeSignedPrice(price, isCancellation = false) {
@@ -299,7 +320,7 @@ export function computeCurrencyTotals(items = []) {
 
   const map = new Map();
   for (const item of items) {
-    if (isCancellationItem(item) && !item.is_cancellation_confirmed) {
+    if (isUnconfirmedCancellation(item)) {
       continue;
     }
     const { rawCurr, symbol, key } = resolveCurrencyGroupKey(item.currency || item.country || '');
@@ -414,4 +435,30 @@ export function parseLinkedItemIds(value) {
  */
 export function serializeLinkedItemIds(value) {
   return parseLinkedItemIds(value).join(',');
+}
+
+/**
+ * Find IDs of other items in `items` that link to `itemId` via linked_item_ids.
+ */
+export function getReverseLinkedItemIds(itemId, items = []) {
+  const cleanId = String(itemId || '').trim();
+  if (!cleanId || !Array.isArray(items)) return [];
+  return items
+    .filter((candidate) => (
+      candidate?.id &&
+      candidate.id !== cleanId &&
+      parseLinkedItemIds(candidate.linked_item_ids).includes(cleanId)
+    ))
+    .map((candidate) => candidate.id);
+}
+
+/**
+ * Resolve all undirected linked item IDs for `item` (direct + reverse links), excluding self.
+ */
+export function getConnectedItemIds(item, items = []) {
+  const directIds = parseLinkedItemIds(item?.linked_item_ids);
+  const itemId = String(item?.id || '').trim();
+  if (!itemId) return directIds;
+  const reverseIds = getReverseLinkedItemIds(itemId, items);
+  return parseLinkedItemIds([...directIds, ...reverseIds]).filter((id) => id !== itemId);
 }

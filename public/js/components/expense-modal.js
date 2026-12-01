@@ -1,12 +1,13 @@
 import { store } from '../store.js';
 import {
-  detectMinusCancellationTrigger,
   escapeHtml,
   formatCurrency,
   formatInputElementWithCommas,
   formatNumberWithCommas,
   formatShortId,
+  getReverseLinkedItemIds,
   isCancellationItem,
+  isConfirmedCancellation,
   normalizeSignedPrice,
   parseLinkedItemIds,
   parsePrice,
@@ -21,12 +22,15 @@ import {
   recalculateMonthlyFromFirstMonth
 } from '../utils/installment.js';
 import {
+  applyMinusCancellationTrigger,
   formatCurrencyOptionLabel,
+  mergeLinkedItemIds,
   populateSelectElement,
   renderInstallmentStep2SummaryHtml,
   renderLinkedItemChipsHtml,
   selectOptionValue,
   stepCyclicOption,
+  syncCancellationToggleButton,
   syncCurrencySymbolBadge,
   syncWeekdayBadgeElement,
   updateInstallmentPreviewElement,
@@ -553,19 +557,7 @@ export class ExpenseModal extends HTMLElement {
   handlePriceInput(inputEl) {
     if (!inputEl) return;
     if (!this.item?.installment_group) {
-      const trigger = detectMinusCancellationTrigger(inputEl.value);
-      if (trigger.cleanedValue !== inputEl.value) {
-        inputEl.value = trigger.cleanedValue;
-      }
-      if (trigger.shouldEnableCancellation) {
-        if (!this.isCancellation) {
-          this.setCancellationMode(true);
-        }
-      } else if (trigger.shouldDisableCancellation) {
-        if (this.isCancellation) {
-          this.setCancellationMode(false);
-        }
-      }
+      applyMinusCancellationTrigger(inputEl, this.isCancellation, (on) => this.setCancellationMode(on));
     }
     formatInputElementWithCommas(inputEl);
     this.updatePriceEvalBadge(parsePrice(inputEl.value));
@@ -666,7 +658,7 @@ export class ExpenseModal extends HTMLElement {
       if (el) el.value = '';
     });
     this.allItems = store.getState().items || this.allItems || [];
-    this.isCancellationConfirmed = isCancel && Boolean(item.is_cancellation_confirmed);
+    this.isCancellationConfirmed = isConfirmedCancellation(item);
     this.linkedItemIds = parseLinkedItemIds(item.linked_item_ids);
     const linkedInput = this.querySelector('#modal-linked-id-input');
     if (linkedInput) linkedInput.value = '';
@@ -775,14 +767,10 @@ export class ExpenseModal extends HTMLElement {
     const linkedInput = this.querySelector('#modal-linked-id-input');
     const createCancelBtn = this.querySelector('#modal-btn-create-cancellation');
 
-    if (btn) {
-      btn.classList?.toggle?.('active', on);
-      btn.setAttribute?.('aria-pressed', String(on));
-      btn.setAttribute?.('aria-checked', String(on));
-      btn.title = on
-        ? '취소 항목 ON (금액이 음수(-)로 저장됩니다) · 클릭하여 해제'
-        : '켜면 취소(-) 항목으로 전환합니다.';
-    }
+    syncCancellationToggleButton(btn, on, {
+      onTitle: '취소 항목 ON (금액이 음수(-)로 저장됩니다) · 클릭하여 해제',
+      offTitle: '켜면 취소(-) 항목으로 전환합니다.'
+    });
     heroCard?.classList?.toggle?.('is-cancellation', on);
     if (linkedField) {
       linkedField.style.display = 'flex';
@@ -883,24 +871,15 @@ export class ExpenseModal extends HTMLElement {
 
   addLinkedItemIdsFromInput() {
     const inputEl = this.querySelector('#modal-linked-id-input');
-    const raw = inputEl?.value || '';
-    const newIds = parseLinkedItemIds(raw).filter((id) => id !== this.item?.id);
-    if (newIds.length === 0) return;
-    this.linkedItemIds = parseLinkedItemIds([...this.linkedItemIds, ...newIds]);
+    const merged = mergeLinkedItemIds(this.linkedItemIds, inputEl?.value || '', this.item?.id);
+    if (!merged) return;
+    this.linkedItemIds = merged;
     if (inputEl) inputEl.value = '';
     this.renderLinkedItemChips();
   }
 
   getReverseLinkedIds() {
-    if (!this.item?.id) return [];
-    const targetId = String(this.item.id).trim();
-    return (this.allItems || [])
-      .filter((candidate) => (
-        candidate?.id &&
-        candidate.id !== targetId &&
-        parseLinkedItemIds(candidate.linked_item_ids).includes(targetId)
-      ))
-      .map((candidate) => candidate.id);
+    return this.item?.id ? getReverseLinkedItemIds(this.item.id, this.allItems) : [];
   }
 
   removeLinkedItemId(id) {
