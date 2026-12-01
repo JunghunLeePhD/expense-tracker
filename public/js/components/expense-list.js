@@ -811,7 +811,7 @@ export class ExpenseList extends HTMLElement {
   renderMobileCard(item) {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
-    const { stateClasses, doubleClickTitle } = getCancellationViewInfo(item);
+    const { isCancel, stateClasses, doubleClickTitle } = getCancellationViewInfo(item);
     const hasMemo = Boolean(displayMemo && displayMemo.trim());
 
     const kindBadgeHtml = this.renderCardPropertyBadge('badge-kind', 'kind', item.kind, CARD_PROP_ICONS.kind);
