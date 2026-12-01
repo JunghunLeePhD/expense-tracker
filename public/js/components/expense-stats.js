@@ -6,7 +6,8 @@ import {
   computeStatsBreakdown,
   formatChartAxisTick,
   getStatsColorForIndex,
-  groupItemsByCurrency
+  groupItemsByCurrency,
+  resolveChartFilterDates
 } from '../utils/stats.js';
 
 /**
@@ -143,7 +144,8 @@ export class ExpenseStats extends HTMLElement {
     }
 
     this.selectedChartDate = target;
-    store.setChartSelectedDate(target);
+    const filterDates = resolveChartFilterDates(this.items, target, store.getState().chartSelectedKinds);
+    store.setChartSelectedDate(target, filterDates);
     return target;
   }
 
@@ -676,7 +678,10 @@ export class ExpenseStats extends HTMLElement {
         const date = bar.dataset.chartDate;
         if (date) {
           this.selectedChartDate = this.selectedChartDate === date ? null : date;
-          store.setChartSelectedDate(this.selectedChartDate);
+          const nextDates = this.selectedChartDate
+            ? resolveChartFilterDates(this.items, this.selectedChartDate, store.getState().chartSelectedKinds)
+            : null;
+          store.setChartSelectedDate(this.selectedChartDate, nextDates);
           this.render();
         }
       });

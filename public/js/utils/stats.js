@@ -180,25 +180,7 @@ export function formatChartAxisTick(amount, currencyOrCountry = '') {
   return formatCurrency(num, currencyOrCountry);
 }
 
-/**
- * Build chronological daily stacked bar series grouped by date and stacked by category (`kind`),
- * aggregating across all owners for a single currency scope and optional category filter.
- */
-export function computeDailyCategorySeries(items = [], options = {}) {
-  const { dateFilter = '', kindFilter = '', kindFilters = null, categoryOrder = null } = options || {};
-  const activeKindFilter = String(kindFilter || '').trim();
-  const hasMultiKindFilter = Array.isArray(kindFilters) || kindFilters instanceof Set;
-  const allowedKindsSet = hasMultiKindFilter
-    ? new Set(Array.from(kindFilters, (k) => String(k || '').trim() || '미지정'))
-    : (activeKindFilter ? new Set([activeKindFilter]) : null);
-  const list = Array.isArray(items) ? items : [];
-
-  const categoryTotals = new Map();
-  const allDatesSet = new Set();
-  const dailyPosMap = new Map();
-  const dailyNegMap = new Map();
-  const dailyNetMap = new Map();
-
+function buildConnectedItemLookup(list = []) {
   const itemById = new Map();
   const connectedMap = new Map();
   const addConnection = (idA, idB) => {
@@ -223,6 +205,30 @@ export function computeDailyCategorySeries(items = [], options = {}) {
       addConnection(itemId, linkedId);
     }
   }
+
+  return { itemById, connectedMap };
+}
+
+/**
+ * Build chronological daily stacked bar series grouped by date and stacked by category (`kind`),
+ * aggregating across all owners for a single currency scope and optional category filter.
+ */
+export function computeDailyCategorySeries(items = [], options = {}) {
+  const { dateFilter = '', kindFilter = '', kindFilters = null, categoryOrder = null } = options || {};
+  const activeKindFilter = String(kindFilter || '').trim();
+  const hasMultiKindFilter = Array.isArray(kindFilters) || kindFilters instanceof Set;
+  const allowedKindsSet = hasMultiKindFilter
+    ? new Set(Array.from(kindFilters, (k) => String(k || '').trim() || '미지정'))
+    : (activeKindFilter ? new Set([activeKindFilter]) : null);
+  const list = Array.isArray(items) ? items : [];
+
+  const categoryTotals = new Map();
+  const allDatesSet = new Set();
+  const dailyPosMap = new Map();
+  const dailyNegMap = new Map();
+  const dailyNetMap = new Map();
+
+  const { itemById, connectedMap } = buildConnectedItemLookup(list);
 
   const ensurePosEntry = (dateKey, kindName) => {
     if (!dailyPosMap.has(dateKey)) dailyPosMap.set(dateKey, new Map());
@@ -621,17 +627,74 @@ export function filterItemsByKinds(items = [], selectedKinds = null) {
 }
 
 /**
- * Filter items by an optional selected chart date (`YYYY-MM-DD`).
+ * Resolve the list of chart filter dates for a clicked bar date:
+ * includes the clicked date itself plus any dates of cancellation items
+ * linked to normal items on that date (optionally scoped by selectedKinds).
+ */
+export function resolveChartFilterDates(items = [], selectedDate = null, selectedKinds = null) {
+  const normalizedTarget = normalizeItemDateKey(selectedDate);
+  if (!normalizedTarget) return [];
+
+  const list = Array.isArray(items) ? items : [];
+  let allowedKindsSet = null;
+  if (selectedKinds !== null && selectedKinds !== undefined) {
+    allowedKindsSet = selectedKinds instanceof Set
+      ? selectedKinds
+      : new Set(Array.from(selectedKinds, (k) => String(k || '').trim() || '미지정'));
+    if (allowedKindsSet.size === 0) {
+      return [normalizedTarget];
+    }
+  }
+
+  const { itemById, connectedMap } = buildConnectedItemLookup(list);
+  const relatedDates = new Set();
+
+  for (const item of list) {
+    if (isCancellationItem(item)) continue;
+    if (normalizeItemDateKey(item?.date) !== normalizedTarget) continue;
+    if (allowedKindsSet) {
+      const kindName = String(item?.kind || '').trim() || '미지정';
+      if (!allowedKindsSet.has(kindName)) continue;
+    }
+
+    const itemId = String(item?.id || '').trim();
+    const linkedIds = itemId ? (connectedMap.get(itemId) || []) : parseLinkedItemIds(item?.linked_item_ids);
+    for (const lid of linkedIds) {
+      const linked = itemById.get(lid);
+      if (!linked || !isCancellationItem(linked)) continue;
+      const cancelDate = normalizeItemDateKey(linked?.date);
+      if (cancelDate && cancelDate !== normalizedTarget) {
+        relatedDates.add(cancelDate);
+      }
+    }
+  }
+
+  return [normalizedTarget, ...Array.from(relatedDates).sort()];
+}
+
+/**
+ * Filter items by an optional selected chart date (`YYYY-MM-DD`) or list/Set of dates.
  * When `selectedDate` is null, undefined, or blank, returns the input list unmodified.
  */
 export function filterItemsByDate(items = [], selectedDate = null) {
   const list = Array.isArray(items) ? items : [];
-  const target = String(selectedDate || '').trim();
-  if (!target) {
+  if (selectedDate === null || selectedDate === undefined) {
     return list;
   }
-  const normalizedTarget = normalizeItemDateKey(target);
-  return list.filter((item) => normalizeItemDateKey(item?.date) === normalizedTarget);
+
+  const rawDates = Array.isArray(selectedDate) || selectedDate instanceof Set
+    ? Array.from(selectedDate)
+    : [selectedDate];
+  const targetDates = new Set(
+    rawDates
+      .map((d) => normalizeItemDateKey(d))
+      .filter(Boolean)
+  );
+  if (targetDates.size === 0) {
+    return list;
+  }
+
+  return list.filter((item) => targetDates.has(normalizeItemDateKey(item?.date)));
 }
 
 /**

@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { api, sanitizeOptionValue, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, formatShortId, isCancellationItem, normalizeSignedPrice, detectMinusCancellationTrigger, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, sanitizeOptionValue, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, formatShortId, isCancellationItem, normalizeSignedPrice, detectMinusCancellationTrigger, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, resolveChartFilterDates, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -3609,6 +3609,43 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       stats45El.innerHTML.includes('is-zero-line'),
       'ExpenseStats renders all 4 cancellation chart variants and zero baseline'
     );
+
+    const multiDateItemsUnconfirmed = [
+      { id: 'md_n1', currency: '유로', date: '2026-11-28', kind: 'Shopping', price: 13.3 },
+      { id: 'md_c1', currency: '유로', date: '2026-11-30', kind: 'Shopping', price: -5.0, is_cancellation: true, is_cancellation_confirmed: false, linked_item_ids: 'md_n1' }
+    ];
+    const resolvedChartDates = resolveChartFilterDates(multiDateItemsUnconfirmed, '2026-11-28');
+    assert.deepEqual(
+      resolvedChartDates,
+      ['2026-11-28', '2026-11-30'],
+      'resolveChartFilterDates returns clicked bar date plus linked cancellation dates'
+    );
+    const multiDateFilteredUnconfirmed = filterItemsByChartSelection(multiDateItemsUnconfirmed, null, resolvedChartDates);
+    assert.deepEqual(
+      multiDateFilteredUnconfirmed.map((i) => i.id),
+      ['md_n1', 'md_c1'],
+      'filterItemsByChartSelection includes items on both clicked date and linked cancellation date'
+    );
+    assert.equal(
+      computeCurrencyTotals(multiDateFilteredUnconfirmed)[0].total,
+      13.3,
+      'computeCurrencyTotals excludes unconfirmed linked cancellation under multi-date chart filter'
+    );
+    const multiDateItemsConfirmed = multiDateItemsUnconfirmed.map((i) => (
+      i.id === 'md_c1' ? { ...i, is_cancellation_confirmed: true } : i
+    ));
+    assert.equal(
+      Number(computeCurrencyTotals(filterItemsByChartSelection(multiDateItemsConfirmed, null, resolvedChartDates))[0].total.toFixed(2)),
+      8.3,
+      'computeCurrencyTotals subtracts confirmed linked cancellation under multi-date chart filter'
+    );
+
+    store.setChartSelectedDate('2026-11-28', resolvedChartDates);
+    assert.equal(store.getState().chartSelectedDate, '2026-11-28', 'store keeps primary chartSelectedDate string');
+    assert.deepEqual(store.getState().chartSelectedDates, ['2026-11-28', '2026-11-30'], 'store stores multi-date chartSelectedDates');
+    store.setChartSelectedDate(null);
+    assert.equal(store.getState().chartSelectedDate, null, 'store clears chartSelectedDate');
+    assert.equal(store.getState().chartSelectedDates, null, 'store clears chartSelectedDates');
     console.log('✓ Stats chart 4-case cancellation rendering & total exclusion verified');
 
     // Cleanup SSE connection
