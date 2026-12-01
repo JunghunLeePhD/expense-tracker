@@ -96,15 +96,17 @@ export function hasUnreadUpdates(updates = [], lastSeenVersion = '') {
 }
 
 function formatInlineUpdateMarkdown(text = '') {
-  return String(text || '')
-    .split(/(`[^`]+`)/g)
-    .map((part) => {
-      if (part.startsWith('`') && part.endsWith('`') && part.length >= 2) {
-        return `<code>${escapeHtml(part.slice(1, -1))}</code>`;
-      }
-      return escapeHtml(part).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-    })
-    .join('');
+  const codeTokens = [];
+  const cleanText = String(text || '').replace(/\u0000/g, '');
+  const withPlaceholders = cleanText.replace(/`([^`]+)`/g, (_, code) => {
+    const token = `\u0000CODE_${codeTokens.length}\u0000`;
+    codeTokens.push(`<code>${escapeHtml(code)}</code>`);
+    return token;
+  });
+
+  return escapeHtml(withPlaceholders)
+    .replace(/\*\*([\s\S]+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\u0000CODE_(\d+)\u0000/g, (_, idx) => codeTokens[Number(idx)] || '');
 }
 
 /**

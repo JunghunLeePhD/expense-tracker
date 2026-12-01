@@ -3134,16 +3134,18 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     optInst._lastSeenUpdateVersionOnOpen = '3.13.0';
     optInst.renderUpdatesList();
     assert.ok(mockUpdatesList.innerHTML.includes('update-note-card') && mockUpdatesList.innerHTML.includes(latestUpdate.tag), 'ExpenseOptions renders update-note-card for 0.1.0 updates');
-    const renderedUpdateHtml = renderUpdateMarkdownHtml('# v3.20.0 업데이트 안내\n\n## 요약\n- **강조** `코드` <script>alert(1)</script>\n  - 하위 항목');
+    const renderedUpdateHtml = renderUpdateMarkdownHtml('# v3.20.0 업데이트 안내\n\n## 요약\n- **강조** `코드` <script>alert(1)</script>\n- **연결 항목 탐색 헬퍼 통합 (`format.js`)** `**유지**`\n  - 하위 항목');
     assert.ok(
       !renderedUpdateHtml.includes('v3.20.0 업데이트 안내') &&
       renderedUpdateHtml.includes('<h4 class="update-md-h2">요약</h4>') &&
       renderedUpdateHtml.includes('<strong>강조</strong>') &&
+      renderedUpdateHtml.includes('<strong>연결 항목 탐색 헬퍼 통합 (<code>format.js</code>)</strong>') &&
+      renderedUpdateHtml.includes('<code>**유지**</code>') &&
       renderedUpdateHtml.includes('<code>코드</code>') &&
       renderedUpdateHtml.includes('&lt;script&gt;alert(1)&lt;/script&gt;') &&
       renderedUpdateHtml.includes('<ul class="update-md-list">') &&
       renderedUpdateHtml.includes('<ul><li>하위 항목</li></ul>'),
-      'renderUpdateMarkdownHtml renders headings, nested lists, inline formatting, strips leading H1, and escapes HTML'
+      'renderUpdateMarkdownHtml renders headings, nested lists, inline formatting including code inside bold, strips leading H1, and escapes HTML'
     );
     console.log('✓ /api/updates endpoint and ExpenseOptions updates tab verified');
 
