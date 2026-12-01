@@ -6,6 +6,8 @@ import {
   formatCurrency,
   formatCurrencyTotals,
   getCurrencySymbol,
+  isCancellationItem,
+  parseLinkedItemIds,
   resolveCurrencyGroupKey
 } from './format.js';
 import { normalizeItemDateKey } from './date.js';
@@ -37,7 +39,8 @@ export function groupItemsByCurrency(items = []) {
   const map = new Map();
   for (const item of items) {
     const { rawCurr, symbol, key } = resolveCurrencyGroupKey(item.currency || item.country || '');
-    const price = Number(item.price) || 0;
+    const isUnconfirmedCancel = isCancellationItem(item) && !item.is_cancellation_confirmed;
+    const price = isUnconfirmedCancel ? 0 : (Number(item.price) || 0);
 
     if (!map.has(key)) {
       const label = rawCurr
@@ -62,13 +65,19 @@ export function groupItemsByCurrency(items = []) {
  * Compute category or owner breakdown strictly within a single-currency item list.
  */
 export function computeStatsBreakdown(items = [], key = 'kind') {
-  const total = items.reduce((acc, item) => acc + (Number(item.price) || 0), 0);
-  if (total === 0) return { total: 0, groups: [] };
+  if (!Array.isArray(items) || items.length === 0) return { total: 0, groups: [] };
+
+  const getEffectivePrice = (item) => (
+    isCancellationItem(item) && !item.is_cancellation_confirmed
+      ? 0
+      : (Number(item.price) || 0)
+  );
+  const total = items.reduce((acc, item) => acc + getEffectivePrice(item), 0);
 
   const map = new Map();
   for (const item of items) {
     const name = item[key] || '미지정';
-    const price = Number(item.price) || 0;
+    const price = getEffectivePrice(item);
     if (!map.has(name)) {
       map.set(name, { amount: 0, items: [] });
     }
@@ -79,7 +88,7 @@ export function computeStatsBreakdown(items = [], key = 'kind') {
 
   const groups = Array.from(map.entries())
     .map(([name, data]) => {
-      const percent = (data.amount / total) * 100;
+      const percent = total !== 0 ? (data.amount / total) * 100 : 0;
       return {
         name,
         amount: data.amount,
@@ -156,13 +165,17 @@ export function formatChartAxisTick(amount, currencyOrCountry = '') {
   const symbol = getCurrencySymbol(currencyOrCountry);
   if (num === 0) return `${symbol}0`;
 
-  if (symbol === '₩' && num >= 10000 && num % 1000 === 0) {
-    const man = Number((num / 10000).toFixed(2));
-    return `${symbol}${man}만`;
+  const isNeg = num < 0;
+  const abs = Math.abs(num);
+  const sign = isNeg ? '-' : '';
+
+  if (symbol === '₩' && abs >= 10000 && abs % 1000 === 0) {
+    const man = Number((abs / 10000).toFixed(2));
+    return `${sign}${symbol}${man}만`;
   }
-  if (symbol !== '₩' && num >= 1000 && num % 100 === 0) {
-    const k = Number((num / 1000).toFixed(2));
-    return `${symbol}${k}k`;
+  if (symbol !== '₩' && abs >= 1000 && abs % 100 === 0) {
+    const k = Number((abs / 1000).toFixed(2));
+    return `${sign}${symbol}${k}k`;
   }
   return formatCurrency(num, currencyOrCountry);
 }
@@ -182,12 +195,79 @@ export function computeDailyCategorySeries(items = [], options = {}) {
 
   const categoryTotals = new Map();
   const allDatesSet = new Set();
-  const dailyMap = new Map();
+  const dailyPosMap = new Map();
+  const dailyNegMap = new Map();
+  const dailyNetMap = new Map();
+
+  const itemById = new Map();
+  const connectedMap = new Map();
+  const addConnection = (idA, idB) => {
+    const a = String(idA || '').trim();
+    const b = String(idB || '').trim();
+    if (!a || !b || a === b) return;
+    if (!connectedMap.has(a)) connectedMap.set(a, []);
+    if (!connectedMap.get(a).includes(b)) connectedMap.get(a).push(b);
+    if (!connectedMap.has(b)) connectedMap.set(b, []);
+    if (!connectedMap.get(b).includes(a)) connectedMap.get(b).push(a);
+  };
 
   for (const item of list) {
+    if (item?.id) {
+      itemById.set(String(item.id).trim(), item);
+    }
+  }
+  for (const item of list) {
+    const itemId = String(item?.id || '').trim();
+    if (!itemId) continue;
+    for (const linkedId of parseLinkedItemIds(item.linked_item_ids)) {
+      addConnection(itemId, linkedId);
+    }
+  }
+
+  const ensurePosEntry = (dateKey, kindName) => {
+    if (!dailyPosMap.has(dateKey)) dailyPosMap.set(dateKey, new Map());
+    const dayKinds = dailyPosMap.get(dateKey);
+    if (!dayKinds.has(kindName)) {
+      dayKinds.set(kindName, { grossPositive: 0, confirmedHatched: 0, unconfirmedHatched: 0 });
+    }
+    return dayKinds.get(kindName);
+  };
+
+  const ensureNegEntry = (dateKey, kindName) => {
+    if (!dailyNegMap.has(dateKey)) dailyNegMap.set(dateKey, new Map());
+    const dayKinds = dailyNegMap.get(dateKey);
+    if (!dayKinds.has(kindName)) {
+      dayKinds.set(kindName, { confirmedSolid: 0, unconfirmedDashed: 0, unconfirmedHatched: 0 });
+    }
+    return dayKinds.get(kindName);
+  };
+
+  const addDayNet = (dateKey, delta) => {
+    dailyNetMap.set(dateKey, (dailyNetMap.get(dateKey) || 0) + delta);
+  };
+
+  const normalItems = [];
+  const cancelItems = [];
+  const remainingCapacityById = new Map();
+
+  for (const item of list) {
+    const rawPrice = Number(item?.price) || 0;
+    if (isCancellationItem(item)) {
+      if (Math.abs(rawPrice) > 0) {
+        cancelItems.push(item);
+      }
+    } else if (rawPrice > 0) {
+      normalItems.push(item);
+      if (item?.id) {
+        remainingCapacityById.set(String(item.id).trim(), rawPrice);
+      }
+    }
+  }
+
+  for (const item of normalItems) {
     const dateKey = normalizeItemDateKey(item?.date);
     const kindName = String(item?.kind || '').trim() || '미지정';
-    const price = Math.max(0, Number(item?.price) || 0);
+    const price = Number(item?.price) || 0;
 
     allDatesSet.add(dateKey);
     categoryTotals.set(kindName, (categoryTotals.get(kindName) || 0) + price);
@@ -196,11 +276,75 @@ export function computeDailyCategorySeries(items = [], options = {}) {
       continue;
     }
 
-    if (!dailyMap.has(dateKey)) {
-      dailyMap.set(dateKey, new Map());
+    const posEntry = ensurePosEntry(dateKey, kindName);
+    posEntry.grossPositive += price;
+    addDayNet(dateKey, price);
+  }
+
+  let hasCancellationVisuals = false;
+  for (const item of cancelItems) {
+    const cancelDateKey = normalizeItemDateKey(item?.date);
+    const cancelKindName = String(item?.kind || '').trim() || '미지정';
+    const absPrice = Math.abs(Number(item?.price) || 0);
+    const isConfirmed = Boolean(item?.is_cancellation_confirmed);
+
+    allDatesSet.add(cancelDateKey);
+    if (!categoryTotals.has(cancelKindName)) {
+      categoryTotals.set(cancelKindName, 0);
     }
-    const dayKinds = dailyMap.get(dateKey);
-    dayKinds.set(kindName, (dayKinds.get(kindName) || 0) + price);
+
+    const cancelId = String(item?.id || '').trim();
+    const linkedIds = cancelId ? (connectedMap.get(cancelId) || []) : parseLinkedItemIds(item?.linked_item_ids);
+    const linkedNormals = linkedIds
+      .map((lid) => itemById.get(lid))
+      .filter((orig) => orig && !isCancellationItem(orig) && (Number(orig.price) || 0) > 0);
+
+    if (linkedNormals.length > 0) {
+      let remaining = absPrice;
+      for (const orig of linkedNormals) {
+        if (remaining <= 0) break;
+        const origId = String(orig.id).trim();
+        const cap = remainingCapacityById.get(origId) || 0;
+        if (cap <= 0) continue;
+
+        const applied = Math.min(remaining, cap);
+        remainingCapacityById.set(origId, cap - applied);
+        remaining -= applied;
+
+        const origDateKey = normalizeItemDateKey(orig.date);
+        const origKindName = String(orig.kind || '').trim() || '미지정';
+        if (!allowedKindsSet || allowedKindsSet.has(origKindName)) {
+          hasCancellationVisuals = true;
+          const posEntry = ensurePosEntry(origDateKey, origKindName);
+          if (isConfirmed) {
+            posEntry.confirmedHatched += applied;
+            addDayNet(origDateKey, -applied);
+          } else {
+            posEntry.unconfirmedHatched += applied;
+          }
+        }
+      }
+
+      if (remaining > 0 && (!allowedKindsSet || allowedKindsSet.has(cancelKindName))) {
+        hasCancellationVisuals = true;
+        const negEntry = ensureNegEntry(cancelDateKey, cancelKindName);
+        if (isConfirmed) {
+          negEntry.confirmedSolid += remaining;
+          addDayNet(cancelDateKey, -remaining);
+        } else {
+          negEntry.unconfirmedHatched += remaining;
+        }
+      }
+    } else if (!allowedKindsSet || allowedKindsSet.has(cancelKindName)) {
+      hasCancellationVisuals = true;
+      const negEntry = ensureNegEntry(cancelDateKey, cancelKindName);
+      if (isConfirmed) {
+        negEntry.confirmedSolid += absPrice;
+        addDayNet(cancelDateKey, -absPrice);
+      } else {
+        negEntry.unconfirmedDashed += absPrice;
+      }
+    }
   }
 
   const orderedCategories = [];
@@ -264,52 +408,172 @@ export function computeDailyCategorySeries(items = [], options = {}) {
     return `${dateStr.slice(2, 4)}.${month}/${day}`;
   };
 
-  let maxDayTotal = 0;
+  let maxPositiveDayTotal = 0;
+  let maxNegativeDayTotal = 0;
   const rawDays = timelineDates.map((dateStr) => {
-    const dayKinds = dailyMap.get(dateStr) || new Map();
-    let dayTotal = 0;
+    const dayPosKinds = dailyPosMap.get(dateStr) || new Map();
+    const dayNegKinds = dailyNegMap.get(dateStr) || new Map();
+    const netTotal = dailyNetMap.get(dateStr) || 0;
+
+    let positiveTotal = 0;
     const entries = [];
     for (const kind of categories) {
-      const amount = dayKinds.get(kind) || 0;
-      if (amount > 0) {
-        dayTotal += amount;
-        entries.push({ kind, amount });
+      const posData = dayPosKinds.get(kind);
+      if (posData && posData.grossPositive > 0) {
+        const gross = posData.grossPositive;
+        const totalHatched = Math.min(gross, posData.confirmedHatched + posData.unconfirmedHatched);
+        const confirmedHatched = Math.min(totalHatched, posData.confirmedHatched);
+        const unconfirmedHatched = Math.max(0, totalHatched - confirmedHatched);
+        const solidAmount = Math.max(0, gross - totalHatched);
+        positiveTotal += gross;
+        entries.push({
+          kind,
+          amount: gross,
+          netAmount: gross - confirmedHatched,
+          solidAmount,
+          confirmedHatchedAmount: confirmedHatched,
+          unconfirmedHatchedAmount: unconfirmedHatched
+        });
       }
     }
-    if (dayTotal > maxDayTotal) {
-      maxDayTotal = dayTotal;
+
+    let negativeTotal = 0;
+    const negEntries = [];
+    for (const kind of categories) {
+      const negData = dayNegKinds.get(kind);
+      if (!negData) continue;
+      if (negData.confirmedSolid > 0) {
+        negativeTotal += negData.confirmedSolid;
+        negEntries.push({
+          kind,
+          absAmount: negData.confirmedSolid,
+          amount: -negData.confirmedSolid,
+          variant: 'confirmed-solid',
+          isConfirmed: true,
+          isHatched: false,
+          isDashed: false
+        });
+      }
+      if (negData.unconfirmedHatched > 0) {
+        negativeTotal += negData.unconfirmedHatched;
+        negEntries.push({
+          kind,
+          absAmount: negData.unconfirmedHatched,
+          amount: -negData.unconfirmedHatched,
+          variant: 'unconfirmed-hatched-dashed',
+          isConfirmed: false,
+          isHatched: true,
+          isDashed: true
+        });
+      }
+      if (negData.unconfirmedDashed > 0) {
+        negativeTotal += negData.unconfirmedDashed;
+        negEntries.push({
+          kind,
+          absAmount: negData.unconfirmedDashed,
+          amount: -negData.unconfirmedDashed,
+          variant: 'unconfirmed-dashed',
+          isConfirmed: false,
+          isHatched: false,
+          isDashed: true
+        });
+      }
     }
+
+    if (positiveTotal > maxPositiveDayTotal) {
+      maxPositiveDayTotal = positiveTotal;
+    }
+    if (negativeTotal > maxNegativeDayTotal) {
+      maxNegativeDayTotal = negativeTotal;
+    }
+
     return {
       date: dateStr,
       shortLabel: formatShortDateLabel(dateStr),
-      total: dayTotal,
-      entries
+      netTotal,
+      positiveTotal,
+      negativeTotal,
+      hasData: positiveTotal > 0 || negativeTotal > 0,
+      entries,
+      negEntries
     };
   });
 
-  const yMax = maxDayTotal > 0 ? computeNiceChartMax(maxDayTotal) : 0;
-  const ticks = yMax > 0 ? [0, yMax * 0.25, yMax * 0.5, yMax * 0.75, yMax] : [0];
+  const yMax = maxPositiveDayTotal > 0 ? computeNiceChartMax(maxPositiveDayTotal) : 0;
+  const yMin = maxNegativeDayTotal > 0 ? -computeNiceChartMax(maxNegativeDayTotal) : 0;
+  const hasNegativeBars = yMin < 0;
+
+  let positiveAreaPercent = 100;
+  let negativeAreaPercent = 0;
+  let zeroLineBottomPercent = 0;
+  let ticks = [0];
+  let tickEntries = [{ value: 0, bottomPercent: 0 }];
+
+  if (!hasNegativeBars) {
+    ticks = yMax > 0 ? [0, yMax * 0.25, yMax * 0.5, yMax * 0.75, yMax] : [0];
+    tickEntries = yMax > 0
+      ? ticks.map((v) => ({ value: v, bottomPercent: (v / yMax) * 100 }))
+      : [{ value: 0, bottomPercent: 0 }];
+  } else if (yMax > 0) {
+    const span = yMax + Math.abs(yMin);
+    positiveAreaPercent = (yMax / span) * 100;
+    negativeAreaPercent = (Math.abs(yMin) / span) * 100;
+    zeroLineBottomPercent = negativeAreaPercent;
+    ticks = [yMin, yMin * 0.5, 0, yMax * 0.5, yMax];
+    tickEntries = ticks.map((v) => ({ value: v, bottomPercent: ((v - yMin) / span) * 100 }));
+  } else {
+    const negAbs = Math.abs(yMin);
+    positiveAreaPercent = 0;
+    negativeAreaPercent = 100;
+    zeroLineBottomPercent = 100;
+    ticks = [yMin, yMin * 0.75, yMin * 0.5, yMin * 0.25, 0];
+    tickEntries = ticks.map((v) => ({ value: v, bottomPercent: ((v - yMin) / negAbs) * 100 }));
+  }
 
   let totalAmount = 0;
   let activeDaysCount = 0;
   const days = rawDays.map((day) => {
-    if (day.total > 0) {
-      totalAmount += day.total;
+    totalAmount += day.netTotal;
+    if (day.hasData) {
       activeDaysCount += 1;
     }
-    const heightPercentOfMax = yMax > 0 ? (day.total / yMax) * 100 : 0;
+    const positiveHeightPercent = yMax > 0 ? (day.positiveTotal / yMax) * 100 : 0;
+    const negativeHeightPercent = yMin < 0 ? (day.negativeTotal / Math.abs(yMin)) * 100 : 0;
     const segments = day.entries.map((entry) => ({
       kind: entry.kind,
       amount: entry.amount,
-      percentOfDay: day.total > 0 ? Number(((entry.amount / day.total) * 100).toFixed(1)) : 0,
-      heightPercent: day.total > 0 ? (entry.amount / day.total) * 100 : 0
+      netAmount: entry.netAmount,
+      solidAmount: entry.solidAmount,
+      confirmedHatchedAmount: entry.confirmedHatchedAmount,
+      unconfirmedHatchedAmount: entry.unconfirmedHatchedAmount,
+      solidPercent: entry.amount > 0 ? (entry.solidAmount / entry.amount) * 100 : 0,
+      confirmedHatchedPercent: entry.amount > 0 ? (entry.confirmedHatchedAmount / entry.amount) * 100 : 0,
+      unconfirmedHatchedPercent: entry.amount > 0 ? (entry.unconfirmedHatchedAmount / entry.amount) * 100 : 0,
+      percentOfDay: day.positiveTotal > 0 ? Number(((entry.amount / day.positiveTotal) * 100).toFixed(1)) : 0,
+      heightPercent: day.positiveTotal > 0 ? (entry.amount / day.positiveTotal) * 100 : 0
+    }));
+    const negativeSegments = day.negEntries.map((entry) => ({
+      kind: entry.kind,
+      amount: entry.amount,
+      absAmount: entry.absAmount,
+      variant: entry.variant,
+      isConfirmed: entry.isConfirmed,
+      isHatched: entry.isHatched,
+      isDashed: entry.isDashed,
+      heightPercent: day.negativeTotal > 0 ? (entry.absAmount / day.negativeTotal) * 100 : 0
     }));
     return {
       date: day.date,
       shortLabel: day.shortLabel,
-      total: day.total,
-      heightPercent: heightPercentOfMax,
-      segments
+      total: day.netTotal,
+      positiveTotal: day.positiveTotal,
+      negativeTotal: day.negativeTotal,
+      hasData: day.hasData,
+      heightPercent: positiveHeightPercent,
+      positiveHeightPercent,
+      negativeHeightPercent,
+      segments,
+      negativeSegments
     };
   });
 
@@ -318,13 +582,20 @@ export function computeDailyCategorySeries(items = [], options = {}) {
     categories,
     activeKindFilter,
     activeKindFilters: allowedKindsSet ? Array.from(allowedKindsSet) : null,
-    maxDayTotal,
+    maxDayTotal: maxPositiveDayTotal,
     yMax,
+    yMin,
+    hasNegativeBars,
+    positiveAreaPercent,
+    negativeAreaPercent,
+    zeroLineBottomPercent,
     ticks,
+    tickEntries,
     totalAmount,
     activeDaysCount,
     isContinuousRange,
-    singleMonthLabels
+    singleMonthLabels,
+    hasCancellationVisuals
   };
 }
 

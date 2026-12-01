@@ -3583,6 +3583,34 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     await api.deleteItem(confirmTestRec.id);
     console.log('✓ Cancellation confirmation toggle, filtering, CSV & UI verified');
 
+    // Issue #45: Stats breakdown & chart rendering for all 4 cancellation cases
+    const stats45Items = [
+      { id: 's_n1', currency: 'KRW', date: '2026-11-01', kind: 'Shopping', price: 50000 },
+      { id: 's_c1', currency: 'KRW', date: '2026-11-02', kind: 'Shopping', price: -15000, is_cancellation: true, is_cancellation_confirmed: true, linked_item_ids: 's_n1' },
+      { id: 's_n2', currency: 'KRW', date: '2026-11-03', kind: 'Food', price: 30000 },
+      { id: 's_c2', currency: 'KRW', date: '2026-11-04', kind: 'Food', price: -10000, is_cancellation: true, is_cancellation_confirmed: false, linked_item_ids: 's_n2' },
+      { id: 's_c3', currency: 'KRW', date: '2026-11-05', kind: 'Transport', price: -7000, is_cancellation: true, is_cancellation_confirmed: true },
+      { id: 's_c4', currency: 'KRW', date: '2026-11-06', kind: 'Cafe', price: -4000, is_cancellation: true, is_cancellation_confirmed: false }
+    ];
+    const stats45Groups = groupItemsByCurrency(stats45Items);
+    assert.equal(stats45Groups[0].total, 58000, 'groupItemsByCurrency excludes unconfirmed cancellations from currency total');
+    const stats45Breakdown = computeStatsBreakdown(stats45Items, 'kind');
+    assert.equal(stats45Breakdown.total, 58000, 'computeStatsBreakdown excludes unconfirmed cancellations from breakdown total');
+    const stats45El = new ExpenseStats();
+    stats45El.isOpen = true;
+    stats45El.items = stats45Items;
+    stats45El.filters = { date: '2026-11-01 2026-11-06' };
+    stats45El.render();
+    assert.ok(
+      stats45El.innerHTML.includes('is-hatched-solid') &&
+      stats45El.innerHTML.includes('is-hatched-dashed') &&
+      stats45El.innerHTML.includes('is-neg-confirmed') &&
+      stats45El.innerHTML.includes('is-neg-unconfirmed') &&
+      stats45El.innerHTML.includes('is-zero-line'),
+      'ExpenseStats renders all 4 cancellation chart variants and zero baseline'
+    );
+    console.log('✓ Stats chart 4-case cancellation rendering & total exclusion verified');
+
     // Cleanup SSE connection
     sseReq.destroy();
     console.log('✓ Multi-Device Real-Time SSE Synchronization verified (create, update, delete, options)');
