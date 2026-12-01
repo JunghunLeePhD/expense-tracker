@@ -25,7 +25,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(!indexHtml.includes('expense_theme') && !indexHtml.includes('expense_user_settings'), 'index.html removes theme switching storage script');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets fixed data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.20.4'), 'index.html references app.css v=3.20.4');
+assert.ok(indexHtml.includes('app.css?v=3.20.5'), 'index.html references app.css v=3.20.5');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -123,13 +123,13 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.20.4'), 'sw.js cache name updated to v3.20.4');
+assert.ok(swJs.includes('expense-tracker-v3.20.5'), 'sw.js cache name updated to v3.20.5');
 assert.ok(swJs.includes("cache: 'reload'"), 'sw.js pre-caches static assets with cache: reload');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(swJs.includes('/js/utils/updates.js'), 'sw.js caches updates.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.20.4', 'package.json version is 3.20.4');
+assert.equal(pkgJson.version, '3.20.5', 'package.json version is 3.20.5');
 assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
@@ -553,7 +553,6 @@ console.log('✓ Unused legacy code removal guards verified');
 
 // 17. Day-of-Week (요일) Date Display Verification
 console.log('17. Verifying day-of-week (요일) helpers, UI wiring, and light/dark styling...');
-const expenseStatsJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-stats.js'), 'utf-8');
 assert.ok(
   apiJs.includes('export function getWeekdayIndex') &&
   apiJs.includes('export function getKoreanWeekday') &&
@@ -601,6 +600,7 @@ console.log('✓ Day-of-week (요일) date display & dark mode styling verified'
 
 // Verify modular architecture (Issue #30 refactor)
 const utilModules = [
+  'public/js/utils/cancellation.js',
   'public/js/utils/format.js',
   'public/js/utils/date.js',
   'public/js/utils/installment.js',
@@ -611,13 +611,12 @@ const utilModules = [
   'public/js/utils/updates.js'
 ];
 for (const utilPath of utilModules) {
-  assert.ok(fs.existsSync(path.join(ROOT, utilPath)), `${utilPath} exists`);
+  assert.ok(fs.existsSync(path.join(ROOT_DIR, utilPath)), `${utilPath} exists`);
   assert.ok(swJs.includes(`'/${utilPath.replace(/^public\//, '')}'`), `sw.js caches ${utilPath}`);
 }
-assert.ok(fs.existsSync(path.join(ROOT, 'pb_hooks/pb_shared.js')), 'pb_hooks/pb_shared.js exists');
-const apiJsContent = fs.readFileSync(path.join(ROOT, 'public/js/api.js'), 'utf8');
+assert.ok(fs.existsSync(path.join(ROOT_DIR, 'pb_hooks/pb_shared.js')), 'pb_hooks/pb_shared.js exists');
+const apiJsContent = fs.readFileSync(path.join(ROOT_DIR, 'public/js/api.js'), 'utf8');
 assert.ok(apiJsContent.includes("from './utils/format.js'") && apiJsContent.includes("from './utils/csv.js'"), 'api.js re-exports utility modules');
-const expenseSearchJs = fs.readFileSync(path.join(ROOT, 'public/js/components/expense-search.js'), 'utf8');
 assert.ok(expenseSearchJs.includes("from '../utils/date.js'") && expenseSearchJs.includes("from '../utils/spotlight.js'"), 'expense-search.js composes utility modules');
 console.log('✓ Modular frontend & PocketBase shared helper structure verified');
 
@@ -701,10 +700,11 @@ assert.equal(isCancellationItem({ price: 15000, is_cancellation: false }), false
 assert.equal(normalizeSignedPrice('15,000', true), -15000, 'normalizeSignedPrice converts cancellation amount to negative');
 assert.equal(normalizeSignedPrice('15,000', false), 15000, 'normalizeSignedPrice keeps normal expense positive');
 
+const cancellationJs = fs.readFileSync(path.join(publicDir, 'js/utils/cancellation.js'), 'utf-8');
 assert.ok(
   expenseAddJs.includes('btn-toggle-cancellation') &&
   expenseAddJs.includes('setCancellationMode') &&
-  expenseAddJs.includes('detectMinusCancellationTrigger') &&
+  expenseAddJs.includes('applyMinusCancellationTrigger') &&
   expenseAddJs.includes('handlePriceInput') &&
   expenseAddJs.includes('is_cancellation'),
   'expense-add.js provides cancellation switch toggle, minus auto-detection, and negative item dispatch'
@@ -712,14 +712,14 @@ assert.ok(
 assert.ok(
   expenseModalJs.includes('modal-btn-toggle-cancellation') &&
   expenseModalJs.includes('setCancellationMode') &&
-  expenseModalJs.includes('detectMinusCancellationTrigger') &&
+  expenseModalJs.includes('applyMinusCancellationTrigger') &&
   expenseModalJs.includes('handlePriceInput') &&
   expenseModalJs.includes('is_cancellation'),
   'expense-modal.js supports viewing, minus auto-detection, and toggling cancellation items'
 );
 assert.ok(
-  expenseListJs.includes('isCancellationItem') &&
-  expenseListJs.includes('badge-cancellation') &&
+  expenseListJs.includes('getCancellationViewInfo') &&
+  cancellationJs.includes('badge-cancellation') &&
   expenseListJs.includes('is-cancellation'),
   'expense-list.js renders cancellation badge and row/card styling'
 );
@@ -787,7 +787,6 @@ assert.ok(
   tableCss.includes(':root:not([data-theme="light"]) .btn-linked-item-ref'),
   'table.css styles linked-item reference chips in light and dark modes'
 );
-const expenseModalJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-modal.js'), 'utf-8');
 assert.ok(
   expenseModalJs.includes('unlink-reverse-item') &&
   expenseModalJs.includes('#modal-linked-items-chips') &&
@@ -858,9 +857,6 @@ assert.equal(
 );
 console.log('✓ Cancellation confirmation migration, hatch styles, and Spotlight filters verified');
 
-const layoutCss = fs.readFileSync(path.join(publicDir, 'css/layout.css'), 'utf-8');
-const formsCss = fs.readFileSync(path.join(publicDir, 'css/forms.css'), 'utf-8');
-const expenseSearchJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-search.js'), 'utf-8');
 assert.ok(
   expenseAppJs.includes('btn-filter-unconfirmed') &&
   expenseSearchJs.includes('btn-spotlight-unconfirmed') &&
@@ -877,7 +873,6 @@ assert.ok(
 console.log('✓ Quick unconfirmed cancellation filter pills verified');
 
 // Issue #45: Cancellation chart representation (above/below baseline, hatched, dashed)
-const statsCss = fs.readFileSync(path.join(publicDir, 'css/stats.css'), 'utf-8');
 assert.ok(
   statsCss.includes('.daily-bar-subseg.is-hatched-solid') &&
   statsCss.includes('.daily-bar-subseg.is-hatched-dashed') &&
@@ -919,7 +914,8 @@ const nov15 = series45.days.find((d) => d.date === '2026-11-15');
 assert.equal(nov15.negativeSegments[0].variant, 'unconfirmed-dashed', '확인 X 연결 X renders below baseline with dashed border');
 assert.equal(nov15.total, 0, '확인 X 연결 X does not count unconfirmed cancellation in net total');
 assert.equal(series45.totalAmount, 67000, 'Series totalAmount excludes all unconfirmed cancellations');
-const storeJs = fs.readFileSync(path.join(publicDir, 'js/store.js'), 'utf-8');
+const statsJs = fs.readFileSync(path.join(publicDir, 'js/utils/stats.js'), 'utf-8');
+const updatesJs = fs.readFileSync(path.join(publicDir, 'js/utils/updates.js'), 'utf-8');
 assert.ok(
   statsJs.includes('resolveChartFilterDates') && expenseStatsJs.includes('resolveChartFilterDates'),
   'stats.js and expense-stats.js resolve both clicked bar date and linked cancellation dates'
@@ -931,8 +927,6 @@ assert.ok(
   'store.js, expense-app.js, and expense-list.js sync multi-date chartSelectedDates filter state'
 );
 const formHelpersJs = fs.readFileSync(path.join(publicDir, 'js/utils/form-helpers.js'), 'utf-8');
-const expenseAddJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-add.js'), 'utf-8');
-const expenseModalJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-modal.js'), 'utf-8');
 assert.ok(
   formHelpersJs.includes('export function applyMinusCancellationTrigger') &&
   formHelpersJs.includes('export function syncCancellationToggleButton') &&
@@ -944,7 +938,6 @@ assert.ok(
   !expenseModalJs.includes('detectMinusCancellationTrigger('),
   'expense-add.js and expense-modal.js delegate minus cancellation trigger to form-helpers.js'
 );
-const apiJs = fs.readFileSync(path.join(publicDir, 'js/api.js'), 'utf-8');
 assert.ok(
   apiJs.includes('getUnconfirmedCancellationCount') &&
   storeJs.includes('globalUnconfirmedCount') &&
@@ -953,13 +946,21 @@ assert.ok(
   expenseSearchJs.includes('restorePeriodBeforeQuickUnconfirmed'),
   'All-periods unconfirmed count and quick-filter period save/restore are wired across api, store, app, and search'
 );
-const expenseOptionsJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-options.js'), 'utf-8');
 assert.ok(
   expenseOptionsJs.includes('renderUpdateMarkdownHtml') &&
   !expenseOptionsJs.includes('0.1.0 단위 기능 업데이트') &&
   !expenseOptionsJs.includes('item.filename') &&
   expenseOptionsJs.includes('주요 기능 추가·개선·제거 내역을 최신순으로 안내합니다. 버그 수정은 생략됩니다.'),
   'expense-options.js renders update markdown and removes 0.1.0 badge, filename badge, and parenthetical intro text'
+);
+assert.ok(
+  statsJs.includes('export function computeBidirectionalAxisLayout') &&
+  expenseStatsJs.includes('function renderDailyBarColumnHtml') &&
+  expenseSearchJs.includes('capturePeriodSnapshot(') &&
+  expenseSearchJs.includes('applyPeriodSnapshot(') &&
+  updatesJs.includes('export function tokenizeUpdateMarkdown') &&
+  updatesJs.includes('export function renderUpdateTokensHtml'),
+  'Composable pipeline stages, chart sub-renderers, period snapshots, and markdown tokenizer are in place'
 );
 console.log('✓ Cancellation stats chart calculation & styles verified');
 

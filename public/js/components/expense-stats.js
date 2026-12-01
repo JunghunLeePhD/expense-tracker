@@ -10,6 +10,134 @@ import {
   resolveChartFilterDates
 } from '../utils/stats.js';
 
+function renderPositiveSegmentHtml(seg, color, displayDate, activeCurrency) {
+  const solidPct = seg.solidPercent ?? 100;
+  const confHatchPct = seg.confirmedHatchedPercent ?? 0;
+  const unconfHatchPct = seg.unconfirmedHatchedPercent ?? 0;
+  const titleText = `${displayDate} · ${seg.kind}: ${formatCurrency(seg.amount, activeCurrency)} (${seg.percentOfDay}%)`;
+  return `
+    <span
+      class="daily-bar-segment"
+      data-kind="${escapeHtml(seg.kind)}"
+      style="height: ${seg.heightPercent.toFixed(3)}%;"
+      title="${escapeHtml(titleText)}"
+    >
+      ${solidPct > 0 ? `<span class="daily-bar-subseg is-solid" style="height: ${solidPct.toFixed(3)}%; background-color: ${color};"></span>` : ''}
+      ${confHatchPct > 0 ? `<span class="daily-bar-subseg is-hatched-solid" style="height: ${confHatchPct.toFixed(3)}%; --seg-color: ${color};" title="${escapeHtml(`확인 취소 -${formatCurrency(seg.confirmedHatchedAmount, activeCurrency)}`)}"></span>` : ''}
+      ${unconfHatchPct > 0 ? `<span class="daily-bar-subseg is-hatched-dashed" style="height: ${unconfHatchPct.toFixed(3)}%; --seg-color: ${color};" title="${escapeHtml(`미확인 취소 -${formatCurrency(seg.unconfirmedHatchedAmount, activeCurrency)}`)}"></span>` : ''}
+    </span>
+  `;
+}
+
+function renderNegativeSegmentHtml(seg, color, displayDate, activeCurrency) {
+  const negVariantCls = seg.variant === 'confirmed-solid'
+    ? 'is-neg-confirmed'
+    : (seg.variant === 'unconfirmed-hatched-dashed' ? 'is-neg-unconfirmed-hatched' : 'is-neg-unconfirmed');
+  const titleText = `${displayDate} · ${seg.kind}: ${formatCurrency(seg.amount, activeCurrency)}${seg.isConfirmed ? '' : ' (미확인)'}`;
+  return `
+    <span
+      class="daily-bar-segment is-negative ${negVariantCls}"
+      data-kind="${escapeHtml(seg.kind)}"
+      style="height: ${seg.heightPercent.toFixed(3)}%; --seg-color: ${color}; background-color: ${color};"
+      title="${escapeHtml(titleText)}"
+    ></span>
+  `;
+}
+
+function renderDailyBarColumnHtml(day, { chartSeries, kindColorMap, defaultColor, isSelected, isMobileTick, activeCurrency }) {
+  const displayDate = formatDateWithWeekday(day.date);
+  const posSummary = day.segments
+    .map((seg) => `${seg.kind} ${formatCurrency(seg.amount, activeCurrency)}`)
+    .join(', ');
+  const negSummary = (day.negativeSegments || [])
+    .map((seg) => `${seg.kind} ${formatCurrency(seg.amount, activeCurrency)}${seg.isConfirmed ? '' : ' (미확인)'}`)
+    .join(', ');
+  const segSummary = [posSummary, negSummary].filter(Boolean).join(', ');
+  const barTitle = day.hasData
+    ? `${displayDate} · 합계 ${formatCurrency(day.total, activeCurrency)}${segSummary ? ` (${segSummary})` : ''}`
+    : `${displayDate} · 지출 없음`;
+  const posHeight = day.positiveHeightPercent ?? day.heightPercent ?? 0;
+  const negHeight = day.negativeHeightPercent ?? 0;
+
+  return `
+    <button
+      type="button"
+      role="listitem"
+      class="daily-bar-col ${day.hasData ? 'has-data' : 'is-empty'} ${isSelected ? 'is-selected' : ''} ${isMobileTick ? 'is-mobile-tick' : ''}"
+      data-chart-date="${escapeHtml(day.date)}"
+      title="${escapeHtml(barTitle)}"
+      aria-label="${escapeHtml(barTitle)}"
+      ${!day.hasData ? 'disabled' : ''}
+    >
+      <span class="daily-bar-track">
+        <span class="daily-bar-pos-zone" style="height: ${chartSeries.positiveAreaPercent.toFixed(3)}%;">
+          ${day.positiveTotal > 0 ? `
+            <span class="daily-bar-pillar is-positive" style="height: ${posHeight.toFixed(3)}%;">
+              ${day.segments.map((seg) => renderPositiveSegmentHtml(seg, kindColorMap.get(seg.kind) || defaultColor, displayDate, activeCurrency)).join('')}
+            </span>
+          ` : ''}
+        </span>
+        ${chartSeries.hasNegativeBars ? `
+          <span class="daily-bar-neg-zone" style="height: ${chartSeries.negativeAreaPercent.toFixed(3)}%;">
+            ${day.negativeTotal > 0 ? `
+              <span class="daily-bar-pillar is-negative" style="height: ${negHeight.toFixed(3)}%;">
+                ${(day.negativeSegments || []).map((seg) => renderNegativeSegmentHtml(seg, kindColorMap.get(seg.kind) || defaultColor, displayDate, activeCurrency)).join('')}
+              </span>
+            ` : ''}
+          </span>
+        ` : ''}
+      </span>
+      <span class="daily-bar-xlabel">${escapeHtml(day.shortLabel)}</span>
+    </button>
+  `;
+}
+
+function renderCancellationLegendHtml() {
+  return `
+    <div class="daily-chart-cancel-legend" aria-label="취소 항목 그래프 범례">
+      <span class="cancel-legend-item"><span class="cancel-legend-swatch is-hatched-solid"></span>연결 취소(확인)</span>
+      <span class="cancel-legend-item"><span class="cancel-legend-swatch is-hatched-dashed"></span>연결 취소(미확인)</span>
+      <span class="cancel-legend-item"><span class="cancel-legend-swatch is-neg-solid"></span>하단(미연결 확인)</span>
+      <span class="cancel-legend-item"><span class="cancel-legend-swatch is-neg-dashed"></span>하단 점선(미확인)</span>
+    </div>
+  `;
+}
+
+function renderSelectedDayChipsHtml(selectedDay, kindColorMap, defaultColor, activeCurrency) {
+  const negSegments = Array.isArray(selectedDay.negativeSegments) ? selectedDay.negativeSegments : [];
+  const positiveHtml = selectedDay.segments.map((seg) => {
+    const color = kindColorMap.get(seg.kind) || defaultColor;
+    const cancelNotes = [];
+    if (seg.confirmedHatchedAmount > 0) {
+      cancelNotes.push(`확인 취소 -${formatCurrency(seg.confirmedHatchedAmount, activeCurrency)}`);
+    }
+    if (seg.unconfirmedHatchedAmount > 0) {
+      cancelNotes.push(`미확인 취소 -${formatCurrency(seg.unconfirmedHatchedAmount, activeCurrency)}`);
+    }
+    return `
+      <span class="daily-chart-detail-chip">
+        <span class="legend-dot" style="background-color: ${color};"></span>
+        <span>${escapeHtml(seg.kind)}</span>
+        <strong>${escapeHtml(formatCurrency(seg.amount, activeCurrency))}</strong>
+        <span class="daily-chart-detail-pct">(${seg.percentOfDay}%${cancelNotes.length ? ` · ${escapeHtml(cancelNotes.join(', '))}` : ''})</span>
+      </span>
+    `;
+  }).join('');
+  const negativeHtml = negSegments.map((seg) => {
+    const color = kindColorMap.get(seg.kind) || defaultColor;
+    const statusText = seg.isConfirmed ? '취소' : '미확인 취소';
+    return `
+      <span class="daily-chart-detail-chip is-negative-chip${seg.isConfirmed ? '' : ' is-unconfirmed'}">
+        <span class="legend-dot" style="background-color: ${color};"></span>
+        <span>${escapeHtml(seg.kind)}</span>
+        <strong>${escapeHtml(formatCurrency(seg.amount, activeCurrency))}</strong>
+        <span class="daily-chart-detail-pct">(${statusText})</span>
+      </span>
+    `;
+  }).join('');
+  return `${positiveHtml}${negativeHtml}`;
+}
+
 /**
  * <expense-stats>
  * Visual spending analytics component displaying daily stacked category charts.
@@ -214,7 +342,6 @@ export class ExpenseStats extends HTMLElement {
 
   renderChartDetailHtml(selectedDay, peakDay, kindColorMap, activeCurrency) {
     if (selectedDay) {
-      const negSegments = Array.isArray(selectedDay.negativeSegments) ? selectedDay.negativeSegments : [];
       return `
         <div class="daily-chart-detail-top">
           <span class="daily-chart-detail-date">${this.escape(formatDateWithWeekday(selectedDay.date))}</span>
@@ -224,36 +351,7 @@ export class ExpenseStats extends HTMLElement {
           </div>
         </div>
         <div class="daily-chart-detail-chips">
-          ${selectedDay.segments.map((seg) => {
-            const color = kindColorMap.get(seg.kind) || this.getColorForIndex(0);
-            const cancelNotes = [];
-            if (seg.confirmedHatchedAmount > 0) {
-              cancelNotes.push(`확인 취소 -${formatCurrency(seg.confirmedHatchedAmount, activeCurrency)}`);
-            }
-            if (seg.unconfirmedHatchedAmount > 0) {
-              cancelNotes.push(`미확인 취소 -${formatCurrency(seg.unconfirmedHatchedAmount, activeCurrency)}`);
-            }
-            return `
-              <span class="daily-chart-detail-chip">
-                <span class="legend-dot" style="background-color: ${color};"></span>
-                <span>${this.escape(seg.kind)}</span>
-                <strong>${this.escape(formatCurrency(seg.amount, activeCurrency))}</strong>
-                <span class="daily-chart-detail-pct">(${seg.percentOfDay}%${cancelNotes.length ? ` · ${this.escape(cancelNotes.join(', '))}` : ''})</span>
-              </span>
-            `;
-          }).join('')}
-          ${negSegments.map((seg) => {
-            const color = kindColorMap.get(seg.kind) || this.getColorForIndex(0);
-            const statusText = seg.isConfirmed ? '취소' : '미확인 취소';
-            return `
-              <span class="daily-chart-detail-chip is-negative-chip${seg.isConfirmed ? '' : ' is-unconfirmed'}">
-                <span class="legend-dot" style="background-color: ${color};"></span>
-                <span>${this.escape(seg.kind)}</span>
-                <strong>${this.escape(formatCurrency(seg.amount, activeCurrency))}</strong>
-                <span class="daily-chart-detail-pct">(${statusText})</span>
-              </span>
-            `;
-          }).join('')}
+          ${renderSelectedDayChipsHtml(selectedDay, kindColorMap, this.getColorForIndex(0), activeCurrency)}
         </div>
       `;
     }
@@ -376,97 +474,20 @@ export class ExpenseStats extends HTMLElement {
                   `).join('')}
                 </div>
                 <div class="daily-chart-bars" role="list" aria-label="날짜별 지출 막대 그래프">
-                  ${chartSeries.days.map((day, idx) => {
-                    const displayDate = formatDateWithWeekday(day.date);
-                    const posSummary = day.segments
-                      .map((seg) => `${seg.kind} ${formatCurrency(seg.amount, activeCurrency)}`)
-                      .join(', ');
-                    const negSummary = (day.negativeSegments || [])
-                      .map((seg) => `${seg.kind} ${formatCurrency(seg.amount, activeCurrency)}${seg.isConfirmed ? '' : ' (미확인)'}`)
-                      .join(', ');
-                    const segSummary = [posSummary, negSummary].filter(Boolean).join(', ');
-                    const barTitle = day.hasData
-                      ? `${displayDate} · 합계 ${formatCurrency(day.total, activeCurrency)}${segSummary ? ` (${segSummary})` : ''}`
-                      : `${displayDate} · 지출 없음`;
-                    const isSelected = selectedDay?.date === day.date;
-                    const isMobileTick = isMobileTickIndex(day, idx);
-                    const posHeight = day.positiveHeightPercent ?? day.heightPercent ?? 0;
-                    const negHeight = day.negativeHeightPercent ?? 0;
-                    return `
-                      <button
-                        type="button"
-                        role="listitem"
-                        class="daily-bar-col ${day.hasData ? 'has-data' : 'is-empty'} ${isSelected ? 'is-selected' : ''} ${isMobileTick ? 'is-mobile-tick' : ''}"
-                        data-chart-date="${this.escape(day.date)}"
-                        title="${this.escape(barTitle)}"
-                        aria-label="${this.escape(barTitle)}"
-                        ${!day.hasData ? 'disabled' : ''}
-                      >
-                        <span class="daily-bar-track">
-                          <span class="daily-bar-pos-zone" style="height: ${chartSeries.positiveAreaPercent.toFixed(3)}%;">
-                            ${day.positiveTotal > 0 ? `
-                              <span class="daily-bar-pillar is-positive" style="height: ${posHeight.toFixed(3)}%;">
-                                ${day.segments.map((seg) => {
-                                  const color = kindColorMap.get(seg.kind) || this.getColorForIndex(0);
-                                  const solidPct = seg.solidPercent ?? 100;
-                                  const confHatchPct = seg.confirmedHatchedPercent ?? 0;
-                                  const unconfHatchPct = seg.unconfirmedHatchedPercent ?? 0;
-                                  return `
-                                    <span
-                                      class="daily-bar-segment"
-                                      data-kind="${this.escape(seg.kind)}"
-                                      style="height: ${seg.heightPercent.toFixed(3)}%;"
-                                      title="${this.escape(`${displayDate} · ${seg.kind}: ${formatCurrency(seg.amount, activeCurrency)} (${seg.percentOfDay}%)`)}"
-                                    >
-                                      ${solidPct > 0 ? `<span class="daily-bar-subseg is-solid" style="height: ${solidPct.toFixed(3)}%; background-color: ${color};"></span>` : ''}
-                                      ${confHatchPct > 0 ? `<span class="daily-bar-subseg is-hatched-solid" style="height: ${confHatchPct.toFixed(3)}%; --seg-color: ${color};" title="${this.escape(`확인 취소 -${formatCurrency(seg.confirmedHatchedAmount, activeCurrency)}`)}"></span>` : ''}
-                                      ${unconfHatchPct > 0 ? `<span class="daily-bar-subseg is-hatched-dashed" style="height: ${unconfHatchPct.toFixed(3)}%; --seg-color: ${color};" title="${this.escape(`미확인 취소 -${formatCurrency(seg.unconfirmedHatchedAmount, activeCurrency)}`)}"></span>` : ''}
-                                    </span>
-                                  `;
-                                }).join('')}
-                              </span>
-                            ` : ''}
-                          </span>
-                          ${chartSeries.hasNegativeBars ? `
-                            <span class="daily-bar-neg-zone" style="height: ${chartSeries.negativeAreaPercent.toFixed(3)}%;">
-                              ${day.negativeTotal > 0 ? `
-                                <span class="daily-bar-pillar is-negative" style="height: ${negHeight.toFixed(3)}%;">
-                                  ${(day.negativeSegments || []).map((seg) => {
-                                    const color = kindColorMap.get(seg.kind) || this.getColorForIndex(0);
-                                    const negVariantCls = seg.variant === 'confirmed-solid'
-                                      ? 'is-neg-confirmed'
-                                      : (seg.variant === 'unconfirmed-hatched-dashed' ? 'is-neg-unconfirmed-hatched' : 'is-neg-unconfirmed');
-                                    return `
-                                      <span
-                                        class="daily-bar-segment is-negative ${negVariantCls}"
-                                        data-kind="${this.escape(seg.kind)}"
-                                        style="height: ${seg.heightPercent.toFixed(3)}%; --seg-color: ${color}; background-color: ${color};"
-                                        title="${this.escape(`${displayDate} · ${seg.kind}: ${formatCurrency(seg.amount, activeCurrency)}${seg.isConfirmed ? '' : ' (미확인)'}`)}"
-                                      ></span>
-                                    `;
-                                  }).join('')}
-                                </span>
-                              ` : ''}
-                            </span>
-                          ` : ''}
-                        </span>
-                        <span class="daily-bar-xlabel">${this.escape(day.shortLabel)}</span>
-                      </button>
-                    `;
-                  }).join('')}
+                  ${chartSeries.days.map((day, idx) => renderDailyBarColumnHtml(day, {
+                    chartSeries,
+                    kindColorMap,
+                    defaultColor: this.getColorForIndex(0),
+                    isSelected: selectedDay?.date === day.date,
+                    isMobileTick: isMobileTickIndex(day, idx),
+                    activeCurrency
+                  })).join('')}
                 </div>
               </div>
             </div>
           </div>
 
-          ${chartSeries.hasCancellationVisuals ? `
-            <div class="daily-chart-cancel-legend" aria-label="취소 항목 그래프 범례">
-              <span class="cancel-legend-item"><span class="cancel-legend-swatch is-hatched-solid"></span>연결 취소(확인)</span>
-              <span class="cancel-legend-item"><span class="cancel-legend-swatch is-hatched-dashed"></span>연결 취소(미확인)</span>
-              <span class="cancel-legend-item"><span class="cancel-legend-swatch is-neg-solid"></span>하단(미연결 확인)</span>
-              <span class="cancel-legend-item"><span class="cancel-legend-swatch is-neg-dashed"></span>하단 점선(미확인)</span>
-            </div>
-          ` : ''}
+          ${chartSeries.hasCancellationVisuals ? renderCancellationLegendHtml() : ''}
 
           <div class="daily-chart-detail" id="stats-chart-detail">
             ${this.renderChartDetailHtml(selectedDay, peakDay, kindColorMap, activeCurrency)}

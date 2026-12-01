@@ -1,5 +1,11 @@
 import { store } from '../store.js';
-import { escapeHtml, formatCopyablePrice, formatCurrency, formatShortId, getConnectedItemIds as resolveConnectedItemIds, isCancellationItem, isConfirmedCancellation, parseLinkedItemIds } from '../utils/format.js';
+import { escapeHtml, formatCopyablePrice, formatCurrency, formatShortId } from '../utils/format.js';
+import {
+  buildConnectedItemLookup,
+  getCancellationViewInfo,
+  getConnectedItemIds as resolveConnectedItemIds,
+  renderLinkedItemRefButtonsHtml
+} from '../utils/cancellation.js';
 import { formatDateWithWeekday, getKoreanWeekday, getWeekdayIndex } from '../utils/date.js';
 import { getInstallmentViewInfo } from '../utils/installment.js';
 import { filterItemsByDate, filterItemsByKinds } from '../utils/stats.js';
@@ -597,6 +603,7 @@ export class ExpenseList extends HTMLElement {
   }
 
   appendRows(newItems) {
+    this._connectedLookup = null;
     const desktopTbody = this.querySelector('#desktop-tbody');
     const mobileContainer = this.querySelector('#mobile-cards');
     if (!desktopTbody || !mobileContainer || !newItems || newItems.length === 0) return;
@@ -738,17 +745,12 @@ export class ExpenseList extends HTMLElement {
   }
 
   getConnectedItemIds(item) {
-    return resolveConnectedItemIds(item, this.items);
+    const lookup = this._connectedLookup || (this._connectedLookup = buildConnectedItemLookup(this.items));
+    return resolveConnectedItemIds(item, lookup);
   }
 
   renderLinkedItemButtons(item) {
-    const linkedIds = this.getConnectedItemIds(item);
-    if (linkedIds.length === 0) return '';
-    return linkedIds.map((id) => {
-      const escapedId = this.escape(id);
-      const shortId = this.escape(formatShortId(id));
-      return `<button type="button" class="btn-linked-item-ref" data-linked-id="${escapedId}" title="연결된 항목 보기 (${escapedId})">🔗 #${shortId}</button>`;
-    }).join('');
+    return renderLinkedItemRefButtonsHtml(this.getConnectedItemIds(item));
   }
 
   handleDoubleClick(e) {
@@ -771,19 +773,10 @@ export class ExpenseList extends HTMLElement {
   renderDesktopRow(item) {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
-    const isCancel = isCancellationItem(item);
-    const isCancelConfirmed = isConfirmedCancellation(item);
-    const cancelBadgeHtml = isCancel
-      ? (isCancelConfirmed
-        ? '<span class="badge badge-cancellation is-confirmed"><span class="badge-cancel-icon" aria-hidden="true">✓ </span>취소 확인</span>'
-        : '<span class="badge badge-cancellation"><span class="badge-cancel-icon" aria-hidden="true">↩️ </span>취소</span>')
-      : '';
-    const rowTitle = isCancel
-      ? (isCancelConfirmed ? '더블클릭하여 취소 확인 해제' : '더블클릭하여 취소 확인 표시')
-      : '';
+    const { isCancel, stateClasses, doubleClickTitle, desktopBadgeHtml } = getCancellationViewInfo(item);
     const linkedBtnsHtml = this.renderLinkedItemButtons(item);
     return `
-      <tr class="item-row${isCancel ? ' is-cancellation' : ''}${isCancelConfirmed ? ' is-cancellation-confirmed' : ''}" data-id="${item.id}"${rowTitle ? ` title="${rowTitle}"` : ''}>
+      <tr class="item-row${stateClasses}" data-id="${item.id}"${doubleClickTitle ? ` title="${doubleClickTitle}"` : ''}>
         <td class="col-id">${this.renderCopyIdButton(item)}</td>
         <td class="col-currency col-country">${this.renderFilterBadge('badge-country', 'currency', curr)}</td>
         <td class="col-date">${this.renderDateWithWeekdayHtml(item.date)}</td>
@@ -791,7 +784,7 @@ export class ExpenseList extends HTMLElement {
         <td class="col-method">${this.renderFilterBadge('badge-method', 'method', item.method)}</td>
         <td class="col-owner">${this.renderFilterBadge('badge-owner', 'owner', item.owner)}</td>
         <td class="col-price">${this.renderCopyPriceButton(item, curr, isCancel ? 'is-cancellation' : '')}</td>
-        <td class="col-memo" title="${this.escape(item.memo)}">${cancelBadgeHtml}${badgeHtml}${linkedBtnsHtml}${displayMemo ? `<span class="memo-text">${this.escape(displayMemo)}</span>` : ''}</td>
+        <td class="col-memo" title="${this.escape(item.memo)}">${desktopBadgeHtml}${badgeHtml}${linkedBtnsHtml}${displayMemo ? `<span class="memo-text">${this.escape(displayMemo)}</span>` : ''}</td>
         <td class="col-actions">
           <div class="row-actions">
             <button type="button" class="btn-action btn-delete" data-action="delete" data-id="${item.id}" title="삭제">
@@ -818,11 +811,7 @@ export class ExpenseList extends HTMLElement {
   renderMobileCard(item) {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
-    const isCancel = isCancellationItem(item);
-    const isCancelConfirmed = isConfirmedCancellation(item);
-    const cardTitle = isCancel
-      ? (isCancelConfirmed ? '더블클릭하여 취소 확인 해제' : '더블클릭하여 취소 확인 표시')
-      : '';
+    const { stateClasses, doubleClickTitle } = getCancellationViewInfo(item);
     const hasMemo = Boolean(displayMemo && displayMemo.trim());
 
     const kindBadgeHtml = this.renderCardPropertyBadge('badge-kind', 'kind', item.kind, CARD_PROP_ICONS.kind);
@@ -840,7 +829,7 @@ export class ExpenseList extends HTMLElement {
       ? ` data-filter-type="date" data-filter-val="${this.escape(`${fullDate} ${fullDate}`)}" title="'${this.escape(fullDateLabel)}' 필터링"`
       : '';
     return `
-      <div class="expense-card${isCancel ? ' is-cancellation' : ''}${isCancelConfirmed ? ' is-cancellation-confirmed' : ''}" data-id="${item.id}"${cardTitle ? ` title="${cardTitle}"` : ''}>
+      <div class="expense-card${stateClasses}" data-id="${item.id}"${doubleClickTitle ? ` title="${doubleClickTitle}"` : ''}>
         <div class="card-main-band">
           <div class="card-content-col">
             <div class="card-top-row">
@@ -1014,6 +1003,7 @@ export class ExpenseList extends HTMLElement {
 
     if (!desktopTbody || !mobileContainer) return;
 
+    this._connectedLookup = buildConnectedItemLookup(this.items);
     this.updateSortIcons();
 
     const visibleItems = this.getVisibleItems();

@@ -488,35 +488,42 @@ export class ExpenseSearch extends HTMLElement {
     }
   }
 
-  restorePeriodBeforeQuickUnconfirmed() {
-    const prev = this._periodBeforeQuickUnconfirmed;
-    this._periodBeforeQuickUnconfirmed = null;
-    if (!prev) return;
+  capturePeriodSnapshot() {
+    return {
+      activePeriod: this.activePeriod,
+      currentYear: this.currentYear,
+      currentMonth: this.currentMonth,
+      dateValue: this.querySelector('#search-date')?.value || ''
+    };
+  }
 
-    if (prev.activePeriod === 'month') {
-      this.setYearMonth(prev.currentYear, prev.currentMonth, false);
-    } else if (prev.activePeriod === 'custom') {
-      this.setDateInputs(prev.dateValue || '');
+  applyPeriodSnapshot(snapshot) {
+    if (!snapshot) return;
+    if (snapshot.activePeriod === 'month') {
+      this.setYearMonth(snapshot.currentYear, snapshot.currentMonth, false);
+    } else if (snapshot.activePeriod === 'custom') {
+      this.setDateInputs(snapshot.dateValue || '');
       this.activePeriod = 'custom';
       this.updateMonthLabel();
       this.updatePillUI();
       this.renderSpotlightTokens();
       this.emitSearchStateChanged();
     } else {
-      this.applyPeriod(prev.activePeriod || 'this-month', false);
+      this.applyPeriod(snapshot.activePeriod || 'this-month', false);
     }
+  }
+
+  restorePeriodBeforeQuickUnconfirmed() {
+    const prev = this._periodBeforeQuickUnconfirmed;
+    this._periodBeforeQuickUnconfirmed = null;
+    this.applyPeriodSnapshot(prev);
   }
 
   toggleQuickUnconfirmedFilter() {
     if (this.cancelStatus === 'unconfirmed') {
       this.clearFilter('cancelStatus');
     } else {
-      this._periodBeforeQuickUnconfirmed = {
-        activePeriod: this.activePeriod,
-        currentYear: this.currentYear,
-        currentMonth: this.currentMonth,
-        dateValue: this.querySelector('#search-date')?.value || ''
-      };
+      this._periodBeforeQuickUnconfirmed = this.capturePeriodSnapshot();
       this.applyPeriod('all', false);
       store.setChartSelectedDate(null);
       this.setFilter('cancelStatus', 'unconfirmed');

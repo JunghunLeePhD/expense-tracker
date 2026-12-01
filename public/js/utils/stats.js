@@ -6,11 +6,14 @@ import {
   formatCurrency,
   formatCurrencyTotals,
   getCurrencySymbol,
-  getEffectiveItemPrice,
-  isCancellationItem,
-  parseLinkedItemIds,
   resolveCurrencyGroupKey
 } from './format.js';
+import {
+  buildConnectedItemLookup,
+  getEffectiveItemPrice,
+  isCancellationItem,
+  parseLinkedItemIds
+} from './cancellation.js';
 import { normalizeItemDateKey } from './date.js';
 
 export const STATS_COLOR_PALETTE = [
@@ -175,55 +178,18 @@ export function formatChartAxisTick(amount, currencyOrCountry = '') {
   return formatCurrency(num, currencyOrCountry);
 }
 
-function buildConnectedItemLookup(list = []) {
-  const itemById = new Map();
-  const connectedMap = new Map();
-  const addConnection = (idA, idB) => {
-    const a = String(idA || '').trim();
-    const b = String(idB || '').trim();
-    if (!a || !b || a === b) return;
-    if (!connectedMap.has(a)) connectedMap.set(a, []);
-    if (!connectedMap.get(a).includes(b)) connectedMap.get(a).push(b);
-    if (!connectedMap.has(b)) connectedMap.set(b, []);
-    if (!connectedMap.get(b).includes(a)) connectedMap.get(b).push(a);
-  };
-
-  for (const item of list) {
-    if (item?.id) {
-      itemById.set(String(item.id).trim(), item);
-    }
-  }
-  for (const item of list) {
-    const itemId = String(item?.id || '').trim();
-    if (!itemId) continue;
-    for (const linkedId of parseLinkedItemIds(item.linked_item_ids)) {
-      addConnection(itemId, linkedId);
-    }
-  }
-
-  return { itemById, connectedMap };
-}
-
 /**
- * Build chronological daily stacked bar series grouped by date and stacked by category (`kind`),
- * aggregating across all owners for a single currency scope and optional category filter.
+ * Partition items into positive expenses and cancellations, allocating linked cancellation amounts
+ * onto their original expense dates/categories and unlinked/overflow amounts below the baseline.
  */
-export function computeDailyCategorySeries(items = [], options = {}) {
-  const { dateFilter = '', kindFilter = '', kindFilters = null, categoryOrder = null } = options || {};
-  const activeKindFilter = String(kindFilter || '').trim();
-  const hasMultiKindFilter = Array.isArray(kindFilters) || kindFilters instanceof Set;
-  const allowedKindsSet = hasMultiKindFilter
-    ? new Set(Array.from(kindFilters, (k) => String(k || '').trim() || '미지정'))
-    : (activeKindFilter ? new Set([activeKindFilter]) : null);
+export function allocateDailySeriesBuckets(items = [], allowedKindsSet = null, lookup = buildConnectedItemLookup(items)) {
   const list = Array.isArray(items) ? items : [];
-
+  const { itemById, connectedMap } = lookup;
   const categoryTotals = new Map();
   const allDatesSet = new Set();
   const dailyPosMap = new Map();
   const dailyNegMap = new Map();
   const dailyNetMap = new Map();
-
-  const { itemById, connectedMap } = buildConnectedItemLookup(list);
 
   const ensurePosEntry = (dateKey, kindName) => {
     if (!dailyPosMap.has(dateKey)) dailyPosMap.set(dateKey, new Map());
@@ -348,6 +314,20 @@ export function computeDailyCategorySeries(items = [], options = {}) {
     }
   }
 
+  return {
+    categoryTotals,
+    allDatesSet,
+    dailyPosMap,
+    dailyNegMap,
+    dailyNetMap,
+    hasCancellationVisuals
+  };
+}
+
+/**
+ * Order categories by explicit `categoryOrder` first, then remaining categories by total descending.
+ */
+export function resolveOrderedChartCategories(categoryTotals, categoryOrder = null) {
   const orderedCategories = [];
   const seenCategories = new Set();
   if (Array.isArray(categoryOrder)) {
@@ -363,8 +343,13 @@ export function computeDailyCategorySeries(items = [], options = {}) {
     .filter(([name]) => !seenCategories.has(name))
     .sort((a, b) => b[1] - a[1])
     .map(([name]) => name);
-  const categories = [...orderedCategories, ...remainingCategories];
+  return [...orderedCategories, ...remainingCategories];
+}
 
+/**
+ * Build chronological chart timeline (filling continuous ranges <= 45 days) and date label formatter.
+ */
+export function buildChartTimeline(allDatesSet, dateFilter = '') {
   let timelineDates = [];
   let isContinuousRange = false;
   const rangeParts = String(dateFilter || '').trim().split(/\s+/);
@@ -409,6 +394,13 @@ export function computeDailyCategorySeries(items = [], options = {}) {
     return `${dateStr.slice(2, 4)}.${month}/${day}`;
   };
 
+  return { timelineDates, isContinuousRange, singleMonthLabels, formatShortDateLabel };
+}
+
+/**
+ * Aggregate per-day positive/negative category entries and track maximum positive/negative day totals.
+ */
+export function aggregateRawChartDays(timelineDates, categories, dailyPosMap, dailyNegMap, dailyNetMap, formatShortDateLabel) {
   let maxPositiveDayTotal = 0;
   let maxNegativeDayTotal = 0;
   const rawDays = timelineDates.map((dateStr) => {
@@ -500,6 +492,13 @@ export function computeDailyCategorySeries(items = [], options = {}) {
     };
   });
 
+  return { rawDays, maxPositiveDayTotal, maxNegativeDayTotal };
+}
+
+/**
+ * Compute bidirectional Y-axis bounds, zero-baseline percentages, and tick positions.
+ */
+export function computeBidirectionalAxisLayout(maxPositiveDayTotal, maxNegativeDayTotal) {
   const yMax = maxPositiveDayTotal > 0 ? computeNiceChartMax(maxPositiveDayTotal) : 0;
   const yMin = maxNegativeDayTotal > 0 ? -computeNiceChartMax(maxNegativeDayTotal) : 0;
   const hasNegativeBars = yMin < 0;
@@ -531,6 +530,22 @@ export function computeDailyCategorySeries(items = [], options = {}) {
     tickEntries = ticks.map((v) => ({ value: v, bottomPercent: ((v - yMin) / negAbs) * 100 }));
   }
 
+  return {
+    yMax,
+    yMin,
+    hasNegativeBars,
+    positiveAreaPercent,
+    negativeAreaPercent,
+    zeroLineBottomPercent,
+    ticks,
+    tickEntries
+  };
+}
+
+/**
+ * Project raw day buckets into render-ready bar heights and segment percentages.
+ */
+export function projectChartDayBars(rawDays, yMax, yMin) {
   let totalAmount = 0;
   let activeDaysCount = 0;
   const days = rawDays.map((day) => {
@@ -578,25 +593,48 @@ export function computeDailyCategorySeries(items = [], options = {}) {
     };
   });
 
+  return { days, totalAmount, activeDaysCount };
+}
+
+/**
+ * Build chronological daily stacked bar series grouped by date and stacked by category (`kind`),
+ * aggregating across all owners for a single currency scope and optional category filter.
+ */
+export function computeDailyCategorySeries(items = [], options = {}) {
+  const { dateFilter = '', kindFilter = '', kindFilters = null, categoryOrder = null } = options || {};
+  const activeKindFilter = String(kindFilter || '').trim();
+  const hasMultiKindFilter = Array.isArray(kindFilters) || kindFilters instanceof Set;
+  const allowedKindsSet = hasMultiKindFilter
+    ? new Set(Array.from(kindFilters, (k) => String(k || '').trim() || '미지정'))
+    : (activeKindFilter ? new Set([activeKindFilter]) : null);
+  const list = Array.isArray(items) ? items : [];
+
+  const buckets = allocateDailySeriesBuckets(list, allowedKindsSet);
+  const categories = resolveOrderedChartCategories(buckets.categoryTotals, categoryOrder);
+  const timeline = buildChartTimeline(buckets.allDatesSet, dateFilter);
+  const { rawDays, maxPositiveDayTotal, maxNegativeDayTotal } = aggregateRawChartDays(
+    timeline.timelineDates,
+    categories,
+    buckets.dailyPosMap,
+    buckets.dailyNegMap,
+    buckets.dailyNetMap,
+    timeline.formatShortDateLabel
+  );
+  const axis = computeBidirectionalAxisLayout(maxPositiveDayTotal, maxNegativeDayTotal);
+  const { days, totalAmount, activeDaysCount } = projectChartDayBars(rawDays, axis.yMax, axis.yMin);
+
   return {
     days,
     categories,
     activeKindFilter,
     activeKindFilters: allowedKindsSet ? Array.from(allowedKindsSet) : null,
     maxDayTotal: maxPositiveDayTotal,
-    yMax,
-    yMin,
-    hasNegativeBars,
-    positiveAreaPercent,
-    negativeAreaPercent,
-    zeroLineBottomPercent,
-    ticks,
-    tickEntries,
+    ...axis,
     totalAmount,
     activeDaysCount,
-    isContinuousRange,
-    singleMonthLabels,
-    hasCancellationVisuals
+    isContinuousRange: timeline.isContinuousRange,
+    singleMonthLabels: timeline.singleMonthLabels,
+    hasCancellationVisuals: buckets.hasCancellationVisuals
   };
 }
 

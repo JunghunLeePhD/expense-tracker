@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { api, sanitizeOptionValue, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, formatShortId, isCancellationItem, isConfirmedCancellation, isUnconfirmedCancellation, getEffectiveItemPrice, getReverseLinkedItemIds, getConnectedItemIds, normalizeSignedPrice, detectMinusCancellationTrigger, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, resolveChartFilterDates, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule, renderUpdateMarkdownHtml } from '../public/js/api.js';
+import { api, sanitizeOptionValue, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, formatShortId, isCancellationItem, isConfirmedCancellation, isUnconfirmedCancellation, getEffectiveItemPrice, buildConnectedItemLookup, getReverseLinkedItemIds, getConnectedItemIds, getCancellationViewInfo, normalizeSignedPrice, detectMinusCancellationTrigger, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeBidirectionalAxisLayout, computeDailyCategorySeries, normalizeItemDateKey, resolveChartFilterDates, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule, tokenizeUpdateMarkdown, renderUpdateMarkdownHtml } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -3688,6 +3688,22 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.deepEqual(getConnectedItemIds(confirmedCancelItem, linkItems), ['rf_n1'], 'getConnectedItemIds returns forward link');
     assert.deepEqual(getConnectedItemIds(normalItem, linkItems), ['rf_c1'], 'getConnectedItemIds returns reverse link');
     assert.deepEqual(getReverseLinkedItemIds('rf_n1', [normalItem, { ...confirmedCancelItem, linked_item_ids: 'rf_n1,rf_c1' }]), ['rf_c1'], 'getReverseLinkedItemIds excludes self');
+    const lookup46 = buildConnectedItemLookup(linkItems);
+    assert.deepEqual(getConnectedItemIds(normalItem, lookup46), ['rf_c1'], 'getConnectedItemIds resolves O(1) via buildConnectedItemLookup');
+    const normalViewInfo = getCancellationViewInfo(normalItem);
+    const unconfViewInfo = getCancellationViewInfo(unconfirmedCancelItem);
+    const confViewInfo = getCancellationViewInfo(confirmedCancelItem);
+    assert.equal(normalViewInfo.isCancel, false, 'getCancellationViewInfo marks normal item false');
+    assert.equal(unconfViewInfo.stateClasses, ' is-cancellation', 'getCancellationViewInfo sets unconfirmed stateClasses');
+    assert.ok(confViewInfo.stateClasses.includes('is-cancellation-confirmed') && confViewInfo.desktopBadgeHtml.includes('취소 확인'), 'getCancellationViewInfo sets confirmed classes and badge');
+    const biAxis = computeBidirectionalAxisLayout(50000, 10000);
+    assert.ok(biAxis.hasNegativeBars && biAxis.yMax >= 50000 && biAxis.yMin <= -10000 && biAxis.zeroLineBottomPercent > 0, 'computeBidirectionalAxisLayout computes positive/negative axis layout');
+    const mdTokens = tokenizeUpdateMarkdown('# Title\n\n## Sec\n- Item\n  - Sub');
+    assert.deepEqual(
+      mdTokens.map((t) => t.type),
+      ['blank', 'h2', 'li', 'li'],
+      'tokenizeUpdateMarkdown strips leading H1 and emits structured block tokens'
+    );
     console.log('✓ Stats chart 4-case cancellation rendering & total exclusion verified');
 
     // Cleanup SSE connection
