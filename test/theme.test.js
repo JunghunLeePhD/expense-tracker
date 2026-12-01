@@ -25,7 +25,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(!indexHtml.includes('expense_theme') && !indexHtml.includes('expense_user_settings'), 'index.html removes theme switching storage script');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets fixed data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.20.1'), 'index.html references app.css v=3.20.1');
+assert.ok(indexHtml.includes('app.css?v=3.20.2'), 'index.html references app.css v=3.20.2');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -123,13 +123,13 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.20.1'), 'sw.js cache name updated to v3.20.1');
+assert.ok(swJs.includes('expense-tracker-v3.20.2'), 'sw.js cache name updated to v3.20.2');
 assert.ok(swJs.includes("cache: 'reload'"), 'sw.js pre-caches static assets with cache: reload');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(swJs.includes('/js/utils/updates.js'), 'sw.js caches updates.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.20.1', 'package.json version is 3.20.1');
+assert.equal(pkgJson.version, '3.20.2', 'package.json version is 3.20.2');
 assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
@@ -952,6 +952,14 @@ assert.ok(
   expenseSearchJs.includes('_periodBeforeQuickUnconfirmed') &&
   expenseSearchJs.includes('restorePeriodBeforeQuickUnconfirmed'),
   'All-periods unconfirmed count and quick-filter period save/restore are wired across api, store, app, and search'
+);
+const expenseOptionsJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-options.js'), 'utf-8');
+assert.ok(
+  expenseOptionsJs.includes('renderUpdateMarkdownHtml') &&
+  !expenseOptionsJs.includes('0.1.0 단위 기능 업데이트') &&
+  !expenseOptionsJs.includes('item.filename') &&
+  expenseOptionsJs.includes('주요 기능 추가·개선·제거 내역을 최신순으로 안내합니다. 버그 수정은 생략됩니다.'),
+  'expense-options.js renders update markdown and removes 0.1.0 badge, filename badge, and parenthetical intro text'
 );
 console.log('✓ Cancellation stats chart calculation & styles verified');
 

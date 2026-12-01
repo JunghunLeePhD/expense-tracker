@@ -7,6 +7,7 @@ import {
   getLastSeenUpdateVersion,
   hasUnreadUpdates,
   isNewerMinorVersion,
+  renderUpdateMarkdownHtml,
   setLastSeenUpdateVersion
 } from '../utils/updates.js';
 
@@ -271,10 +272,9 @@ export class ExpenseOptions extends HTMLElement {
               <div class="ai-section-card updates-intro-card">
                 <div class="ai-section-header">
                   <span class="ai-section-title">📢 업데이트 안내</span>
-                  <span class="ai-section-badge">0.1.0 단위 기능 업데이트</span>
                 </div>
                 <p class="updates-intro-desc">
-                  주요 기능 추가·개선·제거 내역(<code>0.1.0</code> 단위)을 최신순으로 안내합니다. 버그 수정(<code>0.0.1</code>)은 생략됩니다.
+                  주요 기능 추가·개선·제거 내역을 최신순으로 안내합니다. 버그 수정은 생략됩니다.
                 </p>
               </div>
               <div id="updates-status" class="migration-status ai-status-banner"></div>
@@ -662,25 +662,24 @@ export class ExpenseOptions extends HTMLElement {
     const prevSeen = this._lastSeenUpdateVersionOnOpen;
     container.innerHTML = this.updates.map((item, idx) => {
       const versionLabel = item.tag || (item.version ? `v${item.version}` : '');
+      const cardTitle = item.title || `${versionLabel} 업데이트 안내`;
       const isNew = isNewerMinorVersion(item.version, prevSeen);
       const isLatest = idx === 0;
       const badges = [
         isNew ? '<span class="update-note-new-badge">NEW</span>' : '',
         isLatest ? '<span class="update-note-latest-badge">최신</span>' : '',
-        item.filename ? `<span class="ai-section-badge">${this.escape(item.filename)}</span>` : ''
+        versionLabel ? `<div class="update-note-title-group"><span class="update-note-version-badge">${this.escape(versionLabel)}</span></div>` : ''
       ].filter(Boolean).join('');
 
       return `
         <article class="ai-section-card update-note-card${isNew ? ' is-unread' : ''}" data-update-version="${this.escape(item.version || '')}">
           <div class="ai-section-header">
-            <div class="update-note-title-group">
-              <span class="update-note-version-badge">${this.escape(versionLabel)}</span>
-            </div>
+            <span class="ai-section-title">${this.escape(cardTitle)}</span>
             <div class="update-note-badges">
               ${badges}
             </div>
           </div>
-          <div class="update-note-content">${this.escape(item.content || '')}</div>
+          <div class="update-note-content">${renderUpdateMarkdownHtml(item.content || '')}</div>
         </article>
       `;
     }).join('');

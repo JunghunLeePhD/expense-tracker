@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { api, sanitizeOptionValue, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, formatShortId, isCancellationItem, isConfirmedCancellation, isUnconfirmedCancellation, getEffectiveItemPrice, getReverseLinkedItemIds, getConnectedItemIds, normalizeSignedPrice, detectMinusCancellationTrigger, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, resolveChartFilterDates, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule } from '../public/js/api.js';
+import { api, sanitizeOptionValue, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, formatShortId, isCancellationItem, isConfirmedCancellation, isUnconfirmedCancellation, getEffectiveItemPrice, getReverseLinkedItemIds, getConnectedItemIds, normalizeSignedPrice, detectMinusCancellationTrigger, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeDailyCategorySeries, normalizeItemDateKey, resolveChartFilterDates, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule, renderUpdateMarkdownHtml } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -3134,6 +3134,17 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     optInst._lastSeenUpdateVersionOnOpen = '3.13.0';
     optInst.renderUpdatesList();
     assert.ok(mockUpdatesList.innerHTML.includes('update-note-card') && mockUpdatesList.innerHTML.includes(latestUpdate.tag), 'ExpenseOptions renders update-note-card for 0.1.0 updates');
+    const renderedUpdateHtml = renderUpdateMarkdownHtml('# v3.20.0 업데이트 안내\n\n## 요약\n- **강조** `코드` <script>alert(1)</script>\n  - 하위 항목');
+    assert.ok(
+      !renderedUpdateHtml.includes('v3.20.0 업데이트 안내') &&
+      renderedUpdateHtml.includes('<h4 class="update-md-h2">요약</h4>') &&
+      renderedUpdateHtml.includes('<strong>강조</strong>') &&
+      renderedUpdateHtml.includes('<code>코드</code>') &&
+      renderedUpdateHtml.includes('&lt;script&gt;alert(1)&lt;/script&gt;') &&
+      renderedUpdateHtml.includes('<ul class="update-md-list">') &&
+      renderedUpdateHtml.includes('<ul><li>하위 항목</li></ul>'),
+      'renderUpdateMarkdownHtml renders headings, nested lists, inline formatting, strips leading H1, and escapes HTML'
+    );
     console.log('✓ /api/updates endpoint and ExpenseOptions updates tab verified');
 
     // Verify Item Short ID Display & Click-to-Copy Full ID (Issue #43)

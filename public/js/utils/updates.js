@@ -1,3 +1,5 @@
+import { escapeHtml } from './format.js';
+
 export const LAST_SEEN_UPDATE_STORAGE_KEY = 'expense_last_seen_update_version';
 
 const MINOR_VERSION_REGEX = /^v?(\d+)\.(\d+)\.0(?:\.md)?$/i;
@@ -91,4 +93,100 @@ export function hasUnreadUpdates(updates = [], lastSeenVersion = '') {
 
   if (valid.length === 0) return false;
   return isNewerMinorVersion(valid[0].version, lastSeenVersion);
+}
+
+function formatInlineUpdateMarkdown(text = '') {
+  return String(text || '')
+    .split(/(`[^`]+`)/g)
+    .map((part) => {
+      if (part.startsWith('`') && part.endsWith('`') && part.length >= 2) {
+        return `<code>${escapeHtml(part.slice(1, -1))}</code>`;
+      }
+      return escapeHtml(part).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    })
+    .join('');
+}
+
+/**
+ * Render release update markdown (`#`/`##`/`###`, nested `-`/`*` lists, `**bold**`, `` `code` ``)
+ * into sanitized HTML.
+ */
+export function renderUpdateMarkdownHtml(markdown = '', { stripLeadingH1 = true } = {}) {
+  const lines = String(markdown || '').replace(/\r\n/g, '\n').split('\n');
+  const html = [];
+  const listStack = [];
+  let sawFirstNonEmpty = false;
+
+  const closeListsTo = (targetDepth) => {
+    while (listStack.length > targetDepth) {
+      const open = listStack.pop();
+      if (open.hasOpenLi) html.push('</li>');
+      html.push('</ul>');
+    }
+  };
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      closeListsTo(0);
+      continue;
+    }
+
+    if (!sawFirstNonEmpty) {
+      sawFirstNonEmpty = true;
+      if (stripLeadingH1 && /^#\s+(.+)$/.test(trimmed)) {
+        continue;
+      }
+    }
+
+    const h3Match = /^###\s+(.+)$/.exec(trimmed);
+    if (h3Match) {
+      closeListsTo(0);
+      html.push(`<h5 class="update-md-h3">${formatInlineUpdateMarkdown(h3Match[1])}</h5>`);
+      continue;
+    }
+
+    const h2Match = /^##\s+(.+)$/.exec(trimmed);
+    if (h2Match) {
+      closeListsTo(0);
+      html.push(`<h4 class="update-md-h2">${formatInlineUpdateMarkdown(h2Match[1])}</h4>`);
+      continue;
+    }
+
+    const h1Match = /^#\s+(.+)$/.exec(trimmed);
+    if (h1Match) {
+      closeListsTo(0);
+      html.push(`<h4 class="update-md-h1">${formatInlineUpdateMarkdown(h1Match[1])}</h4>`);
+      continue;
+    }
+
+    const listMatch = /^(\s*)[-*]\s+(.+)$/.exec(rawLine);
+    if (listMatch) {
+      const level = Math.floor(listMatch[1].length / 2) + 1;
+      if (level > listStack.length) {
+        while (listStack.length < level) {
+          const cls = listStack.length === 0 ? ' class="update-md-list"' : '';
+          html.push(`<ul${cls}>`);
+          listStack.push({ hasOpenLi: false });
+        }
+      } else {
+        closeListsTo(level);
+        const top = listStack[listStack.length - 1];
+        if (top && top.hasOpenLi) {
+          html.push('</li>');
+          top.hasOpenLi = false;
+        }
+      }
+      const top = listStack[listStack.length - 1];
+      html.push(`<li>${formatInlineUpdateMarkdown(listMatch[2])}`);
+      top.hasOpenLi = true;
+      continue;
+    }
+
+    closeListsTo(0);
+    html.push(`<p class="update-md-p">${formatInlineUpdateMarkdown(trimmed)}</p>`);
+  }
+
+  closeListsTo(0);
+  return html.join('');
 }
