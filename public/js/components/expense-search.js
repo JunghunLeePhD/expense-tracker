@@ -44,7 +44,7 @@ export class ExpenseSearch extends HTMLElement {
     this._activeNavIndex = -1;
     this._isAdvancedOpen = false;
     this._isDateRangeOpen = false;
-    this._isPriceRangeOpen = false;
+    this._isPriceRangeOpen = true;
     this._priceSliderMax = 0;
     this._draftPriceMin = '';
     this._draftPriceMax = '';
@@ -621,6 +621,10 @@ export class ExpenseSearch extends HTMLElement {
     this.syncSearchMatchModeUI();
     this.syncSpotlightScopeUI();
     this.syncDateRangePanelUI();
+    if (!this._isDateRangeOpen) {
+      this._isPriceRangeOpen = true;
+      this.populatePriceRangeInputsFromFilter();
+    }
     this.syncPriceRangePanelUI();
     this.syncAdvancedPanelUI();
     this.renderSpotlightTokens();
@@ -1679,13 +1683,14 @@ export class ExpenseSearch extends HTMLElement {
     this.searchMatchMode = 'similar';
     this.cancelStatus = '';
     this._periodBeforeQuickUnconfirmed = null;
-    this._isPriceRangeOpen = false;
     this.syncCancelStatusUI();
     const spotlightInput = this.querySelector('#spotlight-input');
     if (spotlightInput) spotlightInput.value = '';
     this.querySelectorAll('#spotlight-advanced-panel input[type="text"]').forEach((input) => {
       input.value = '';
     });
+    this.populatePriceRangeInputsFromFilter();
+    this.syncPriceRangePanelUI();
     this.syncClearButtonUI();
     this.syncSearchMatchModeUI();
     this.syncFilterChipsSelection();
