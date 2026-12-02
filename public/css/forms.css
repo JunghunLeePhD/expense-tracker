@@ -414,37 +414,8 @@
     gap: 0.38rem;
   }
 
-  .spotlight-active-tokens {
-    display: contents;
-  }
-
-  .spotlight-token {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.28rem;
-    padding: 0.2rem 0.5rem;
-    border-radius: 9999px;
-    background: rgba(244, 63, 94, 0.12);
-    border: 1px solid rgba(244, 63, 94, 0.28);
-    color: #be123c;
-    font-size: 0.78rem;
-    font-weight: 600;
-    max-width: 100%;
-  }
-
-  .spotlight-token-remove {
-    border: none;
-    background: transparent;
-    color: inherit;
-    font-size: 0.95rem;
-    line-height: 1;
-    padding: 0 0.1rem;
-    cursor: pointer;
-    opacity: 0.78;
-  }
-
-  .spotlight-token-remove:hover {
-    opacity: 1;
+  .spotlight-active-chips-bar {
+    padding: 0.1rem 0.15rem 0;
   }
 
   .search-form input[type="text"].spotlight-input {
@@ -1062,29 +1033,17 @@
   }
 
   .spotlight-footer {
-    justify-content: space-between;
-  }
-
-  .spotlight-footer-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.55rem;
-    flex: 1 1 auto;
-  }
-
-  .spotlight-footer-actions .btn-clear-all-chips {
-    margin-left: 0;
-    padding: 0.35rem 0.25rem;
+    display: none;
   }
 
   @media (min-width: 769px) {
-    .spotlight-kbd-hints {
-      display: inline-flex;
+    .spotlight-footer {
+      display: flex;
+      justify-content: flex-start;
     }
 
-    .spotlight-footer-actions {
-      flex: 0 0 auto;
+    .spotlight-kbd-hints {
+      display: inline-flex;
     }
   }
 
@@ -1515,12 +1474,6 @@
   color: #94a3b8 !important;
 }
 
-[data-theme="dark"] .spotlight-token {
-  background: rgba(244, 63, 94, 0.22);
-  border-color: rgba(244, 63, 94, 0.45);
-  color: #fda4af;
-}
-
 [data-theme="dark"] .spotlight-clear-btn,
 [data-theme="dark"] .spotlight-close-btn,
 [data-theme="dark"] .spotlight-scope-pill,
@@ -1941,12 +1894,6 @@
 
   :root:not([data-theme="light"]) .search-form input[type="text"].spotlight-input::placeholder {
     color: #94a3b8 !important;
-  }
-
-  :root:not([data-theme="light"]) .spotlight-token {
-    background: rgba(244, 63, 94, 0.22);
-    border-color: rgba(244, 63, 94, 0.45);
-    color: #fda4af;
   }
 
   :root:not([data-theme="light"]) .spotlight-clear-btn,

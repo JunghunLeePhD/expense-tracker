@@ -19,7 +19,8 @@ import {
   normalizeCancelStatusValue,
   normalizePriceRangeValue,
   parsePriceRangeBounds,
-  parseSpotlightSyntax
+  parseSpotlightSyntax,
+  renderActiveChipsBarHtml
 } from '../utils/spotlight.js';
 
 /**
@@ -68,7 +69,6 @@ export class ExpenseSearch extends HTMLElement {
                 </svg>
               </span>
               <div class="spotlight-inline-bar" id="spotlight-inline-bar">
-                <div class="spotlight-active-tokens" id="spotlight-active-tokens"></div>
                 <input
                   type="text"
                   id="spotlight-input"
@@ -83,6 +83,8 @@ export class ExpenseSearch extends HTMLElement {
               <button type="button" class="spotlight-clear-btn" id="btn-spotlight-clear" title="입력 지우기" aria-label="입력 지우기" style="display: none;">&times;</button>
               <button type="button" class="spotlight-close-btn" id="btn-close-search-sheet" aria-label="검색 닫기" title="닫기 (Esc)">ESC</button>
             </div>
+
+            <div class="mobile-active-chips-bar spotlight-active-chips-bar" id="spotlight-active-chips-bar" style="display: none;"></div>
 
             <div class="spotlight-scope-bar">
               <div class="spotlight-scope-pills">
@@ -223,9 +225,6 @@ export class ExpenseSearch extends HTMLElement {
             <span class="spotlight-kbd-hints" aria-hidden="true">
               <kbd>↑↓</kbd> 이동 · <kbd>↵</kbd> 적용 · <kbd>ESC</kbd> 닫기
             </span>
-            <div class="spotlight-footer-actions">
-              <button type="button" class="btn-clear-all-chips" id="btn-mobile-reset-filters">초기화</button>
-            </div>
           </div>
         </form>
       </div>
@@ -242,6 +241,12 @@ export class ExpenseSearch extends HTMLElement {
       }),
       store.subscribe('items', (items) => {
         this.syncPriceSliderBoundsFromItems(items);
+      }),
+      store.subscribe('chartSelectedKinds', () => {
+        this.renderSpotlightTokens();
+      }),
+      store.subscribe('chartSelectedDate', () => {
+        this.renderSpotlightTokens();
       })
     );
     this.applyPeriod('this-month', false);
@@ -411,10 +416,6 @@ export class ExpenseSearch extends HTMLElement {
     });
 
     this.querySelector('#btn-close-search-sheet')?.addEventListener('click', () => store.closeMobileSheets());
-    this.querySelector('#btn-mobile-reset-filters')?.addEventListener('click', () => {
-      this.resetFilters();
-      this.focusSpotlightInput();
-    });
 
     const spotlightInput = this.querySelector('#spotlight-input');
     spotlightInput?.addEventListener('input', () => {
@@ -460,13 +461,21 @@ export class ExpenseSearch extends HTMLElement {
     });
 
     this.addEventListener('click', (e) => {
-      const tokenRemove = e.target.closest('.spotlight-token-remove');
-      if (tokenRemove) {
-        const key = tokenRemove.dataset.type;
-        if (key) {
+      const chipRemove = e.target.closest('#spotlight-active-chips-bar .btn-chip-remove');
+      if (chipRemove) {
+        const key = chipRemove.dataset.type;
+        if (key === 'chartKinds') store.setChartSelectedKinds(null);
+        else if (key === 'chartDate') store.setChartSelectedDate(null);
+        else if (key) {
           this.clearFilter(key);
           this.focusSpotlightInput();
         }
+        return;
+      }
+
+      if (e.target.closest('#btn-spotlight-clear-all-chips')) {
+        this.resetFilters();
+        this.focusSpotlightInput();
         return;
       }
 
@@ -1079,43 +1088,33 @@ export class ExpenseSearch extends HTMLElement {
   }
 
   renderSpotlightTokens() {
-    const container = this.querySelector('#spotlight-active-tokens');
-    if (!container) return;
+    const bar = this.querySelector('#spotlight-active-chips-bar');
+    if (!bar) return;
 
-    const tokenFields = ['currency', 'kind', 'method', 'owner', 'price', 'memo'];
-    const tokens = [];
-    for (const key of tokenFields) {
-      const val = this.querySelector(`#search-${key}`)?.value.trim();
-      if (val) {
-        const displayVal = key === 'price' ? formatPriceRangeLabel(val) : val;
-        tokens.push({ key, label: SPOTLIGHT_FIELD_META[key]?.label || key, val: displayVal, cls: SPOTLIGHT_FIELD_META[key]?.badgeCls || '' });
-      }
+    const searchChips = this.getActiveChips();
+    const { chartSelectedKinds, chartSelectedDate, chartSelectedDates } = store.getState();
+    const chartChips = [];
+    if (Array.isArray(chartSelectedKinds)) {
+      const kindsVal = chartSelectedKinds.length <= 2
+        ? chartSelectedKinds.join(', ')
+        : `${chartSelectedKinds.length}개 분류`;
+      chartChips.push({ key: 'chartKinds', label: '분류', val: kindsVal });
     }
-    if (this.cancelStatus) {
-      tokens.push({
-        key: 'cancelStatus',
-        label: SPOTLIGHT_FIELD_META.cancelStatus.label,
-        val: formatCancelStatusLabel(this.cancelStatus),
-        cls: SPOTLIGHT_FIELD_META.cancelStatus.badgeCls
-      });
-    }
-    if (this.activePeriod === 'custom') {
-      const dateVal = this.querySelector('#search-date')?.value.trim();
-      if (dateVal) {
-        const parts = dateVal.split(/\s+/).filter(Boolean);
-        const displayDate = parts.length >= 2 && parts[0] === parts[1]
-          ? parts[0]
-          : (parts.length >= 2 ? `${parts[0]} ~ ${parts[1]}` : dateVal);
-        tokens.push({ key: 'date', label: '날짜', val: displayDate, cls: SPOTLIGHT_FIELD_META.date.badgeCls });
-      }
+    if (chartSelectedDate) {
+      const dateVal = Array.isArray(chartSelectedDates) && chartSelectedDates.length > 1
+        ? chartSelectedDates.map((d) => formatDateWithWeekday(d)).join(', ')
+        : formatDateWithWeekday(chartSelectedDate);
+      chartChips.push({ key: 'chartDate', label: '날짜', val: dateVal });
     }
 
-    container.innerHTML = tokens.map((t) => `
-      <span class="spotlight-token ${t.cls}">
-        <span class="spotlight-token-text">${t.label}: <strong>${this.escape(t.val)}</strong></span>
-        <button type="button" class="spotlight-token-remove" data-type="${t.key}" title="${t.label} 필터 제거" aria-label="${t.label} 필터 제거">&times;</button>
-      </span>
-    `).join('');
+    const chips = [...searchChips, ...chartChips];
+    if (chips.length === 0) {
+      bar.innerHTML = '';
+      bar.style.display = 'none';
+    } else {
+      bar.style.display = 'flex';
+      bar.innerHTML = renderActiveChipsBarHtml(chips, 'btn-spotlight-clear-all-chips', (v) => this.escape(v));
+    }
   }
 
   removeLastActiveToken() {

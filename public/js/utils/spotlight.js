@@ -490,3 +490,19 @@ export function matchesSpotlightItem(item, filters = {}) {
 
   return true;
 }
+
+/**
+ * Renders the horizontal active-filter-chips bar HTML shared by the main view and Spotlight dialog.
+ */
+export function renderActiveChipsBarHtml(chips = [], clearBtnId = 'btn-mobile-clear-all-chips', escapeFn = (v) => String(v ?? '')) {
+  if (!Array.isArray(chips) || chips.length === 0) return '';
+  return `
+    ${chips.map((c) => `
+      <span class="active-filter-chip">
+        <span class="chip-label">${c.label}: <strong>${escapeFn(c.val)}</strong></span>
+        <button type="button" class="btn-chip-remove" data-type="${c.key}" title="필터 삭제">&times;</button>
+      </span>
+    `).join('')}
+    <button type="button" class="btn-clear-all-chips" id="${clearBtnId}">초기화</button>
+  `;
+}
