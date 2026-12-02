@@ -4,7 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { api, sanitizeOptionValue, buildFilterClauses, normalizeDateRangeValue, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, formatShortId, isCancellationItem, isConfirmedCancellation, isUnconfirmedCancellation, getEffectiveItemPrice, buildConnectedItemLookup, getReverseLinkedItemIds, getConnectedItemIds, getCancellationViewInfo, normalizeSignedPrice, detectMinusCancellationTrigger, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeBidirectionalAxisLayout, computeDailyCategorySeries, normalizeItemDateKey, resolveChartFilterDates, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule, tokenizeUpdateMarkdown, renderUpdateMarkdownHtml } from '../public/js/api.js';
+import { api, sanitizeOptionValue, buildFilterClauses, normalizeDateRangeValue, normalizePriceRangeValue, parsePriceRangeBounds, formatPriceRangeLabel, computePriceSliderMax, parseSpotlightSyntax, matchesSpotlightItem, parsePrice, formatCurrency, formatCopyablePrice, formatShortId, isCancellationItem, isConfirmedCancellation, isUnconfirmedCancellation, getEffectiveItemPrice, buildConnectedItemLookup, getReverseLinkedItemIds, getConnectedItemIds, getCancellationViewInfo, normalizeSignedPrice, detectMinusCancellationTrigger, copyTextToClipboard, formatNumberWithCommas, formatInputElementWithCommas, computeCurrencyTotals, formatCurrencyTotals, formatCurrencyTotalsHtml, getCurrentMonthRange, getTodayLocalDate, getWeekdayIndex, getKoreanWeekday, formatDateWithWeekday, groupItemsByCurrency, computeStatsBreakdown, analyzeStatsPeriod, computeNiceChartMax, formatChartAxisTick, computeBidirectionalAxisLayout, computeDailyCategorySeries, normalizeItemDateKey, resolveChartFilterDates, filterItemsByKinds, filterItemsByDate, filterItemsByChartSelection, buildCsvContent, fetchAllItemsForExport, addMonthsClamped, computeDefaultInstallmentSplit, computeInstallmentSchedule, tokenizeUpdateMarkdown, renderUpdateMarkdownHtml } from '../public/js/api.js';
 import { store } from '../public/js/store.js';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -2036,6 +2036,26 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       ),
       true,
       'matchesSpotlightItem includes timestamped unconfirmed cancellation on exact end date'
+    );
+    assert.deepEqual(
+      buildFilterClauses({ price: '10,000~50,000' }),
+      ['price >= 10000 && price <= 50000'],
+      'buildFilterClauses builds bounded price range clause from tilde syntax'
+    );
+    assert.deepEqual(
+      buildFilterClauses({ price: '0 0' }),
+      ['price >= 0 && price <= 0'],
+      'buildFilterClauses preserves zero upper bound instead of falling back to 999999999'
+    );
+    assert.equal(
+      matchesSpotlightItem({ price: 25000 }, { price: '10,000~50,000' }),
+      true,
+      'matchesSpotlightItem matches item within price range'
+    );
+    assert.equal(
+      matchesSpotlightItem({ price: 60000 }, { price: '10,000~50,000' }),
+      false,
+      'matchesSpotlightItem excludes item outside price range'
     );
     assert.deepEqual(
       parseSpotlightSyntax('분류:빵 소유자:"차차" >=5000 라멘'),

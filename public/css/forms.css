@@ -666,6 +666,153 @@
     opacity: 0.92;
   }
 
+  .spotlight-price-range-panel {
+    display: none;
+    flex-direction: column;
+    gap: 0.65rem;
+    padding-top: 0.55rem;
+    border-top: 1px dashed rgba(148, 163, 184, 0.28);
+  }
+
+  .spotlight-price-range-panel.is-open {
+    display: flex;
+  }
+
+  .spotlight-price-controls-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .spotlight-price-inputs {
+    flex: 1 1 220px;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .spotlight-price-input {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 38px;
+    padding: 0.38rem 0.65rem;
+    font-size: 0.88rem;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    border-radius: 9px;
+    border: 1.5px solid #cbd5e1;
+    background: #f8fafc;
+    color: var(--color-text-main);
+    text-align: right;
+    transition: border-color 0.15s, background-color 0.15s;
+  }
+
+  .spotlight-price-input:focus {
+    outline: none;
+    border-color: var(--color-search-btn);
+    background: #ffffff;
+  }
+
+  .spotlight-price-slider-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.15rem 0.1rem 0;
+  }
+
+  .dual-range-slider {
+    position: relative;
+    height: 26px;
+    display: flex;
+    align-items: center;
+  }
+
+  .dual-range-track {
+    position: relative;
+    width: 100%;
+    height: 6px;
+    border-radius: 9999px;
+    background: #e2e8f0;
+    overflow: hidden;
+  }
+
+  .dual-range-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0%;
+    width: 100%;
+    background: var(--color-search-btn);
+    border-radius: 9999px;
+  }
+
+  .dual-range-input {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 26px;
+    margin: 0;
+    padding: 0;
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .dual-range-input:focus {
+    outline: none;
+  }
+
+  .dual-range-input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    pointer-events: auto;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2.5px solid var(--color-search-btn);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+    cursor: pointer;
+    transition: transform 0.12s ease;
+  }
+
+  .dual-range-input::-webkit-slider-thumb:hover {
+    transform: scale(1.1);
+  }
+
+  .dual-range-input::-moz-range-thumb {
+    pointer-events: auto;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2.5px solid var(--color-search-btn);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
+    cursor: pointer;
+    transition: transform 0.12s ease;
+  }
+
+  .dual-range-input:disabled::-webkit-slider-thumb,
+  .dual-range-input:disabled::-moz-range-thumb {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .spotlight-price-bounds-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.74rem;
+    font-family: var(--font-mono);
+    color: var(--color-text-muted);
+  }
+
   /* Custom Calendar Popover inside Spotlight (mirrors #mobile-month-picker aesthetics) */
   .spotlight-calendar-popover {
     background: #ffffff;
@@ -1346,8 +1493,42 @@
 
 [data-theme="dark"] .spotlight-bar-wrap,
 [data-theme="dark"] .spotlight-date-range-panel,
+[data-theme="dark"] .spotlight-price-range-panel,
 [data-theme="dark"] .spotlight-advanced-panel.is-open {
   border-color: #1e293b !important;
+}
+
+[data-theme="dark"] .spotlight-price-input {
+  background: #0f172a;
+  border-color: #334155;
+  color: #f8fafc;
+}
+
+[data-theme="dark"] .spotlight-price-input:focus {
+  border-color: #f43f5e;
+  background: #0b1120;
+}
+
+[data-theme="dark"] .dual-range-track {
+  background: #1e293b;
+}
+
+[data-theme="dark"] .dual-range-fill {
+  background: #f43f5e;
+}
+
+[data-theme="dark"] .dual-range-input::-webkit-slider-thumb {
+  background: #0f172a;
+  border-color: #f43f5e;
+}
+
+[data-theme="dark"] .dual-range-input::-moz-range-thumb {
+  background: #0f172a;
+  border-color: #f43f5e;
+}
+
+[data-theme="dark"] .spotlight-price-bounds-meta {
+  color: #94a3b8;
 }
 
 [data-theme="dark"] .search-form input[type="text"].spotlight-input {
@@ -1740,8 +1921,42 @@
 
   :root:not([data-theme="light"]) .spotlight-bar-wrap,
   :root:not([data-theme="light"]) .spotlight-date-range-panel,
+  :root:not([data-theme="light"]) .spotlight-price-range-panel,
   :root:not([data-theme="light"]) .spotlight-advanced-panel.is-open {
     border-color: #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .spotlight-price-input {
+    background: #0f172a;
+    border-color: #334155;
+    color: #f8fafc;
+  }
+
+  :root:not([data-theme="light"]) .spotlight-price-input:focus {
+    border-color: #f43f5e;
+    background: #0b1120;
+  }
+
+  :root:not([data-theme="light"]) .dual-range-track {
+    background: #1e293b;
+  }
+
+  :root:not([data-theme="light"]) .dual-range-fill {
+    background: #f43f5e;
+  }
+
+  :root:not([data-theme="light"]) .dual-range-input::-webkit-slider-thumb {
+    background: #0f172a;
+    border-color: #f43f5e;
+  }
+
+  :root:not([data-theme="light"]) .dual-range-input::-moz-range-thumb {
+    background: #0f172a;
+    border-color: #f43f5e;
+  }
+
+  :root:not([data-theme="light"]) .spotlight-price-bounds-meta {
+    color: #94a3b8;
   }
 
   :root:not([data-theme="light"]) .search-form input[type="text"].spotlight-input {

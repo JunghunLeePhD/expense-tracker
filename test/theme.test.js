@@ -25,7 +25,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(!indexHtml.includes('expense_theme') && !indexHtml.includes('expense_user_settings'), 'index.html removes theme switching storage script');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets fixed data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.20.8'), 'index.html references app.css v=3.20.8');
+assert.ok(indexHtml.includes('app.css?v=3.21.0'), 'index.html references app.css v=3.21.0');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -123,13 +123,13 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.20.8'), 'sw.js cache name updated to v3.20.8');
+assert.ok(swJs.includes('expense-tracker-v3.21.0'), 'sw.js cache name updated to v3.21.0');
 assert.ok(swJs.includes("cache: 'reload'"), 'sw.js pre-caches static assets with cache: reload');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(swJs.includes('/js/utils/updates.js'), 'sw.js caches updates.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.20.8', 'package.json version is 3.20.8');
+assert.equal(pkgJson.version, '3.21.0', 'package.json version is 3.21.0');
 assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
@@ -818,8 +818,12 @@ assert.ok(
 
 const {
   buildFilterClauses,
+  computePriceSliderMax,
+  formatPriceRangeLabel,
   matchesSpotlightItem,
   normalizeCancelStatusValue,
+  normalizePriceRangeValue,
+  parsePriceRangeBounds,
   parseSpotlightSyntax
 } = await import('../public/js/utils/spotlight.js');
 
@@ -982,6 +986,25 @@ assert.ok(
   migratePbJs.includes('incomingOrder') &&
   migratePbJs.includes('sort_order'),
   'pb_hooks/pb_shared.js and pb_hooks/migrate.pb.js preserve option sort_order during migration'
+);
+
+// Issue #47: Price range filter helpers, dual-handle slider UI, and light/dark styling
+assert.equal(normalizePriceRangeValue('10,000 ~ 50,000'), '10000 50000', 'normalizePriceRangeValue normalizes tilde range');
+assert.equal(normalizePriceRangeValue('50000~10000'), '10000 50000', 'normalizePriceRangeValue sorts reversed bounds');
+assert.deepEqual(parsePriceRangeBounds('10000 50000'), { min: 10000, max: 50000 }, 'parsePriceRangeBounds parses min and max');
+assert.equal(formatPriceRangeLabel('10000 50000'), '10,000 ~ 50,000', 'formatPriceRangeLabel formats min/max range');
+assert.equal(computePriceSliderMax([{ price: 12000 }, { price: -45000 }]), 45000, 'computePriceSliderMax returns max absolute item price');
+assert.ok(
+  expenseSearchJs.includes('btn-spotlight-price-range') &&
+  expenseSearchJs.includes('spotlight-price-range-panel') &&
+  expenseSearchJs.includes('dual-range-slider') &&
+  expenseSearchJs.includes('spotlight-price-min-input') &&
+  expenseSearchJs.includes('spotlight-price-max-input') &&
+  formsCss.includes('.spotlight-price-range-panel') &&
+  formsCss.includes('.dual-range-slider') &&
+  formsCss.includes('[data-theme="dark"] .spotlight-price-range-panel') &&
+  formsCss.includes(':root:not([data-theme="light"]) .spotlight-price-range-panel'),
+  'expense-search.js and forms.css implement dual-handle price range slider and manual inputs in light/dark themes'
 );
 console.log('✓ Cancellation stats chart calculation & styles verified');
 
