@@ -506,3 +506,45 @@ export function renderActiveChipsBarHtml(chips = [], clearBtnId = 'btn-mobile-cl
     <button type="button" class="btn-clear-all-chips" id="${clearBtnId}">초기화</button>
   `;
 }
+
+/**
+ * Counts items whose absolute price falls within [minVal, maxVal] (inclusive).
+ */
+export function countItemsInPriceRange(items = [], minVal = null, maxVal = null) {
+  if (!Array.isArray(items) || items.length === 0) return 0;
+  let lo = minVal !== null && minVal !== '' && Number.isFinite(Number(minVal)) ? Number(minVal) : null;
+  let hi = maxVal !== null && maxVal !== '' && Number.isFinite(Number(maxVal)) ? Number(maxVal) : null;
+  if (lo !== null && hi !== null && lo > hi) {
+    [lo, hi] = [hi, lo];
+  }
+  let count = 0;
+  for (const item of items) {
+    const absPrice = Math.abs(Number(item?.price));
+    if (!Number.isFinite(absPrice)) continue;
+    if ((lo === null || absPrice >= lo) && (hi === null || absPrice <= hi)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/**
+ * Counts items whose normalized YYYY-MM-DD date falls within [startDate, endDate] (inclusive).
+ */
+export function countItemsInDateRange(items = [], startDate = '', endDate = '') {
+  if (!Array.isArray(items) || items.length === 0) return 0;
+  const start = normalizeItemDateKey(startDate);
+  const end = normalizeItemDateKey(endDate);
+  if (!start && !end) return 0;
+  const [lo, hi] = start && end
+    ? (start <= end ? [start, end] : [end, start])
+    : [start || end, start || end];
+  let count = 0;
+  for (const item of items) {
+    const d = normalizeItemDateKey(item?.date);
+    if (d && d >= lo && d <= hi) {
+      count += 1;
+    }
+  }
+  return count;
+}

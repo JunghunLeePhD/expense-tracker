@@ -778,10 +778,26 @@
 
   .spotlight-price-bounds-meta {
     display: flex;
+    align-items: center;
     justify-content: space-between;
     font-size: 0.74rem;
     font-family: var(--font-mono);
     color: var(--color-text-muted);
+  }
+
+  .spotlight-range-count-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.12rem 0.5rem;
+    border-radius: 9999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    font-family: var(--font-mono);
+    white-space: nowrap;
+    flex-shrink: 0;
+    background: rgba(244, 63, 94, 0.12);
+    color: #be123c;
+    border: 1px solid rgba(244, 63, 94, 0.25);
   }
 
   /* Custom Calendar Popover inside Spotlight (mirrors #mobile-month-picker aesthetics) */
@@ -1464,6 +1480,12 @@
   color: #94a3b8;
 }
 
+[data-theme="dark"] .spotlight-range-count-badge {
+  background: rgba(244, 63, 94, 0.22);
+  color: #fda4af;
+  border-color: rgba(244, 63, 94, 0.42);
+}
+
 [data-theme="dark"] .search-form input[type="text"].spotlight-input {
   background: transparent !important;
   border: none !important;
@@ -1884,6 +1906,12 @@
 
   :root:not([data-theme="light"]) .spotlight-price-bounds-meta {
     color: #94a3b8;
+  }
+
+  :root:not([data-theme="light"]) .spotlight-range-count-badge {
+    background: rgba(244, 63, 94, 0.22);
+    color: #fda4af;
+    border-color: rgba(244, 63, 94, 0.42);
   }
 
   :root:not([data-theme="light"]) .search-form input[type="text"].spotlight-input {

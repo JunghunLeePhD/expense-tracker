@@ -14,6 +14,8 @@ import {
   SPOTLIGHT_FIELD_META,
   computePriceSliderMax,
   computePriceSliderStep,
+  countItemsInDateRange,
+  countItemsInPriceRange,
   formatCancelStatusLabel,
   formatPriceRangeLabel,
   normalizeCancelStatusValue,
@@ -121,6 +123,7 @@ export class ExpenseSearch extends HTMLElement {
                   <span class="spotlight-date-sep" aria-hidden="true">~</span>
                   <button type="button" class="spotlight-date-input" id="spotlight-date-end" data-date-target="end" aria-label="종료 날짜" aria-haspopup="dialog" aria-expanded="false">종료일</button>
                 </div>
+                <span class="spotlight-range-count-badge" id="spotlight-date-range-count" aria-live="polite" style="display: none;"></span>
                 <button type="button" class="spotlight-date-apply-btn" id="btn-spotlight-date-apply">적용</button>
               </div>
 
@@ -164,6 +167,7 @@ export class ExpenseSearch extends HTMLElement {
                 </div>
                 <div class="spotlight-price-bounds-meta">
                   <span id="spotlight-price-bound-min">0</span>
+                  <span class="spotlight-range-count-badge" id="spotlight-price-range-count" aria-live="polite"></span>
                   <span id="spotlight-price-bound-max">0</span>
                 </div>
               </div>
@@ -241,6 +245,7 @@ export class ExpenseSearch extends HTMLElement {
       }),
       store.subscribe('items', (items) => {
         this.syncPriceSliderBoundsFromItems(items);
+        if (this._isDateRangeOpen) this.updateDateRangeCountPreview();
       }),
       store.subscribe('chartSelectedKinds', () => {
         this.renderSpotlightTokens();
@@ -725,6 +730,7 @@ export class ExpenseSearch extends HTMLElement {
       btn.classList.toggle('is-focused', focused);
       btn.setAttribute('aria-expanded', String(focused));
     }
+    this.updateDateRangeCountPreview();
   }
 
   openSpotlightCalendar(target = 'start') {
@@ -937,6 +943,29 @@ export class ExpenseSearch extends HTMLElement {
       minSlider.style.zIndex = curMin >= sliderMax && sliderMax > 0 ? '4' : '3';
     }
     this.updateDualRangeFill(curMin, curMax, sliderMax);
+    this.updatePriceRangeCountPreview(curMin, curMax);
+  }
+
+  updatePriceRangeCountPreview(minVal, maxVal) {
+    const badge = this.querySelector('#spotlight-price-range-count');
+    if (!badge) return;
+    const count = countItemsInPriceRange(store.getState().items || [], minVal, maxVal);
+    badge.textContent = `${formatNumberWithCommas(String(count))}건`;
+  }
+
+  updateDateRangeCountPreview() {
+    const badge = this.querySelector('#spotlight-date-range-count');
+    if (!badge) return;
+    const startVal = (this._draftStartDate || '').trim();
+    const endVal = (this._draftEndDate || '').trim();
+    if (!startVal && !endVal) {
+      badge.textContent = '';
+      badge.style.display = 'none';
+      return;
+    }
+    const count = countItemsInDateRange(store.getState().items || [], startVal, endVal);
+    badge.textContent = `${formatNumberWithCommas(String(count))}건`;
+    badge.style.display = 'inline-flex';
   }
 
   handlePriceSliderInput(which) {
@@ -962,6 +991,7 @@ export class ExpenseSearch extends HTMLElement {
     if (minInput) minInput.value = formatNumberWithCommas(String(minVal));
     if (maxInput) maxInput.value = formatNumberWithCommas(String(maxVal));
     this.updateDualRangeFill(minVal, maxVal, sliderMax);
+    this.updatePriceRangeCountPreview(minVal, maxVal);
   }
 
   handlePriceManualInput(which) {
@@ -983,6 +1013,10 @@ export class ExpenseSearch extends HTMLElement {
     if (minSlider) minSlider.value = String(clampedMin);
     if (maxSlider) maxSlider.value = String(clampedMax);
     this.updateDualRangeFill(clampedMin, clampedMax, sliderMax);
+    this.updatePriceRangeCountPreview(
+      minRaw === '' ? null : (Number.isFinite(parsedMin) ? parsedMin : null),
+      maxRaw === '' ? null : (Number.isFinite(parsedMax) ? parsedMax : null)
+    );
   }
 
   applyPriceRangeFromInputs() {
