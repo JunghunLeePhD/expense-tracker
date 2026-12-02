@@ -69,6 +69,124 @@ export function formatCancelStatusLabel(val) {
   return '';
 }
 
+/**
+ * Normalize a price range string (e.g. '10,000 ~ 50,000', '~50000', '10000 50000', '10000')
+ * into canonical 'min max' (sorted ascending) or 'min'.
+ */
+export function normalizePriceRangeValue(rawPrice) {
+  const trimmed = String(rawPrice ?? '').trim();
+  if (!trimmed) return '';
+
+  const cleanNum = (token) => {
+    const cleaned = String(token || '').replace(/,/g, '').trim();
+    if (!cleaned) return null;
+    const n = Number(cleaned);
+    return Number.isFinite(n) ? n : null;
+  };
+
+  if (trimmed.includes('~')) {
+    const [rawLeft = '', rawRight = ''] = trimmed.split(/\s*~\s*/);
+    const left = cleanNum(rawLeft);
+    const right = cleanNum(rawRight);
+    if (left !== null && right !== null) {
+      const lo = Math.min(left, right);
+      const hi = Math.max(left, right);
+      return `${lo} ${hi}`;
+    }
+    if (left !== null) return String(left);
+    if (right !== null) return `0 ${right}`;
+    return trimmed;
+  }
+
+  const parts = trimmed.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) {
+    const n = cleanNum(parts[0]);
+    return n !== null ? String(n) : trimmed;
+  }
+  const left = cleanNum(parts[0]);
+  const right = cleanNum(parts[1]);
+  if (left !== null && right !== null) {
+    const lo = Math.min(left, right);
+    const hi = Math.max(left, right);
+    return `${lo} ${hi}`;
+  }
+  return trimmed;
+}
+
+/**
+ * Parse normalized or raw price filter text into `{ min, max }` numeric bounds.
+ */
+export function parsePriceRangeBounds(rawPrice) {
+  const normalized = normalizePriceRangeValue(rawPrice);
+  if (!normalized) return { min: null, max: null };
+
+  const parts = normalized.split(/\s+/).filter(Boolean);
+  const minVal = Number(parts[0].replace(/,/g, ''));
+  if (!Number.isFinite(minVal)) return { min: null, max: null };
+
+  if (parts.length === 1) {
+    return { min: minVal, max: null };
+  }
+  const maxVal = Number(parts[1].replace(/,/g, ''));
+  if (!Number.isFinite(maxVal)) {
+    return { min: minVal, max: null };
+  }
+  return {
+    min: Math.min(minVal, maxVal),
+    max: Math.max(minVal, maxVal)
+  };
+}
+
+/**
+ * Format a price filter value for Spotlight tokens and active filter chips.
+ */
+export function formatPriceRangeLabel(rawPrice) {
+  const { min, max } = parsePriceRangeBounds(rawPrice);
+  if (min === null) return String(rawPrice ?? '').trim();
+  if (max === null) return `${min.toLocaleString()} 이상`;
+  return `${min.toLocaleString()} ~ ${max.toLocaleString()}`;
+}
+
+/**
+ * Compute upper bound for the price range slider from currently loaded items.
+ */
+export function computePriceSliderMax(items = []) {
+  if (!Array.isArray(items) || items.length === 0) return 0;
+  let maxAbs = 0;
+  for (const it of items) {
+    const val = Math.abs(Number(it?.price) || 0);
+    if (Number.isFinite(val) && val > maxAbs) {
+      maxAbs = val;
+    }
+  }
+  return maxAbs;
+}
+
+/**
+ * Compute a clean slider step size based on the current upper bound.
+ */
+export function computePriceSliderStep(maxVal = 0) {
+  const m = Number(maxVal) || 0;
+  if (m <= 100) return 1;
+  if (m <= 1000) return 10;
+  if (m <= 10000) return 100;
+  if (m <= 100000) return 500;
+  if (m <= 1000000) return 1000;
+  return 5000;
+}
+
+/**
+ * Snap a dragged slider value to `step` while always allowing exact `0` and `maxVal`.
+ */
+export function snapPriceSliderValue(rawVal, maxVal = 0, step = 1) {
+  const max = Math.max(0, Number(maxVal) || 0);
+  const raw = Number(rawVal);
+  if (!Number.isFinite(raw) || raw <= 0) return 0;
+  if (raw >= max) return max;
+  const s = Math.max(1, Number(step) || 1);
+  return Math.min(max, Math.round(raw / s) * s);
+}
+
 export function escapeFilterValue(value) {
   return String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 }
@@ -78,6 +196,19 @@ export function splitFilterOrTerms(rawValue) {
     .split(',')
     .map((part) => part.trim())
     .filter(Boolean);
+}
+
+/**
+ * Toggle an option value inside a comma-separated multi-select filter string.
+ */
+export function toggleMultiFilterValue(rawValue, optionValue) {
+  const current = splitFilterOrTerms(rawValue);
+  const target = String(optionValue || '').trim();
+  if (!target) return current.join(', ');
+  if (current.includes(target)) {
+    return current.filter((v) => v !== target).join(', ');
+  }
+  return [...current, target].join(', ');
 }
 
 export function buildFieldLikeClause(fields, rawValue, { allowCommaOr = true, exact = false } = {}) {
@@ -197,12 +328,10 @@ export function buildFilterClauses(filters = {}) {
   }
 
   if (filters.price !== undefined && String(filters.price).trim() !== '') {
-    const priceParts = String(filters.price).trim().split(/\s+/).map((p) => p.replace(/,/g, ''));
-    if (priceParts.length === 1 && !isNaN(Number(priceParts[0]))) {
-      filterClauses.push(`price >= ${Number(priceParts[0])}`);
-    } else if (priceParts.length >= 2) {
-      const pMin = Number(priceParts[0]) || 0;
-      const pMax = Number(priceParts[1]) || 999999999;
+    const { min: pMin, max: pMax } = parsePriceRangeBounds(filters.price);
+    if (pMin !== null && pMax === null) {
+      filterClauses.push(`price >= ${pMin}`);
+    } else if (pMin !== null && pMax !== null) {
       filterClauses.push(`price >= ${pMin} && price <= ${pMax}`);
     }
   }
@@ -268,8 +397,8 @@ export function parseSpotlightSyntax(rawInput = '') {
             const singleNorm = normalizeSingleDateToken(val);
             parsed.date = singleNorm ? `${singleNorm} ${singleNorm}` : val;
           } else if (mappedField === 'price') {
-            const cleanPrice = val.replace(/,/g, '').trim();
-            if (cleanPrice) parsed.price = cleanPrice;
+            const normPrice = normalizePriceRangeValue(val);
+            if (normPrice) parsed.price = normPrice;
           } else if (mappedField === 'cancelStatus') {
             const normStatus = normalizeCancelStatusValue(val);
             if (normStatus) parsed.cancelStatus = normStatus;
@@ -347,13 +476,11 @@ export function matchesSpotlightItem(item, filters = {}) {
   }
 
   if (filters.price !== undefined && String(filters.price).trim() !== '') {
-    const priceParts = String(filters.price).trim().split(/\s+/).map((p) => p.replace(/,/g, ''));
+    const { min: pMin, max: pMax } = parsePriceRangeBounds(filters.price);
     const itemPrice = Number(item.price) || 0;
-    if (priceParts.length === 1 && !isNaN(Number(priceParts[0]))) {
-      if (itemPrice < Number(priceParts[0])) return false;
-    } else if (priceParts.length >= 2) {
-      const pMin = Number(priceParts[0]) || 0;
-      const pMax = Number(priceParts[1]) || 999999999;
+    if (pMin !== null && pMax === null) {
+      if (itemPrice < pMin) return false;
+    } else if (pMin !== null && pMax !== null) {
       if (itemPrice < pMin || itemPrice > pMax) return false;
     }
   }
@@ -387,4 +514,62 @@ export function matchesSpotlightItem(item, filters = {}) {
   }
 
   return true;
+}
+
+/**
+ * Renders the horizontal active-filter-chips bar HTML shared by the main view and Spotlight dialog.
+ */
+export function renderActiveChipsBarHtml(chips = [], clearBtnId = 'btn-mobile-clear-all-chips', escapeFn = (v) => String(v ?? '')) {
+  if (!Array.isArray(chips) || chips.length === 0) return '';
+  return `
+    ${chips.map((c) => `
+      <span class="active-filter-chip" data-field="${c.key}">
+        <span class="chip-label">${c.label}: <strong>${escapeFn(c.val)}</strong></span>
+        <button type="button" class="btn-chip-remove" data-type="${c.key}" title="필터 삭제">&times;</button>
+      </span>
+    `).join('')}
+    <button type="button" class="btn-clear-all-chips" id="${clearBtnId}">초기화</button>
+  `;
+}
+
+/**
+ * Counts items whose absolute price falls within [minVal, maxVal] (inclusive).
+ */
+export function countItemsInPriceRange(items = [], minVal = null, maxVal = null) {
+  if (!Array.isArray(items) || items.length === 0) return 0;
+  let lo = minVal !== null && minVal !== '' && Number.isFinite(Number(minVal)) ? Number(minVal) : null;
+  let hi = maxVal !== null && maxVal !== '' && Number.isFinite(Number(maxVal)) ? Number(maxVal) : null;
+  if (lo !== null && hi !== null && lo > hi) {
+    [lo, hi] = [hi, lo];
+  }
+  let count = 0;
+  for (const item of items) {
+    const absPrice = Math.abs(Number(item?.price));
+    if (!Number.isFinite(absPrice)) continue;
+    if ((lo === null || absPrice >= lo) && (hi === null || absPrice <= hi)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/**
+ * Counts items whose normalized YYYY-MM-DD date falls within [startDate, endDate] (inclusive).
+ */
+export function countItemsInDateRange(items = [], startDate = '', endDate = '') {
+  if (!Array.isArray(items) || items.length === 0) return 0;
+  const start = normalizeItemDateKey(startDate);
+  const end = normalizeItemDateKey(endDate);
+  if (!start && !end) return 0;
+  const [lo, hi] = start && end
+    ? (start <= end ? [start, end] : [end, start])
+    : [start || end, start || end];
+  let count = 0;
+  for (const item of items) {
+    const d = normalizeItemDateKey(item?.date);
+    if (d && d >= lo && d <= hi) {
+      count += 1;
+    }
+  }
+  return count;
 }

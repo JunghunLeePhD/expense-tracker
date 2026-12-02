@@ -1,5 +1,5 @@
 import { store } from '../store.js';
-import { escapeHtml, formatInputElementWithCommas } from '../utils/format.js';
+import { escapeHtml, formatInputElementWithCommas, formatNumberWithCommas } from '../utils/format.js';
 import {
   buildCalendarMonthCells,
   formatDateWithWeekday,
@@ -12,9 +12,20 @@ import {
 import {
   PREFIX_CATEGORY_MAP,
   SPOTLIGHT_FIELD_META,
+  computePriceSliderMax,
+  computePriceSliderStep,
+  countItemsInDateRange,
+  countItemsInPriceRange,
   formatCancelStatusLabel,
+  formatPriceRangeLabel,
   normalizeCancelStatusValue,
-  parseSpotlightSyntax
+  normalizePriceRangeValue,
+  parsePriceRangeBounds,
+  parseSpotlightSyntax,
+  renderActiveChipsBarHtml,
+  snapPriceSliderValue,
+  splitFilterOrTerms,
+  toggleMultiFilterValue
 } from '../utils/spotlight.js';
 
 /**
@@ -36,6 +47,11 @@ export class ExpenseSearch extends HTMLElement {
     this._activeNavIndex = -1;
     this._isAdvancedOpen = false;
     this._isDateRangeOpen = false;
+    this._isPriceRangeOpen = true;
+    this._priceSliderMax = 0;
+    this._draftPriceMin = '';
+    this._draftPriceMax = '';
+    this._priceApplyTimer = null;
     this._isCalendarOpen = false;
     this._calendarViewMode = 'days'; // 'days' | 'months'
     this._activeCalendarTarget = 'start'; // 'start' | 'end'
@@ -59,7 +75,6 @@ export class ExpenseSearch extends HTMLElement {
                 </svg>
               </span>
               <div class="spotlight-inline-bar" id="spotlight-inline-bar">
-                <div class="spotlight-active-tokens" id="spotlight-active-tokens"></div>
                 <input
                   type="text"
                   id="spotlight-input"
@@ -75,10 +90,13 @@ export class ExpenseSearch extends HTMLElement {
               <button type="button" class="spotlight-close-btn" id="btn-close-search-sheet" aria-label="검색 닫기" title="닫기 (Esc)">ESC</button>
             </div>
 
+            <div class="mobile-active-chips-bar spotlight-active-chips-bar" id="spotlight-active-chips-bar" style="display: none;"></div>
+
             <div class="spotlight-scope-bar">
               <div class="spotlight-scope-pills">
                 <button type="button" class="spotlight-scope-pill" id="btn-spotlight-all-period">전체 기간</button>
                 <button type="button" class="spotlight-scope-pill" id="btn-spotlight-custom-period" aria-expanded="false">기간 선택</button>
+                <button type="button" class="spotlight-scope-pill" id="btn-spotlight-price-range" aria-expanded="true" style="display: none;">금액 구간</button>
                 <button type="button" class="spotlight-scope-pill spotlight-unconfirmed-pill" id="btn-spotlight-unconfirmed" aria-pressed="false" title="미확인 취소 항목만 필터링">미확인 취소</button>
                 <span class="spotlight-scope-summary" id="spotlight-scope-summary">${this.currentYear}년 ${this.currentMonth}월</span>
               </div>
@@ -109,7 +127,7 @@ export class ExpenseSearch extends HTMLElement {
                   <span class="spotlight-date-sep" aria-hidden="true">~</span>
                   <button type="button" class="spotlight-date-input" id="spotlight-date-end" data-date-target="end" aria-label="종료 날짜" aria-haspopup="dialog" aria-expanded="false">종료일</button>
                 </div>
-                <button type="button" class="spotlight-date-apply-btn" id="btn-spotlight-date-apply">적용</button>
+                <span class="spotlight-range-count-badge" id="spotlight-date-range-count" aria-live="polite" style="display: none;"></span>
               </div>
 
               <div class="spotlight-calendar-popover" id="spotlight-calendar-popover" role="dialog" aria-label="날짜 선택" style="display: none;">
@@ -130,6 +148,30 @@ export class ExpenseSearch extends HTMLElement {
                 </div>
                 <div class="calendar-days-grid" id="spotlight-calendar-grid"></div>
                 <div class="month-picker-grid spotlight-cal-month-grid" id="spotlight-cal-month-grid" style="display: none;"></div>
+              </div>
+            </div>
+
+            <div class="spotlight-price-range-panel" id="spotlight-price-range-panel">
+              <div class="spotlight-price-controls-row">
+                <div class="spotlight-price-inputs">
+                  <input type="text" inputmode="numeric" class="spotlight-price-input" id="spotlight-price-min-input" placeholder="최소 (0)" aria-label="최소 금액" />
+                  <span class="spotlight-date-sep" aria-hidden="true">~</span>
+                  <input type="text" inputmode="numeric" class="spotlight-price-input" id="spotlight-price-max-input" placeholder="최대" aria-label="최대 금액" />
+                </div>
+              </div>
+              <div class="spotlight-price-slider-wrap">
+                <div class="dual-range-slider" id="spotlight-price-slider">
+                  <div class="dual-range-track">
+                    <div class="dual-range-fill" id="spotlight-price-slider-fill"></div>
+                  </div>
+                  <input type="range" class="dual-range-input is-min" id="spotlight-price-range-min" min="0" max="0" step="1" value="0" aria-label="최소 금액 슬라이더" />
+                  <input type="range" class="dual-range-input is-max" id="spotlight-price-range-max" min="0" max="0" step="1" value="0" aria-label="최대 금액 슬라이더" />
+                </div>
+                <div class="spotlight-price-bounds-meta">
+                  <span id="spotlight-price-bound-min">0</span>
+                  <span class="spotlight-range-count-badge" id="spotlight-price-range-count" aria-live="polite"></span>
+                  <span id="spotlight-price-bound-max">0</span>
+                </div>
               </div>
             </div>
           </div>
@@ -189,10 +231,6 @@ export class ExpenseSearch extends HTMLElement {
             <span class="spotlight-kbd-hints" aria-hidden="true">
               <kbd>↑↓</kbd> 이동 · <kbd>↵</kbd> 적용 · <kbd>ESC</kbd> 닫기
             </span>
-            <div class="spotlight-footer-actions">
-              <button type="button" class="btn btn-secondary btn-sheet-cancel" id="btn-mobile-reset-filters">초기화</button>
-              <button type="submit" class="btn btn-search-submit-mobile" id="btn-mobile-apply-filters">목록에 적용</button>
-            </div>
           </div>
         </form>
       </div>
@@ -206,12 +244,24 @@ export class ExpenseSearch extends HTMLElement {
           this.renderFilterChips();
           this.renderSpotlightSuggestions();
         }
+      }),
+      store.subscribe('items', (items) => {
+        this.syncPriceSliderBoundsFromItems(items);
+        if (this._isDateRangeOpen) this.updateDateRangeCountPreview();
+      }),
+      store.subscribe('chartSelectedKinds', () => {
+        this.renderSpotlightTokens();
+      }),
+      store.subscribe('chartSelectedDate', () => {
+        this.renderSpotlightTokens();
       })
     );
     this.applyPeriod('this-month', false);
   }
 
   disconnectedCallback() {
+    clearTimeout(this._priceApplyTimer);
+    this._priceApplyTimer = null;
     this._unsubs.forEach((unsub) => unsub());
     this._unsubs = [];
   }
@@ -244,14 +294,36 @@ export class ExpenseSearch extends HTMLElement {
     });
 
     this.querySelector('#btn-spotlight-custom-period')?.addEventListener('click', () => {
-      this._isDateRangeOpen = !this._isDateRangeOpen;
-      if (this._isDateRangeOpen) {
-        this.populateCustomDateInputsFromFilter();
-        this.openSpotlightCalendar('start');
-      } else {
-        this._isCalendarOpen = false;
-      }
+      this._isDateRangeOpen = true;
+      this._isPriceRangeOpen = false;
+      this.populateCustomDateInputsFromFilter();
+      this.openSpotlightCalendar('start');
       this.syncDateRangePanelUI();
+      this.syncPriceRangePanelUI();
+    });
+
+    this.querySelector('#btn-spotlight-price-range')?.addEventListener('click', () => {
+      this._isPriceRangeOpen = true;
+      this._isDateRangeOpen = false;
+      this._isCalendarOpen = false;
+      this.populatePriceRangeInputsFromFilter();
+      this.syncDateRangePanelUI();
+      this.syncPriceRangePanelUI();
+    });
+
+    this.querySelector('#spotlight-price-range-min')?.addEventListener('input', () => this.handlePriceSliderInput('min'));
+    this.querySelector('#spotlight-price-range-max')?.addEventListener('input', () => this.handlePriceSliderInput('max'));
+    this.querySelector('#spotlight-price-range-min')?.addEventListener('change', () => this.applyPriceRangeFromInputs({ focusInput: false }));
+    this.querySelector('#spotlight-price-range-max')?.addEventListener('change', () => this.applyPriceRangeFromInputs({ focusInput: false }));
+    this.querySelector('#spotlight-price-min-input')?.addEventListener('input', () => this.handlePriceManualInput('min'));
+    this.querySelector('#spotlight-price-max-input')?.addEventListener('input', () => this.handlePriceManualInput('max'));
+    ['#spotlight-price-min-input', '#spotlight-price-max-input'].forEach((sel) => {
+      this.querySelector(sel)?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.applyPriceRangeFromInputs({ focusInput: true });
+        }
+      });
     });
 
     ['start', 'end'].forEach((target) => {
@@ -315,10 +387,6 @@ export class ExpenseSearch extends HTMLElement {
       if (dayBtn) this.selectSpotlightCalendarDay(dayBtn.dataset.isoDate);
     });
 
-    this.querySelector('#btn-spotlight-date-apply')?.addEventListener('click', () => {
-      this.applyCustomDateRangeFromInputs();
-    });
-
     this.querySelector('#btn-search-match-mode')?.addEventListener('click', (e) => {
       const optEl = e.target?.closest?.('[data-mode]');
       if (optEl && optEl.dataset.mode && optEl.dataset.mode !== this.searchMatchMode) {
@@ -346,10 +414,6 @@ export class ExpenseSearch extends HTMLElement {
     });
 
     this.querySelector('#btn-close-search-sheet')?.addEventListener('click', () => store.closeMobileSheets());
-    this.querySelector('#btn-mobile-reset-filters')?.addEventListener('click', () => {
-      this.resetFilters();
-      this.focusSpotlightInput();
-    });
 
     const spotlightInput = this.querySelector('#spotlight-input');
     spotlightInput?.addEventListener('input', () => {
@@ -395,13 +459,21 @@ export class ExpenseSearch extends HTMLElement {
     });
 
     this.addEventListener('click', (e) => {
-      const tokenRemove = e.target.closest('.spotlight-token-remove');
-      if (tokenRemove) {
-        const key = tokenRemove.dataset.type;
-        if (key) {
+      const chipRemove = e.target.closest('#spotlight-active-chips-bar .btn-chip-remove');
+      if (chipRemove) {
+        const key = chipRemove.dataset.type;
+        if (key === 'chartKinds') store.setChartSelectedKinds(null);
+        else if (key === 'chartDate') store.setChartSelectedDate(null);
+        else if (key) {
           this.clearFilter(key);
           this.focusSpotlightInput();
         }
+        return;
+      }
+
+      if (e.target.closest('#btn-spotlight-clear-all-chips')) {
+        this.resetFilters();
+        this.focusSpotlightInput();
         return;
       }
 
@@ -419,10 +491,11 @@ export class ExpenseSearch extends HTMLElement {
         if (!inputEl) return;
 
         const val = chipBtn.dataset.value || '';
-        inputEl.value = (inputEl.value.trim() === val) ? '' : val;
+        inputEl.value = toggleMultiFilterValue(inputEl.value, val);
         if (inputId === 'search-kind') store.setChartSelectedKinds(null);
         this.syncFilterChipsSelection(inputId);
         this.renderSpotlightTokens();
+        this.renderSpotlightSuggestions();
         this.triggerSearch();
       }
     });
@@ -465,7 +538,8 @@ export class ExpenseSearch extends HTMLElement {
       const chipBtn = e.target.closest('.mobile-option-chip');
       if (!chipBtn) return;
       this.cancelStatus = normalizeCancelStatusValue(chipBtn.dataset.cancelStatus || '');
-      this.syncCancelStatusUI();
+      this._isPriceRangeOpen = false;
+    this.syncCancelStatusUI();
       this.renderSpotlightTokens();
       this.renderSpotlightSuggestions();
       this.triggerSearch();
@@ -540,7 +614,12 @@ export class ExpenseSearch extends HTMLElement {
     this.syncClearButtonUI();
     this.syncSearchMatchModeUI();
     this.syncSpotlightScopeUI();
+    this._isDateRangeOpen = false;
+    this._isCalendarOpen = false;
+    this._isPriceRangeOpen = true;
+    this.populatePriceRangeInputsFromFilter();
     this.syncDateRangePanelUI();
+    this.syncPriceRangePanelUI();
     this.syncAdvancedPanelUI();
     this.renderSpotlightTokens();
     this.renderSpotlightSuggestions();
@@ -605,7 +684,7 @@ export class ExpenseSearch extends HTMLElement {
 
   syncSpotlightScopeUI() {
     this.querySelector('#btn-spotlight-all-period')?.classList.toggle('active', this.activePeriod === 'all');
-    this.querySelector('#btn-spotlight-custom-period')?.classList.toggle('active', this.activePeriod === 'custom');
+    this.querySelector('#btn-spotlight-custom-period')?.classList.toggle('active', Boolean(this._isDateRangeOpen || this.activePeriod === 'custom'));
 
     const summaryEl = this.querySelector('#spotlight-scope-summary');
     if (!summaryEl) return;
@@ -649,6 +728,7 @@ export class ExpenseSearch extends HTMLElement {
       btn.classList.toggle('is-focused', focused);
       btn.setAttribute('aria-expanded', String(focused));
     }
+    this.updateDateRangeCountPreview();
   }
 
   openSpotlightCalendar(target = 'start') {
@@ -696,6 +776,7 @@ export class ExpenseSearch extends HTMLElement {
     }
     this.syncCustomDateTriggerLabels();
     this.renderSpotlightCalendar();
+    this.applyCustomDateRangeFromInputs({ keepCalendarOpen: true, focusInput: false });
   }
 
   renderSpotlightCalendar() {
@@ -764,27 +845,254 @@ export class ExpenseSearch extends HTMLElement {
     }).join('');
   }
 
+  syncRangeToggleButtons() {
+    const dateBtn = this.querySelector('#btn-spotlight-custom-period');
+    const priceBtn = this.querySelector('#btn-spotlight-price-range');
+    const showPriceToggle = Boolean(this._isDateRangeOpen);
+    if (dateBtn) dateBtn.style.display = showPriceToggle ? 'none' : '';
+    if (priceBtn) priceBtn.style.display = showPriceToggle ? '' : 'none';
+  }
+
   syncDateRangePanelUI() {
     const panel = this.querySelector('#spotlight-date-range-panel');
     const btn = this.querySelector('#btn-spotlight-custom-period');
     const calPopover = this.querySelector('#spotlight-calendar-popover');
     if (panel) panel.classList.toggle('is-open', this._isDateRangeOpen);
-    if (btn) btn.setAttribute('aria-expanded', String(this._isDateRangeOpen));
+    if (btn) {
+      btn.setAttribute('aria-expanded', String(this._isDateRangeOpen));
+      btn.classList.toggle('active', Boolean(this._isDateRangeOpen || this.activePeriod === 'custom'));
+    }
     if (calPopover) calPopover.style.display = this._isDateRangeOpen && this._isCalendarOpen ? 'block' : 'none';
     this.syncCustomDateTriggerLabels();
+    this.syncRangeToggleButtons();
   }
 
-  applyCustomDateRangeFromInputs() {
+  syncPriceSliderBoundsFromItems(items = []) {
+    const itemsMax = computePriceSliderMax(items);
+    const hasPriceFilter = Boolean(this.querySelector('#search-price')?.value?.trim());
+    this._priceSliderMax = hasPriceFilter
+      ? Math.max(this._priceSliderMax || 0, itemsMax)
+      : itemsMax;
+    if (this._isPriceRangeOpen) {
+      this.syncPriceRangePanelUI();
+    }
+  }
+
+  populatePriceRangeInputsFromFilter() {
+    const items = store.getState().items || [];
+    const itemsMax = computePriceSliderMax(items);
+    const raw = this.querySelector('#search-price')?.value?.trim() || '';
+    const { min, max } = parsePriceRangeBounds(raw);
+
+    if (!raw || (min === null && max === null)) {
+      this._priceSliderMax = itemsMax;
+      this._draftPriceMin = '0';
+      this._draftPriceMax = itemsMax > 0 ? formatNumberWithCommas(String(itemsMax)) : '0';
+    } else {
+      const upperBound = Math.max(itemsMax, max !== null ? max : (min || 0), this._priceSliderMax || 0);
+      this._priceSliderMax = upperBound;
+      this._draftPriceMin = min !== null ? formatNumberWithCommas(String(min)) : '0';
+      this._draftPriceMax = max !== null
+        ? formatNumberWithCommas(String(max))
+        : (upperBound > 0 ? formatNumberWithCommas(String(upperBound)) : '');
+    }
+
+    const minInput = this.querySelector('#spotlight-price-min-input');
+    const maxInput = this.querySelector('#spotlight-price-max-input');
+    if (minInput) minInput.value = this._draftPriceMin;
+    if (maxInput) maxInput.value = this._draftPriceMax;
+  }
+
+  updateDualRangeFill(minVal, maxVal, sliderMax) {
+    const fillEl = this.querySelector('#spotlight-price-slider-fill');
+    if (!fillEl) return;
+    if (!sliderMax || sliderMax <= 0) {
+      fillEl.style.left = '0%';
+      fillEl.style.width = '0%';
+      return;
+    }
+    const leftPct = Math.max(0, Math.min(100, (minVal / sliderMax) * 100));
+    const rightPct = Math.max(leftPct, Math.min(100, (maxVal / sliderMax) * 100));
+    fillEl.style.left = `${leftPct.toFixed(2)}%`;
+    fillEl.style.width = `${(rightPct - leftPct).toFixed(2)}%`;
+  }
+
+  syncPriceRangePanelUI() {
+    const panel = this.querySelector('#spotlight-price-range-panel');
+    const btn = this.querySelector('#btn-spotlight-price-range');
+    const hasPriceFilter = Boolean(this.querySelector('#search-price')?.value?.trim());
+    if (panel) panel.classList.toggle('is-open', this._isPriceRangeOpen);
+    if (btn) {
+      btn.setAttribute('aria-expanded', String(this._isPriceRangeOpen));
+      btn.classList.toggle('active', this._isPriceRangeOpen || hasPriceFilter);
+    }
+    this.syncRangeToggleButtons();
+
+    const sliderMax = Math.max(0, Number(this._priceSliderMax) || 0);
+    const minSlider = this.querySelector('#spotlight-price-range-min');
+    const maxSlider = this.querySelector('#spotlight-price-range-max');
+    const minInput = this.querySelector('#spotlight-price-min-input');
+    const maxInput = this.querySelector('#spotlight-price-max-input');
+    const boundMaxEl = this.querySelector('#spotlight-price-bound-max');
+
+    if (boundMaxEl) boundMaxEl.textContent = formatNumberWithCommas(String(sliderMax));
+
+    const parsedMin = Number(String(minInput?.value || '0').replace(/,/g, ''));
+    const parsedMax = Number(String(maxInput?.value ?? sliderMax).replace(/,/g, ''));
+    const curMin = Number.isFinite(parsedMin) ? Math.max(0, Math.min(sliderMax, parsedMin)) : 0;
+    const curMax = Number.isFinite(parsedMax) ? Math.max(curMin, Math.min(sliderMax, parsedMax)) : sliderMax;
+
+    if (minSlider && maxSlider) {
+      minSlider.max = String(sliderMax);
+      maxSlider.max = String(sliderMax);
+      minSlider.step = '1';
+      maxSlider.step = '1';
+      minSlider.disabled = sliderMax <= 0;
+      maxSlider.disabled = sliderMax <= 0;
+      minSlider.value = String(curMin);
+      maxSlider.value = String(curMax);
+      minSlider.style.zIndex = curMin >= sliderMax && sliderMax > 0 ? '4' : '3';
+    }
+    this.updateDualRangeFill(curMin, curMax, sliderMax);
+    this.updatePriceRangeCountPreview(curMin, curMax);
+  }
+
+  updatePriceRangeCountPreview(minVal, maxVal) {
+    const badge = this.querySelector('#spotlight-price-range-count');
+    if (!badge) return;
+    const count = countItemsInPriceRange(store.getState().items || [], minVal, maxVal);
+    badge.textContent = `${formatNumberWithCommas(String(count))}건`;
+  }
+
+  updateDateRangeCountPreview() {
+    const badge = this.querySelector('#spotlight-date-range-count');
+    if (!badge) return;
+    const startVal = (this._draftStartDate || '').trim();
+    const endVal = (this._draftEndDate || '').trim();
+    if (!startVal && !endVal) {
+      badge.textContent = '';
+      badge.style.display = 'none';
+      return;
+    }
+    const count = countItemsInDateRange(store.getState().items || [], startVal, endVal);
+    badge.textContent = `${formatNumberWithCommas(String(count))}건`;
+    badge.style.display = 'inline-flex';
+  }
+
+  handlePriceSliderInput(which) {
+    const minSlider = this.querySelector('#spotlight-price-range-min');
+    const maxSlider = this.querySelector('#spotlight-price-range-max');
+    const minInput = this.querySelector('#spotlight-price-min-input');
+    const maxInput = this.querySelector('#spotlight-price-max-input');
+    if (!minSlider || !maxSlider) return;
+
+    const sliderMax = Math.max(0, Number(this._priceSliderMax) || 0);
+    const step = computePriceSliderStep(sliderMax);
+    let minVal = which === 'min'
+      ? snapPriceSliderValue(minSlider.value, sliderMax, step)
+      : (Number(minSlider.value) || 0);
+    let maxVal = which === 'max'
+      ? snapPriceSliderValue(maxSlider.value, sliderMax, step)
+      : (Number(maxSlider.value) || 0);
+
+    if (which === 'min' && minVal > maxVal) {
+      minVal = maxVal;
+    } else if (which === 'max' && maxVal < minVal) {
+      maxVal = minVal;
+    }
+    minSlider.value = String(minVal);
+    maxSlider.value = String(maxVal);
+
+    minSlider.style.zIndex = minVal >= sliderMax && sliderMax > 0 ? '4' : '3';
+    if (minInput) minInput.value = formatNumberWithCommas(String(minVal));
+    if (maxInput) maxInput.value = formatNumberWithCommas(String(maxVal));
+    this.updateDualRangeFill(minVal, maxVal, sliderMax);
+    this.updatePriceRangeCountPreview(minVal, maxVal);
+    this.schedulePriceRangeApply(180);
+  }
+
+  handlePriceManualInput(which) {
+    const inputEl = this.querySelector(which === 'min' ? '#spotlight-price-min-input' : '#spotlight-price-max-input');
+    if (!inputEl) return;
+    formatInputElementWithCommas(inputEl);
+
+    const sliderMax = Math.max(0, Number(this._priceSliderMax) || 0);
+    const minSlider = this.querySelector('#spotlight-price-range-min');
+    const maxSlider = this.querySelector('#spotlight-price-range-max');
+    const minRaw = String(this.querySelector('#spotlight-price-min-input')?.value || '').replace(/,/g, '').trim();
+    const maxRaw = String(this.querySelector('#spotlight-price-max-input')?.value || '').replace(/,/g, '').trim();
+
+    const parsedMin = minRaw === '' ? 0 : Number(minRaw);
+    const parsedMax = maxRaw === '' ? sliderMax : Number(maxRaw);
+    const clampedMin = Number.isFinite(parsedMin) ? Math.max(0, Math.min(sliderMax, parsedMin)) : 0;
+    const clampedMax = Number.isFinite(parsedMax) ? Math.max(clampedMin, Math.min(sliderMax, parsedMax)) : sliderMax;
+
+    if (minSlider) minSlider.value = String(clampedMin);
+    if (maxSlider) maxSlider.value = String(clampedMax);
+    this.updateDualRangeFill(clampedMin, clampedMax, sliderMax);
+    this.updatePriceRangeCountPreview(
+      minRaw === '' ? null : (Number.isFinite(parsedMin) ? parsedMin : null),
+      maxRaw === '' ? null : (Number.isFinite(parsedMax) ? parsedMax : null)
+    );
+    this.schedulePriceRangeApply(260);
+  }
+
+  schedulePriceRangeApply(delayMs = 180) {
+    clearTimeout(this._priceApplyTimer);
+    this._priceApplyTimer = setTimeout(() => {
+      this._priceApplyTimer = null;
+      this.applyPriceRangeFromInputs({ focusInput: false });
+    }, delayMs);
+  }
+
+  applyPriceRangeFromInputs({ focusInput = false } = {}) {
+    clearTimeout(this._priceApplyTimer);
+    this._priceApplyTimer = null;
+
+    const minRaw = String(this.querySelector('#spotlight-price-min-input')?.value || '').replace(/,/g, '').trim();
+    const maxRaw = String(this.querySelector('#spotlight-price-max-input')?.value || '').replace(/,/g, '').trim();
+    const currentPriceVal = this.querySelector('#search-price')?.value?.trim() || '';
+    const sliderMax = Math.max(0, Number(this._priceSliderMax) || 0);
+
+    this.syncPriceRangePanelUI();
+
+    const minNum = minRaw !== '' ? Number(minRaw) : null;
+    const maxNum = maxRaw !== '' ? Number(maxRaw) : null;
+    let nextVal = '';
+    if (minNum !== null && Number.isFinite(minNum) && maxNum !== null && Number.isFinite(maxNum)) {
+      const lo = Math.min(minNum, maxNum);
+      const hi = Math.max(minNum, maxNum);
+      if (!(lo === 0 && sliderMax > 0 && hi >= sliderMax)) {
+        nextVal = `${lo} ${hi}`;
+      }
+    } else if (minNum !== null && Number.isFinite(minNum)) {
+      if (minNum > 0) nextVal = String(minNum);
+    } else if (maxNum !== null && Number.isFinite(maxNum)) {
+      if (!(sliderMax > 0 && maxNum >= sliderMax)) {
+        nextVal = `0 ${maxNum}`;
+      }
+    }
+
+    if (!nextVal) {
+      if (currentPriceVal) this.clearFilter('price');
+    } else if (nextVal !== currentPriceVal) {
+      this.setFilter('price', nextVal);
+    }
+    if (focusInput) this.focusSpotlightInput();
+  }
+
+  applyCustomDateRangeFromInputs({ keepCalendarOpen = false, focusInput = false } = {}) {
     const startVal = (this._draftStartDate || '').trim();
     const endVal = (this._draftEndDate || '').trim();
 
-    this._isCalendarOpen = false;
-    this._isDateRangeOpen = false;
+    if (!keepCalendarOpen) {
+      this._isCalendarOpen = false;
+    }
     this.syncDateRangePanelUI();
 
     if (!startVal && !endVal) {
       this.applyPeriod('all', true);
-      this.focusSpotlightInput();
+      if (focusInput) this.focusSpotlightInput();
       return;
     }
 
@@ -805,7 +1113,7 @@ export class ExpenseSearch extends HTMLElement {
     this.updatePillUI();
     this.renderSpotlightTokens();
     this.triggerSearch();
-    this.focusSpotlightInput();
+    if (focusInput) this.focusSpotlightInput();
   }
 
   applyAndCloseSpotlight() {
@@ -833,7 +1141,8 @@ export class ExpenseSearch extends HTMLElement {
         this.updatePillUI();
       } else if (key === 'cancelStatus') {
         this.cancelStatus = normalizeCancelStatusValue(val);
-        this.syncCancelStatusUI();
+        this._isPriceRangeOpen = false;
+    this.syncCancelStatusUI();
       } else {
         const input = this.querySelector(`#search-${key}`);
         if (input) input.value = val;
@@ -844,46 +1153,38 @@ export class ExpenseSearch extends HTMLElement {
     spotlightInput.value = freeText;
     this.syncClearButtonUI();
     this.syncFilterChipsSelection();
+    this.syncPriceRangePanelUI();
     this.renderSpotlightTokens();
   }
 
   renderSpotlightTokens() {
-    const container = this.querySelector('#spotlight-active-tokens');
-    if (!container) return;
+    const bar = this.querySelector('#spotlight-active-chips-bar');
+    if (!bar) return;
 
-    const tokenFields = ['currency', 'kind', 'method', 'owner', 'price', 'memo'];
-    const tokens = [];
-    for (const key of tokenFields) {
-      const val = this.querySelector(`#search-${key}`)?.value.trim();
-      if (val) {
-        tokens.push({ key, label: SPOTLIGHT_FIELD_META[key]?.label || key, val, cls: SPOTLIGHT_FIELD_META[key]?.badgeCls || '' });
-      }
+    const searchChips = this.getActiveChips();
+    const { chartSelectedKinds, chartSelectedDate, chartSelectedDates } = store.getState();
+    const chartChips = [];
+    if (Array.isArray(chartSelectedKinds)) {
+      const kindsVal = chartSelectedKinds.length <= 2
+        ? chartSelectedKinds.join(', ')
+        : `${chartSelectedKinds.length}개 분류`;
+      chartChips.push({ key: 'chartKinds', label: '분류', val: kindsVal });
     }
-    if (this.cancelStatus) {
-      tokens.push({
-        key: 'cancelStatus',
-        label: SPOTLIGHT_FIELD_META.cancelStatus.label,
-        val: formatCancelStatusLabel(this.cancelStatus),
-        cls: SPOTLIGHT_FIELD_META.cancelStatus.badgeCls
-      });
-    }
-    if (this.activePeriod === 'custom') {
-      const dateVal = this.querySelector('#search-date')?.value.trim();
-      if (dateVal) {
-        const parts = dateVal.split(/\s+/).filter(Boolean);
-        const displayDate = parts.length >= 2 && parts[0] === parts[1]
-          ? parts[0]
-          : (parts.length >= 2 ? `${parts[0]} ~ ${parts[1]}` : dateVal);
-        tokens.push({ key: 'date', label: '날짜', val: displayDate, cls: SPOTLIGHT_FIELD_META.date.badgeCls });
-      }
+    if (chartSelectedDate) {
+      const dateVal = Array.isArray(chartSelectedDates) && chartSelectedDates.length > 1
+        ? chartSelectedDates.map((d) => formatDateWithWeekday(d)).join(', ')
+        : formatDateWithWeekday(chartSelectedDate);
+      chartChips.push({ key: 'chartDate', label: '날짜', val: dateVal });
     }
 
-    container.innerHTML = tokens.map((t) => `
-      <span class="spotlight-token ${t.cls}">
-        <span class="spotlight-token-text">${t.label}: <strong>${this.escape(t.val)}</strong></span>
-        <button type="button" class="spotlight-token-remove" data-type="${t.key}" title="${t.label} 필터 제거" aria-label="${t.label} 필터 제거">&times;</button>
-      </span>
-    `).join('');
+    const chips = [...searchChips, ...chartChips];
+    if (chips.length === 0) {
+      bar.innerHTML = '';
+      bar.style.display = 'none';
+    } else {
+      bar.style.display = 'flex';
+      bar.innerHTML = renderActiveChipsBarHtml(chips, 'btn-spotlight-clear-all-chips', (v) => this.escape(v));
+    }
   }
 
   removeLastActiveToken() {
@@ -915,14 +1216,14 @@ export class ExpenseSearch extends HTMLElement {
       { field: 'method', label: '결제', list: this.options.methods || [] }
     ];
     for (const g of quickGroups) {
-      const currentVal = this.querySelector(`#search-${g.field}`)?.value.trim() || '';
+      const selectedSet = new Set(splitFilterOrTerms(this.querySelector(`#search-${g.field}`)?.value || ''));
       for (const opt of g.list.slice(0, 6)) {
         suggestions.push({
           type: 'chip',
           field: g.field,
           label: g.label,
           value: opt,
-          active: opt === currentVal
+          active: selectedSet.has(opt)
         });
       }
     }
@@ -1132,7 +1433,12 @@ export class ExpenseSearch extends HTMLElement {
       const inputEl = this.querySelector(`#search-${field}`);
       if (!inputEl) return;
 
-      inputEl.value = (action === 'toggle-chip' && inputEl.value.trim() === val) ? '' : val;
+      if (action === 'toggle-chip') {
+        inputEl.value = toggleMultiFilterValue(inputEl.value, val);
+      } else {
+        const existing = splitFilterOrTerms(inputEl.value);
+        inputEl.value = existing.includes(val) ? existing.join(', ') : [...existing, val].filter(Boolean).join(', ');
+      }
       if (field === 'kind') store.setChartSelectedKinds(null);
 
       if (action === 'add-filter') {
@@ -1234,7 +1540,7 @@ export class ExpenseSearch extends HTMLElement {
       if (!picker || !fieldCell) return;
 
       const items = Array.isArray(list) ? list : [];
-      const currentVal = inputEl?.value.trim() || '';
+      const selectedSet = new Set(splitFilterOrTerms(inputEl?.value || ''));
       fieldCell.classList.toggle('mobile-has-filter-chips', items.length > 0);
       if (items.length === 0) {
         picker.innerHTML = '';
@@ -1242,7 +1548,7 @@ export class ExpenseSearch extends HTMLElement {
       }
 
       picker.innerHTML = items.map((opt) => `
-        <button type="button" class="mobile-option-chip ${opt === currentVal ? 'active' : ''}" data-value="${this.escape(opt)}">
+        <button type="button" class="mobile-option-chip ${selectedSet.has(opt) ? 'active' : ''}" data-value="${this.escape(opt)}">
           ${this.escape(opt)}
         </button>
       `).join('');
@@ -1263,9 +1569,9 @@ export class ExpenseSearch extends HTMLElement {
     const inputEl = this.querySelector(`#${inputId}`);
     const picker = this.querySelector(`.mobile-filter-chips[data-input-id="${inputId}"]`);
     if (!inputEl || !picker) return;
-    const val = inputEl.value.trim();
+    const selectedSet = new Set(splitFilterOrTerms(inputEl.value));
     picker.querySelectorAll('.mobile-option-chip').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.value === val);
+      btn.classList.toggle('active', selectedSet.has(btn.dataset.value));
     });
   }
 
@@ -1327,7 +1633,8 @@ export class ExpenseSearch extends HTMLElement {
       store.setChartSelectedDate(null);
     } else if (type === 'cancelStatus') {
       this.cancelStatus = normalizeCancelStatusValue(value || '');
-      this.syncCancelStatusUI();
+      this._isPriceRangeOpen = false;
+    this.syncCancelStatusUI();
     } else {
       const targetType = (type === 'country') ? 'currency' : type;
       const input = this.querySelector(`#search-${targetType}`) || this.querySelector(`#search-${type}`);
@@ -1336,6 +1643,7 @@ export class ExpenseSearch extends HTMLElement {
     }
     this.syncClearButtonUI();
     this.syncFilterChipsSelection();
+    this.syncPriceRangePanelUI();
     this.renderSpotlightTokens();
     this.renderActiveChips();
     this.triggerSearch();
@@ -1351,7 +1659,8 @@ export class ExpenseSearch extends HTMLElement {
       this.applyPeriod('this-month', false);
     } else if (type === 'cancelStatus') {
       this.cancelStatus = '';
-      this.syncCancelStatusUI();
+      this._isPriceRangeOpen = false;
+    this.syncCancelStatusUI();
       this.restorePeriodBeforeQuickUnconfirmed();
     } else {
       const targetType = (type === 'country') ? 'currency' : type;
@@ -1361,6 +1670,7 @@ export class ExpenseSearch extends HTMLElement {
     }
     this.syncClearButtonUI();
     this.syncFilterChipsSelection();
+    this.syncPriceRangePanelUI();
     this.renderSpotlightTokens();
     this.renderActiveChips();
     this.renderSpotlightSuggestions();
@@ -1375,7 +1685,8 @@ export class ExpenseSearch extends HTMLElement {
     for (const key of ['currency', 'kind', 'method', 'owner', 'price', 'memo']) {
       const val = this.querySelector(`#search-${key}`)?.value.trim();
       if (val) {
-        chips.push({ key, label: SPOTLIGHT_FIELD_META[key].label, val });
+        const displayVal = key === 'price' ? formatPriceRangeLabel(val) : val;
+        chips.push({ key, label: SPOTLIGHT_FIELD_META[key].label, val: displayVal });
       }
     }
     if (this.cancelStatus) {
@@ -1405,6 +1716,8 @@ export class ExpenseSearch extends HTMLElement {
   }
 
   resetFilters() {
+    clearTimeout(this._priceApplyTimer);
+    this._priceApplyTimer = null;
     this._committedQuery = '';
     this.searchMatchMode = 'similar';
     this.cancelStatus = '';
@@ -1415,6 +1728,8 @@ export class ExpenseSearch extends HTMLElement {
     this.querySelectorAll('#spotlight-advanced-panel input[type="text"]').forEach((input) => {
       input.value = '';
     });
+    this.populatePriceRangeInputsFromFilter();
+    this.syncPriceRangePanelUI();
     this.syncClearButtonUI();
     this.syncSearchMatchModeUI();
     this.syncFilterChipsSelection();

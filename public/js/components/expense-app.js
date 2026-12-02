@@ -3,6 +3,7 @@ import { store } from '../store.js';
 import { formatCurrencyTotalsHtml, isUnconfirmedCancellation, parseLinkedItemIds, serializeLinkedItemIds } from '../utils/format.js';
 import { formatDateWithWeekday, getTodayLocalDate } from '../utils/date.js';
 import { filterItemsByChartSelection } from '../utils/stats.js';
+import { renderActiveChipsBarHtml } from '../utils/spotlight.js';
 import { exportDb, exportToCsv } from '../utils/csv.js';
 import { getLastSeenUpdateVersion, hasUnreadUpdates } from '../utils/updates.js';
 import './mode-toast.js';
@@ -952,15 +953,7 @@ export class ExpenseApp extends HTMLElement {
         chipsBar.style.display = 'none';
       } else {
         chipsBar.style.display = 'flex';
-        chipsBar.innerHTML = `
-          ${chips.map((c) => `
-            <span class="active-filter-chip">
-              <span class="chip-label">${c.label}: <strong>${searchEl.escape(c.val)}</strong></span>
-              <button type="button" class="btn-chip-remove" data-type="${c.key}" title="필터 삭제">&times;</button>
-            </span>
-          `).join('')}
-          <button type="button" class="btn-clear-all-chips" id="btn-mobile-clear-all-chips">초기화</button>
-        `;
+        chipsBar.innerHTML = renderActiveChipsBarHtml(chips, 'btn-mobile-clear-all-chips', (v) => searchEl.escape(v));
       }
     }
   }

@@ -25,7 +25,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(!indexHtml.includes('expense_theme') && !indexHtml.includes('expense_user_settings'), 'index.html removes theme switching storage script');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets fixed data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.20.8'), 'index.html references app.css v=3.20.8');
+assert.ok(indexHtml.includes('app.css?v=3.21.12'), 'index.html references app.css v=3.21.12');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -123,13 +123,13 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.20.8'), 'sw.js cache name updated to v3.20.8');
+assert.ok(swJs.includes('expense-tracker-v3.21.12'), 'sw.js cache name updated to v3.21.12');
 assert.ok(swJs.includes("cache: 'reload'"), 'sw.js pre-caches static assets with cache: reload');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(swJs.includes('/js/utils/updates.js'), 'sw.js caches updates.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.20.8', 'package.json version is 3.20.8');
+assert.equal(pkgJson.version, '3.21.12', 'package.json version is 3.21.12');
 assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
@@ -818,9 +818,17 @@ assert.ok(
 
 const {
   buildFilterClauses,
+  computePriceSliderMax,
+  countItemsInDateRange,
+  countItemsInPriceRange,
+  formatPriceRangeLabel,
   matchesSpotlightItem,
   normalizeCancelStatusValue,
-  parseSpotlightSyntax
+  normalizePriceRangeValue,
+  parsePriceRangeBounds,
+  parseSpotlightSyntax,
+  snapPriceSliderValue,
+  toggleMultiFilterValue
 } = await import('../public/js/utils/spotlight.js');
 
 assert.equal(normalizeCancelStatusValue('확인'), 'confirmed', 'normalizeCancelStatusValue maps 확인 to confirmed');
@@ -982,6 +990,94 @@ assert.ok(
   migratePbJs.includes('incomingOrder') &&
   migratePbJs.includes('sort_order'),
   'pb_hooks/pb_shared.js and pb_hooks/migrate.pb.js preserve option sort_order during migration'
+);
+
+// Issue #47: Price range filter helpers, dual-handle slider UI, and light/dark styling
+assert.equal(normalizePriceRangeValue('10,000 ~ 50,000'), '10000 50000', 'normalizePriceRangeValue normalizes tilde range');
+assert.equal(normalizePriceRangeValue('50000~10000'), '10000 50000', 'normalizePriceRangeValue sorts reversed bounds');
+assert.deepEqual(parsePriceRangeBounds('10000 50000'), { min: 10000, max: 50000 }, 'parsePriceRangeBounds parses min and max');
+assert.equal(formatPriceRangeLabel('10000 50000'), '10,000 ~ 50,000', 'formatPriceRangeLabel formats min/max range');
+assert.equal(computePriceSliderMax([{ price: 12000 }, { price: -45000 }]), 45000, 'computePriceSliderMax returns max absolute item price');
+assert.ok(
+  expenseSearchJs.includes('btn-spotlight-price-range') &&
+  expenseSearchJs.includes('spotlight-price-range-panel') &&
+  expenseSearchJs.includes('dual-range-slider') &&
+  expenseSearchJs.includes('spotlight-price-min-input') &&
+  expenseSearchJs.includes('spotlight-price-max-input') &&
+  formsCss.includes('.spotlight-price-range-panel') &&
+  formsCss.includes('.dual-range-slider') &&
+  formsCss.includes('[data-theme="dark"] .spotlight-price-range-panel') &&
+  formsCss.includes(':root:not([data-theme="light"]) .spotlight-price-range-panel'),
+  'expense-search.js and forms.css implement dual-handle price range slider and manual inputs in light/dark themes'
+);
+assert.ok(
+  !expenseSearchJs.includes('btn-mobile-apply-filters') &&
+  !formsCss.includes('btn-search-submit-mobile') &&
+  !formsCss.includes('.btn-sheet-cancel') &&
+  expenseSearchJs.includes('id="spotlight-active-chips-bar"') &&
+  expenseSearchJs.includes('btn-spotlight-clear-all-chips') &&
+  expenseSearchJs.includes('renderActiveChipsBarHtml') &&
+  !expenseSearchJs.includes('spotlight-active-tokens') &&
+  !formsCss.includes('.spotlight-token'),
+  'Spotlight search uses shared active-filter-chips bar with inline clear-all button instead of inline tokens or footer buttons'
+);
+assert.equal(
+  countItemsInPriceRange([{ price: 5000 }, { price: -25000 }, { price: 80000 }], 10000, 30000),
+  1,
+  'countItemsInPriceRange counts items by absolute price within inclusive bounds'
+);
+assert.equal(
+  countItemsInDateRange([{ date: '2026-11-01 10:00:00' }, { date: '2026-11-15' }, { date: '2026-12-01' }], '2026-11-20', '2026-11-01'),
+  2,
+  'countItemsInDateRange counts items inclusively even when bounds are reversed'
+);
+assert.ok(
+  expenseSearchJs.includes('id="spotlight-price-range-count"') &&
+  expenseSearchJs.includes('id="spotlight-date-range-count"') &&
+  formsCss.includes('.spotlight-range-count-badge') &&
+  formsCss.includes('[data-theme="dark"] .spotlight-range-count-badge'),
+  'Spotlight range panels display live matching item count preview badges in light and dark themes'
+);
+const spotlightUtilsJs = fs.readFileSync(path.join(publicDir, 'js/utils/spotlight.js'), 'utf-8');
+assert.ok(
+  baseCss.includes('--cat-owner-bg:') &&
+  baseCss.includes('--cat-kind-bg:') &&
+  baseCss.includes('--cat-method-bg:') &&
+  baseCss.includes('--cat-currency-bg:') &&
+  spotlightUtilsJs.includes('data-field="${c.key}"') &&
+  formsCss.includes('.active-filter-chip[data-field="owner"]') &&
+  formsCss.includes('.spotlight-quick-chip[data-field="kind"]') &&
+  formsCss.includes('.spotlight-suggestion-row[data-field="method"]') &&
+  formsCss.includes('#search-chips-currency .mobile-option-chip'),
+  'Filter chips and Spotlight quick/suggestion/detail chips reuse item-card category colors'
+);
+assert.ok(
+  expenseSearchJs.includes('this._isPriceRangeOpen = true;') &&
+  expenseSearchJs.includes('syncRangeToggleButtons()'),
+  'Spotlight search opens price range panel by default and flips between date and price range toggle buttons'
+);
+assert.ok(
+  !expenseSearchJs.includes('btn-spotlight-date-apply') &&
+  !expenseSearchJs.includes('btn-spotlight-price-apply') &&
+  !formsCss.includes('.spotlight-date-apply-btn') &&
+  expenseSearchJs.includes('schedulePriceRangeApply('),
+  'Spotlight date and price ranges apply immediately without apply buttons'
+);
+assert.equal(snapPriceSliderValue(123123, 123123, 1000), 123123, 'snapPriceSliderValue preserves exact non-multiple slider maximum');
+assert.equal(snapPriceSliderValue(122800, 123123, 1000), 123000, 'snapPriceSliderValue snaps intermediate values to step');
+assert.ok(
+  expenseSearchJs.includes("minSlider.step = '1'") &&
+  expenseSearchJs.includes("maxSlider.step = '1'") &&
+  expenseSearchJs.includes('snapPriceSliderValue(') &&
+  expenseSearchJs.includes('Boolean(this._isDateRangeOpen || this.activePeriod === \'custom\')'),
+  'Price range slider uses step=1 on DOM range inputs and custom period pill highlights when chosen'
+);
+assert.equal(toggleMultiFilterValue('식비', '카페'), '식비, 카페', 'toggleMultiFilterValue appends new option');
+assert.equal(toggleMultiFilterValue('식비, 카페', '식비'), '카페', 'toggleMultiFilterValue removes existing option');
+assert.ok(
+  expenseSearchJs.includes('toggleMultiFilterValue(inputEl.value, val)') &&
+  expenseSearchJs.includes('new Set(splitFilterOrTerms(inputEl.value))'),
+  'Detail and quick filter chips support multi-selection via comma-separated OR terms'
 );
 console.log('✓ Cancellation stats chart calculation & styles verified');
 
