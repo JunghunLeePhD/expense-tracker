@@ -2,7 +2,7 @@
  * Spotlight search syntax parsing, PocketBase filter clause building, and client-side matching.
  */
 
-import { normalizeDateRangeValue, normalizeSingleDateToken } from './date.js';
+import { normalizeDateRangeValue, normalizeItemDateKey, normalizeSingleDateToken, stepIsoDate } from './date.js';
 import { isCancellationItem, isConfirmedCancellation } from './format.js';
 
 export const SPOTLIGHT_FIELD_META = {
@@ -187,7 +187,12 @@ export function buildFilterClauses(filters = {}) {
     if (dateParts.length === 1) {
       filterClauses.push(`date >= '${escapeFilterValue(dateParts[0])}'`);
     } else if (dateParts.length >= 2) {
-      filterClauses.push(`date >= '${escapeFilterValue(dateParts[0])}' && date <= '${escapeFilterValue(dateParts[1])}'`);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dateParts[1])) {
+        const nextDay = stepIsoDate(dateParts[1], 1);
+        filterClauses.push(`date >= '${escapeFilterValue(dateParts[0])}' && date < '${escapeFilterValue(nextDay)}'`);
+      } else {
+        filterClauses.push(`date >= '${escapeFilterValue(dateParts[0])}' && date <= '${escapeFilterValue(dateParts[1])}'`);
+      }
     }
   }
 
@@ -332,7 +337,8 @@ export function matchesSpotlightItem(item, filters = {}) {
   if (filters.date && String(filters.date).trim()) {
     const normalizedDate = normalizeDateRangeValue(filters.date);
     const dateParts = normalizedDate.split(/\s+/).filter(Boolean);
-    const itemDate = String(item.date || '');
+    const rawItemDate = String(item.date || '').trim();
+    const itemDate = rawItemDate ? normalizeItemDateKey(rawItemDate) : '';
     if (dateParts.length === 1) {
       if (itemDate < dateParts[0]) return false;
     } else if (dateParts.length >= 2) {
