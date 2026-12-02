@@ -23,7 +23,9 @@ import {
   parsePriceRangeBounds,
   parseSpotlightSyntax,
   renderActiveChipsBarHtml,
-  snapPriceSliderValue
+  snapPriceSliderValue,
+  splitFilterOrTerms,
+  toggleMultiFilterValue
 } from '../utils/spotlight.js';
 
 /**
@@ -489,10 +491,11 @@ export class ExpenseSearch extends HTMLElement {
         if (!inputEl) return;
 
         const val = chipBtn.dataset.value || '';
-        inputEl.value = (inputEl.value.trim() === val) ? '' : val;
+        inputEl.value = toggleMultiFilterValue(inputEl.value, val);
         if (inputId === 'search-kind') store.setChartSelectedKinds(null);
         this.syncFilterChipsSelection(inputId);
         this.renderSpotlightTokens();
+        this.renderSpotlightSuggestions();
         this.triggerSearch();
       }
     });
@@ -1213,14 +1216,14 @@ export class ExpenseSearch extends HTMLElement {
       { field: 'method', label: '결제', list: this.options.methods || [] }
     ];
     for (const g of quickGroups) {
-      const currentVal = this.querySelector(`#search-${g.field}`)?.value.trim() || '';
+      const selectedSet = new Set(splitFilterOrTerms(this.querySelector(`#search-${g.field}`)?.value || ''));
       for (const opt of g.list.slice(0, 6)) {
         suggestions.push({
           type: 'chip',
           field: g.field,
           label: g.label,
           value: opt,
-          active: opt === currentVal
+          active: selectedSet.has(opt)
         });
       }
     }
@@ -1430,7 +1433,12 @@ export class ExpenseSearch extends HTMLElement {
       const inputEl = this.querySelector(`#search-${field}`);
       if (!inputEl) return;
 
-      inputEl.value = (action === 'toggle-chip' && inputEl.value.trim() === val) ? '' : val;
+      if (action === 'toggle-chip') {
+        inputEl.value = toggleMultiFilterValue(inputEl.value, val);
+      } else {
+        const existing = splitFilterOrTerms(inputEl.value);
+        inputEl.value = existing.includes(val) ? existing.join(', ') : [...existing, val].filter(Boolean).join(', ');
+      }
       if (field === 'kind') store.setChartSelectedKinds(null);
 
       if (action === 'add-filter') {
@@ -1532,7 +1540,7 @@ export class ExpenseSearch extends HTMLElement {
       if (!picker || !fieldCell) return;
 
       const items = Array.isArray(list) ? list : [];
-      const currentVal = inputEl?.value.trim() || '';
+      const selectedSet = new Set(splitFilterOrTerms(inputEl?.value || ''));
       fieldCell.classList.toggle('mobile-has-filter-chips', items.length > 0);
       if (items.length === 0) {
         picker.innerHTML = '';
@@ -1540,7 +1548,7 @@ export class ExpenseSearch extends HTMLElement {
       }
 
       picker.innerHTML = items.map((opt) => `
-        <button type="button" class="mobile-option-chip ${opt === currentVal ? 'active' : ''}" data-value="${this.escape(opt)}">
+        <button type="button" class="mobile-option-chip ${selectedSet.has(opt) ? 'active' : ''}" data-value="${this.escape(opt)}">
           ${this.escape(opt)}
         </button>
       `).join('');
@@ -1561,9 +1569,9 @@ export class ExpenseSearch extends HTMLElement {
     const inputEl = this.querySelector(`#${inputId}`);
     const picker = this.querySelector(`.mobile-filter-chips[data-input-id="${inputId}"]`);
     if (!inputEl || !picker) return;
-    const val = inputEl.value.trim();
+    const selectedSet = new Set(splitFilterOrTerms(inputEl.value));
     picker.querySelectorAll('.mobile-option-chip').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.value === val);
+      btn.classList.toggle('active', selectedSet.has(btn.dataset.value));
     });
   }
 

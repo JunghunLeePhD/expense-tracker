@@ -198,6 +198,19 @@ export function splitFilterOrTerms(rawValue) {
     .filter(Boolean);
 }
 
+/**
+ * Toggle an option value inside a comma-separated multi-select filter string.
+ */
+export function toggleMultiFilterValue(rawValue, optionValue) {
+  const current = splitFilterOrTerms(rawValue);
+  const target = String(optionValue || '').trim();
+  if (!target) return current.join(', ');
+  if (current.includes(target)) {
+    return current.filter((v) => v !== target).join(', ');
+  }
+  return [...current, target].join(', ');
+}
+
 export function buildFieldLikeClause(fields, rawValue, { allowCommaOr = true, exact = false } = {}) {
   const trimmed = String(rawValue || '').trim();
   if (!trimmed) return null;
