@@ -681,7 +681,7 @@ export class ExpenseSearch extends HTMLElement {
 
   syncSpotlightScopeUI() {
     this.querySelector('#btn-spotlight-all-period')?.classList.toggle('active', this.activePeriod === 'all');
-    this.querySelector('#btn-spotlight-custom-period')?.classList.toggle('active', this.activePeriod === 'custom');
+    this.querySelector('#btn-spotlight-custom-period')?.classList.toggle('active', Boolean(this._isDateRangeOpen || this.activePeriod === 'custom'));
 
     const summaryEl = this.querySelector('#spotlight-scope-summary');
     if (!summaryEl) return;
@@ -855,7 +855,10 @@ export class ExpenseSearch extends HTMLElement {
     const btn = this.querySelector('#btn-spotlight-custom-period');
     const calPopover = this.querySelector('#spotlight-calendar-popover');
     if (panel) panel.classList.toggle('is-open', this._isDateRangeOpen);
-    if (btn) btn.setAttribute('aria-expanded', String(this._isDateRangeOpen));
+    if (btn) {
+      btn.setAttribute('aria-expanded', String(this._isDateRangeOpen));
+      btn.classList.toggle('active', Boolean(this._isDateRangeOpen || this.activePeriod === 'custom'));
+    }
     if (calPopover) calPopover.style.display = this._isDateRangeOpen && this._isCalendarOpen ? 'block' : 'none';
     this.syncCustomDateTriggerLabels();
     this.syncRangeToggleButtons();
