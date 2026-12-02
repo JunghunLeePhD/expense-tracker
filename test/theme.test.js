@@ -25,7 +25,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(!indexHtml.includes('expense_theme') && !indexHtml.includes('expense_user_settings'), 'index.html removes theme switching storage script');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets fixed data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.21.8'), 'index.html references app.css v=3.21.8');
+assert.ok(indexHtml.includes('app.css?v=3.21.9'), 'index.html references app.css v=3.21.9');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -123,13 +123,13 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.21.8'), 'sw.js cache name updated to v3.21.8');
+assert.ok(swJs.includes('expense-tracker-v3.21.9'), 'sw.js cache name updated to v3.21.9');
 assert.ok(swJs.includes("cache: 'reload'"), 'sw.js pre-caches static assets with cache: reload');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(swJs.includes('/js/utils/updates.js'), 'sw.js caches updates.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.21.8', 'package.json version is 3.21.8');
+assert.equal(pkgJson.version, '3.21.9', 'package.json version is 3.21.9');
 assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
@@ -826,7 +826,8 @@ const {
   normalizeCancelStatusValue,
   normalizePriceRangeValue,
   parsePriceRangeBounds,
-  parseSpotlightSyntax
+  parseSpotlightSyntax,
+  snapPriceSliderValue
 } = await import('../public/js/utils/spotlight.js');
 
 assert.equal(normalizeCancelStatusValue('확인'), 'confirmed', 'normalizeCancelStatusValue maps 확인 to confirmed');
@@ -1060,6 +1061,14 @@ assert.ok(
   !formsCss.includes('.spotlight-date-apply-btn') &&
   expenseSearchJs.includes('schedulePriceRangeApply('),
   'Spotlight date and price ranges apply immediately without apply buttons'
+);
+assert.equal(snapPriceSliderValue(123123, 123123, 1000), 123123, 'snapPriceSliderValue preserves exact non-multiple slider maximum');
+assert.equal(snapPriceSliderValue(122800, 123123, 1000), 123000, 'snapPriceSliderValue snaps intermediate values to step');
+assert.ok(
+  expenseSearchJs.includes("minSlider.step = '1'") &&
+  expenseSearchJs.includes("maxSlider.step = '1'") &&
+  expenseSearchJs.includes('snapPriceSliderValue('),
+  'Price range slider uses step=1 on DOM range inputs so the right end reaches exact maximum'
 );
 console.log('✓ Cancellation stats chart calculation & styles verified');
 

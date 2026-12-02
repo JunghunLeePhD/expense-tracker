@@ -22,7 +22,8 @@ import {
   normalizePriceRangeValue,
   parsePriceRangeBounds,
   parseSpotlightSyntax,
-  renderActiveChipsBarHtml
+  renderActiveChipsBarHtml,
+  snapPriceSliderValue
 } from '../utils/spotlight.js';
 
 /**
@@ -922,7 +923,6 @@ export class ExpenseSearch extends HTMLElement {
     this.syncRangeToggleButtons();
 
     const sliderMax = Math.max(0, Number(this._priceSliderMax) || 0);
-    const step = computePriceSliderStep(sliderMax);
     const minSlider = this.querySelector('#spotlight-price-range-min');
     const maxSlider = this.querySelector('#spotlight-price-range-max');
     const minInput = this.querySelector('#spotlight-price-min-input');
@@ -939,8 +939,8 @@ export class ExpenseSearch extends HTMLElement {
     if (minSlider && maxSlider) {
       minSlider.max = String(sliderMax);
       maxSlider.max = String(sliderMax);
-      minSlider.step = String(step);
-      maxSlider.step = String(step);
+      minSlider.step = '1';
+      maxSlider.step = '1';
       minSlider.disabled = sliderMax <= 0;
       maxSlider.disabled = sliderMax <= 0;
       minSlider.value = String(curMin);
@@ -981,16 +981,21 @@ export class ExpenseSearch extends HTMLElement {
     if (!minSlider || !maxSlider) return;
 
     const sliderMax = Math.max(0, Number(this._priceSliderMax) || 0);
-    let minVal = Number(minSlider.value) || 0;
-    let maxVal = Number(maxSlider.value) || 0;
+    const step = computePriceSliderStep(sliderMax);
+    let minVal = which === 'min'
+      ? snapPriceSliderValue(minSlider.value, sliderMax, step)
+      : (Number(minSlider.value) || 0);
+    let maxVal = which === 'max'
+      ? snapPriceSliderValue(maxSlider.value, sliderMax, step)
+      : (Number(maxSlider.value) || 0);
 
     if (which === 'min' && minVal > maxVal) {
       minVal = maxVal;
-      minSlider.value = String(minVal);
     } else if (which === 'max' && maxVal < minVal) {
       maxVal = minVal;
-      maxSlider.value = String(maxVal);
     }
+    minSlider.value = String(minVal);
+    maxSlider.value = String(maxVal);
 
     minSlider.style.zIndex = minVal >= sliderMax && sliderMax > 0 ? '4' : '3';
     if (minInput) minInput.value = formatNumberWithCommas(String(minVal));

@@ -175,6 +175,18 @@ export function computePriceSliderStep(maxVal = 0) {
   return 5000;
 }
 
+/**
+ * Snap a dragged slider value to `step` while always allowing exact `0` and `maxVal`.
+ */
+export function snapPriceSliderValue(rawVal, maxVal = 0, step = 1) {
+  const max = Math.max(0, Number(maxVal) || 0);
+  const raw = Number(rawVal);
+  if (!Number.isFinite(raw) || raw <= 0) return 0;
+  if (raw >= max) return max;
+  const s = Math.max(1, Number(step) || 1);
+  return Math.min(max, Math.round(raw / s) * s);
+}
+
 export function escapeFilterValue(value) {
   return String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 }
