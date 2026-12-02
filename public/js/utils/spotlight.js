@@ -498,7 +498,7 @@ export function renderActiveChipsBarHtml(chips = [], clearBtnId = 'btn-mobile-cl
   if (!Array.isArray(chips) || chips.length === 0) return '';
   return `
     ${chips.map((c) => `
-      <span class="active-filter-chip">
+      <span class="active-filter-chip" data-field="${c.key}">
         <span class="chip-label">${c.label}: <strong>${escapeFn(c.val)}</strong></span>
         <button type="button" class="btn-chip-remove" data-type="${c.key}" title="필터 삭제">&times;</button>
       </span>

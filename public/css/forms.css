@@ -91,13 +91,14 @@
   border: none;
   font-size: 1rem;
   line-height: 1;
-  color: #7c3aed;
+  color: inherit;
+  opacity: 0.78;
   cursor: pointer;
   padding: 0;
 }
 
 .btn-chip-remove:hover {
-  color: #4c1d95;
+  opacity: 1;
 }
 
 .btn-clear-all-chips {
@@ -2052,4 +2053,168 @@
     border-color: #334155;
     color: #ffffff !important;
   }
+}
+
+/* ==========================================================================
+   Category Color Parity Across Active Chips & Spotlight Filters
+   ========================================================================== */
+
+.mobile-active-chips-bar .active-filter-chip[data-field="owner"] {
+  background: var(--cat-owner-bg);
+  color: var(--cat-owner-fg);
+  border-color: var(--cat-owner-border);
+}
+
+.mobile-active-chips-bar .active-filter-chip[data-field="kind"],
+.mobile-active-chips-bar .active-filter-chip[data-field="chartKinds"] {
+  background: var(--cat-kind-bg);
+  color: var(--cat-kind-fg);
+  border-color: var(--cat-kind-border);
+}
+
+.mobile-active-chips-bar .active-filter-chip[data-field="method"] {
+  background: var(--cat-method-bg);
+  color: var(--cat-method-fg);
+  border-color: var(--cat-method-border);
+}
+
+.mobile-active-chips-bar .active-filter-chip[data-field="currency"] {
+  background: var(--cat-currency-bg);
+  color: var(--cat-currency-fg);
+  border-color: var(--cat-currency-border);
+}
+
+.mobile-active-chips-bar .active-filter-chip[data-field="cancelStatus"] {
+  background: var(--cat-cancel-bg);
+  color: var(--cat-cancel-fg);
+  border-color: var(--cat-cancel-border);
+}
+
+.spotlight-quick-chips .spotlight-quick-chip[data-field="owner"] {
+  background: var(--cat-owner-bg);
+  border-color: var(--cat-owner-border);
+  color: var(--cat-owner-fg);
+}
+
+.spotlight-quick-chips .spotlight-quick-chip[data-field="kind"] {
+  background: var(--cat-kind-bg);
+  border-color: var(--cat-kind-border);
+  color: var(--cat-kind-fg);
+}
+
+.spotlight-quick-chips .spotlight-quick-chip[data-field="method"] {
+  background: var(--cat-method-bg);
+  border-color: var(--cat-method-border);
+  color: var(--cat-method-fg);
+}
+
+.spotlight-quick-chips .spotlight-quick-chip[data-field="currency"] {
+  background: var(--cat-currency-bg);
+  border-color: var(--cat-currency-border);
+  color: var(--cat-currency-fg);
+}
+
+.spotlight-quick-chips .spotlight-quick-chip[data-field] .spotlight-chip-cat {
+  color: inherit;
+  opacity: 0.82;
+}
+
+.spotlight-quick-chips .spotlight-quick-chip[data-field="owner"].active {
+  background: var(--cat-owner-solid);
+  border-color: var(--cat-owner-solid);
+  color: #ffffff;
+}
+
+.spotlight-quick-chips .spotlight-quick-chip[data-field="kind"].active {
+  background: var(--cat-kind-solid);
+  border-color: var(--cat-kind-solid);
+  color: #ffffff;
+}
+
+.spotlight-quick-chips .spotlight-quick-chip[data-field="method"].active {
+  background: var(--cat-method-solid);
+  border-color: var(--cat-method-solid);
+  color: #ffffff;
+}
+
+.spotlight-quick-chips .spotlight-quick-chip[data-field="currency"].active {
+  background: var(--cat-currency-solid);
+  border-color: var(--cat-currency-solid);
+  color: #ffffff;
+}
+
+.spotlight-suggestion-list .spotlight-suggestion-row[data-field="owner"] .spotlight-row-badge {
+  background: var(--cat-owner-bg);
+  color: var(--cat-owner-fg);
+  border: 1px solid var(--cat-owner-border);
+}
+
+.spotlight-suggestion-list .spotlight-suggestion-row[data-field="kind"] .spotlight-row-badge {
+  background: var(--cat-kind-bg);
+  color: var(--cat-kind-fg);
+  border: 1px solid var(--cat-kind-border);
+}
+
+.spotlight-suggestion-list .spotlight-suggestion-row[data-field="method"] .spotlight-row-badge {
+  background: var(--cat-method-bg);
+  color: var(--cat-method-fg);
+  border: 1px solid var(--cat-method-border);
+}
+
+.spotlight-suggestion-list .spotlight-suggestion-row[data-field="currency"] .spotlight-row-badge {
+  background: var(--cat-currency-bg);
+  color: var(--cat-currency-fg);
+  border: 1px solid var(--cat-currency-border);
+}
+
+#search-chips-owner .mobile-option-chip {
+  background: var(--cat-owner-bg);
+  border-color: var(--cat-owner-border);
+  color: var(--cat-owner-fg);
+}
+
+#search-chips-kind .mobile-option-chip {
+  background: var(--cat-kind-bg);
+  border-color: var(--cat-kind-border);
+  color: var(--cat-kind-fg);
+}
+
+#search-chips-method .mobile-option-chip {
+  background: var(--cat-method-bg);
+  border-color: var(--cat-method-border);
+  color: var(--cat-method-fg);
+}
+
+#search-chips-currency .mobile-option-chip {
+  background: var(--cat-currency-bg);
+  border-color: var(--cat-currency-border);
+  color: var(--cat-currency-fg);
+}
+
+#search-chips-owner .mobile-option-chip.active {
+  background: var(--cat-owner-solid);
+  border-color: var(--cat-owner-solid);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+#search-chips-kind .mobile-option-chip.active {
+  background: var(--cat-kind-solid);
+  border-color: var(--cat-kind-solid);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+#search-chips-method .mobile-option-chip.active {
+  background: var(--cat-method-solid);
+  border-color: var(--cat-method-solid);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+#search-chips-currency .mobile-option-chip.active {
+  background: var(--cat-currency-solid);
+  border-color: var(--cat-currency-solid);
+  color: #ffffff;
+  box-shadow: none;
 }

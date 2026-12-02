@@ -22,6 +22,31 @@
   --color-text-muted: #64748b;
   --color-border: #e2e8f0;
 
+  --cat-owner-bg: #ede9fe;
+  --cat-owner-fg: #6d28d9;
+  --cat-owner-border: #ddd6fe;
+  --cat-owner-solid: #7c3aed;
+
+  --cat-kind-bg: #dbeafe;
+  --cat-kind-fg: #1e40af;
+  --cat-kind-border: #bfdbfe;
+  --cat-kind-solid: #2563eb;
+
+  --cat-method-bg: #fef3c7;
+  --cat-method-fg: #92400e;
+  --cat-method-border: #fde68a;
+  --cat-method-solid: #d97706;
+
+  --cat-currency-bg: #f1f5f9;
+  --cat-currency-fg: #334155;
+  --cat-currency-border: #cbd5e1;
+  --cat-currency-solid: #475569;
+
+  --cat-cancel-bg: #ffe4e6;
+  --cat-cancel-fg: #be123c;
+  --cat-cancel-border: #fecdd3;
+  --cat-cancel-solid: #e11d48;
+
   --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
@@ -75,6 +100,31 @@ body.mobile-overlay-open {
   --color-add-bg: #080d19;
   --color-search-hover: #be123c;
   --color-add-hover: #0369a1;
+
+  --cat-owner-bg: rgba(168, 85, 247, 0.35);
+  --cat-owner-fg: #ffffff;
+  --cat-owner-border: rgba(168, 85, 247, 0.6);
+  --cat-owner-solid: #9333ea;
+
+  --cat-kind-bg: rgba(59, 130, 246, 0.35);
+  --cat-kind-fg: #ffffff;
+  --cat-kind-border: rgba(59, 130, 246, 0.6);
+  --cat-kind-solid: #2563eb;
+
+  --cat-method-bg: rgba(245, 158, 11, 0.35);
+  --cat-method-fg: #ffffff;
+  --cat-method-border: rgba(245, 158, 11, 0.6);
+  --cat-method-solid: #d97706;
+
+  --cat-currency-bg: rgba(100, 116, 139, 0.35);
+  --cat-currency-fg: #ffffff;
+  --cat-currency-border: rgba(100, 116, 139, 0.6);
+  --cat-currency-solid: #475569;
+
+  --cat-cancel-bg: rgba(244, 63, 94, 0.24);
+  --cat-cancel-fg: #fda4af;
+  --cat-cancel-border: rgba(251, 113, 133, 0.55);
+  --cat-cancel-solid: #e11d48;
 }
 
 :root[data-theme="dark"] body {
@@ -94,6 +144,31 @@ body.mobile-overlay-open {
     --color-add-bg: #080d19;
     --color-search-hover: #be123c;
     --color-add-hover: #0369a1;
+
+    --cat-owner-bg: rgba(168, 85, 247, 0.35);
+    --cat-owner-fg: #ffffff;
+    --cat-owner-border: rgba(168, 85, 247, 0.6);
+    --cat-owner-solid: #9333ea;
+
+    --cat-kind-bg: rgba(59, 130, 246, 0.35);
+    --cat-kind-fg: #ffffff;
+    --cat-kind-border: rgba(59, 130, 246, 0.6);
+    --cat-kind-solid: #2563eb;
+
+    --cat-method-bg: rgba(245, 158, 11, 0.35);
+    --cat-method-fg: #ffffff;
+    --cat-method-border: rgba(245, 158, 11, 0.6);
+    --cat-method-solid: #d97706;
+
+    --cat-currency-bg: rgba(100, 116, 139, 0.35);
+    --cat-currency-fg: #ffffff;
+    --cat-currency-border: rgba(100, 116, 139, 0.6);
+    --cat-currency-solid: #475569;
+
+    --cat-cancel-bg: rgba(244, 63, 94, 0.24);
+    --cat-cancel-fg: #fda4af;
+    --cat-cancel-border: rgba(251, 113, 133, 0.55);
+    --cat-cancel-solid: #e11d48;
   }
 
   :root:not([data-theme="light"]) body {
