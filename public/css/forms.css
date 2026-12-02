@@ -1080,6 +1080,10 @@
     .spotlight-footer-actions {
       flex: 0 0 auto;
     }
+
+    .spotlight-footer-actions .btn-sheet-cancel {
+      flex: 0 0 auto;
+    }
   }
 
   .mobile-sheet-header {
@@ -1157,35 +1161,12 @@
   }
 
   .btn-sheet-cancel {
-    flex: 0 0 auto;
+    flex: 1 1 auto;
     min-width: 84px;
     height: 46px;
     border-radius: 12px;
     font-weight: 700;
     font-size: 0.92rem;
-  }
-
-  .btn-search-submit-mobile {
-    flex: 1;
-    height: 46px;
-    border: none;
-    border-radius: 12px;
-    color: #ffffff;
-    font-size: 0.96rem;
-    font-weight: 800;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: background-color 0.15s, opacity 0.15s;
-  }
-
-  .btn-search-submit-mobile {
-    background: var(--color-search-btn);
-  }
-
-  .btn-search-submit-mobile:active {
-    background: var(--color-search-hover);
   }
 
   .expense-form {

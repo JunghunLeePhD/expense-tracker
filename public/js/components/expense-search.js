@@ -225,7 +225,6 @@ export class ExpenseSearch extends HTMLElement {
             </span>
             <div class="spotlight-footer-actions">
               <button type="button" class="btn btn-secondary btn-sheet-cancel" id="btn-mobile-reset-filters">초기화</button>
-              <button type="submit" class="btn btn-search-submit-mobile" id="btn-mobile-apply-filters">목록에 적용</button>
             </div>
           </div>
         </form>
