@@ -550,6 +550,27 @@ conn.close()
     assert.equal(payloadData.success, true, 'Payload migration reported success');
     assert.equal(payloadData.itemsMigrated, 1, '1 item migrated from direct payload');
     assert.ok(payloadData.optionsMigrated >= 1, 'Custom options and harvested item options migrated from direct payload');
+
+    const sortOrderMigPayload = {
+      items: [],
+      options: [
+        { category: 'Kind', option: 'ZebraOrderTest', sort_order: 21 },
+        { category: 'Kind', option: 'AlphaOrderTest', sort_order: 22 }
+      ]
+    };
+    const sortOrderMigRes = await fetch(`${baseUrl}/api/migrate-legacy`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(sortOrderMigPayload)
+    });
+    assert.equal(sortOrderMigRes.status, 200, 'Option sort_order migration returned 200');
+    const migratedOpts = await api.getOptions();
+    const zebraOpt = migratedOpts.find((o) => o.option === 'ZebraOrderTest');
+    const alphaOpt = migratedOpts.find((o) => o.option === 'AlphaOrderTest');
+    assert.equal(zebraOpt?.sort_order, 21, 'Migrated option preserves explicit sort_order=21');
+    assert.equal(alphaOpt?.sort_order, 22, 'Migrated option preserves explicit sort_order=22');
+    if (zebraOpt?.id) await api.deleteOption(zebraOpt.id);
+    if (alphaOpt?.id) await api.deleteOption(alphaOpt.id);
     console.log('✓ Direct Items & Options Payload Migration API verified');
 
     // 13. Monthly Budget & Allowance Calculations Verification
