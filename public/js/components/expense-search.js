@@ -224,7 +224,7 @@ export class ExpenseSearch extends HTMLElement {
               <kbd>↑↓</kbd> 이동 · <kbd>↵</kbd> 적용 · <kbd>ESC</kbd> 닫기
             </span>
             <div class="spotlight-footer-actions">
-              <button type="button" class="btn btn-secondary btn-sheet-cancel" id="btn-mobile-reset-filters">초기화</button>
+              <button type="button" class="btn-clear-all-chips" id="btn-mobile-reset-filters">초기화</button>
             </div>
           </div>
         </form>
