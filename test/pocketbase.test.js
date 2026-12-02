@@ -1996,6 +1996,27 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       'normalizeDateRangeValue still normalizes custom #search-date ranges to ISO bounds'
     );
     assert.deepEqual(
+      buildFilterClauses({ date: '2026-11-28 2026-12-01' }),
+      ["date >= '2026-11-28' && date < '2026-12-02'"],
+      'buildFilterClauses uses exclusive next-day upper bound so end-date items with timestamps are included'
+    );
+    assert.equal(
+      matchesSpotlightItem(
+        { date: '2026-12-01', price: -5000, is_cancellation: true, is_cancellation_confirmed: false },
+        { date: '2026-11-28 2026-12-01' }
+      ),
+      true,
+      'matchesSpotlightItem includes unconfirmed cancellation on exact end date'
+    );
+    assert.equal(
+      matchesSpotlightItem(
+        { date: '2026-12-01 14:30:00', price: -5000, is_cancellation: true, is_cancellation_confirmed: false },
+        { date: '2026-11-28 2026-12-01' }
+      ),
+      true,
+      'matchesSpotlightItem includes timestamped unconfirmed cancellation on exact end date'
+    );
+    assert.deepEqual(
       parseSpotlightSyntax('분류:빵 소유자:"차차" >=5000 라멘'),
       { filters: { kind: '빵', owner: '차차', price: '5000' }, freeText: '라멘' },
       'parseSpotlightSyntax extracts prefix filters and price bounds while preserving freeText'
