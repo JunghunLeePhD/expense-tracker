@@ -620,24 +620,6 @@
     flex-shrink: 0;
   }
 
-  .spotlight-date-apply-btn {
-    border: none;
-    border-radius: 9px;
-    background: var(--color-search-btn);
-    color: #ffffff;
-    font-size: 0.82rem;
-    font-weight: 700;
-    padding: 0.45rem 0.9rem;
-    min-height: 38px;
-    cursor: pointer;
-    flex-shrink: 0;
-    transition: opacity 0.15s;
-  }
-
-  .spotlight-date-apply-btn:hover {
-    opacity: 0.92;
-  }
-
   .spotlight-price-range-panel {
     display: none;
     flex-direction: column;

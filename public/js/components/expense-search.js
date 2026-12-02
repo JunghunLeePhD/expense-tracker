@@ -48,6 +48,7 @@ export class ExpenseSearch extends HTMLElement {
     this._priceSliderMax = 0;
     this._draftPriceMin = '';
     this._draftPriceMax = '';
+    this._priceApplyTimer = null;
     this._isCalendarOpen = false;
     this._calendarViewMode = 'days'; // 'days' | 'months'
     this._activeCalendarTarget = 'start'; // 'start' | 'end'
@@ -124,7 +125,6 @@ export class ExpenseSearch extends HTMLElement {
                   <button type="button" class="spotlight-date-input" id="spotlight-date-end" data-date-target="end" aria-label="종료 날짜" aria-haspopup="dialog" aria-expanded="false">종료일</button>
                 </div>
                 <span class="spotlight-range-count-badge" id="spotlight-date-range-count" aria-live="polite" style="display: none;"></span>
-                <button type="button" class="spotlight-date-apply-btn" id="btn-spotlight-date-apply">적용</button>
               </div>
 
               <div class="spotlight-calendar-popover" id="spotlight-calendar-popover" role="dialog" aria-label="날짜 선택" style="display: none;">
@@ -155,7 +155,6 @@ export class ExpenseSearch extends HTMLElement {
                   <span class="spotlight-date-sep" aria-hidden="true">~</span>
                   <input type="text" inputmode="numeric" class="spotlight-price-input" id="spotlight-price-max-input" placeholder="최대" aria-label="최대 금액" />
                 </div>
-                <button type="button" class="spotlight-date-apply-btn" id="btn-spotlight-price-apply">적용</button>
               </div>
               <div class="spotlight-price-slider-wrap">
                 <div class="dual-range-slider" id="spotlight-price-slider">
@@ -258,6 +257,8 @@ export class ExpenseSearch extends HTMLElement {
   }
 
   disconnectedCallback() {
+    clearTimeout(this._priceApplyTimer);
+    this._priceApplyTimer = null;
     this._unsubs.forEach((unsub) => unsub());
     this._unsubs = [];
   }
@@ -309,18 +310,17 @@ export class ExpenseSearch extends HTMLElement {
 
     this.querySelector('#spotlight-price-range-min')?.addEventListener('input', () => this.handlePriceSliderInput('min'));
     this.querySelector('#spotlight-price-range-max')?.addEventListener('input', () => this.handlePriceSliderInput('max'));
+    this.querySelector('#spotlight-price-range-min')?.addEventListener('change', () => this.applyPriceRangeFromInputs({ focusInput: false }));
+    this.querySelector('#spotlight-price-range-max')?.addEventListener('change', () => this.applyPriceRangeFromInputs({ focusInput: false }));
     this.querySelector('#spotlight-price-min-input')?.addEventListener('input', () => this.handlePriceManualInput('min'));
     this.querySelector('#spotlight-price-max-input')?.addEventListener('input', () => this.handlePriceManualInput('max'));
     ['#spotlight-price-min-input', '#spotlight-price-max-input'].forEach((sel) => {
       this.querySelector(sel)?.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
-          this.applyPriceRangeFromInputs();
+          this.applyPriceRangeFromInputs({ focusInput: true });
         }
       });
-    });
-    this.querySelector('#btn-spotlight-price-apply')?.addEventListener('click', () => {
-      this.applyPriceRangeFromInputs();
     });
 
     ['start', 'end'].forEach((target) => {
@@ -382,10 +382,6 @@ export class ExpenseSearch extends HTMLElement {
     this.querySelector('#spotlight-calendar-grid')?.addEventListener('click', (e) => {
       const dayBtn = e.target.closest('.btn-picker-day[data-iso-date]');
       if (dayBtn) this.selectSpotlightCalendarDay(dayBtn.dataset.isoDate);
-    });
-
-    this.querySelector('#btn-spotlight-date-apply')?.addEventListener('click', () => {
-      this.applyCustomDateRangeFromInputs();
     });
 
     this.querySelector('#btn-search-match-mode')?.addEventListener('click', (e) => {
@@ -776,6 +772,7 @@ export class ExpenseSearch extends HTMLElement {
     }
     this.syncCustomDateTriggerLabels();
     this.renderSpotlightCalendar();
+    this.applyCustomDateRangeFromInputs({ keepCalendarOpen: true, focusInput: false });
   }
 
   renderSpotlightCalendar() {
@@ -1000,6 +997,7 @@ export class ExpenseSearch extends HTMLElement {
     if (maxInput) maxInput.value = formatNumberWithCommas(String(maxVal));
     this.updateDualRangeFill(minVal, maxVal, sliderMax);
     this.updatePriceRangeCountPreview(minVal, maxVal);
+    this.schedulePriceRangeApply(180);
   }
 
   handlePriceManualInput(which) {
@@ -1025,44 +1023,65 @@ export class ExpenseSearch extends HTMLElement {
       minRaw === '' ? null : (Number.isFinite(parsedMin) ? parsedMin : null),
       maxRaw === '' ? null : (Number.isFinite(parsedMax) ? parsedMax : null)
     );
+    this.schedulePriceRangeApply(260);
   }
 
-  applyPriceRangeFromInputs() {
+  schedulePriceRangeApply(delayMs = 180) {
+    clearTimeout(this._priceApplyTimer);
+    this._priceApplyTimer = setTimeout(() => {
+      this._priceApplyTimer = null;
+      this.applyPriceRangeFromInputs({ focusInput: false });
+    }, delayMs);
+  }
+
+  applyPriceRangeFromInputs({ focusInput = false } = {}) {
+    clearTimeout(this._priceApplyTimer);
+    this._priceApplyTimer = null;
+
     const minRaw = String(this.querySelector('#spotlight-price-min-input')?.value || '').replace(/,/g, '').trim();
     const maxRaw = String(this.querySelector('#spotlight-price-max-input')?.value || '').replace(/,/g, '').trim();
+    const currentPriceVal = this.querySelector('#search-price')?.value?.trim() || '';
+    const sliderMax = Math.max(0, Number(this._priceSliderMax) || 0);
 
     this.syncPriceRangePanelUI();
 
-    if (!minRaw && !maxRaw) {
-      this.clearFilter('price');
-      this.focusSpotlightInput();
-      return;
-    }
-
     const minNum = minRaw !== '' ? Number(minRaw) : null;
     const maxNum = maxRaw !== '' ? Number(maxRaw) : null;
+    let nextVal = '';
     if (minNum !== null && Number.isFinite(minNum) && maxNum !== null && Number.isFinite(maxNum)) {
       const lo = Math.min(minNum, maxNum);
       const hi = Math.max(minNum, maxNum);
-      this.setFilter('price', `${lo} ${hi}`);
+      if (!(lo === 0 && sliderMax > 0 && hi >= sliderMax)) {
+        nextVal = `${lo} ${hi}`;
+      }
     } else if (minNum !== null && Number.isFinite(minNum)) {
-      this.setFilter('price', String(minNum));
+      if (minNum > 0) nextVal = String(minNum);
     } else if (maxNum !== null && Number.isFinite(maxNum)) {
-      this.setFilter('price', `0 ${maxNum}`);
+      if (!(sliderMax > 0 && maxNum >= sliderMax)) {
+        nextVal = `0 ${maxNum}`;
+      }
     }
-    this.focusSpotlightInput();
+
+    if (!nextVal) {
+      if (currentPriceVal) this.clearFilter('price');
+    } else if (nextVal !== currentPriceVal) {
+      this.setFilter('price', nextVal);
+    }
+    if (focusInput) this.focusSpotlightInput();
   }
 
-  applyCustomDateRangeFromInputs() {
+  applyCustomDateRangeFromInputs({ keepCalendarOpen = false, focusInput = false } = {}) {
     const startVal = (this._draftStartDate || '').trim();
     const endVal = (this._draftEndDate || '').trim();
 
-    this._isCalendarOpen = false;
+    if (!keepCalendarOpen) {
+      this._isCalendarOpen = false;
+    }
     this.syncDateRangePanelUI();
 
     if (!startVal && !endVal) {
       this.applyPeriod('all', true);
-      this.focusSpotlightInput();
+      if (focusInput) this.focusSpotlightInput();
       return;
     }
 
@@ -1083,7 +1102,7 @@ export class ExpenseSearch extends HTMLElement {
     this.updatePillUI();
     this.renderSpotlightTokens();
     this.triggerSearch();
-    this.focusSpotlightInput();
+    if (focusInput) this.focusSpotlightInput();
   }
 
   applyAndCloseSpotlight() {
@@ -1681,6 +1700,8 @@ export class ExpenseSearch extends HTMLElement {
   }
 
   resetFilters() {
+    clearTimeout(this._priceApplyTimer);
+    this._priceApplyTimer = null;
     this._committedQuery = '';
     this.searchMatchMode = 'similar';
     this.cancelStatus = '';
