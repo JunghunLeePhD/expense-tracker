@@ -92,7 +92,7 @@ export class ExpenseSearch extends HTMLElement {
               <div class="spotlight-scope-pills">
                 <button type="button" class="spotlight-scope-pill" id="btn-spotlight-all-period">전체 기간</button>
                 <button type="button" class="spotlight-scope-pill" id="btn-spotlight-custom-period" aria-expanded="false">기간 선택</button>
-                <button type="button" class="spotlight-scope-pill" id="btn-spotlight-price-range" aria-expanded="false">금액 구간</button>
+                <button type="button" class="spotlight-scope-pill" id="btn-spotlight-price-range" aria-expanded="true" style="display: none;">금액 구간</button>
                 <button type="button" class="spotlight-scope-pill spotlight-unconfirmed-pill" id="btn-spotlight-unconfirmed" aria-pressed="false" title="미확인 취소 항목만 필터링">미확인 취소</button>
                 <span class="spotlight-scope-summary" id="spotlight-scope-summary">${this.currentYear}년 ${this.currentMonth}월</span>
               </div>
@@ -290,25 +290,19 @@ export class ExpenseSearch extends HTMLElement {
     });
 
     this.querySelector('#btn-spotlight-custom-period')?.addEventListener('click', () => {
-      this._isDateRangeOpen = !this._isDateRangeOpen;
-      if (this._isDateRangeOpen) {
-        this._isPriceRangeOpen = false;
-        this.populateCustomDateInputsFromFilter();
-        this.openSpotlightCalendar('start');
-      } else {
-        this._isCalendarOpen = false;
-      }
+      this._isDateRangeOpen = true;
+      this._isPriceRangeOpen = false;
+      this.populateCustomDateInputsFromFilter();
+      this.openSpotlightCalendar('start');
       this.syncDateRangePanelUI();
       this.syncPriceRangePanelUI();
     });
 
     this.querySelector('#btn-spotlight-price-range')?.addEventListener('click', () => {
-      this._isPriceRangeOpen = !this._isPriceRangeOpen;
-      if (this._isPriceRangeOpen) {
-        this._isDateRangeOpen = false;
-        this._isCalendarOpen = false;
-        this.populatePriceRangeInputsFromFilter();
-      }
+      this._isPriceRangeOpen = true;
+      this._isDateRangeOpen = false;
+      this._isCalendarOpen = false;
+      this.populatePriceRangeInputsFromFilter();
       this.syncDateRangePanelUI();
       this.syncPriceRangePanelUI();
     });
@@ -620,11 +614,11 @@ export class ExpenseSearch extends HTMLElement {
     this.syncClearButtonUI();
     this.syncSearchMatchModeUI();
     this.syncSpotlightScopeUI();
+    this._isDateRangeOpen = false;
+    this._isCalendarOpen = false;
+    this._isPriceRangeOpen = true;
+    this.populatePriceRangeInputsFromFilter();
     this.syncDateRangePanelUI();
-    if (!this._isDateRangeOpen) {
-      this._isPriceRangeOpen = true;
-      this.populatePriceRangeInputsFromFilter();
-    }
     this.syncPriceRangePanelUI();
     this.syncAdvancedPanelUI();
     this.renderSpotlightTokens();
@@ -850,6 +844,14 @@ export class ExpenseSearch extends HTMLElement {
     }).join('');
   }
 
+  syncRangeToggleButtons() {
+    const dateBtn = this.querySelector('#btn-spotlight-custom-period');
+    const priceBtn = this.querySelector('#btn-spotlight-price-range');
+    const showPriceToggle = Boolean(this._isDateRangeOpen);
+    if (dateBtn) dateBtn.style.display = showPriceToggle ? 'none' : '';
+    if (priceBtn) priceBtn.style.display = showPriceToggle ? '' : 'none';
+  }
+
   syncDateRangePanelUI() {
     const panel = this.querySelector('#spotlight-date-range-panel');
     const btn = this.querySelector('#btn-spotlight-custom-period');
@@ -858,6 +860,7 @@ export class ExpenseSearch extends HTMLElement {
     if (btn) btn.setAttribute('aria-expanded', String(this._isDateRangeOpen));
     if (calPopover) calPopover.style.display = this._isDateRangeOpen && this._isCalendarOpen ? 'block' : 'none';
     this.syncCustomDateTriggerLabels();
+    this.syncRangeToggleButtons();
   }
 
   syncPriceSliderBoundsFromItems(items = []) {
@@ -919,6 +922,7 @@ export class ExpenseSearch extends HTMLElement {
       btn.setAttribute('aria-expanded', String(this._isPriceRangeOpen));
       btn.classList.toggle('active', this._isPriceRangeOpen || hasPriceFilter);
     }
+    this.syncRangeToggleButtons();
 
     const sliderMax = Math.max(0, Number(this._priceSliderMax) || 0);
     const step = computePriceSliderStep(sliderMax);
@@ -1027,7 +1031,6 @@ export class ExpenseSearch extends HTMLElement {
     const minRaw = String(this.querySelector('#spotlight-price-min-input')?.value || '').replace(/,/g, '').trim();
     const maxRaw = String(this.querySelector('#spotlight-price-max-input')?.value || '').replace(/,/g, '').trim();
 
-    this._isPriceRangeOpen = false;
     this.syncPriceRangePanelUI();
 
     if (!minRaw && !maxRaw) {
@@ -1055,7 +1058,6 @@ export class ExpenseSearch extends HTMLElement {
     const endVal = (this._draftEndDate || '').trim();
 
     this._isCalendarOpen = false;
-    this._isDateRangeOpen = false;
     this.syncDateRangePanelUI();
 
     if (!startVal && !endVal) {
