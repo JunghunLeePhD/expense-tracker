@@ -199,12 +199,22 @@ try:
     if has_opts:
         cols = [c[1] for c in cur.execute("PRAGMA table_info(options)").fetchall()]
         if 'category' in cols and 'option' in cols:
-            rows = cur.execute("SELECT category, option FROM options").fetchall()
+            has_sort_order = 'sort_order' in cols
+            if has_sort_order:
+                rows = cur.execute("SELECT category, option, sort_order FROM options ORDER BY LOWER(category), CASE WHEN sort_order > 0 THEN sort_order ELSE 999999999 END, option").fetchall()
+            else:
+                rows = cur.execute("SELECT category, option FROM options").fetchall()
             for r in rows:
                 cat = str(r['category']).strip()
                 if cat.lower() == 'country':
                     cat = 'Currency'
-                options.append({'category': cat, 'option': str(r['option']).strip()})
+                sort_val = 0
+                if has_sort_order:
+                    try:
+                        sort_val = int(r['sort_order']) if r['sort_order'] is not None else 0
+                    except Exception:
+                        sort_val = 0
+                options.append({'category': cat, 'option': str(r['option']).strip(), 'sort_order': sort_val})
 
     for it in items:
         for cat, key in [('Currency', 'currency'), ('Kind', 'kind'), ('Method', 'method'), ('Owner', 'owner')]:

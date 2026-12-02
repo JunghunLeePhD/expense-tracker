@@ -162,6 +162,20 @@ routerAdd("POST", "/api/migrate-legacy", (e) => {
         }
       }
 
+      const hasSortOrderField = Boolean(optionsCollection.fields.getByName("sort_order"));
+      const maxSortOrderByCat = {};
+      if (hasSortOrderField) {
+        const remainingOpts = txApp.findAllRecords("options") || [];
+        for (const existingRec of remainingOpts) {
+          const rawExistingCat = String(existingRec.getString("category") || "").trim().toLowerCase();
+          const normExistingCat = rawExistingCat === "country" ? "currency" : rawExistingCat;
+          const curOrder = Number(existingRec.getInt("sort_order")) || 0;
+          if (curOrder > (maxSortOrderByCat[normExistingCat] || 0)) {
+            maxSortOrderByCat[normExistingCat] = curOrder;
+          }
+        }
+      }
+
       const seenOptionKeys = new Set();
       for (const opt of optionsToImport) {
         if (!opt.category || !opt.option) continue;
@@ -172,9 +186,12 @@ routerAdd("POST", "/api/migrate-legacy", (e) => {
         const option = String(opt.option).trim();
         if (!category || !option) continue;
 
-        const optKey = `${category.toLowerCase()}::${option.toLowerCase()}`;
+        const normCat = category.toLowerCase();
+        const optKey = `${normCat}::${option.toLowerCase()}`;
         if (seenOptionKeys.has(optKey)) continue;
         seenOptionKeys.add(optKey);
+
+        const incomingOrder = Number(opt.sort_order) > 0 ? Math.floor(Number(opt.sort_order)) : 0;
 
         const existingOpt = arrayOf(new DynamicModel({ id: "" }));
         txApp.db()
@@ -183,9 +200,22 @@ routerAdd("POST", "/api/migrate-legacy", (e) => {
           .all(existingOpt);
 
         if (existingOpt.length === 0) {
-          const rec = new Record(optionsCollection, { category, option });
+          const recData = { category, option };
+          if (hasSortOrderField) {
+            const resolvedOrder = incomingOrder > 0 ? incomingOrder : ((maxSortOrderByCat[normCat] || 0) + 1);
+            recData.sort_order = resolvedOrder;
+            maxSortOrderByCat[normCat] = Math.max(maxSortOrderByCat[normCat] || 0, resolvedOrder);
+          }
+          const rec = new Record(optionsCollection, recData);
           txApp.save(rec);
           optionsMigrated++;
+        } else if (hasSortOrderField && incomingOrder > 0) {
+          const existingRec = txApp.findRecordById("options", existingOpt[0].id);
+          if (existingRec && existingRec.getInt("sort_order") !== incomingOrder) {
+            existingRec.set("sort_order", incomingOrder);
+            txApp.save(existingRec);
+          }
+          maxSortOrderByCat[normCat] = Math.max(maxSortOrderByCat[normCat] || 0, incomingOrder);
         }
       }
     });
