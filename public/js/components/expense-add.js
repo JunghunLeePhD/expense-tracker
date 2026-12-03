@@ -1040,13 +1040,8 @@ export class ExpenseAdd extends HTMLElement {
     }
     if (submitBtn && !this.isSubmitting) {
       submitBtn.classList?.toggle?.('is-cancellation-submit', this.isCancellation);
-      if (this.isCancellation) {
-        submitBtn.classList?.remove?.('is-next-step');
-        submitBtn.textContent = '↩️ 취소 등록';
-      } else {
-        submitBtn.classList?.toggle?.('is-next-step', this.isInstallment);
-        submitBtn.textContent = this.isInstallment ? '다음 →' : '추가';
-      }
+      submitBtn.classList?.toggle?.('is-next-step', !this.isCancellation && this.isInstallment);
+      submitBtn.textContent = (!this.isCancellation && this.isInstallment) ? '다음 →' : '추가';
     }
 
     this.updatePriceEvalBadge(parsePrice(priceInput?.value || ''));
@@ -1193,7 +1188,7 @@ export class ExpenseAdd extends HTMLElement {
       submitBtn.classList.toggle('loading', this.isSubmitting);
       submitBtn.textContent = this.isSubmitting
         ? '등록 중...'
-        : (this.isCancellation ? '↩️ 취소 등록' : (this.isInstallment ? '다음 →' : '추가'));
+        : ((!this.isCancellation && this.isInstallment) ? '다음 →' : '추가');
     }
     if (step2SubmitBtn) {
       step2SubmitBtn.disabled = this.isSubmitting;

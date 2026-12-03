@@ -3376,7 +3376,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       addInst.setCancellationMode(true);
       assert.equal(addInst.isCancellation, true, 'ExpenseAdd.setCancellationMode(true) enables cancellation');
       assert.equal(addInst.isInstallment, false, 'Enabling cancellation disables installment mode');
-      assert.equal(mockEls['#btn-add'].textContent, '↩️ 취소 등록', 'Primary CTA updates for cancellation submission');
+      assert.equal(mockEls['#btn-add'].textContent, '추가', 'Primary CTA keeps 추가 label in cancellation mode');
 
       addInst.switchTab('text');
       addInst.applyAiResult({
