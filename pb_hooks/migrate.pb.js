@@ -138,7 +138,8 @@ routerAdd("POST", "/api/migrate-legacy", (e) => {
           memo: memoVal,
           is_cancellation: isCancellationVal,
           linked_item_ids: pbShared.serializeLinkedItemIds(item.linked_item_ids),
-          is_cancellation_confirmed: isCancellationVal ? Boolean(item.is_cancellation_confirmed) : false
+          is_cancellation_confirmed: isCancellationVal ? Boolean(item.is_cancellation_confirmed) : false,
+          is_unconfirmed: isCancellationVal ? false : Boolean(item.is_unconfirmed)
         };
 
         if (instGroupVal) {
