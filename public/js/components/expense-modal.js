@@ -748,7 +748,7 @@ export class ExpenseModal extends HTMLElement {
     if (saveBtn && !this.isCancellation) {
       saveBtn.classList.toggle('is-next-step', on);
       saveBtn.classList?.remove?.('is-cancellation-submit');
-      saveBtn.textContent = on ? '다음 →' : '수정';
+      saveBtn.textContent = on ? '다음' : '수정';
     }
   }
 
@@ -798,7 +798,7 @@ export class ExpenseModal extends HTMLElement {
     if (saveBtn) {
       saveBtn.classList?.toggle?.('is-cancellation-submit', on);
       saveBtn.classList?.toggle?.('is-next-step', !on && this.isConvertingToInstallment);
-      saveBtn.textContent = (!on && this.isConvertingToInstallment) ? '다음 →' : '수정';
+      saveBtn.textContent = (!on && this.isConvertingToInstallment) ? '다음' : '수정';
     }
 
     this.updatePriceEvalBadge(parsePrice(this.querySelector('#modal-price')?.value || ''));
