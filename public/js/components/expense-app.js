@@ -1,6 +1,6 @@
 import { api, fetchAllItemsForExport } from '../api.js';
 import { store } from '../store.js';
-import { formatCurrencyTotalsHtml, isUnconfirmedCancellation, parseLinkedItemIds, serializeLinkedItemIds } from '../utils/format.js';
+import { formatCurrencyTotalsHtml, isItemUnconfirmed, parseLinkedItemIds, serializeLinkedItemIds } from '../utils/format.js';
 import { formatDateWithWeekday, getTodayLocalDate } from '../utils/date.js';
 import { filterItemsByChartSelection } from '../utils/stats.js';
 import { renderActiveChipsBarHtml } from '../utils/spotlight.js';
@@ -620,6 +620,7 @@ export class ExpenseApp extends HTMLElement {
     });
     this.addEventListener('unlink-reverse-item', (e) => this.handleUnlinkReverseItem(e.detail));
     this.addEventListener('toggle-cancellation-confirmed', (e) => this.handleToggleCancellationConfirmed(e.detail));
+    this.addEventListener('toggle-item-unconfirmed', (e) => this.handleToggleItemUnconfirmed(e.detail));
 
     const refreshCurrentMonth = async () => {
       await this.reloadOptions();
@@ -1002,7 +1003,7 @@ export class ExpenseApp extends HTMLElement {
     const { globalUnconfirmedCount } = store.getState();
     const unconfirmedCount = typeof globalUnconfirmedCount === 'number'
       ? globalUnconfirmedCount
-      : displayItems.filter(isUnconfirmedCancellation).length;
+      : displayItems.filter(isItemUnconfirmed).length;
     const unconfirmedBtn = this.querySelector('#btn-filter-unconfirmed');
     if (unconfirmedBtn) {
       const isUnconfirmedActive = (store.getState().filters?.cancelStatus || '') === 'unconfirmed';
@@ -1513,6 +1514,19 @@ export class ExpenseApp extends HTMLElement {
       {
         errorLabel: '취소 확인 변경 실패',
         toastMessage: confirmed ? '✓ 취소 확인 완료' : '↩️ 취소 확인 해제'
+      }
+    );
+  }
+
+  async handleToggleItemUnconfirmed({ id, unconfirmed } = {}) {
+    const cleanId = String(id || '').trim();
+    if (!cleanId) return;
+
+    await this.runCrudAction(
+      () => api.toggleItemUnconfirmed(cleanId, Boolean(unconfirmed)),
+      {
+        errorLabel: '확정 상태 변경 실패',
+        toastMessage: unconfirmed ? '⏳ 미확정으로 변경됨' : '✓ 확정 완료'
       }
     );
   }

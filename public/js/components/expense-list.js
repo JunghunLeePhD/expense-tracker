@@ -4,6 +4,7 @@ import {
   buildConnectedItemLookup,
   getCancellationViewInfo,
   getConnectedItemIds as resolveConnectedItemIds,
+  isCancellationItem,
   renderLinkedItemRefButtonsHtml
 } from '../utils/cancellation.js';
 import { formatDateWithWeekday, getKoreanWeekday, getWeekdayIndex } from '../utils/date.js';
@@ -376,6 +377,7 @@ export class ExpenseList extends HTMLElement {
         (prev.installment_group || '') !== (next.installment_group || '') ||
         Boolean(prev.is_cancellation) !== Boolean(next.is_cancellation) ||
         Boolean(prev.is_cancellation_confirmed) !== Boolean(next.is_cancellation_confirmed) ||
+        Boolean(prev.is_unconfirmed) !== Boolean(next.is_unconfirmed) ||
         (prev.linked_item_ids || '') !== (next.linked_item_ids || '') ||
         Number(prev.installment_index || 0) !== Number(next.installment_index || 0) ||
         Number(prev.installment_total || 0) !== Number(next.installment_total || 0) ||
@@ -755,19 +757,31 @@ export class ExpenseList extends HTMLElement {
 
   handleDoubleClick(e) {
     if (e.target.closest('button, a, input, select, textarea, .clickable-badge')) return;
-    const cancelTarget = e.target.closest('.expense-card.is-cancellation, tr.item-row.is-cancellation');
-    if (!cancelTarget) return;
-    const id = String(cancelTarget.dataset.id || '').trim();
+    const rowTarget = e.target.closest('.expense-card, tr.item-row');
+    if (!rowTarget) return;
+    const id = String(rowTarget.dataset.id || '').trim();
     if (!id) return;
     const item = this.items.find((it) => String(it?.id || '').trim() === id);
-    this.dispatchEvent(new CustomEvent('toggle-cancellation-confirmed', {
-      bubbles: true,
-      composed: true,
-      detail: {
-        id,
-        confirmed: !Boolean(item?.is_cancellation_confirmed)
-      }
-    }));
+    if (!item) return;
+    if (isCancellationItem(item)) {
+      this.dispatchEvent(new CustomEvent('toggle-cancellation-confirmed', {
+        bubbles: true,
+        composed: true,
+        detail: {
+          id,
+          confirmed: !Boolean(item.is_cancellation_confirmed)
+        }
+      }));
+    } else {
+      this.dispatchEvent(new CustomEvent('toggle-item-unconfirmed', {
+        bubbles: true,
+        composed: true,
+        detail: {
+          id,
+          unconfirmed: !Boolean(item.is_unconfirmed)
+        }
+      }));
+    }
   }
 
   renderDesktopRow(item) {
@@ -811,7 +825,7 @@ export class ExpenseList extends HTMLElement {
   renderMobileCard(item) {
     const curr = item.currency || item.country || '';
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
-    const { isCancel, stateClasses, doubleClickTitle } = getCancellationViewInfo(item);
+    const { isCancel, stateClasses, doubleClickTitle, unconfirmedCardBadgeHtml } = getCancellationViewInfo(item);
     const hasMemo = Boolean(displayMemo && displayMemo.trim());
 
     const kindBadgeHtml = this.renderCardPropertyBadge('badge-kind', 'kind', item.kind, CARD_PROP_ICONS.kind);
@@ -835,7 +849,7 @@ export class ExpenseList extends HTMLElement {
             <div class="card-top-row">
               <div class="card-top-left">
                 <span class="card-date${fullDate ? ' clickable-badge' : ''}"${dateFilterAttrs}><svg class="card-prop-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CARD_PROP_ICONS.date}</svg><span class="card-date-full">${this.renderDateWithWeekdayHtml(fullDate, { short: true })}</span><span class="card-date-compact">${this.renderDateWithWeekdayHtml(fullDate, { monthDayOnly: true })}</span></span>
-                ${badgeHtml}
+                ${unconfirmedCardBadgeHtml}${badgeHtml}
               </div>
             </div>
             <div class="card-bottom-row">
