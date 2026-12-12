@@ -991,7 +991,7 @@ export class ExpenseAdd extends HTMLElement {
     if (submitBtn && !this.isSubmitting && !this.isCancellation) {
       submitBtn.classList.toggle('is-next-step', this.isInstallment);
       submitBtn.classList.remove('is-cancellation-submit');
-      submitBtn.textContent = this.isInstallment ? '다음 →' : '추가';
+      submitBtn.textContent = this.isInstallment ? '다음' : '추가';
     }
   }
 
@@ -1041,7 +1041,7 @@ export class ExpenseAdd extends HTMLElement {
     if (submitBtn && !this.isSubmitting) {
       submitBtn.classList?.toggle?.('is-cancellation-submit', this.isCancellation);
       submitBtn.classList?.toggle?.('is-next-step', !this.isCancellation && this.isInstallment);
-      submitBtn.textContent = (!this.isCancellation && this.isInstallment) ? '다음 →' : '추가';
+      submitBtn.textContent = (!this.isCancellation && this.isInstallment) ? '다음' : '추가';
     }
 
     this.updatePriceEvalBadge(parsePrice(priceInput?.value || ''));
@@ -1188,7 +1188,7 @@ export class ExpenseAdd extends HTMLElement {
       submitBtn.classList.toggle('loading', this.isSubmitting);
       submitBtn.textContent = this.isSubmitting
         ? '등록 중...'
-        : ((!this.isCancellation && this.isInstallment) ? '다음 →' : '추가');
+        : ((!this.isCancellation && this.isInstallment) ? '다음' : '추가');
     }
     if (step2SubmitBtn) {
       step2SubmitBtn.disabled = this.isSubmitting;

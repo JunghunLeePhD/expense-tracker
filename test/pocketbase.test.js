@@ -2679,7 +2679,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     assert.equal(addInst.isInstallment, true, 'setInstallmentMode(true) turns installment ON');
     assert.equal(mockEls['#btn-toggle-installment'].classList.contains('active'), true, 'Shared footer installment switch turned ON');
     assert.equal(mockEls['#btn-add'].classList.contains('is-next-step'), true, 'Primary CTA gets next-step styling when installment is ON');
-    assert.equal(mockEls['#btn-add'].textContent, '다음 →', 'Step 1 submit button updates to Next when installment is ON');
+    assert.equal(mockEls['#btn-add'].textContent, '다음', 'Step 1 submit button updates to Next when installment is ON');
 
     // Manual ON state is preserved when AI detects only 1-month lump sum
     addInst.applyAiResult({
@@ -2909,7 +2909,7 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
 
     modalInst.setConvertMode(true);
     assert.equal(modalInst.isConvertingToInstallment, true, 'setConvertMode(true) enables installment conversion');
-    assert.equal(modalMockEls['#modal-btn-save'].textContent, '다음 →', 'Convert mode updates primary CTA to Next');
+    assert.equal(modalMockEls['#modal-btn-save'].textContent, '다음', 'Convert mode updates primary CTA to Next');
     assert.equal(modalMockEls['#modal-price-label'].textContent, '총 금액 (Total)', 'Convert mode updates price label');
 
     modalInst.handleSave();
