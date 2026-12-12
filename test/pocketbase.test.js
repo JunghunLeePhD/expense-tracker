@@ -3669,6 +3669,56 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
     await api.deleteItem(confirmTestRec.id);
     console.log('✓ Cancellation confirmation toggle, filtering, CSV & UI verified');
 
+    // Issue #52: Normal expense defaults to confirmed and toggles to unconfirmed via double-click / API
+    const normalConfirmTestRec = await api.addItem({
+      currency: 'KRW',
+      date: '2026-11-26',
+      kind: 'Food',
+      method: 'Card',
+      owner: 'Dad',
+      price: 12000,
+      memo: 'Normal Expense Confirm Test'
+    });
+    assert.equal(Boolean(normalConfirmTestRec.is_unconfirmed), false, 'New normal expense defaults to confirmed (is_unconfirmed=false)');
+
+    const unconfirmedCountBeforeNormal = await api.getUnconfirmedCancellationCount();
+    const toggledUnconfirmedRec = await api.toggleItemUnconfirmed(normalConfirmTestRec.id, true);
+    assert.equal(toggledUnconfirmedRec.is_unconfirmed, true, 'toggleItemUnconfirmed sets is_unconfirmed=true');
+    assert.equal(toggledUnconfirmedRec.price, 12000, 'toggleItemUnconfirmed preserves positive price');
+    const unconfirmedCountAfterNormal = await api.getUnconfirmedCancellationCount();
+    assert.equal(
+      unconfirmedCountAfterNormal,
+      unconfirmedCountBeforeNormal + 1,
+      'getUnconfirmedCancellationCount increments when a normal expense is marked unconfirmed'
+    );
+
+    const unconfirmedRowHtml = listInst.renderDesktopRow(toggledUnconfirmedRec);
+    const unconfirmedCardHtml = listInst.renderMobileCard(toggledUnconfirmedRec);
+    assert.ok(
+      unconfirmedRowHtml.includes('is-unconfirmed') &&
+      unconfirmedRowHtml.includes('미확정') &&
+      unconfirmedCardHtml.includes('is-unconfirmed') &&
+      unconfirmedCardHtml.includes('badge-unconfirmed'),
+      'Unconfirmed normal expense renders is-unconfirmed class and 미확정 badge on row and mobile card'
+    );
+
+    const normalUnconfirmedCsv = buildCsvContent([toggledUnconfirmedRec]);
+    assert.ok(normalUnconfirmedCsv.includes('미확정'), 'CSV export includes 미확정 column');
+    const parsedNormalUnconfirmedCsv = parseCsvToItems(normalUnconfirmedCsv);
+    assert.equal(parsedNormalUnconfirmedCsv[0].is_unconfirmed, true, 'CSV round-trip preserves is_unconfirmed');
+
+    const unconfirmedFilterClauses = buildFilterClauses({ cancelStatus: 'unconfirmed' });
+    const unconfirmedListRes = await api.getItems({ filter: unconfirmedFilterClauses.join(' && ') });
+    assert.ok(
+      unconfirmedListRes.items.some((it) => it.id === normalConfirmTestRec.id),
+      'PocketBase query filters unconfirmed normal items under cancelStatus=unconfirmed'
+    );
+
+    const reconfirmedNormalRec = await api.toggleItemUnconfirmed(normalConfirmTestRec.id, false);
+    assert.equal(reconfirmedNormalRec.is_unconfirmed, false, 'toggleItemUnconfirmed toggles back to false (confirmed)');
+    await api.deleteItem(normalConfirmTestRec.id);
+    console.log('✓ Normal expense unconfirmed toggle, filtering, CSV & UI verified');
+
     // Issue #45: Stats breakdown & chart rendering for all 4 cancellation cases
     const stats45Items = [
       { id: 's_n1', currency: 'KRW', date: '2026-11-01', kind: 'Shopping', price: 50000 },

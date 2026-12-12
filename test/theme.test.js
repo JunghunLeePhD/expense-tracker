@@ -1083,6 +1083,53 @@ assert.ok(
   !expenseAddJs.includes('취소 등록'),
   'ExpenseAdd keeps consistent 추가 CTA label even in cancellation mode'
 );
+const {
+  isItemConfirmed,
+  isItemUnconfirmed,
+  getEffectiveItemPrice: getEffectivePriceWithUnconfirmed
+} = await import('../public/js/utils/cancellation.js');
+const unconfirmedMigration = fs.readFileSync(
+  path.join(ROOT_DIR, 'pb_migrations/1794700000_add_unconfirmed_field.js'),
+  'utf-8'
+);
+assert.ok(
+  unconfirmedMigration.includes('is_unconfirmed') && unconfirmedMigration.includes('BoolField'),
+  'pb_migrations/1794700000_add_unconfirmed_field.js adds is_unconfirmed BoolField'
+);
+assert.equal(
+  isItemConfirmed({ price: 15000, is_cancellation: false }),
+  true,
+  'Normal expense defaults to confirmed when is_unconfirmed is unset'
+);
+assert.equal(
+  isItemUnconfirmed({ price: 15000, is_cancellation: false, is_unconfirmed: true }),
+  true,
+  'Normal expense with is_unconfirmed=true is treated as unconfirmed'
+);
+assert.equal(
+  getEffectivePriceWithUnconfirmed({ price: 15000, is_cancellation: false, is_unconfirmed: true }),
+  0,
+  'Unconfirmed normal expense contributes 0 to effective totals'
+);
+assert.equal(
+  getEffectivePriceWithUnconfirmed({ price: 15000, is_cancellation: false, is_unconfirmed: false }),
+  15000,
+  'Confirmed normal expense contributes full price to effective totals'
+);
+assert.ok(
+  matchesSpotlightItem({ price: 15000, is_cancellation: false, is_unconfirmed: true }, { cancelStatus: 'unconfirmed' }) &&
+  !matchesSpotlightItem({ price: 15000, is_cancellation: false, is_unconfirmed: false }, { cancelStatus: 'unconfirmed' }),
+  'Spotlight unconfirmed filter matches unconfirmed normal items and excludes confirmed normal items'
+);
+assert.ok(
+  buildFilterClauses({ cancelStatus: 'unconfirmed' }).some((c) => c.includes('is_unconfirmed = true')),
+  'buildFilterClauses includes is_unconfirmed = true for unconfirmed filter'
+);
+assert.ok(
+  tableCss.includes('.expense-card.is-unconfirmed:not(.is-cancellation)') &&
+  tableCss.includes('.badge-unconfirmed'),
+  'table.css styles unconfirmed normal items with dashed border and badge'
+);
 console.log('✓ Cancellation stats chart calculation & styles verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');
