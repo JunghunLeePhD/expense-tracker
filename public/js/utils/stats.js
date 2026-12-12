@@ -12,6 +12,7 @@ import {
   buildConnectedItemLookup,
   getEffectiveItemPrice,
   isCancellationItem,
+  isItemUnconfirmed,
   parseLinkedItemIds
 } from './cancellation.js';
 import { normalizeItemDateKey } from './date.js';
@@ -223,7 +224,7 @@ export function allocateDailySeriesBuckets(items = [], allowedKindsSet = null, l
       if (Math.abs(rawPrice) > 0) {
         cancelItems.push(item);
       }
-    } else if (rawPrice > 0) {
+    } else if (rawPrice > 0 && !isItemUnconfirmed(item)) {
       normalItems.push(item);
       if (item?.id) {
         remainingCapacityById.set(String(item.id).trim(), rawPrice);

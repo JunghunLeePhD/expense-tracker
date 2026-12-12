@@ -3,7 +3,7 @@
  */
 
 import { normalizeDateRangeValue, normalizeItemDateKey, normalizeSingleDateToken, stepIsoDate } from './date.js';
-import { isCancellationItem, isConfirmedCancellation } from './format.js';
+import { isCancellationItem, isConfirmedCancellation, isItemUnconfirmed } from './format.js';
 
 export const SPOTLIGHT_FIELD_META = {
   query: { label: '검색', badgeCls: 'token-query' },
@@ -364,7 +364,7 @@ export function buildFilterClauses(filters = {}) {
   if (cancelStatus === 'confirmed') {
     filterClauses.push('((is_cancellation = true || price < 0) && is_cancellation_confirmed = true)');
   } else if (cancelStatus === 'unconfirmed') {
-    filterClauses.push('((is_cancellation = true || price < 0) && is_cancellation_confirmed != true)');
+    filterClauses.push('(((is_cancellation = true || price < 0) && is_cancellation_confirmed != true) || (is_cancellation != true && price >= 0 && is_unconfirmed = true))');
   } else if (cancelStatus === 'all') {
     filterClauses.push('(is_cancellation = true || price < 0)');
   }
@@ -507,10 +507,13 @@ export function matchesSpotlightItem(item, filters = {}) {
 
   const cancelStatus = normalizeCancelStatusValue(filters.cancelStatus);
   if (cancelStatus) {
-    if (!isCancellationItem(item)) return false;
-    const isConfirmed = isConfirmedCancellation(item);
-    if (cancelStatus === 'confirmed' && !isConfirmed) return false;
-    if (cancelStatus === 'unconfirmed' && isConfirmed) return false;
+    if (cancelStatus === 'unconfirmed') {
+      if (!isItemUnconfirmed(item)) return false;
+    } else {
+      if (!isCancellationItem(item)) return false;
+      const isConfirmed = isConfirmedCancellation(item);
+      if (cancelStatus === 'confirmed' && !isConfirmed) return false;
+    }
   }
 
   return true;
