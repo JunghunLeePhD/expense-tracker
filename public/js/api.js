@@ -67,6 +67,7 @@ function buildItemRecordPayload(item = {}, defaultDate = '') {
     memo: item.memo || '',
     is_cancellation: isCancellation,
     is_cancellation_confirmed: isCancellation ? Boolean(item.is_cancellation_confirmed) : false,
+    is_unconfirmed: isCancellation ? false : Boolean(item.is_unconfirmed),
     linked_item_ids: serializeLinkedItemIds(item.linked_item_ids)
   };
 }
@@ -246,6 +247,16 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         is_cancellation_confirmed: Boolean(confirmed)
+      })
+    }, '');
+  },
+
+  async toggleItemUnconfirmed(id, unconfirmed) {
+    return requestJson(`${api.baseUrl}/api/collections/items/records/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        is_unconfirmed: Boolean(unconfirmed)
       })
     }, '');
   },

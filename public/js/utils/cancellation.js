@@ -27,10 +27,27 @@ export function isUnconfirmedCancellation(item) {
 }
 
 /**
- * Return effective price for totals: unconfirmed cancellations contribute 0.
+ * Return true when an item is unconfirmed (unconfirmed cancellation, or normal item marked is_unconfirmed).
+ */
+export function isItemUnconfirmed(item) {
+  if (!item || typeof item !== 'object') return false;
+  if (isCancellationItem(item)) return !item.is_cancellation_confirmed;
+  return Boolean(item.is_unconfirmed);
+}
+
+/**
+ * Return true when an item is confirmed (normal items default to confirmed unless is_unconfirmed is true).
+ */
+export function isItemConfirmed(item) {
+  if (!item || typeof item !== 'object') return false;
+  return !isItemUnconfirmed(item);
+}
+
+/**
+ * Return effective price for totals: unconfirmed items (normal or cancellation) contribute 0.
  */
 export function getEffectiveItemPrice(item) {
-  return isUnconfirmedCancellation(item) ? 0 : (Number(item?.price) || 0);
+  return isItemUnconfirmed(item) ? 0 : (Number(item?.price) || 0);
 }
 
 /**
@@ -206,24 +223,28 @@ export function getConnectedItemIds(item, itemsOrLookup = []) {
 }
 
 /**
- * Derive cancellation presentation state (classes, tooltip, desktop badge HTML) for list rows/cards.
+ * Derive cancellation and confirmation presentation state (classes, tooltip, desktop/mobile badge HTML) for list rows/cards.
  */
 export function getCancellationViewInfo(item) {
   const isCancel = isCancellationItem(item);
-  const isConfirmed = isConfirmedCancellation(item);
-  const stateClasses = `${isCancel ? ' is-cancellation' : ''}${isConfirmed ? ' is-cancellation-confirmed' : ''}`;
+  const isConfirmed = isCancel ? isConfirmedCancellation(item) : isItemConfirmed(item);
+  const isUnconfirmedNormal = !isCancel && isItemUnconfirmed(item);
+  const stateClasses = `${isCancel ? ' is-cancellation' : ''}${isCancel && isConfirmed ? ' is-cancellation-confirmed' : ''}${isUnconfirmedNormal ? ' is-unconfirmed' : ''}`;
   const doubleClickTitle = isCancel
     ? (isConfirmed ? '더블클릭하여 취소 확인 해제' : '더블클릭하여 취소 확인 표시')
-    : '';
+    : (isUnconfirmedNormal ? '더블클릭하여 확정 처리' : '더블클릭하여 미확정 처리');
   const desktopBadgeHtml = isCancel
     ? (isConfirmed
       ? '<span class="badge badge-cancellation is-confirmed"><span class="badge-cancel-icon" aria-hidden="true">✓ </span>취소 확인</span>'
       : '<span class="badge badge-cancellation"><span class="badge-cancel-icon" aria-hidden="true">↩️ </span>취소</span>')
-    : '';
+    : (isUnconfirmedNormal
+      ? '<span class="badge badge-unconfirmed"><span class="badge-unconfirmed-icon" aria-hidden="true">⏳ </span>미확정</span>'
+      : '');
 
   return {
     isCancel,
     isConfirmed,
+    isUnconfirmedNormal,
     stateClasses,
     doubleClickTitle,
     desktopBadgeHtml

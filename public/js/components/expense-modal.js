@@ -52,6 +52,7 @@ export class ExpenseModal extends HTMLElement {
     this.isConvertingToInstallment = false;
     this.isCancellation = false;
     this.isCancellationConfirmed = false;
+    this.isUnconfirmed = false;
     this.linkedItemIds = [];
     this.isConfirmingSave = false;
     this._pendingSavePayload = null;
@@ -659,6 +660,7 @@ export class ExpenseModal extends HTMLElement {
     });
     this.allItems = store.getState().items || this.allItems || [];
     this.isCancellationConfirmed = isConfirmedCancellation(item);
+    this.isUnconfirmed = !isCancel && Boolean(item.is_unconfirmed);
     this.linkedItemIds = parseLinkedItemIds(item.linked_item_ids);
     const linkedInput = this.querySelector('#modal-linked-id-input');
     if (linkedInput) linkedInput.value = '';
@@ -1114,6 +1116,7 @@ export class ExpenseModal extends HTMLElement {
       memo: data.memo,
       is_cancellation: isCancellation,
       is_cancellation_confirmed: isCancellation ? Boolean(this.isCancellationConfirmed) : false,
+      is_unconfirmed: isCancellation ? false : Boolean(this.isUnconfirmed),
       linked_item_ids: serializeLinkedItemIds(this.linkedItemIds)
     });
   }
