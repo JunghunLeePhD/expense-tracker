@@ -3698,8 +3698,8 @@ print(json.dumps({'items': items_idx, 'options': options_idx}))
       unconfirmedRowHtml.includes('is-unconfirmed') &&
       unconfirmedRowHtml.includes('미확정') &&
       unconfirmedCardHtml.includes('is-unconfirmed') &&
-      unconfirmedCardHtml.includes('badge-unconfirmed'),
-      'Unconfirmed normal expense renders is-unconfirmed class and 미확정 badge on row and mobile card'
+      !unconfirmedCardHtml.includes('badge-unconfirmed'),
+      'Unconfirmed normal expense renders is-unconfirmed class on row/card without badge-unconfirmed on mobile card'
     );
 
     const normalUnconfirmedCsv = buildCsvContent([toggledUnconfirmedRec]);

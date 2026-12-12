@@ -240,9 +240,6 @@ export function getCancellationViewInfo(item) {
     : (isUnconfirmedNormal
       ? '<span class="badge badge-unconfirmed"><span class="badge-unconfirmed-icon" aria-hidden="true">⏳ </span>미확정</span>'
       : '');
-  const unconfirmedCardBadgeHtml = isUnconfirmedNormal
-    ? '<span class="badge badge-unconfirmed card-unconfirmed-badge"><span class="badge-unconfirmed-icon" aria-hidden="true">⏳ </span>미확정</span>'
-    : '';
 
   return {
     isCancel,
@@ -250,8 +247,7 @@ export function getCancellationViewInfo(item) {
     isUnconfirmedNormal,
     stateClasses,
     doubleClickTitle,
-    desktopBadgeHtml,
-    unconfirmedCardBadgeHtml
+    desktopBadgeHtml
   };
 }
 
