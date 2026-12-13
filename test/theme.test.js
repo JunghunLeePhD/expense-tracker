@@ -1146,6 +1146,33 @@ assert.ok(
   fs.existsSync(path.join(ROOT_DIR, 'updates', 'v3.23.0.md')),
   'Docker distribution workflow, GHCR compose file, and v3.23.0 release notes exist'
 );
+const { createDemoSandbox } = await import('../public/js/demo-sandbox.js');
+assert.ok(
+  fs.existsSync(path.join(publicDir, 'demo.html')) &&
+  fs.existsSync(path.join(ROOT_DIR, 'updates', 'v3.24.0.md')) &&
+  expenseAppJs.includes('demo-mode-banner') &&
+  expenseOptionsJs.includes('btn-open-demo-mode'),
+  'demo.html, demo banner, settings launcher, and v3.24.0 release notes exist'
+);
+const sourceItems = [
+  { id: 'orig_1', date: '2026-12-10', currency: 'KRW', kind: 'Food', method: 'Card', owner: 'Dad', price: 15000, memo: 'Original' }
+];
+const sourceOptions = [
+  { id: 'opt_1', category: 'Kind', option: 'Food', sort_order: 1 }
+];
+const demoSandbox = createDemoSandbox({
+  fetchRealItems: async () => sourceItems,
+  fetchRealOptions: async () => sourceOptions
+});
+const demoPage = await demoSandbox.getItemsPage({});
+assert.equal(demoPage.items.length, 1, 'Demo sandbox clones source items');
+await demoSandbox.addItem({ date: '2026-12-11', currency: 'KRW', kind: 'Cafe', method: 'Card', owner: 'Mom', price: 5000, memo: 'Demo Only' });
+assert.equal(sourceItems.length, 1, 'Adding item in demo sandbox does not mutate source items');
+assert.equal(await demoSandbox.getItemCount(), 2, 'Demo sandbox reflects added item in memory');
+await demoSandbox.resetFromSource();
+assert.equal(await demoSandbox.getItemCount(), 1, 'resetFromSource restores fresh clone from source');
+demoSandbox.clearMemory();
+assert.equal(demoSandbox.getStateSnapshot().initialized, false, 'clearMemory discards cloned demo data');
 console.log('✓ Cancellation stats chart calculation & styles verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');
