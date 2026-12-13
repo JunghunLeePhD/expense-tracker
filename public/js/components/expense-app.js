@@ -466,13 +466,17 @@ export class ExpenseApp extends HTMLElement {
 
   bindContextStripAndPickerEvents() {
     this.querySelector('#btn-demo-reclone')?.addEventListener('click', async () => {
-      await api.resetDemoSandbox();
-      await Promise.all([
-        this.loadOptions(),
-        this.loadItems(),
-        this.refreshGlobalUnconfirmedCount()
-      ]);
-      this.showToast('🔄 원본 데이터로 다시 복제되었습니다');
+      try {
+        await api.resetDemoSandbox();
+        await Promise.all([
+          this.reloadOptions(),
+          this.reloadItems()
+        ]);
+        this.querySelector('#mode-toast')?.showMessage('🔄 원본 데이터로 다시 복제되었습니다');
+      } catch (err) {
+        console.error('[Demo Reclone] Failed:', err);
+        this.querySelector('#mode-toast')?.showMessage(`❌ 다시 복제 실패: ${err?.message || '오류'}`, 'error');
+      }
     });
 
     this.querySelector('#mobile-prev-month')?.addEventListener('click', () => {
