@@ -12,6 +12,9 @@ import {
 } from './utils/date.js';
 import { buildFilterClauses } from './utils/spotlight.js';
 import { exportDb, fileToBase64 } from './utils/csv.js';
+import { createDemoSandbox, isDemoMode } from './demo-sandbox.js';
+
+export { isDemoMode };
 
 export * from './utils/format.js';
 export * from './utils/date.js';
@@ -82,8 +85,51 @@ export async function fetchAllItemsForExport(filters = {}, currentItems = [], pa
   return Array.isArray(currentItems) ? currentItems : [];
 }
 
+let _demoSandbox = null;
+
+function getDemoSandbox() {
+  if (!_demoSandbox) {
+    _demoSandbox = createDemoSandbox({
+      fetchRealItems: async () => {
+        const allItems = [];
+        let page = 1;
+        let totalPages = 1;
+        while (page <= totalPages) {
+          const params = new URLSearchParams({ sort: '-date,-id', page: String(page), perPage: '500' });
+          const res = await fetch(`${api.baseUrl}/api/collections/items/records?${params.toString()}`, { cache: 'no-store' });
+          if (!res.ok) throw new Error(`Failed to clone items: ${res.statusText}`);
+          const data = await res.json();
+          allItems.push(...(data.items || []));
+          totalPages = data.totalPages || 1;
+          page++;
+        }
+        return allItems;
+      },
+      fetchRealOptions: async () => {
+        const res = await fetch(`${api.baseUrl}/api/collections/options/records?sort=category,sort_order,option&perPage=500`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`Failed to clone options: ${res.statusText}`);
+        const data = await res.json();
+        return data.items || [];
+      }
+    });
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', () => _demoSandbox?.clearMemory?.());
+    }
+  }
+  return _demoSandbox;
+}
+
 export const api = {
   baseUrl: '',
+
+  async resetDemoSandbox() {
+    if (!isDemoMode()) return null;
+    return getDemoSandbox().resetFromSource();
+  },
+
+  clearDemoSandbox() {
+    _demoSandbox?.clearMemory?.();
+  },
 
   downloadDb() {
     exportDb();
@@ -105,6 +151,7 @@ export const api = {
   },
 
   async getItemCount() {
+    if (isDemoMode()) return getDemoSandbox().getItemCount();
     try {
       const res = await fetch(`${api.baseUrl}/api/collections/items/records?perPage=1`, { cache: 'no-store' });
       if (!res.ok) return 0;
@@ -116,6 +163,7 @@ export const api = {
   },
 
   async getUnconfirmedCancellationCount(signal = null) {
+    if (isDemoMode()) return getDemoSandbox().getUnconfirmedCancellationCount();
     try {
       const filterClauses = buildFilterClauses({ cancelStatus: 'unconfirmed' });
       const params = new URLSearchParams({
@@ -137,6 +185,7 @@ export const api = {
   },
 
   async resetData(mode = 'clear_items') {
+    if (isDemoMode()) return getDemoSandbox().resetData(mode);
     return requestJson(`${api.baseUrl}/api/reset-data`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -145,6 +194,7 @@ export const api = {
   },
 
   async getItemsPage(filters = {}, page = 1, perPage = 1000, sort = '-date,-id', signal = null) {
+    if (isDemoMode()) return getDemoSandbox().getItemsPage(filters, page, perPage, sort);
     const filterClauses = buildFilterClauses(filters);
     const params = new URLSearchParams({
       sort: sort || '-date,-id',
@@ -170,6 +220,7 @@ export const api = {
   },
 
   async getItems(filters = {}, onProgress = null, signal = null) {
+    if (isDemoMode()) return getDemoSandbox().getItems(filters, onProgress);
     let page = 1;
     const perPage = 1000;
     const allItems = [];
@@ -210,12 +261,14 @@ export const api = {
   },
 
   async getItem(id) {
+    if (isDemoMode()) return getDemoSandbox().getItem(id);
     const res = await fetch(`${api.baseUrl}/api/collections/items/records/${id}`);
     if (!res.ok) throw new Error(`Failed to fetch item ${id}`);
     return res.json();
   },
 
   async addItem(item) {
+    if (isDemoMode()) return getDemoSandbox().addItem(buildItemRecordPayload(item, getTodayLocalDate()));
     return requestJson(`${api.baseUrl}/api/collections/items/records`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -224,6 +277,7 @@ export const api = {
   },
 
   async updateItem(id, item) {
+    if (isDemoMode()) return getDemoSandbox().updateItem(id, buildItemRecordPayload(item, ''));
     return requestJson(`${api.baseUrl}/api/collections/items/records/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -232,6 +286,7 @@ export const api = {
   },
 
   async updateItemLinkedIds(id, linkedItemIds) {
+    if (isDemoMode()) return getDemoSandbox().updateItemLinkedIds(id, linkedItemIds);
     return requestJson(`${api.baseUrl}/api/collections/items/records/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -242,6 +297,7 @@ export const api = {
   },
 
   async toggleCancellationConfirmed(id, confirmed) {
+    if (isDemoMode()) return getDemoSandbox().toggleCancellationConfirmed(id, confirmed);
     return requestJson(`${api.baseUrl}/api/collections/items/records/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -252,6 +308,7 @@ export const api = {
   },
 
   async toggleItemUnconfirmed(id, unconfirmed) {
+    if (isDemoMode()) return getDemoSandbox().toggleItemUnconfirmed(id, unconfirmed);
     return requestJson(`${api.baseUrl}/api/collections/items/records/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -262,6 +319,7 @@ export const api = {
   },
 
   async deleteItem(id) {
+    if (isDemoMode()) return getDemoSandbox().deleteItem(id);
     const res = await fetch(`${api.baseUrl}/api/collections/items/records/${id}`, {
       method: 'DELETE'
     });
@@ -270,6 +328,7 @@ export const api = {
   },
 
   async addInstallment(data) {
+    if (isDemoMode()) return getDemoSandbox().addInstallment(data);
     const currencyVal = data.currency || data.country || '';
     const payload = {
       currency: currencyVal,
@@ -294,6 +353,7 @@ export const api = {
   },
 
   async deleteInstallment({ id, groupId, scope = 'single', fromIndex }) {
+    if (isDemoMode()) return getDemoSandbox().deleteInstallment({ id, groupId, scope, fromIndex });
     return requestJson(`${api.baseUrl}/api/installments/delete`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -302,6 +362,7 @@ export const api = {
   },
 
   async getOptions() {
+    if (isDemoMode()) return getDemoSandbox().getOptions();
     const res = await fetch(`${api.baseUrl}/api/collections/options/records?sort=category,sort_order,option&perPage=500`, { cache: 'no-store' });
     if (!res.ok) throw new Error(`Failed to fetch options: ${res.statusText}`);
     const data = await res.json();
@@ -313,6 +374,7 @@ export const api = {
     if (!sanitizedOption) {
       throw new Error('유효한 옵션 이름을 입력하세요.');
     }
+    if (isDemoMode()) return getDemoSandbox().addOption(category, sanitizedOption, sortOrder);
     const payload = {
       category: category.charAt(0).toUpperCase() + category.slice(1),
       option: sanitizedOption
@@ -328,6 +390,7 @@ export const api = {
   },
 
   async reorderOptions(updates = []) {
+    if (isDemoMode()) return getDemoSandbox().reorderOptions(updates);
     const valid = (Array.isArray(updates) ? updates : []).filter(
       (u) => u && u.id && Number.isFinite(Number(u.sort_order))
     );
@@ -344,6 +407,7 @@ export const api = {
   },
 
   async deleteOption(id) {
+    if (isDemoMode()) return getDemoSandbox().deleteOption(id);
     if (!id || id === 'NaN' || id === 'undefined') {
       throw new Error(`유효하지 않은 옵션 ID입니다 (${id}). 브라우저를 새로고침(Cmd+Shift+R)해 주세요.`);
     }
@@ -375,6 +439,7 @@ export const api = {
   },
 
   async importLegacyData({ items = [], options = [] }) {
+    if (isDemoMode()) return getDemoSandbox().importLegacyData({ items, options });
     return requestJson('/api/migrate-legacy', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -387,6 +452,9 @@ export const api = {
   },
 
   async saveAiSettings({ apiKey, clearApiKey = false, model, prompt } = {}) {
+    if (isDemoMode()) {
+      throw new Error('데모 모드에서는 AI 설정을 변경할 수 없습니다.');
+    }
     const payload = { clearApiKey: Boolean(clearApiKey) };
     if (apiKey !== undefined) payload.apiKey = apiKey;
     if (model !== undefined) payload.model = model;
@@ -444,6 +512,10 @@ export const api = {
 
   // Realtime Server-Sent Events (SSE) synchronization across multiple devices
   subscribeRealtime(onMessage, onStatusChange = null, onCatchup = null) {
+    if (isDemoMode()) {
+      if (onStatusChange) onStatusChange('connected');
+      return () => {};
+    }
     if (typeof EventSource === 'undefined') {
       console.warn('[PocketBase SSE] EventSource not supported in this environment');
       return () => {};

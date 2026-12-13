@@ -25,7 +25,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(!indexHtml.includes('expense_theme') && !indexHtml.includes('expense_user_settings'), 'index.html removes theme switching storage script');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets fixed data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.23.0'), 'index.html references app.css v=3.23.0');
+assert.ok(indexHtml.includes('app.css?v=3.24.1'), 'index.html references app.css v=3.24.1');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -123,13 +123,13 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.23.0'), 'sw.js cache name updated to v3.23.0');
+assert.ok(swJs.includes('expense-tracker-v3.24.1'), 'sw.js cache name updated to v3.24.1');
 assert.ok(swJs.includes("cache: 'reload'"), 'sw.js pre-caches static assets with cache: reload');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(swJs.includes('/js/utils/updates.js'), 'sw.js caches updates.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.23.0', 'package.json version is 3.23.0');
+assert.equal(pkgJson.version, '3.24.1', 'package.json version is 3.24.1');
 assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
@@ -1146,6 +1146,33 @@ assert.ok(
   fs.existsSync(path.join(ROOT_DIR, 'updates', 'v3.23.0.md')),
   'Docker distribution workflow, GHCR compose file, and v3.23.0 release notes exist'
 );
+const { createDemoSandbox } = await import('../public/js/demo-sandbox.js');
+assert.ok(
+  fs.existsSync(path.join(publicDir, 'demo', 'index.html')) &&
+  fs.existsSync(path.join(ROOT_DIR, 'updates', 'v3.24.0.md')) &&
+  expenseAppJs.includes('demo-mode-banner') &&
+  expenseOptionsJs.includes('href="/demo"'),
+  'demo/index.html, demo banner, settings /demo launcher, and v3.24.0 release notes exist'
+);
+const sourceItems = [
+  { id: 'orig_1', date: '2026-12-10', currency: 'KRW', kind: 'Food', method: 'Card', owner: 'Dad', price: 15000, memo: 'Original' }
+];
+const sourceOptions = [
+  { id: 'opt_1', category: 'Kind', option: 'Food', sort_order: 1 }
+];
+const demoSandbox = createDemoSandbox({
+  fetchRealItems: async () => sourceItems,
+  fetchRealOptions: async () => sourceOptions
+});
+const demoPage = await demoSandbox.getItemsPage({});
+assert.equal(demoPage.items.length, 1, 'Demo sandbox clones source items');
+await demoSandbox.addItem({ date: '2026-12-11', currency: 'KRW', kind: 'Cafe', method: 'Card', owner: 'Mom', price: 5000, memo: 'Demo Only' });
+assert.equal(sourceItems.length, 1, 'Adding item in demo sandbox does not mutate source items');
+assert.equal(await demoSandbox.getItemCount(), 2, 'Demo sandbox reflects added item in memory');
+await demoSandbox.resetFromSource();
+assert.equal(await demoSandbox.getItemCount(), 1, 'resetFromSource restores fresh clone from source');
+demoSandbox.clearMemory();
+assert.equal(demoSandbox.getStateSnapshot().initialized, false, 'clearMemory discards cloned demo data');
 console.log('✓ Cancellation stats chart calculation & styles verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');

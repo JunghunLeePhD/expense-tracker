@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>ExpenseTracker Demo v3.24.1</title>
+
+  <!-- PWA & Apple Web App configuration -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Expenses Demo" />
+  <meta name="theme-color" content="#0f172a" />
+
+  <!-- Icons -->
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧪</text></svg>" />
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="/css/app.css?v=3.24.1" />
+</head>
+<body>
+  <script>
+    window.__EXPENSE_DEMO_MODE__ = true;
+  </script>
+
+  <!-- Native Web Component App Root (Demo Sandbox) -->
+  <expense-app></expense-app>
+
+  <!-- ES Module entry -->
+  <script type="module" src="/js/components/expense-app.js?v=3.24.1"></script>
+</body>
+</html>
