@@ -70,11 +70,22 @@ cp .env.example .env
 ```
 Default port: `8193` (mapped from container port `8090`).
 
-### 3. Launch Container
+### 3. Launch Container (Local Build or Pre-built GHCR Image)
 ```bash
+# Option A: Build locally from source
 docker compose up -d --build
+
+# Option B: Use pre-built multi-arch GHCR image (Synology DSM one-button update ready)
+GITHUB_REPO=<your-github-username>/expense_tracker docker compose -f docker-compose.ghcr.yml up -d
 ```
 PocketBase will boot in milliseconds, auto-apply migrations (`items` and `options` collections), and seed default categories.
+
+### 4. Automated Docker Distribution (Forgejo `production` → GitHub `main` → GHCR)
+To enable one-button image updates in **Synology DSM Container Manager**:
+1. Create a `production` branch in Forgejo and a **public** GitHub repository (e.g., `<your-github-username>/expense_tracker`).
+2. In Forgejo **Repository Settings → Mirror Settings → Push Mirror**, configure a push mirror targeting your GitHub repository (using a GitHub PAT with `repo` scope) and sync `production` (and release tags `v*.*.*`) to GitHub's `main`.
+3. Whenever `production` or a `v*.*.*` tag is mirrored to GitHub, `.github/workflows/docker-publish.yml` automatically builds `linux/amd64` and `linux/arm64` images and publishes them to `ghcr.io/<your-github-username>/expense_tracker:latest` (and versioned tags).
+4. In Synology DSM **Container Manager**, pull/update the `:latest` image with one click.
 
 #### 💡 Synology NAS Deployment Troubleshooting (release-assets.githubusercontent.com DNS error)
 If `docker build` fails on your NAS with `Could not resolve host: release-assets.githubusercontent.com`:
