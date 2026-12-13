@@ -25,7 +25,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(!indexHtml.includes('expense_theme') && !indexHtml.includes('expense_user_settings'), 'index.html removes theme switching storage script');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets fixed data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.22.0'), 'index.html references app.css v=3.22.0');
+assert.ok(indexHtml.includes('app.css?v=3.22.1'), 'index.html references app.css v=3.22.1');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -123,13 +123,13 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.22.0'), 'sw.js cache name updated to v3.22.0');
+assert.ok(swJs.includes('expense-tracker-v3.22.1'), 'sw.js cache name updated to v3.22.1');
 assert.ok(swJs.includes("cache: 'reload'"), 'sw.js pre-caches static assets with cache: reload');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(swJs.includes('/js/utils/updates.js'), 'sw.js caches updates.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.22.0', 'package.json version is 3.22.0');
+assert.equal(pkgJson.version, '3.22.1', 'package.json version is 3.22.1');
 assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
@@ -1129,6 +1129,11 @@ assert.ok(
   tableCss.includes('.expense-card.is-unconfirmed:not(.is-cancellation)') &&
   tableCss.includes('.badge-unconfirmed'),
   'table.css styles unconfirmed normal items with dashed border and badge'
+);
+assert.ok(
+  /\.expense-table\s+tr\.item-row\s*\{[^}]*user-select:\s*none/s.test(tableCss) &&
+  /\.expense-card\s*\{[^}]*user-select:\s*none/s.test(tableCss),
+  'table.css prevents accidental text selection on double-click for item rows and cards'
 );
 console.log('✓ Cancellation stats chart calculation & styles verified');
 
