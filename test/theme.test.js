@@ -1135,6 +1135,17 @@ assert.ok(
   /\.expense-card\s*\{[^}]*user-select:\s*none/s.test(tableCss),
   'table.css prevents accidental text selection on double-click for item rows and cards'
 );
+const dockerPublishWorkflow = fs.readFileSync(
+  path.join(ROOT_DIR, '.github/workflows/docker-publish.yml'),
+  'utf-8'
+);
+assert.ok(
+  dockerPublishWorkflow.includes('ghcr.io') &&
+  dockerPublishWorkflow.includes('linux/amd64,linux/arm64') &&
+  fs.existsSync(path.join(ROOT_DIR, 'docker-compose.ghcr.yml')) &&
+  fs.existsSync(path.join(ROOT_DIR, 'updates', 'v3.23.0.md')),
+  'Docker distribution workflow, GHCR compose file, and v3.23.0 release notes exist'
+);
 console.log('✓ Cancellation stats chart calculation & styles verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');
