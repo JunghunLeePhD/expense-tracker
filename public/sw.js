@@ -2,6 +2,7 @@ const CACHE_NAME = 'expense-tracker-v3.23.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
+  '/demo.html',
   '/manifest.json',
   '/css/app.css',
   '/css/app.css?v=3.23.0',
@@ -21,6 +22,7 @@ const STATIC_ASSETS = [
   '/js/utils/csv.js',
   '/js/utils/form-helpers.js',
   '/js/utils/updates.js',
+  '/js/demo-sandbox.js',
   '/js/api.js',
   '/js/components/loading-progress-bar.js',
   '/js/components/expense-app.js',

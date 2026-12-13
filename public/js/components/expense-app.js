@@ -1,4 +1,4 @@
-import { api, fetchAllItemsForExport } from '../api.js';
+import { api, fetchAllItemsForExport, isDemoMode } from '../api.js';
 import { store } from '../store.js';
 import { formatCurrencyTotalsHtml, isItemUnconfirmed, parseLinkedItemIds, serializeLinkedItemIds } from '../utils/format.js';
 import { formatDateWithWeekday, getTodayLocalDate } from '../utils/date.js';
@@ -88,6 +88,18 @@ export class ExpenseApp extends HTMLElement {
 
         <div class="workspace-container">
           <main class="main-content">
+            ${isDemoMode() ? `
+              <div class="demo-mode-banner" id="demo-mode-banner" role="region" aria-label="데모 모드 안내">
+                <div class="demo-mode-banner-text">
+                  <span class="demo-mode-badge">🧪 데모 모드</span>
+                  <span class="demo-mode-desc">원본 데이터를 복제해 실행 중입니다. 페이지를 닫으면 변경사항이 자동 삭제됩니다.</span>
+                </div>
+                <div class="demo-mode-actions">
+                  <button type="button" class="btn-demo-action" id="btn-demo-reclone" title="원본 데이터로 다시 복제">🔄 다시 복제</button>
+                  <a class="btn-demo-action btn-demo-exit" href="/" title="데모 종료 후 원본으로 이동">🚪 데모 종료</a>
+                </div>
+              </div>
+            ` : ''}
             <loading-progress-bar id="loading-progress-bar"></loading-progress-bar>
 
             <div class="mobile-context-strip" id="mobile-context-strip">
@@ -453,6 +465,16 @@ export class ExpenseApp extends HTMLElement {
   }
 
   bindContextStripAndPickerEvents() {
+    this.querySelector('#btn-demo-reclone')?.addEventListener('click', async () => {
+      await api.resetDemoSandbox();
+      await Promise.all([
+        this.loadOptions(),
+        this.loadItems(),
+        this.refreshGlobalUnconfirmedCount()
+      ]);
+      this.showToast('🔄 원본 데이터로 다시 복제되었습니다');
+    });
+
     this.querySelector('#mobile-prev-month')?.addEventListener('click', () => {
       this.closeMonthPicker();
       this.querySelector('#expense-search')?.navigateMonth(-1);
