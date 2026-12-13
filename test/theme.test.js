@@ -1130,6 +1130,11 @@ assert.ok(
   tableCss.includes('.badge-unconfirmed'),
   'table.css styles unconfirmed normal items with dashed border and badge'
 );
+assert.ok(
+  /\.expense-table\s+tr\.item-row\s*\{[^}]*user-select:\s*none/s.test(tableCss) &&
+  /\.expense-card\s*\{[^}]*user-select:\s*none/s.test(tableCss),
+  'table.css prevents accidental text selection on double-click for item rows and cards'
+);
 console.log('✓ Cancellation stats chart calculation & styles verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');
