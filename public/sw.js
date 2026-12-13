@@ -2,7 +2,7 @@ const CACHE_NAME = 'expense-tracker-v3.24.0';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
-  '/demo.html',
+  '/demo',
   '/manifest.json',
   '/css/app.css',
   '/css/app.css?v=3.24.0',

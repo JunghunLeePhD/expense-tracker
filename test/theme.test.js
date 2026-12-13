@@ -1148,11 +1148,11 @@ assert.ok(
 );
 const { createDemoSandbox } = await import('../public/js/demo-sandbox.js');
 assert.ok(
-  fs.existsSync(path.join(publicDir, 'demo.html')) &&
+  fs.existsSync(path.join(publicDir, 'demo', 'index.html')) &&
   fs.existsSync(path.join(ROOT_DIR, 'updates', 'v3.24.0.md')) &&
   expenseAppJs.includes('demo-mode-banner') &&
-  expenseOptionsJs.includes('btn-open-demo-mode'),
-  'demo.html, demo banner, settings launcher, and v3.24.0 release notes exist'
+  expenseOptionsJs.includes('href="/demo"'),
+  'demo/index.html, demo banner, settings /demo launcher, and v3.24.0 release notes exist'
 );
 const sourceItems = [
   { id: 'orig_1', date: '2026-12-10', currency: 'KRW', kind: 'Food', method: 'Card', owner: 'Dad', price: 15000, memo: 'Original' }

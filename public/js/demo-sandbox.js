@@ -17,7 +17,7 @@ export function isDemoMode() {
     const demoParam = String(params.get('demo') || '').trim().toLowerCase();
     if (demoParam === '1' || demoParam === 'true') return true;
     const pathname = String(window.location.pathname || '');
-    return pathname === '/demo.html' || pathname.endsWith('/demo.html');
+    return pathname === '/demo' || pathname === '/demo/' || pathname.startsWith('/demo/') || pathname.endsWith('/demo.html');
   } catch {
     return false;
   }

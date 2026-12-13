@@ -272,7 +272,7 @@ export class ExpenseOptions extends HTMLElement {
                 <p class="migration-card-subtitle">
                   원본 데이터를 복제하여 새 기능이나 데이터 편집을 부담 없이 테스트할 수 있습니다. 데모 페이지를 닫으면 복제 데이터는 자동 삭제됩니다.
                 </p>
-                <a href="/demo.html" class="btn btn-secondary" id="btn-open-demo-mode">🧪 데모 페이지 열기</a>
+                <a href="/demo" class="btn btn-secondary" id="btn-open-demo-mode">🧪 데모 페이지 열기</a>
               </div>
             </div>
           </div>
