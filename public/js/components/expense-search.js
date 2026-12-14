@@ -1,7 +1,6 @@
 import { store } from '../store.js';
 import { escapeHtml, formatInputElementWithCommas, formatNumberWithCommas } from '../utils/format.js';
 import {
-  buildCalendarMonthCells,
   formatDateWithWeekday,
   getMonthRange,
   getPreviousMonth,
@@ -9,6 +8,10 @@ import {
   normalizeDateRangeValue,
   stepYearMonth
 } from '../utils/date.js';
+import {
+  renderSpotlightDayGridHtml,
+  renderSpotlightMonthGridHtml
+} from '../utils/spotlight-calendar.js';
 import {
   SPOTLIGHT_FIELD_META,
   computePriceSliderMax,
@@ -816,40 +819,16 @@ export class ExpenseSearch extends HTMLElement {
     const now = new Date();
     if (isMonthMode) {
       if (!monthGridEl) return;
-      const curY = now.getFullYear();
-      const curM = now.getMonth() + 1;
-      monthGridEl.innerHTML = Array.from({ length: 12 }, (_, idx) => {
-        const m = idx + 1;
-        const isActive = this._calMonth === m;
-        const isCurrent = this._calYear === curY && m === curM;
-        const cls = ['btn-picker-month', isActive ? 'active' : '', isCurrent ? 'is-current-month' : ''].filter(Boolean).join(' ');
-        return `<button type="button" class="${cls}" data-cal-month="${m}">${m}월</button>`;
-      }).join('');
+      monthGridEl.innerHTML = renderSpotlightMonthGridHtml(this._calYear, this._calMonth, now);
       return;
     }
 
     if (!gridEl) return;
-    const todayIso = getTodayLocalDate(now);
-    const cells = buildCalendarMonthCells(this._calYear, this._calMonth);
-
-    const s = this._draftStartDate;
-    const e = this._draftEndDate;
-    const rangeMin = s && e ? (s <= e ? s : e) : '';
-    const rangeMax = s && e ? (s <= e ? e : s) : '';
-
-    gridEl.innerHTML = cells.map((c) => {
-      const isStartOrEnd = c.iso === s || c.iso === e;
-      const isInRange = Boolean(rangeMin && rangeMax && c.iso > rangeMin && c.iso < rangeMax);
-      const isToday = c.iso === todayIso;
-      const cls = [
-        'btn-picker-day',
-        c.isOtherMonth ? 'is-other-month' : '',
-        isToday ? 'is-today' : '',
-        isInRange ? 'is-in-range' : '',
-        isStartOrEnd ? 'active' : ''
-      ].filter(Boolean).join(' ');
-      return `<button type="button" class="${cls}" data-iso-date="${c.iso}">${c.dayNum}</button>`;
-    }).join('');
+    gridEl.innerHTML = renderSpotlightDayGridHtml(this._calYear, this._calMonth, {
+      draftStartDate: this._draftStartDate,
+      draftEndDate: this._draftEndDate,
+      now
+    });
   }
 
   syncRangeToggleButtons() {

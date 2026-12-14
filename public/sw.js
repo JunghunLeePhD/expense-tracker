@@ -20,6 +20,8 @@ const STATIC_ASSETS = [
   '/js/utils/stats.js',
   '/js/utils/spotlight.js',
   '/js/utils/spotlight-suggestions.js',
+  '/js/utils/spotlight-calendar.js',
+  '/js/utils/options-categories.js',
   '/js/utils/csv.js',
   '/js/utils/form-helpers.js',
   '/js/utils/hotkeys.js',

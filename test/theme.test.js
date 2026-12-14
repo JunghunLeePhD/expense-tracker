@@ -1205,6 +1205,13 @@ assert.equal(resolveGlobalHotkeyAction({ isComposing: true, key: 'Enter' }) , nu
 assert.equal(resolveGlobalHotkeyAction({ shiftKey: true, key: 'Enter' })?.type, 'open-add-modal', 'Shift+Enter opens add modal');
 assert.equal(resolveGlobalHotkeyAction({ metaKey: true, key: 'k' })?.type, 'toggle-search-sheet', 'Cmd+K toggles search sheet');
 assert.equal(resolveGlobalHotkeyAction({ key: 'Escape' }, { isAddModalOpen: true })?.type, 'close-add-modal', 'Escape closes add modal when open');
+const { renderSpotlightMonthGridHtml, renderSpotlightDayGridHtml } = await import('../public/js/utils/spotlight-calendar.js');
+assert.ok(renderSpotlightMonthGridHtml(2026, 12).includes('data-cal-month="12"'), 'renderSpotlightMonthGridHtml renders 12 month buttons');
+assert.ok(renderSpotlightDayGridHtml(2026, 12, { draftStartDate: '2026-12-10', draftEndDate: '2026-12-14' }).includes('is-in-range'), 'renderSpotlightDayGridHtml highlights date range');
+const { getSortedCategoryOptions, reorderCategoryOptionList } = await import('../public/js/utils/options-categories.js');
+const sortedKinds = getSortedCategoryOptions([{ id: '2', category: 'Kind', option: 'B', sort_order: 2 }, { id: '1', category: 'Kind', option: 'A', sort_order: 1 }], 'Kind');
+assert.equal(sortedKinds[0]?.id, '1', 'getSortedCategoryOptions sorts by sort_order');
+assert.deepEqual(reorderCategoryOptionList(sortedKinds, '2', '1')?.map((o) => o.id), ['2', '1'], 'reorderCategoryOptionList moves dragged option');
 console.log('✓ Cancellation stats chart calculation & styles verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');

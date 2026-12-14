@@ -4,6 +4,13 @@ import { escapeHtml, formatFileSize, sanitizeOptionValue } from '../utils/format
 import { exportDb, harvestOptionsFromItems, parseCsvToItems } from '../utils/csv.js';
 import { bindFileDropzone } from '../utils/form-helpers.js';
 import {
+  OPTION_CATEGORY_DEFS,
+  computeReorderedOptionUpdates,
+  getSortedCategoryOptions,
+  renderOptionCategoriesHtml,
+  reorderCategoryOptionList
+} from '../utils/options-categories.js';
+import {
   getLastSeenUpdateVersion,
   hasUnreadUpdates,
   isNewerMinorVersion,
@@ -914,38 +921,15 @@ export class ExpenseOptions extends HTMLElement {
   }
 
   getOptionCategoryDefs() {
-    return [
-      { key: 'Currency', icon: '💱', label: 'Currency (통화)', match: (c) => c === 'currency' || c === 'country' },
-      { key: 'Kind', icon: '🏷️', label: 'Kind (분류)', match: (c) => c === 'kind' },
-      { key: 'Method', icon: '💳', label: 'Method (결제수단)', match: (c) => c === 'method' },
-      { key: 'Owner', icon: '👤', label: 'Owner (소유자)', match: (c) => c === 'owner' }
-    ];
+    return OPTION_CATEGORY_DEFS;
   }
 
   getCategoryItemsSorted(categoryKey) {
-    const cat = this.getOptionCategoryDefs().find((c) => c.key === categoryKey);
-    if (!cat) return [];
-    return this.options
-      .filter((o) => o.category && cat.match(o.category.toLowerCase()))
-      .sort((a, b) => {
-        const orderA = Number(a?.sort_order) > 0 ? Number(a.sort_order) : Number.MAX_SAFE_INTEGER;
-        const orderB = Number(b?.sort_order) > 0 ? Number(b.sort_order) : Number.MAX_SAFE_INTEGER;
-        if (orderA !== orderB) return orderA - orderB;
-        return String(a?.option || '').localeCompare(String(b?.option || ''));
-      });
+    return getSortedCategoryOptions(this.options, categoryKey);
   }
 
   commitCategoryReorder(categoryKey, reorderedItems) {
-    if (!Array.isArray(reorderedItems) || reorderedItems.length === 0) return;
-    const orderMap = new Map();
-    const updates = [];
-    reorderedItems.forEach((item, idx) => {
-      const nextOrder = idx + 1;
-      orderMap.set(item.id, nextOrder);
-      if (Number(item.sort_order) !== nextOrder) {
-        updates.push({ id: item.id, sort_order: nextOrder });
-      }
-    });
+    const { orderMap, updates } = computeReorderedOptionUpdates(reorderedItems);
     if (updates.length === 0) return;
 
     this.options = this.options.map((o) => (
@@ -961,15 +945,9 @@ export class ExpenseOptions extends HTMLElement {
   }
 
   reorderOptionByDrag(categoryKey, draggedId, targetId) {
-    if (!draggedId || !targetId || draggedId === targetId) return;
     const items = this.getCategoryItemsSorted(categoryKey);
-    const fromIdx = items.findIndex((o) => o.id === draggedId);
-    const toIdx = items.findIndex((o) => o.id === targetId);
-    if (fromIdx === -1 || toIdx === -1) return;
-
-    const reordered = [...items];
-    const [moved] = reordered.splice(fromIdx, 1);
-    reordered.splice(toIdx, 0, moved);
+    const reordered = reorderCategoryOptionList(items, draggedId, targetId);
+    if (!reordered) return;
     this.commitCategoryReorder(categoryKey, reordered);
   }
 
@@ -1035,30 +1013,7 @@ export class ExpenseOptions extends HTMLElement {
   renderOptionsList() {
     const container = this.querySelector('#options-container');
     if (!container) return;
-
-    const categories = this.getOptionCategoryDefs();
-
-    container.innerHTML = categories.map((cat) => {
-      const itemsInCat = this.getCategoryItemsSorted(cat.key);
-      return `
-        <div class="option-category-block ai-section-card">
-          <div class="ai-section-header">
-            <h4 class="category-title ai-section-title">${cat.icon} ${cat.label}</h4>
-            <span class="ai-section-badge">${itemsInCat.length}개</span>
-          </div>
-          <div class="option-chips">
-            ${itemsInCat.map((o, idx) => `
-              <span class="option-chip${idx === 0 ? ' is-default' : ''}" draggable="true" data-option-id="${o.id}" data-option-category="${cat.key}">
-                ${idx === 0 ? '<span class="chip-default-badge" title="추가창 기본값">기본</span>' : ''}
-                <span class="chip-label">${this.escape(o.option)}</span>
-                <button type="button" class="chip-delete" data-delete-option-id="${o.id}" data-option-name="${this.escape(o.option)}" aria-label="${this.escape(o.option)} 삭제" title="삭제">&times;</button>
-              </span>
-            `).join('')}
-            ${itemsInCat.length === 0 ? '<span class="empty-note">항목 없음</span>' : ''}
-          </div>
-        </div>
-      `;
-    }).join('');
+    container.innerHTML = renderOptionCategoriesHtml(this.options);
   }
 
   async handleClearExpenses() {
