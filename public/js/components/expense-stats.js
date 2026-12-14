@@ -1,5 +1,5 @@
 import { store } from '../store.js';
-import { escapeHtml, formatCurrency, formatCurrencyTotals } from '../utils/format.js';
+import { escapeHtml, formatCurrency, formatCurrencyTotals, getEffectiveItemPrice, isCancellationItem } from '../utils/format.js';
 import { formatDateWithWeekday } from '../utils/date.js';
 import {
   computeDailyCategorySeries,
@@ -594,7 +594,9 @@ export class ExpenseStats extends HTMLElement {
     const prevScrollLeft = this.querySelector('#daily-chart-scroll')?.scrollLeft || 0;
     const prevCurrencyKey = this._renderedCurrencyKey;
 
-    const hasAnyNonZeroItem = this.items.some((item) => (Number(item.price) || 0) !== 0);
+    const hasAnyNonZeroItem = this.items.some((item) => (
+      getEffectiveItemPrice(item) !== 0 || (isCancellationItem(item) && (Number(item.price) || 0) !== 0)
+    ));
 
     if (this.items.length === 0 || !hasAnyNonZeroItem) {
       this.syncChartSelection([]);

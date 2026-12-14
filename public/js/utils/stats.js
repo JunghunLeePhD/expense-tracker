@@ -265,7 +265,7 @@ export function allocateDailySeriesBuckets(items = [], allowedKindsSet = null, l
     const linkedIds = cancelId ? (connectedMap.get(cancelId) || []) : parseLinkedItemIds(item?.linked_item_ids);
     const linkedNormals = linkedIds
       .map((lid) => itemById.get(lid))
-      .filter((orig) => orig && !isCancellationItem(orig) && (Number(orig.price) || 0) > 0);
+      .filter((orig) => orig && !isCancellationItem(orig) && !isItemUnconfirmed(orig) && (Number(orig.price) || 0) > 0);
 
     if (linkedNormals.length > 0) {
       let remaining = absPrice;
