@@ -14,25 +14,30 @@ import {
   serializeLinkedItemIds
 } from '../utils/format.js';
 import { copyTextToClipboard } from '../utils/csv.js';
-import { formatDateWithWeekday, stepIsoDate } from '../utils/date.js';
+import { formatDateWithWeekday } from '../utils/date.js';
 import {
-  computeDefaultInstallmentSplit,
   computeInstallmentSchedule,
   recalculateFirstMonthFromMonthly,
   recalculateMonthlyFromFirstMonth
 } from '../utils/installment.js';
 import {
   applyMinusCancellationTrigger,
-  formatCurrencyOptionLabel,
+  autofillInstallmentSplitInputs,
   mergeLinkedItemIds,
-  populateSelectElement,
+  populateExpenseDropdowns,
   renderInstallmentStep2SummaryHtml,
   renderLinkedItemChipsHtml,
   selectOptionValue,
   stepCyclicOption,
+  stepDateInputValue,
   syncCancellationToggleButton,
   syncCurrencySymbolBadge,
+  syncRecalculatedInstallmentInput,
   syncWeekdayBadgeElement,
+  updateInstallmentPreviewElement,
+  updatePriceEvaluationBadge,
+  validateExpenseStep1Form
+} from '../utils/form-helpers.js';
   updateInstallmentPreviewElement,
   updatePriceEvaluationBadge
 } from '../utils/form-helpers.js';
@@ -525,26 +530,12 @@ export class ExpenseModal extends HTMLElement {
   }
 
   renderDropdowns(selectedValues = null) {
-    const currVal = selectedValues ? (selectedValues.currency || selectedValues.country || '') : undefined;
-    const currList = this.options.currencies || this.options.countries || [];
-
-    populateSelectElement(this.querySelector('#modal-currency'), currList, currVal, {
-      formatLabel: formatCurrencyOptionLabel,
-      includeUnlisted: true
-    });
-    populateSelectElement(this.querySelector('#modal-kind'), this.options.kinds, selectedValues ? selectedValues.kind : undefined, { includeUnlisted: true });
-    populateSelectElement(this.querySelector('#modal-method'), this.options.methods, selectedValues ? selectedValues.method : undefined, { includeUnlisted: true });
-
-    const ownerEl = this.querySelector('#modal-owner');
-    if (ownerEl && selectedValues) {
-      const ownerVal = String(selectedValues.owner || '').trim();
-      if (!ownerVal) {
-        ownerEl.value = '';
-      } else if (!this.selectOptionValue(ownerEl, ownerVal, this.options.owners)) {
-        ownerEl.value = ownerVal;
-      }
-    }
-
+    populateExpenseDropdowns(this, {
+      currency: '#modal-currency',
+      kind: '#modal-kind',
+      method: '#modal-method',
+      owner: '#modal-owner'
+    }, this.options, selectedValues, { includeUnlisted: true });
     this.syncCurrencySymbol();
   }
 
@@ -584,9 +575,7 @@ export class ExpenseModal extends HTMLElement {
   }
 
   stepDate(deltaDays) {
-    const dateEl = this.querySelector('#modal-date');
-    if (!dateEl || !Number(deltaDays)) return;
-    dateEl.value = stepIsoDate(dateEl.value, deltaDays);
+    if (!stepDateInputValue(this.querySelector('#modal-date'), deltaDays)) return;
     this.syncDateWeekdayBadge();
     this.updateInstallmentPreview();
   }
@@ -808,46 +797,34 @@ export class ExpenseModal extends HTMLElement {
 
   autofillInstallmentSplit() {
     if (!this.isConvertingToInstallment) return;
-    const totalRaw = this.querySelector('#modal-price')?.value || '';
-    const monthsRaw = this.querySelector('#modal-installment-months')?.value || '';
-    const firstInput = this.querySelector('#modal-installment-first');
-    const monthlyInput = this.querySelector('#modal-installment-monthly');
-    if (!firstInput || !monthlyInput) return;
-
-    const split = computeDefaultInstallmentSplit(totalRaw, monthsRaw);
-    if (!split.valid) {
-      firstInput.value = '';
-      monthlyInput.value = '';
-    } else {
-      firstInput.value = formatNumberWithCommas(split.firstMonthPrice);
-      monthlyInput.value = formatNumberWithCommas(split.monthlyPrice);
-    }
+    autofillInstallmentSplitInputs(
+      this.querySelector('#modal-price')?.value || '',
+      this.querySelector('#modal-installment-months')?.value || '',
+      this.querySelector('#modal-installment-first'),
+      this.querySelector('#modal-installment-monthly')
+    );
     this.updateInstallmentPreview();
   }
 
   recalculateFirstFromMonthly() {
-    const firstInput = this.querySelector('#modal-installment-first');
-    if (firstInput) {
-      const next = recalculateFirstMonthFromMonthly(
-        this.querySelector('#modal-price')?.value || '',
-        this.querySelector('#modal-installment-months')?.value || '',
-        this.querySelector('#modal-installment-monthly')?.value || ''
-      );
-      if (next !== null) firstInput.value = next;
-    }
+    syncRecalculatedInstallmentInput(
+      this.querySelector('#modal-installment-first'),
+      recalculateFirstMonthFromMonthly,
+      this.querySelector('#modal-price')?.value || '',
+      this.querySelector('#modal-installment-months')?.value || '',
+      this.querySelector('#modal-installment-monthly')?.value || ''
+    );
     this.updateInstallmentPreview();
   }
 
   recalculateMonthlyFromFirst() {
-    const monthlyInput = this.querySelector('#modal-installment-monthly');
-    if (monthlyInput) {
-      const next = recalculateMonthlyFromFirstMonth(
-        this.querySelector('#modal-price')?.value || '',
-        this.querySelector('#modal-installment-months')?.value || '',
-        this.querySelector('#modal-installment-first')?.value || ''
-      );
-      if (next !== null) monthlyInput.value = next;
-    }
+    syncRecalculatedInstallmentInput(
+      this.querySelector('#modal-installment-monthly'),
+      recalculateMonthlyFromFirstMonth,
+      this.querySelector('#modal-price')?.value || '',
+      this.querySelector('#modal-installment-months')?.value || '',
+      this.querySelector('#modal-installment-first')?.value || ''
+    );
     this.updateInstallmentPreview();
   }
 
@@ -915,26 +892,16 @@ export class ExpenseModal extends HTMLElement {
   }
 
   validateStep1() {
-    const form = this.querySelector('#edit-item-form');
-    if (form && typeof form.reportValidity === 'function' && !form.reportValidity()) {
-      return null;
-    }
-
     const data = this.getStep1Data();
-    const firstEmpty = [
+    const ok = validateExpenseStep1Form(this, '#edit-item-form', [
       ['#modal-currency', data.currency],
       ['#modal-date', data.date],
       ['#modal-kind', data.kind],
       ['#modal-method', data.method],
       ['#modal-owner', data.owner],
       ['#modal-price', data.price]
-    ].find(([, val]) => !val);
-
-    if (firstEmpty) {
-      this.querySelector(firstEmpty[0])?.focus?.();
-      return null;
-    }
-    return data;
+    ]);
+    return ok ? data : null;
   }
 
   getInstallmentSchedule() {
