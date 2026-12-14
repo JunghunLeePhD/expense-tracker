@@ -22,6 +22,8 @@ const STATIC_ASSETS = [
   '/js/utils/spotlight-suggestions.js',
   '/js/utils/csv.js',
   '/js/utils/form-helpers.js',
+  '/js/utils/hotkeys.js',
+  '/js/utils/global-drop.js',
   '/js/utils/updates.js',
   '/js/demo-sandbox.js',
   '/js/api.js',

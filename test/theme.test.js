@@ -1200,6 +1200,11 @@ const prefixSuggestions = computeSpotlightSuggestions({
 });
 assert.equal(prefixSuggestions.mode, 'autocomplete', 'Prefix draft yields autocomplete suggestions');
 assert.equal(prefixSuggestions.items[0]?.value, '식비', 'Prefix autocomplete matches Korean kind option');
+const { resolveGlobalHotkeyAction } = await import('../public/js/utils/hotkeys.js');
+assert.equal(resolveGlobalHotkeyAction({ isComposing: true, key: 'Enter' }) , null, 'IME composing key events are ignored');
+assert.equal(resolveGlobalHotkeyAction({ shiftKey: true, key: 'Enter' })?.type, 'open-add-modal', 'Shift+Enter opens add modal');
+assert.equal(resolveGlobalHotkeyAction({ metaKey: true, key: 'k' })?.type, 'toggle-search-sheet', 'Cmd+K toggles search sheet');
+assert.equal(resolveGlobalHotkeyAction({ key: 'Escape' }, { isAddModalOpen: true })?.type, 'close-add-modal', 'Escape closes add modal when open');
 console.log('✓ Cancellation stats chart calculation & styles verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');

@@ -6,6 +6,8 @@ import { filterItemsByChartSelection } from '../utils/stats.js';
 import { renderActiveChipsBarHtml } from '../utils/spotlight.js';
 import { exportDb, exportToCsv } from '../utils/csv.js';
 import { getLastSeenUpdateVersion, hasUnreadUpdates } from '../utils/updates.js';
+import { dispatchGlobalHotkey } from '../utils/hotkeys.js';
+import { bindGlobalFileDrop } from '../utils/global-drop.js';
 import './mode-toast.js';
 import './loading-progress-bar.js';
 import './expense-modal.js';
@@ -302,11 +304,9 @@ export class ExpenseApp extends HTMLElement {
     }
     if (this._unsubscribeRealtime) this._unsubscribeRealtime();
     if (this._onKeyDown) window.removeEventListener('keydown', this._onKeyDown);
-    if (this._onDragEnter) {
-      window.removeEventListener('dragenter', this._onDragEnter);
-      window.removeEventListener('dragover', this._onDragOver);
-      window.removeEventListener('dragleave', this._onDragLeave);
-      window.removeEventListener('drop', this._onDrop);
+    if (this._cleanupGlobalDrop) {
+      this._cleanupGlobalDrop();
+      this._cleanupGlobalDrop = null;
     }
     if (this._onDocClickForPicker) {
       document.removeEventListener('click', this._onDocClickForPicker);
@@ -691,48 +691,17 @@ export class ExpenseApp extends HTMLElement {
     window.addEventListener('online', () => store.setIsOnline(true));
     window.addEventListener('offline', () => store.setIsOnline(false));
 
-    let dragCounter = 0;
-    const dropOverlay = this.querySelector('#global-drop-overlay');
-
-    this._onDragEnter = (e) => {
-      if (store.getState().isAddModalOpen) return;
-      if (e.dataTransfer?.types && Array.from(e.dataTransfer.types).includes('Files')) {
-        dragCounter++;
-        if (dropOverlay) dropOverlay.style.display = 'flex';
-      }
-    };
-    this._onDragOver = (e) => {
-      if (store.getState().isAddModalOpen) return;
-      e.preventDefault();
-      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
-    };
-    this._onDragLeave = () => {
-      if (store.getState().isAddModalOpen) return;
-      dragCounter--;
-      if (dragCounter <= 0) {
-        dragCounter = 0;
-        if (dropOverlay) dropOverlay.style.display = 'none';
-      }
-    };
-    this._onDrop = (e) => {
-      if (store.getState().isAddModalOpen) return;
-      e.preventDefault();
-      dragCounter = 0;
-      if (dropOverlay) dropOverlay.style.display = 'none';
-      if (e.dataTransfer?.files?.length > 0) {
-        const file = e.dataTransfer.files[0];
+    this._cleanupGlobalDrop = bindGlobalFileDrop({
+      overlayEl: this.querySelector('#global-drop-overlay'),
+      isDisabled: () => store.getState().isAddModalOpen,
+      onFileDrop: (file) => {
         const optionsEl = this.querySelector('#expense-options');
         if (optionsEl) {
           store.openOptionsModal();
           optionsEl.setDroppedFile(file, true);
         }
       }
-    };
-
-    window.addEventListener('dragenter', this._onDragEnter);
-    window.addEventListener('dragover', this._onDragOver);
-    window.addEventListener('dragleave', this._onDragLeave);
-    window.addEventListener('drop', this._onDrop);
+    });
 
     this._onKeyDown = (e) => this.handleGlobalKeyDown(e);
     window.addEventListener('keydown', this._onKeyDown);
@@ -767,88 +736,36 @@ export class ExpenseApp extends HTMLElement {
   }
 
   handleGlobalKeyDown(e) {
-    if (e.isComposing || e.keyCode === 229) return;
-    const isInput = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName);
-    const { editItem, isOptionsOpen, isAddModalOpen } = store.getState();
-
-    if (isAddModalOpen) {
-      if (e.key === 'Escape') {
-        store.closeAddModal();
-        return;
+    const state = store.getState();
+    dispatchGlobalHotkey(
+      e,
+      {
+        editItem: state.editItem,
+        isOptionsOpen: state.isOptionsOpen,
+        isAddModalOpen: state.isAddModalOpen,
+        isMonthPickerOpen: this._isMonthPickerOpen,
+        mobileActiveSheet: state.mobileActiveSheet,
+        isMobileFormOpen: state.isMobileFormOpen
+      },
+      {
+        closeAddModal: () => store.closeAddModal(),
+        submitAddModal: () => this.querySelector('#expense-add')?.submitCurrentTab(),
+        toggleSearchSheet: () => {
+          if (store.getState().mobileActiveSheet === 'search') store.closeMobileSheets();
+          else store.openMobileSheet('search');
+        },
+        openAddModal: () => store.openAddModal(),
+        triggerSearch: () => this.querySelector('#expense-search')?.triggerSearch(),
+        toggleStats: () => store.toggleStats(),
+        exportCsv: () => this.exportCsv(),
+        exportDb: () => this.exportDb(),
+        closeMonthPicker: () => this.closeMonthPicker(),
+        closeOptionsModal: () => store.closeOptionsModal(),
+        closeMobileSheets: () => store.closeMobileSheets(),
+        resetFilters: () => this.querySelector('#expense-search')?.resetFilters(),
+        deleteLatest: () => this.querySelector('#expense-list')?.deleteLatest()
       }
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        e.preventDefault();
-        this.querySelector('#expense-add')?.submitCurrentTab();
-        return;
-      }
-      if (e.shiftKey && e.key === 'Enter' && e.target?.tagName !== 'TEXTAREA') {
-        e.preventDefault();
-        store.closeAddModal();
-      }
-      return;
-    }
-
-    if (
-      !editItem && !isOptionsOpen &&
-      (((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) ||
-        (!isInput && !e.metaKey && !e.ctrlKey && !e.altKey && e.key === '/'))
-    ) {
-      e.preventDefault();
-      if (store.getState().mobileActiveSheet === 'search') store.closeMobileSheets();
-      else store.openMobileSheet('search');
-      return;
-    }
-
-    if (e.shiftKey && e.key === 'Enter' && !editItem && !isOptionsOpen) {
-      e.preventDefault();
-      store.openAddModal();
-      return;
-    }
-
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !editItem && !isOptionsOpen) {
-      e.preventDefault();
-      this.querySelector('#expense-search')?.triggerSearch();
-      return;
-    }
-
-    if (e.altKey && (e.key === 's' || e.key === 'S' || e.key === 'ㄴ')) {
-      e.preventDefault();
-      store.toggleStats();
-      return;
-    }
-    if (e.altKey && (e.key === 'e' || e.key === 'E' || e.key === 'ㄷ')) {
-      e.preventDefault();
-      this.exportCsv();
-      return;
-    }
-    if (e.altKey && (e.key === 'd' || e.key === 'D' || e.key === 'ㅇ')) {
-      e.preventDefault();
-      this.exportDb();
-      return;
-    }
-
-    if (e.key === 'Escape') {
-      if (this._isMonthPickerOpen) {
-        this.closeMonthPicker();
-        return;
-      }
-      if (isOptionsOpen) {
-        store.closeOptionsModal();
-        return;
-      }
-      if (editItem) return;
-      if (store.getState().mobileActiveSheet !== 'none' || store.getState().isMobileFormOpen) {
-        store.closeMobileSheets();
-        return;
-      }
-      this.querySelector('#expense-search')?.resetFilters();
-      return;
-    }
-
-    if ((e.metaKey || (e.ctrlKey && !isInput)) && e.key === 'Backspace') {
-      e.preventDefault();
-      this.querySelector('#expense-list')?.deleteLatest();
-    }
+    );
   }
 
   syncMobileOverlayLock() {
