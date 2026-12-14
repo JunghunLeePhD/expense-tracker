@@ -1186,6 +1186,20 @@ assert.equal(unconfirmedTotals.length, 1, 'computeCurrencyTotals groups confirme
 assert.equal(unconfirmedTotals[0].total, 10000, 'computeCurrencyTotals excludes unconfirmed normal and unconfirmed cancellation items');
 const unconfirmedBreakdown = computeStatsBreakdown(unconfirmedStatsItems, 'kind');
 assert.equal(unconfirmedBreakdown.total, 10000, 'computeStatsBreakdown excludes unconfirmed normal items from total');
+const { computeSpotlightSuggestions } = await import('../public/js/utils/spotlight-suggestions.js');
+const emptySuggestions = computeSpotlightSuggestions({
+  draft: '',
+  options: { owners: ['Dad'], kinds: ['Food'], currencies: ['KRW'], methods: ['Card'] },
+  selectedByField: { kind: 'Food' }
+});
+assert.equal(emptySuggestions.mode, 'quick-chips', 'Empty spotlight draft yields quick-chips suggestions');
+assert.ok(emptySuggestions.items.some((it) => it.field === 'kind' && it.value === 'Food' && it.active), 'Selected filter chip is marked active');
+const prefixSuggestions = computeSpotlightSuggestions({
+  draft: '분류:식',
+  options: { kinds: ['식비', '카페'] }
+});
+assert.equal(prefixSuggestions.mode, 'autocomplete', 'Prefix draft yields autocomplete suggestions');
+assert.equal(prefixSuggestions.items[0]?.value, '식비', 'Prefix autocomplete matches Korean kind option');
 console.log('✓ Cancellation stats chart calculation & styles verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');
