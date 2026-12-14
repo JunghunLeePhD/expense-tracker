@@ -6,7 +6,8 @@ import {
   formatCurrency,
   formatCurrencyTotals,
   getCurrencySymbol,
-  resolveCurrencyGroupKey
+  resolveCurrencyGroupKey,
+  resolveItemCurrency
 } from './format.js';
 import {
   buildConnectedItemLookup,
@@ -43,7 +44,7 @@ export function groupItemsByCurrency(items = []) {
 
   const map = new Map();
   for (const item of items) {
-    const { rawCurr, symbol, key } = resolveCurrencyGroupKey(item.currency || item.country || '');
+    const { rawCurr, symbol, key } = resolveCurrencyGroupKey(resolveItemCurrency(item));
     const price = getEffectiveItemPrice(item);
 
     if (!map.has(key)) {

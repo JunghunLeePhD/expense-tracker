@@ -2,6 +2,7 @@
  * Pure Spotlight command-palette suggestion builders extracted from <expense-search>.
  */
 
+import { resolveCurrencyOptions } from './format.js';
 import {
   PREFIX_CATEGORY_MAP,
   SPOTLIGHT_FIELD_META,
@@ -13,7 +14,7 @@ export function buildQuickChipSuggestions({ options = {}, selectedByField = {} }
   const quickGroups = [
     { field: 'owner', label: '소유자', list: options.owners || [] },
     { field: 'kind', label: '분류', list: options.kinds || [] },
-    { field: 'currency', label: '통화', list: options.currencies || options.countries || [] },
+    { field: 'currency', label: '통화', list: resolveCurrencyOptions(options) },
     { field: 'method', label: '결제', list: options.methods || [] }
   ];
   for (const g of quickGroups) {
@@ -43,7 +44,7 @@ export function buildPrefixAutocompleteSuggestions(
 
   const subQuery = segment.slice(colonIdx + 1).trim().toLowerCase();
   const pool = targetField === 'currency'
-    ? (options.currencies || options.countries || [])
+    ? resolveCurrencyOptions(options)
     : (options[`${targetField}s`] || []);
 
   const matched = pool
@@ -100,7 +101,7 @@ export function buildRankedCategorySuggestions(lowerDraft, options = {}) {
     { field: 'kind', label: '분류', list: options.kinds || [] },
     { field: 'owner', label: '소유자', list: options.owners || [] },
     { field: 'method', label: '결제', list: options.methods || [] },
-    { field: 'currency', label: '통화', list: options.currencies || options.countries || [] }
+    { field: 'currency', label: '통화', list: resolveCurrencyOptions(options) }
   ];
 
   const ranked = [];

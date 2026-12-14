@@ -2,7 +2,7 @@
  * Shared DOM & form composition helpers used by Add and Edit expense dialogs and upload dropzones.
  */
 
-import { detectMinusCancellationTrigger, escapeHtml, formatCurrency, formatNumberWithCommas, formatShortId, getCurrencySymbol, parseLinkedItemIds, parsePrice } from './format.js';
+import { detectMinusCancellationTrigger, escapeHtml, formatCurrency, formatNumberWithCommas, formatShortId, getCurrencySymbol, parseLinkedItemIds, parsePrice, resolveCurrencyOptions, resolveItemCurrency } from './format.js';
 import { formatDateWithWeekday, getKoreanWeekday, getWeekdayIndex, stepIsoDate } from './date.js';
 import { computeDefaultInstallmentSplit, computeInstallmentSchedule, formatInstallmentPreviewHtml } from './installment.js';
 
@@ -250,7 +250,7 @@ export function formatLinkedItemLabel(id, items = []) {
   if (!matched) {
     return shortId;
   }
-  const priceText = formatCurrency(matched.price, matched.currency || matched.country || '');
+  const priceText = formatCurrency(matched.price, resolveItemCurrency(matched));
   const summaryParts = [matched.date, matched.kind, priceText, matched.memo]
     .map((v) => String(v || '').trim())
     .filter(Boolean);
@@ -316,8 +316,8 @@ export function mergeLinkedItemIds(currentIds = [], rawInput = '', excludeId = '
 }
 
 export function populateExpenseDropdowns(root, selectors, options = {}, selectedValues = null, { includeUnlisted = false } = {}) {
-  const currList = options.currencies || options.countries || [];
-  const currVal = selectedValues ? (selectedValues.currency || selectedValues.country || '') : undefined;
+  const currList = resolveCurrencyOptions(options);
+  const currVal = selectedValues ? resolveItemCurrency(selectedValues) : undefined;
   populateSelectElement(root.querySelector(selectors.currency), currList, currVal, {
     formatLabel: formatCurrencyOptionLabel,
     includeUnlisted

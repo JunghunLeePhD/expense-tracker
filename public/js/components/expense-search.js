@@ -1,5 +1,5 @@
 import { store } from '../store.js';
-import { escapeHtml, formatInputElementWithCommas, formatNumberWithCommas } from '../utils/format.js';
+import { escapeHtml, formatInputElementWithCommas, formatNumberWithCommas, resolveCurrencyOptions } from '../utils/format.js';
 import {
   formatDateWithWeekday,
   getMonthRange,
@@ -1452,7 +1452,7 @@ export class ExpenseSearch extends HTMLElement {
       `).join('');
     };
 
-    const currList = this.options.currencies || this.options.countries || [];
+    const currList = resolveCurrencyOptions(this.options);
     populateChips('#search-chips-currency', 'search-currency', currList);
     populateChips('#search-chips-kind', 'search-kind', this.options.kinds);
     populateChips('#search-chips-method', 'search-method', this.options.methods);

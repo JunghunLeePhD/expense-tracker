@@ -1212,6 +1212,10 @@ const { getSortedCategoryOptions, reorderCategoryOptionList } = await import('..
 const sortedKinds = getSortedCategoryOptions([{ id: '2', category: 'Kind', option: 'B', sort_order: 2 }, { id: '1', category: 'Kind', option: 'A', sort_order: 1 }], 'Kind');
 assert.equal(sortedKinds[0]?.id, '1', 'getSortedCategoryOptions sorts by sort_order');
 assert.deepEqual(reorderCategoryOptionList(sortedKinds, '2', '1')?.map((o) => o.id), ['2', '1'], 'reorderCategoryOptionList moves dragged option');
+const { resolveItemCurrency, resolveCurrencyOptions } = await import('../public/js/utils/format.js');
+assert.equal(resolveItemCurrency({ currency: 'KRW', country: 'Korea' }), 'KRW', 'resolveItemCurrency prefers currency over legacy country');
+assert.equal(resolveItemCurrency({ country: 'Japan' }), 'Japan', 'resolveItemCurrency falls back to legacy country');
+assert.deepEqual(resolveCurrencyOptions({ countries: ['USD'] }), ['USD'], 'resolveCurrencyOptions falls back to legacy countries');
 console.log('✓ Cancellation stats chart calculation & styles verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');

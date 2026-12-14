@@ -10,6 +10,8 @@ import {
   normalizeSignedPrice,
   parseLinkedItemIds,
   parsePrice,
+  resolveCurrencyOptions,
+  resolveItemCurrency,
   serializeLinkedItemIds
 } from '../utils/format.js';
 import {
@@ -618,7 +620,7 @@ export class ExpenseAdd extends HTMLElement {
   applyDefaultOptions({ onlyIfEmpty = false } = {}) {
     const opts = this.options || {};
     const defaults = [
-      ['#add-currency', (opts.currencies || opts.countries || [])[0]],
+      ['#add-currency', resolveCurrencyOptions(opts)[0]],
       ['#add-kind', (opts.kinds || [])[0]],
       ['#add-method', (opts.methods || [])[0]],
       ['#add-owner', (opts.owners || [])[0]]
@@ -785,7 +787,7 @@ export class ExpenseAdd extends HTMLElement {
 
     if (!sourceItem) return;
 
-    const curr = sourceItem.currency || sourceItem.country || '';
+    const curr = resolveItemCurrency(sourceItem);
     if (curr) {
       selectOptionValue(this.querySelector('#add-currency'), curr, this.options.currencies);
     }

@@ -2,7 +2,7 @@
  * CSV serialization/parsing, option harvesting, clipboard copy, file encoding, and download helpers.
  */
 
-import { isCancellationItem, normalizeSignedPrice, parsePrice, serializeLinkedItemIds } from './format.js';
+import { isCancellationItem, normalizeSignedPrice, parsePrice, resolveItemCurrency, serializeLinkedItemIds } from './format.js';
 import { getTodayLocalDate } from './date.js';
 
 /**
@@ -15,7 +15,7 @@ export function buildCsvContent(items = []) {
     const isCancel = isCancellationItem(item);
     return [
       item.date || '',
-      `"${String(item.currency || item.country || '').replace(/"/g, '""')}"`,
+      `"${String(resolveItemCurrency(item)).replace(/"/g, '""')}"`,
       `"${String(item.kind || '').replace(/"/g, '""')}"`,
       `"${String(item.method || '').replace(/"/g, '""')}"`,
       `"${String(item.owner || '').replace(/"/g, '""')}"`,
@@ -143,7 +143,7 @@ export function harvestOptionsFromItems(items = []) {
   const optionsMap = new Map();
   for (const it of items) {
     const pairs = [
-      ['Currency', it.currency || it.country],
+      ['Currency', resolveItemCurrency(it)],
       ['Kind', it.kind],
       ['Method', it.method],
       ['Owner', it.owner]

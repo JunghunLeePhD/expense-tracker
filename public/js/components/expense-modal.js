@@ -11,6 +11,7 @@ import {
   normalizeSignedPrice,
   parseLinkedItemIds,
   parsePrice,
+  resolveItemCurrency,
   serializeLinkedItemIds
 } from '../utils/format.js';
 import { copyTextToClipboard } from '../utils/csv.js';
@@ -604,7 +605,7 @@ export class ExpenseModal extends HTMLElement {
     const cancelBtn = this.querySelector('#modal-step1-footer [data-action="close"]');
     if (cancelBtn) cancelBtn.textContent = '닫기';
 
-    const currVal = item.currency || item.country || '';
+    const currVal = resolveItemCurrency(item);
     const dateEl = this.querySelector('#modal-date');
     if (dateEl) dateEl.value = item.date || '';
     this.syncDateWeekdayBadge();
@@ -996,7 +997,7 @@ export class ExpenseModal extends HTMLElement {
   }
 
   renderConfirmationSummaryHtml(actionType, payload) {
-    const curr = payload.currency || payload.country || '';
+    const curr = resolveItemCurrency(payload);
     const amount = actionType === 'convert-to-installment' ? payload.totalPrice : parsePrice(payload.price);
     const subParts = actionType === 'convert-to-installment'
       ? [`${payload.months}개월 할부`, payload.kind, payload.method, payload.owner]
