@@ -8,23 +8,12 @@
 
 routerAdd("GET", "/api/updates", (e) => {
   try {
-    const candidates = [
+    const pbShared = require(`${__hooks}/pb_shared.js`);
+    const updatesDir = pbShared.resolveExistingPath($os, [
       $filepath.join(__hooks, "..", "updates"),
       "/pb/updates",
       "./updates"
-    ];
-
-    let updatesDir = "";
-    for (let i = 0; i < candidates.length; i++) {
-      const candidate = candidates[i];
-      try {
-        const info = $os.stat(candidate);
-        if (info && info.isDir()) {
-          updatesDir = candidate;
-          break;
-        }
-      } catch (_) {}
-    }
+    ], { isDir: true });
 
     e.response.header().set("Cache-Control", "no-store");
 

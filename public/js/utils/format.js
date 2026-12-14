@@ -214,6 +214,14 @@ export function formatCurrency(amount, currencyOrCountry = '') {
   return symbol ? `${sign}${symbol}${formattedAbs}` : `${sign}${formattedAbs}`;
 }
 
+export function resolveItemCurrency(item) {
+  return item?.currency || item?.country || '';
+}
+
+export function resolveCurrencyOptions(options) {
+  return options?.currencies || options?.countries || [];
+}
+
 export function resolveCurrencyGroupKey(rawCurr = '') {
   const trimmed = String(rawCurr || '').trim();
   const symbol = getCurrencySymbol(trimmed);
@@ -233,7 +241,7 @@ export function computeCurrencyTotals(items = []) {
     if (isItemUnconfirmed(item)) {
       continue;
     }
-    const { rawCurr, symbol, key } = resolveCurrencyGroupKey(item.currency || item.country || '');
+    const { rawCurr, symbol, key } = resolveCurrencyGroupKey(resolveItemCurrency(item));
     const price = Number(item.price) || 0;
 
     if (!map.has(key)) {

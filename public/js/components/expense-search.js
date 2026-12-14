@@ -1,7 +1,6 @@
 import { store } from '../store.js';
-import { escapeHtml, formatInputElementWithCommas, formatNumberWithCommas } from '../utils/format.js';
+import { escapeHtml, formatInputElementWithCommas, formatNumberWithCommas, resolveCurrencyOptions } from '../utils/format.js';
 import {
-  buildCalendarMonthCells,
   formatDateWithWeekday,
   getMonthRange,
   getPreviousMonth,
@@ -10,7 +9,10 @@ import {
   stepYearMonth
 } from '../utils/date.js';
 import {
-  PREFIX_CATEGORY_MAP,
+  renderSpotlightDayGridHtml,
+  renderSpotlightMonthGridHtml
+} from '../utils/spotlight-calendar.js';
+import {
   SPOTLIGHT_FIELD_META,
   computePriceSliderMax,
   computePriceSliderStep,
@@ -27,6 +29,14 @@ import {
   splitFilterOrTerms,
   toggleMultiFilterValue
 } from '../utils/spotlight.js';
+import {
+  buildNumericPriceSuggestion,
+  buildPeriodSuggestions,
+  buildPrefixAutocompleteSuggestions,
+  buildQuickChipSuggestions,
+  buildRankedCategorySuggestions,
+  computeSpotlightSuggestions as computeSpotlightSuggestionsHelper
+} from '../utils/spotlight-suggestions.js';
 
 /**
  * <expense-search>
@@ -809,40 +819,16 @@ export class ExpenseSearch extends HTMLElement {
     const now = new Date();
     if (isMonthMode) {
       if (!monthGridEl) return;
-      const curY = now.getFullYear();
-      const curM = now.getMonth() + 1;
-      monthGridEl.innerHTML = Array.from({ length: 12 }, (_, idx) => {
-        const m = idx + 1;
-        const isActive = this._calMonth === m;
-        const isCurrent = this._calYear === curY && m === curM;
-        const cls = ['btn-picker-month', isActive ? 'active' : '', isCurrent ? 'is-current-month' : ''].filter(Boolean).join(' ');
-        return `<button type="button" class="${cls}" data-cal-month="${m}">${m}월</button>`;
-      }).join('');
+      monthGridEl.innerHTML = renderSpotlightMonthGridHtml(this._calYear, this._calMonth, now);
       return;
     }
 
     if (!gridEl) return;
-    const todayIso = getTodayLocalDate(now);
-    const cells = buildCalendarMonthCells(this._calYear, this._calMonth);
-
-    const s = this._draftStartDate;
-    const e = this._draftEndDate;
-    const rangeMin = s && e ? (s <= e ? s : e) : '';
-    const rangeMax = s && e ? (s <= e ? e : s) : '';
-
-    gridEl.innerHTML = cells.map((c) => {
-      const isStartOrEnd = c.iso === s || c.iso === e;
-      const isInRange = Boolean(rangeMin && rangeMax && c.iso > rangeMin && c.iso < rangeMax);
-      const isToday = c.iso === todayIso;
-      const cls = [
-        'btn-picker-day',
-        c.isOtherMonth ? 'is-other-month' : '',
-        isToday ? 'is-today' : '',
-        isInRange ? 'is-in-range' : '',
-        isStartOrEnd ? 'active' : ''
-      ].filter(Boolean).join(' ');
-      return `<button type="button" class="${cls}" data-iso-date="${c.iso}">${c.dayNum}</button>`;
-    }).join('');
+    gridEl.innerHTML = renderSpotlightDayGridHtml(this._calYear, this._calMonth, {
+      draftStartDate: this._draftStartDate,
+      draftEndDate: this._draftEndDate,
+      now
+    });
   }
 
   syncRangeToggleButtons() {
@@ -1208,133 +1194,45 @@ export class ExpenseSearch extends HTMLElement {
   }
 
   buildQuickChipSuggestions() {
-    const suggestions = [];
-    const quickGroups = [
-      { field: 'owner', label: '소유자', list: this.options.owners || [] },
-      { field: 'kind', label: '분류', list: this.options.kinds || [] },
-      { field: 'currency', label: '통화', list: this.options.currencies || this.options.countries || [] },
-      { field: 'method', label: '결제', list: this.options.methods || [] }
-    ];
-    for (const g of quickGroups) {
-      const selectedSet = new Set(splitFilterOrTerms(this.querySelector(`#search-${g.field}`)?.value || ''));
-      for (const opt of g.list.slice(0, 6)) {
-        suggestions.push({
-          type: 'chip',
-          field: g.field,
-          label: g.label,
-          value: opt,
-          active: selectedSet.has(opt)
-        });
+    return buildQuickChipSuggestions({
+      options: this.options,
+      selectedByField: {
+        owner: this.querySelector('#search-owner')?.value || '',
+        kind: this.querySelector('#search-kind')?.value || '',
+        currency: this.querySelector('#search-currency')?.value || '',
+        method: this.querySelector('#search-method')?.value || ''
       }
-    }
-    return { mode: 'quick-chips', items: suggestions.slice(0, 14) };
+    });
   }
 
   buildPrefixAutocompleteSuggestions(segment) {
-    const colonIdx = segment.indexOf(':');
-    if (colonIdx <= 0) return null;
-    const prefix = segment.slice(0, colonIdx).toLowerCase();
-    const targetField = PREFIX_CATEGORY_MAP[prefix];
-    if (!targetField) return null;
-
-    const subQuery = segment.slice(colonIdx + 1).trim().toLowerCase();
-    const pool = targetField === 'currency'
-      ? (this.options.currencies || this.options.countries || [])
-      : (this.options[`${targetField}s`] || []);
-
-    const matched = pool
-      .filter((opt) => !subQuery || opt.toLowerCase().includes(subQuery))
-      .sort((a, b) => {
-        if (!subQuery) return 0;
-        const la = a.toLowerCase();
-        const lb = b.toLowerCase();
-        const sa = la === subQuery ? 0 : (la.startsWith(subQuery) ? 1 : 2);
-        const sb = lb === subQuery ? 0 : (lb.startsWith(subQuery) ? 1 : 2);
-        return sa - sb;
-      })
-      .slice(0, 8);
-
-    return {
-      mode: 'autocomplete',
-      items: matched.map((opt) => ({
-        type: 'add-filter',
-        field: targetField,
-        label: SPOTLIGHT_FIELD_META[targetField]?.label || targetField,
-        value: opt
-      }))
-    };
+    return buildPrefixAutocompleteSuggestions(segment, { options: this.options });
   }
 
   buildPeriodSuggestions(lowerDraft) {
-    if (this.activePeriod !== 'all' && ('전체'.includes(lowerDraft) || 'all'.includes(lowerDraft))) {
-      return [{ type: 'set-period', period: 'all', label: '기간', value: '전체 기간 검색으로 전환' }];
-    }
-    if ('이번'.includes(lowerDraft) || 'today'.includes(lowerDraft) || 'month'.includes(lowerDraft)) {
-      return [{ type: 'set-period', period: 'this-month', label: '기간', value: '이번 달만 보기' }];
-    }
-    if ('지난'.includes(lowerDraft)) {
-      return [{ type: 'set-period', period: 'last-month', label: '기간', value: '지난 달 보기' }];
-    }
-    return [];
+    return buildPeriodSuggestions(lowerDraft, this.activePeriod);
   }
 
   buildNumericPriceSuggestion(segment) {
-    const numMatch = /^(?:>=)?(\d[\d,]*(?:\.\d+)?)$/.exec(segment);
-    if (!numMatch || /^(19|20)\d{6}$/.test(numMatch[1])) return [];
-    const cleaned = numMatch[1].replace(/,/g, '');
-    return [{
-      type: 'add-filter',
-      field: 'price',
-      label: '금액',
-      value: cleaned,
-      displayValue: `${Number(cleaned).toLocaleString()} 이상`
-    }];
+    return buildNumericPriceSuggestion(segment);
   }
 
   buildRankedCategorySuggestions(lowerDraft) {
-    const optionPools = [
-      { field: 'kind', label: '분류', list: this.options.kinds || [] },
-      { field: 'owner', label: '소유자', list: this.options.owners || [] },
-      { field: 'method', label: '결제', list: this.options.methods || [] },
-      { field: 'currency', label: '통화', list: this.options.currencies || this.options.countries || [] }
-    ];
-
-    const ranked = [];
-    for (const pool of optionPools) {
-      for (const opt of pool.list) {
-        const lowerOpt = opt.toLowerCase();
-        if (lowerOpt.includes(lowerDraft)) {
-          const score = lowerOpt === lowerDraft ? 0 : (lowerOpt.startsWith(lowerDraft) ? 1 : 2);
-          ranked.push({
-            score,
-            suggestion: { type: 'add-filter', field: pool.field, label: pool.label, value: opt }
-          });
-        }
-      }
-    }
-    ranked.sort((a, b) => a.score - b.score);
-    return ranked.slice(0, 6).map((r) => r.suggestion);
+    return buildRankedCategorySuggestions(lowerDraft, this.options);
   }
 
   computeSpotlightSuggestions() {
-    const draft = (this.querySelector('#spotlight-input')?.value || '').trim();
-    if (!draft) {
-      return this.buildQuickChipSuggestions();
-    }
-
-    const activeSegment = draft.split(',').pop().trim();
-    const segmentForMatch = activeSegment || draft;
-    const prefixResult = this.buildPrefixAutocompleteSuggestions(segmentForMatch);
-    if (prefixResult) return prefixResult;
-
-    const lowerDraft = segmentForMatch.toLowerCase();
-    const suggestions = [
-      ...this.buildPeriodSuggestions(lowerDraft),
-      ...this.buildNumericPriceSuggestion(segmentForMatch),
-      ...this.buildRankedCategorySuggestions(lowerDraft)
-    ];
-
-    return { mode: 'autocomplete', items: suggestions.slice(0, 8) };
+    return computeSpotlightSuggestionsHelper({
+      draft: this.querySelector('#spotlight-input')?.value || '',
+      options: this.options,
+      activePeriod: this.activePeriod,
+      selectedByField: {
+        owner: this.querySelector('#search-owner')?.value || '',
+        kind: this.querySelector('#search-kind')?.value || '',
+        currency: this.querySelector('#search-currency')?.value || '',
+        method: this.querySelector('#search-method')?.value || ''
+      }
+    });
   }
 
   renderSpotlightSuggestions() {
@@ -1554,7 +1452,7 @@ export class ExpenseSearch extends HTMLElement {
       `).join('');
     };
 
-    const currList = this.options.currencies || this.options.countries || [];
+    const currList = resolveCurrencyOptions(this.options);
     populateChips('#search-chips-currency', 'search-currency', currList);
     populateChips('#search-chips-kind', 'search-kind', this.options.kinds);
     populateChips('#search-chips-method', 'search-method', this.options.methods);

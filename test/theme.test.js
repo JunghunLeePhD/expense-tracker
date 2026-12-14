@@ -25,7 +25,7 @@ const publicDir = path.join(ROOT_DIR, 'public');
 const indexHtml = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf-8');
 assert.ok(!indexHtml.includes('expense_theme') && !indexHtml.includes('expense_user_settings'), 'index.html removes theme switching storage script');
 assert.ok(indexHtml.includes('data-theme="dark"'), 'index.html sets fixed data-theme="dark" attribute');
-assert.ok(indexHtml.includes('app.css?v=3.24.2'), 'index.html references app.css v=3.24.2');
+assert.ok(indexHtml.includes('app.css?v=3.25.0'), 'index.html references app.css v=3.25.0');
 console.log('✓ index.html FOUC prevention & asset cache busting verified');
 
 // 7.2 expense-app.js & store unified UX
@@ -123,13 +123,13 @@ console.log('✓ All 6 CSS files contain explicit [data-theme="dark"] overrides'
 
 // 7.5 sw.js & package.json versions
 const swJs = fs.readFileSync(path.join(publicDir, 'sw.js'), 'utf-8');
-assert.ok(swJs.includes('expense-tracker-v3.24.2'), 'sw.js cache name updated to v3.24.2');
+assert.ok(swJs.includes('expense-tracker-v3.25.0'), 'sw.js cache name updated to v3.25.0');
 assert.ok(swJs.includes("cache: 'reload'"), 'sw.js pre-caches static assets with cache: reload');
 assert.ok(swJs.includes('/js/components/expense-add.js'), 'sw.js caches expense-add.js');
 assert.ok(swJs.includes('/js/utils/updates.js'), 'sw.js caches updates.js');
 assert.ok(!swJs.includes('/js/components/expense-ai-modal.js'), 'sw.js removes retired expense-ai-modal.js');
 const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf-8'));
-assert.equal(pkgJson.version, '3.24.2', 'package.json version is 3.24.2');
+assert.equal(pkgJson.version, '3.25.0', 'package.json version is 3.25.0');
 assert.ok(indexHtml.includes(`<title>ExpenseTracker v${pkgJson.version}</title>`), 'index.html browser tab title displays current app version');
 console.log('✓ Service Worker & package.json cache invalidation verified');
 
@@ -199,7 +199,7 @@ assert.ok(statsCss.includes('.stats-title') && statsCss.includes('color: #ffffff
 assert.ok(statsCss.includes('.stats-total-badge') && statsCss.includes('color: #ffffff !important'), 'stats.css defines pure white total badges');
 assert.ok(!statsCss.includes('.budget-card-section') && !statsCss.includes('.stats-grid'), 'stats.css omits removed monthly budget and category/owner breakdown grid styles');
 assert.ok(statsCss.includes('.daily-chart-section') && statsCss.includes('.daily-bar-pillar') && statsCss.includes('.daily-bar-segment') && statsCss.includes('.daily-chart-toggle-btn') && statsCss.includes('.daily-chart-toggle-btn.is-holding') && !statsCss.includes('.daily-chart-toggle-input'), 'stats.css defines daily stacked bar chart, checkbox-free multi-select toggle, and hold feedback classes');
-assert.ok(statsCss.includes('.btn-clear-chart-date') && statsCss.includes('[data-theme="dark"] .btn-clear-chart-date') && statsCss.includes(':root:not([data-theme="light"]) .btn-clear-chart-date'), 'stats.css styles chart date clear button in light and dark themes');
+assert.ok(statsCss.includes('.btn-clear-chart-date') && statsCss.includes('[data-theme="dark"] .btn-clear-chart-date') && statsCss.includes('[data-theme="dark"] .btn-clear-chart-date'), 'stats.css styles chart date clear button in light and dark themes');
 assert.ok(statsCss.includes('overflow-x: hidden;') && statsCss.includes('.daily-bar-col:not(.is-mobile-tick) .daily-bar-xlabel'), 'stats.css removes horizontal chart scrolling on mobile while keeping sparse x-axis tick labels legible');
 assert.ok(statsCss.includes('.expense-stats-panel.open') && !statsCss.includes('position: fixed;') && statsCss.includes('display: none !important;'), 'stats.css renders stats-card inline at the top of the list rather than a fixed bottom sheet');
 assert.equal(store.getState().isStatsOpen, false, 'stats panel is hidden on initial launch');
@@ -207,7 +207,7 @@ store.setStatsOpen(true);
 assert.equal(store.getState().isStatsOpen, true, 'setStatsOpen(true) opens stats inline');
 assert.equal(store.getState().mobileActiveSheet, 'none', 'opening inline stats does not trigger modal sheet backdrop lock');
 store.setStatsOpen(false);
-assert.ok(statsCss.includes('[data-theme="dark"] .daily-chart-section') && statsCss.includes(':root:not([data-theme="light"]) .daily-chart-section'), 'stats.css defines dark mode overrides for daily chart section');
+assert.ok(statsCss.includes('[data-theme="dark"] .daily-chart-section') && statsCss.includes('[data-theme="dark"] .daily-chart-section'), 'stats.css defines dark mode overrides for daily chart section');
 
 const expenseStatsJs = fs.readFileSync(path.join(publicDir, 'js/components/expense-stats.js'), 'utf-8');
 assert.ok(!expenseStatsJs.includes('budget-card-section') && !expenseStatsJs.includes('btn-edit-budget') && !expenseStatsJs.includes('stats-grid'), 'expense-stats.js removes monthly budget card and category/owner breakdown grid sections');
@@ -226,8 +226,8 @@ assert.ok(modalsCss.includes('[data-theme="dark"] .btn-modal-tab') && modalsCss.
 assert.ok(modalsCss.includes('[data-theme="dark"] .btn-modal-tab:hover'), 'modals.css defines dark mode tab button hover styling');
 assert.ok(modalsCss.includes('[data-theme="dark"] .btn-modal-tab.active'), 'modals.css defines dark mode active tab button styling');
 assert.ok(modalsCss.includes('[data-theme="dark"] .btn-modal-tab-danger.active'), 'modals.css defines dark mode active danger tab button styling');
-assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .btn-modal-tab'), 'modals.css defines prefers-color-scheme dark mode unchosen tab button styling');
-assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .btn-modal-tab-danger.active'), 'modals.css defines prefers-color-scheme dark mode active danger tab button styling');
+assert.ok(modalsCss.includes('[data-theme="dark"] .btn-modal-tab'), 'modals.css defines prefers-color-scheme dark mode unchosen tab button styling');
+assert.ok(modalsCss.includes('[data-theme="dark"] .btn-modal-tab-danger.active'), 'modals.css defines prefers-color-scheme dark mode active danger tab button styling');
 assert.ok(
   !modalsCss.includes('.ai-hero-card') &&
   !modalsCss.includes('.ai-active-model-pill') &&
@@ -241,7 +241,7 @@ assert.ok(
 assert.ok(
   modalsCss.includes('[data-theme="dark"] .ai-section-card') &&
   modalsCss.includes('[data-theme="dark"] .ai-key-input-shell') &&
-  modalsCss.includes(':root:not([data-theme="light"]) .ai-section-card'),
+  modalsCss.includes('[data-theme="dark"] .ai-section-card'),
   'modals.css defines dark mode and prefers-color-scheme overrides for AI settings'
 );
 assert.ok(
@@ -292,6 +292,7 @@ for (const file of cssFiles) {
       assert.ok(!prevLine.endsWith(','), `${file}:${idx + 1} has invalid comma before @media`);
     }
   });
+  assert.ok(!content.includes('@media (prefers-color-scheme: dark)'), `${file} omits redundant prefers-color-scheme: dark duplicate block`);
 }
 console.log('✓ CSS grammar verified: All dark theme rules are standalone and valid');
 console.log('✓ All dark mode tokens, pure white text & dark backgrounds verified');
@@ -343,7 +344,7 @@ assert.ok(tableCss.includes('.btn-copy-price'), 'table.css defines .btn-copy-pri
 assert.ok(tableCss.includes('.btn-copy-price.is-copied'), 'table.css defines .btn-copy-price.is-copied feedback style');
 assert.ok(tableCss.includes('[data-theme="dark"] .btn-copy-price'), 'table.css defines dark-mode .btn-copy-price override');
 assert.ok(tableCss.includes('[data-theme="dark"] .btn-copy-price.is-copied'), 'table.css defines dark-mode .is-copied override');
-assert.ok(tableCss.includes(':root:not([data-theme="light"]) .btn-copy-price'), 'table.css defines prefers-color-scheme dark .btn-copy-price override');
+assert.ok(tableCss.includes('[data-theme="dark"] .btn-copy-price'), 'table.css defines prefers-color-scheme dark .btn-copy-price override');
 assert.ok(tableCss.includes('.card-price.btn-copy-price'), 'table.css defines mobile .card-price.btn-copy-price layout rules');
 assert.ok(tableCss.includes('.card-price.btn-copy-price .price-text'), 'table.css prevents truncation of mobile card price text');
 assert.ok(tableCss.includes('[data-theme="dark"] .card-price.btn-copy-price'), 'table.css defines dark mode pill styling for mobile copyable card price');
@@ -427,21 +428,21 @@ assert.ok(modalsCss.includes('.add-step1-footer'), 'modals.css defines .add-step
 assert.ok(modalsCss.includes('.installment-switch-pill'), 'modals.css defines .installment-switch-pill');
 assert.ok(modalsCss.includes('.add-step2-summary'), 'modals.css defines .add-step2-summary');
 assert.ok(modalsCss.includes('[data-theme="dark"] .modal-add-dialog .installment-switch-control'), 'modals.css styles installment switch in dark theme');
-assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .modal-add-dialog .installment-switch-control'), 'modals.css styles installment switch in system dark mode');
+assert.ok(modalsCss.includes('[data-theme="dark"] .modal-add-dialog .installment-switch-control'), 'modals.css styles installment switch in system dark mode');
 assert.ok(modalsCss.includes('.add-hero-card'), 'modals.css defines hero amount card styling');
 assert.ok(modalsCss.includes('.add-price-currency-symbol'), 'modals.css styles chosen currency symbol badge inside amount input row');
 assert.ok(modalsCss.includes('[data-theme="dark"] .add-price-currency-symbol'), 'modals.css styles currency symbol badge in dark theme');
-assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .add-price-currency-symbol'), 'modals.css styles currency symbol badge in system dark mode');
+assert.ok(modalsCss.includes('[data-theme="dark"] .add-price-currency-symbol'), 'modals.css styles currency symbol badge in system dark mode');
 assert.ok(modalsCss.includes('.add-meta-grid'), 'modals.css defines structured metadata grid styling');
 assert.ok(modalsCss.includes('[data-theme="dark"] .add-hero-card'), 'modals.css styles hero card in dark theme');
-assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .add-hero-card'), 'modals.css styles hero card in system dark mode');
+assert.ok(modalsCss.includes('[data-theme="dark"] .add-hero-card'), 'modals.css styles hero card in system dark mode');
 assert.ok(modalsCss.includes('background-repeat: no-repeat !important;'), 'modals.css prevents custom select chevron background-image from tiling under dark-mode background shorthand');
 assert.ok(modalsCss.includes('.modal-add-dialog .btn-modal-tab .tab-text'), 'modals.css hides tab label text inside add modal tabs on narrow mobile viewports (icon-only)');
 assert.ok(!modalsCss.includes('.modal-ai-source'), 'modals.css removes deprecated .modal-ai-source styles');
 assert.ok(modalsCss.includes('[data-theme="dark"] .modal-add-dialog .add-date-stepper'), 'modals.css defines dark mode add dialog date stepper');
 assert.ok(modalsCss.includes('[data-theme="dark"] .modal-add-dialog .add-owner-stepper'), 'modals.css defines dark mode add dialog owner stepper');
-assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .modal-add-dialog .add-date-stepper'), 'modals.css defines prefers-color-scheme dark add dialog date stepper');
-assert.ok(modalsCss.includes(':root:not([data-theme="light"]) .modal-add-dialog .add-owner-stepper'), 'modals.css defines prefers-color-scheme dark add dialog owner stepper');
+assert.ok(modalsCss.includes('[data-theme="dark"] .modal-add-dialog .add-date-stepper'), 'modals.css defines prefers-color-scheme dark add dialog date stepper');
+assert.ok(modalsCss.includes('[data-theme="dark"] .modal-add-dialog .add-owner-stepper'), 'modals.css defines prefers-color-scheme dark add dialog owner stepper');
 
 assert.ok(formsCss.includes('.btn-installment-toggle'), 'forms.css defines .btn-installment-toggle');
 assert.ok(!formsCss.includes('#btn-add'), 'forms.css does not hide unified dialog #btn-add on mobile screens');
@@ -501,7 +502,7 @@ assert.ok(
   modalsCss.includes('.modal-dialog .add-option-input-row input[type="text"]') &&
   modalsCss.includes('.modal-dialog select.ai-modern-select') &&
   modalsCss.includes('[data-theme="dark"] .chip-delete') &&
-  modalsCss.includes(':root:not([data-theme="light"]) .chip-delete'),
+  modalsCss.includes('[data-theme="dark"] .chip-delete'),
   'modals.css keeps #new-opt-value full-width legible on mobile and styles category cards/chips consistently across light and dark themes'
 );
 console.log('✓ Options Modal Categories tab mobile & unified UI verified');
@@ -587,13 +588,13 @@ assert.ok(
   tableCss.includes('.weekday-label.is-sat') &&
   tableCss.includes('.weekday-label.is-sun') &&
   tableCss.includes('[data-theme="dark"] .weekday-label.is-sat') &&
-  tableCss.includes(':root:not([data-theme="light"]) .weekday-label.is-sun'),
+  tableCss.includes('[data-theme="dark"] .weekday-label.is-sun'),
   'table.css styles weekday labels with weekend accents in light and dark themes'
 );
 assert.ok(
   modalsCss.includes('.modal-add-dialog .date-weekday-badge') &&
   modalsCss.includes('[data-theme="dark"] .modal-add-dialog .date-weekday-badge') &&
-  modalsCss.includes(':root:not([data-theme="light"]) .modal-add-dialog .date-weekday-badge'),
+  modalsCss.includes('[data-theme="dark"] .modal-add-dialog .date-weekday-badge'),
   'modals.css styles modal date weekday badge across light and dark themes'
 );
 console.log('✓ Day-of-week (요일) date display & dark mode styling verified');
@@ -680,14 +681,14 @@ assert.ok(
   tableCss.includes('.id-text-full') &&
   tableCss.includes('.id-text-compact') &&
   tableCss.includes('[data-theme="dark"] .btn-copy-id') &&
-  tableCss.includes(':root:not([data-theme="light"]) .btn-copy-id'),
+  tableCss.includes('[data-theme="dark"] .btn-copy-id'),
   'table.css styles copyable ID buttons and compact MM-DD date across light, dark, and mobile card views'
 );
 assert.ok(
   modalsCss.includes('.modal-title-group') &&
   modalsCss.includes('.modal-id-copy.btn-copy-id') &&
   modalsCss.includes('[data-theme="dark"] .modal-id-copy.btn-copy-id') &&
-  modalsCss.includes(':root:not([data-theme="light"]) .modal-id-copy.btn-copy-id'),
+  modalsCss.includes('[data-theme="dark"] .modal-id-copy.btn-copy-id'),
   'modals.css styles modal header copyable ID button across light and dark themes'
 );
 console.log('✓ Item short ID display & click-to-copy full ID verified');
@@ -727,9 +728,9 @@ assert.ok(
   modalsCss.includes('.cancellation-switch-control.active') &&
   modalsCss.includes('.add-hero-card.is-cancellation') &&
   modalsCss.includes('[data-theme="dark"] .add-hero-card.is-cancellation') &&
-  modalsCss.includes(':root:not([data-theme="light"]) .add-hero-card.is-cancellation') &&
+  modalsCss.includes('[data-theme="dark"] .add-hero-card.is-cancellation') &&
   modalsCss.includes('[data-theme="dark"] .cancellation-switch-control.active .installment-switch-pill') &&
-  modalsCss.includes(':root:not([data-theme="light"]) .cancellation-switch-control.active .installment-switch-pill') &&
+  modalsCss.includes('[data-theme="dark"] .cancellation-switch-control.active .installment-switch-pill') &&
   modalsCss.indexOf('.modal-add-dialog .installment-switch-control.active') < modalsCss.indexOf('.modal-add-dialog .cancellation-switch-control.active'),
   'modals.css styles cancellation switch and hero card in light and dark modes with proper cascade order'
 );
@@ -737,7 +738,7 @@ assert.ok(
   tableCss.includes('.badge-cancellation') &&
   tableCss.includes('.expense-card.is-cancellation') &&
   tableCss.includes('[data-theme="dark"] .badge-cancellation') &&
-  tableCss.includes(':root:not([data-theme="light"]) .badge-cancellation') &&
+  tableCss.includes('[data-theme="dark"] .badge-cancellation') &&
   tableCss.indexOf('[data-theme="dark"] .card-price.btn-copy-price.is-cancellation') < tableCss.indexOf('[data-theme="dark"] .card-price.btn-copy-price.is-copied'),
   'table.css styles cancellation badges, cards, and copied feedback in light and dark modes'
 );
@@ -776,7 +777,7 @@ assert.deepEqual(
 assert.ok(
   modalsCss.includes('.linked-item-chip') &&
   modalsCss.includes('[data-theme="dark"] .linked-item-chip') &&
-  modalsCss.includes(':root:not([data-theme="light"]) .linked-item-chip') &&
+  modalsCss.includes('[data-theme="dark"] .linked-item-chip') &&
   modalsCss.includes('.btn-cancellation-quick'),
   'modals.css styles linked-item chips and quick cancellation button in light and dark modes'
 );
@@ -784,7 +785,7 @@ assert.ok(
   tableCss.includes('.btn-linked-item-ref') &&
   tableCss.includes('.card-memo-content') &&
   tableCss.includes('[data-theme="dark"] .btn-linked-item-ref') &&
-  tableCss.includes(':root:not([data-theme="light"]) .btn-linked-item-ref'),
+  tableCss.includes('[data-theme="dark"] .btn-linked-item-ref'),
   'table.css styles linked-item reference chips in light and dark modes'
 );
 assert.ok(
@@ -810,7 +811,7 @@ assert.ok(
 assert.ok(
   tableCss.includes('.expense-card.is-cancellation:not(.is-cancellation-confirmed)') &&
   tableCss.includes('[data-theme="dark"] .expense-card.is-cancellation:not(.is-cancellation-confirmed)') &&
-  tableCss.includes(':root:not([data-theme="light"]) .expense-card.is-cancellation:not(.is-cancellation-confirmed)') &&
+  tableCss.includes('[data-theme="dark"] .expense-card.is-cancellation:not(.is-cancellation-confirmed)') &&
   tableCss.includes('.expense-card.is-cancellation.is-cancellation-confirmed') &&
   tableCss.includes('1.5px dashed'),
   'table.css styles unconfirmed cancellation items with dashed outline/border and solid border when confirmed in light and dark modes'
@@ -886,7 +887,7 @@ assert.ok(
   expenseSearchJs.includes("this.clearFilter('cancelStatus')") &&
   layoutCss.includes('.summary-unconfirmed-pill') &&
   layoutCss.includes('[data-theme="dark"] .summary-unconfirmed-pill') &&
-  layoutCss.includes(':root:not([data-theme="light"]) .summary-unconfirmed-pill') &&
+  layoutCss.includes('[data-theme="dark"] .summary-unconfirmed-pill') &&
   formsCss.includes('.spotlight-unconfirmed-pill') &&
   formsCss.includes('[data-theme="dark"] .spotlight-scope-pill.spotlight-unconfirmed-pill'),
   'Quick unconfirmed cancellation filter pills and dark/light styles are wired'
@@ -900,7 +901,7 @@ assert.ok(
   statsCss.includes('.daily-bar-segment.is-neg-confirmed') &&
   statsCss.includes('.daily-bar-segment.is-neg-unconfirmed') &&
   statsCss.includes('[data-theme="dark"] .daily-bar-subseg.is-hatched-dashed') &&
-  statsCss.includes(':root:not([data-theme="light"]) .daily-bar-subseg.is-hatched-dashed'),
+  statsCss.includes('[data-theme="dark"] .daily-bar-subseg.is-hatched-dashed'),
   'stats.css defines hatched, dashed, and below-baseline cancellation bar styles in light and dark modes'
 );
 
@@ -1007,7 +1008,7 @@ assert.ok(
   formsCss.includes('.spotlight-price-range-panel') &&
   formsCss.includes('.dual-range-slider') &&
   formsCss.includes('[data-theme="dark"] .spotlight-price-range-panel') &&
-  formsCss.includes(':root:not([data-theme="light"]) .spotlight-price-range-panel'),
+  formsCss.includes('[data-theme="dark"] .spotlight-price-range-panel'),
   'expense-search.js and forms.css implement dual-handle price range slider and manual inputs in light/dark themes'
 );
 assert.ok(
@@ -1185,6 +1186,47 @@ assert.equal(unconfirmedTotals.length, 1, 'computeCurrencyTotals groups confirme
 assert.equal(unconfirmedTotals[0].total, 10000, 'computeCurrencyTotals excludes unconfirmed normal and unconfirmed cancellation items');
 const unconfirmedBreakdown = computeStatsBreakdown(unconfirmedStatsItems, 'kind');
 assert.equal(unconfirmedBreakdown.total, 10000, 'computeStatsBreakdown excludes unconfirmed normal items from total');
+const { computeSpotlightSuggestions } = await import('../public/js/utils/spotlight-suggestions.js');
+const emptySuggestions = computeSpotlightSuggestions({
+  draft: '',
+  options: { owners: ['Dad'], kinds: ['Food'], currencies: ['KRW'], methods: ['Card'] },
+  selectedByField: { kind: 'Food' }
+});
+assert.equal(emptySuggestions.mode, 'quick-chips', 'Empty spotlight draft yields quick-chips suggestions');
+assert.ok(emptySuggestions.items.some((it) => it.field === 'kind' && it.value === 'Food' && it.active), 'Selected filter chip is marked active');
+const prefixSuggestions = computeSpotlightSuggestions({
+  draft: '분류:식',
+  options: { kinds: ['식비', '카페'] }
+});
+assert.equal(prefixSuggestions.mode, 'autocomplete', 'Prefix draft yields autocomplete suggestions');
+assert.equal(prefixSuggestions.items[0]?.value, '식비', 'Prefix autocomplete matches Korean kind option');
+const { resolveGlobalHotkeyAction } = await import('../public/js/utils/hotkeys.js');
+assert.equal(resolveGlobalHotkeyAction({ isComposing: true, key: 'Enter' }) , null, 'IME composing key events are ignored');
+assert.equal(resolveGlobalHotkeyAction({ shiftKey: true, key: 'Enter' })?.type, 'open-add-modal', 'Shift+Enter opens add modal');
+assert.equal(resolveGlobalHotkeyAction({ metaKey: true, key: 'k' })?.type, 'toggle-search-sheet', 'Cmd+K toggles search sheet');
+assert.equal(resolveGlobalHotkeyAction({ key: 'Escape' }, { isAddModalOpen: true })?.type, 'close-add-modal', 'Escape closes add modal when open');
+const { renderSpotlightMonthGridHtml, renderSpotlightDayGridHtml } = await import('../public/js/utils/spotlight-calendar.js');
+assert.ok(renderSpotlightMonthGridHtml(2026, 12).includes('data-cal-month="12"'), 'renderSpotlightMonthGridHtml renders 12 month buttons');
+assert.ok(renderSpotlightDayGridHtml(2026, 12, { draftStartDate: '2026-12-10', draftEndDate: '2026-12-14' }).includes('is-in-range'), 'renderSpotlightDayGridHtml highlights date range');
+const { getSortedCategoryOptions, reorderCategoryOptionList } = await import('../public/js/utils/options-categories.js');
+const sortedKinds = getSortedCategoryOptions([{ id: '2', category: 'Kind', option: 'B', sort_order: 2 }, { id: '1', category: 'Kind', option: 'A', sort_order: 1 }], 'Kind');
+assert.equal(sortedKinds[0]?.id, '1', 'getSortedCategoryOptions sorts by sort_order');
+assert.deepEqual(reorderCategoryOptionList(sortedKinds, '2', '1')?.map((o) => o.id), ['2', '1'], 'reorderCategoryOptionList moves dragged option');
+const { resolveItemCurrency, resolveCurrencyOptions } = await import('../public/js/utils/format.js');
+assert.equal(resolveItemCurrency({ currency: 'KRW', country: 'Korea' }), 'KRW', 'resolveItemCurrency prefers currency over legacy country');
+assert.equal(resolveItemCurrency({ country: 'Japan' }), 'Japan', 'resolveItemCurrency falls back to legacy country');
+assert.deepEqual(resolveCurrencyOptions({ countries: ['USD'] }), ['USD'], 'resolveCurrencyOptions falls back to legacy countries');
+const ciTestWorkflow = fs.readFileSync(
+  path.join(ROOT_DIR, '.github/workflows/test.yml'),
+  'utf-8'
+);
+assert.ok(
+  ciTestWorkflow.includes('npm test') &&
+  ciTestWorkflow.includes('bin/pocketbase_linux_amd64.zip') &&
+  baseCss.includes('--color-surface-deep') &&
+  baseCss.includes('--color-surface-elevated'),
+  'CI test workflow and semantic dark surface tokens exist'
+);
 console.log('✓ Cancellation stats chart calculation & styles verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');

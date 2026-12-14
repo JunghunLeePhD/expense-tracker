@@ -10,29 +10,38 @@ import {
   normalizeSignedPrice,
   parseLinkedItemIds,
   parsePrice,
+  resolveCurrencyOptions,
+  resolveItemCurrency,
   serializeLinkedItemIds
 } from '../utils/format.js';
 import {
   formatDateWithWeekday,
-  getTodayLocalDate,
-  stepIsoDate
+  getTodayLocalDate
 } from '../utils/date.js';
 import {
-  computeDefaultInstallmentSplit,
   computeInstallmentSchedule,
   recalculateFirstMonthFromMonthly,
   recalculateMonthlyFromFirstMonth
 } from '../utils/installment.js';
 import {
   applyMinusCancellationTrigger,
+  autofillInstallmentSplitInputs,
   bindFileDropzone,
-  formatCurrencyOptionLabel,
   mergeLinkedItemIds,
-  populateSelectElement,
+  populateExpenseDropdowns,
   renderInstallmentStep2SummaryHtml,
   renderLinkedItemChipsHtml,
   selectOptionValue,
   stepCyclicOption,
+  stepDateInputValue,
+  syncCancellationToggleButton,
+  syncCurrencySymbolBadge,
+  syncRecalculatedInstallmentInput,
+  syncWeekdayBadgeElement,
+  updateInstallmentPreviewElement,
+  updatePriceEvaluationBadge,
+  validateExpenseStep1Form
+} from '../utils/form-helpers.js';
   syncCancellationToggleButton,
   syncCurrencySymbolBadge,
   syncWeekdayBadgeElement,
@@ -581,11 +590,12 @@ export class ExpenseAdd extends HTMLElement {
   }
 
   renderDropdowns() {
-    const currList = this.options.currencies || this.options.countries || [];
-    populateSelectElement(this.querySelector('#add-currency'), currList, undefined, { formatLabel: formatCurrencyOptionLabel });
-    populateSelectElement(this.querySelector('#add-kind'), this.options.kinds);
-    populateSelectElement(this.querySelector('#add-method'), this.options.methods);
-    populateSelectElement(this.querySelector('#add-owner'), this.options.owners);
+    populateExpenseDropdowns(this, {
+      currency: '#add-currency',
+      kind: '#add-kind',
+      method: '#add-method',
+      owner: '#add-owner'
+    }, this.options);
 
     if (this.classList.contains('open') && !this.isAiPrefilled) {
       const latest = this.loadLatestManualInput();
@@ -610,7 +620,7 @@ export class ExpenseAdd extends HTMLElement {
   applyDefaultOptions({ onlyIfEmpty = false } = {}) {
     const opts = this.options || {};
     const defaults = [
-      ['#add-currency', (opts.currencies || opts.countries || [])[0]],
+      ['#add-currency', resolveCurrencyOptions(opts)[0]],
       ['#add-kind', (opts.kinds || [])[0]],
       ['#add-method', (opts.methods || [])[0]],
       ['#add-owner', (opts.owners || [])[0]]
@@ -777,7 +787,7 @@ export class ExpenseAdd extends HTMLElement {
 
     if (!sourceItem) return;
 
-    const curr = sourceItem.currency || sourceItem.country || '';
+    const curr = resolveItemCurrency(sourceItem);
     if (curr) {
       selectOptionValue(this.querySelector('#add-currency'), curr, this.options.currencies);
     }
@@ -947,9 +957,7 @@ export class ExpenseAdd extends HTMLElement {
   }
 
   stepDate(deltaDays) {
-    const dateEl = this.querySelector('#add-date');
-    if (!dateEl || !Number(deltaDays)) return;
-    dateEl.value = stepIsoDate(dateEl.value, deltaDays);
+    if (!stepDateInputValue(this.querySelector('#add-date'), deltaDays)) return;
     this.syncDateWeekdayBadge();
     this.updateInstallmentPreview();
   }
@@ -1102,46 +1110,34 @@ export class ExpenseAdd extends HTMLElement {
   }
 
   autofillEvenMonthly() {
-    const totalRaw = this.querySelector('#add-price')?.value || '';
-    const monthsRaw = this.querySelector('#add-installment-months')?.value || '';
-    const firstInput = this.querySelector('#add-installment-first');
-    const monthlyInput = this.querySelector('#add-installment-monthly');
-    if (!firstInput || !monthlyInput) return;
-
-    const split = computeDefaultInstallmentSplit(totalRaw, monthsRaw);
-    if (!split.valid) {
-      firstInput.value = '';
-      monthlyInput.value = '';
-    } else {
-      firstInput.value = formatNumberWithCommas(split.firstMonthPrice);
-      monthlyInput.value = formatNumberWithCommas(split.monthlyPrice);
-    }
+    autofillInstallmentSplitInputs(
+      this.querySelector('#add-price')?.value || '',
+      this.querySelector('#add-installment-months')?.value || '',
+      this.querySelector('#add-installment-first'),
+      this.querySelector('#add-installment-monthly')
+    );
     this.updateInstallmentPreview();
   }
 
   recalculateFirstFromMonthly() {
-    const firstInput = this.querySelector('#add-installment-first');
-    if (firstInput) {
-      const next = recalculateFirstMonthFromMonthly(
-        this.querySelector('#add-price')?.value || '',
-        this.querySelector('#add-installment-months')?.value || '',
-        this.querySelector('#add-installment-monthly')?.value || ''
-      );
-      if (next !== null) firstInput.value = next;
-    }
+    syncRecalculatedInstallmentInput(
+      this.querySelector('#add-installment-first'),
+      recalculateFirstMonthFromMonthly,
+      this.querySelector('#add-price')?.value || '',
+      this.querySelector('#add-installment-months')?.value || '',
+      this.querySelector('#add-installment-monthly')?.value || ''
+    );
     this.updateInstallmentPreview();
   }
 
   recalculateMonthlyFromFirst() {
-    const monthlyInput = this.querySelector('#add-installment-monthly');
-    if (monthlyInput) {
-      const next = recalculateMonthlyFromFirstMonth(
-        this.querySelector('#add-price')?.value || '',
-        this.querySelector('#add-installment-months')?.value || '',
-        this.querySelector('#add-installment-first')?.value || ''
-      );
-      if (next !== null) monthlyInput.value = next;
-    }
+    syncRecalculatedInstallmentInput(
+      this.querySelector('#add-installment-monthly'),
+      recalculateMonthlyFromFirstMonth,
+      this.querySelector('#add-price')?.value || '',
+      this.querySelector('#add-installment-months')?.value || '',
+      this.querySelector('#add-installment-first')?.value || ''
+    );
     this.updateInstallmentPreview();
   }
 
@@ -1466,26 +1462,16 @@ export class ExpenseAdd extends HTMLElement {
   }
 
   validateStep1() {
-    const form = this.querySelector('#add-form');
-    if (form && typeof form.reportValidity === 'function' && !form.reportValidity()) {
-      return null;
-    }
-
     const data = this.getStep1Data();
-    const firstEmpty = [
+    const ok = validateExpenseStep1Form(this, '#add-form', [
       ['#add-currency', data.currency],
       ['#add-date', data.date],
       ['#add-kind', data.kind],
       ['#add-method', data.method],
       ['#add-owner', data.owner],
       ['#add-price', data.price]
-    ].find(([, val]) => !val);
-
-    if (firstEmpty) {
-      this.querySelector(firstEmpty[0])?.focus?.();
-      return null;
-    }
-    return data;
+    ]);
+    return ok ? data : null;
   }
 
   confirmDuplicateItemIfNeeded(data, numericPrice) {

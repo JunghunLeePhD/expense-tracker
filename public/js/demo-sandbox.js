@@ -5,7 +5,7 @@
  * All cloned data is discarded automatically when the page/tab closes.
  */
 
-import { isItemUnconfirmed, normalizeSignedPrice, parsePrice, serializeLinkedItemIds } from './utils/format.js';
+import { isItemUnconfirmed, normalizeSignedPrice, parsePrice, resolveItemCurrency, serializeLinkedItemIds } from './utils/format.js';
 import { computeInstallmentSchedule } from './utils/installment.js';
 import { matchesSpotlightItem } from './utils/spotlight.js';
 
@@ -213,7 +213,7 @@ export function createDemoSandbox({ fetchRealItems, fetchRealOptions } = {}) {
         throw new Error(schedule.error || 'Invalid installment schedule');
       }
       const groupId = generateDemoId('inst');
-      const currencyVal = data.currency || data.country || '';
+      const currencyVal = resolveItemCurrency(data);
       const createdRecords = schedule.entries.map((entry, idx) => {
         const rec = {
           id: generateDemoId('demo_item'),

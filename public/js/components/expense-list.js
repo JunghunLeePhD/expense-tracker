@@ -1,5 +1,5 @@
 import { store } from '../store.js';
-import { escapeHtml, formatCopyablePrice, formatCurrency, formatShortId } from '../utils/format.js';
+import { escapeHtml, formatCopyablePrice, formatCurrency, formatShortId, resolveItemCurrency } from '../utils/format.js';
 import {
   buildConnectedItemLookup,
   getCancellationViewInfo,
@@ -372,7 +372,7 @@ export class ExpenseList extends HTMLElement {
         prev.kind !== next.kind ||
         prev.method !== next.method ||
         prev.owner !== next.owner ||
-        (prev.currency || prev.country || '') !== (next.currency || next.country || '') ||
+        resolveItemCurrency(prev) !== resolveItemCurrency(next) ||
         (prev.memo || '') !== (next.memo || '') ||
         (prev.installment_group || '') !== (next.installment_group || '') ||
         Boolean(prev.is_cancellation) !== Boolean(next.is_cancellation) ||
@@ -471,7 +471,7 @@ export class ExpenseList extends HTMLElement {
   }
 
   confirmAndDelete(item) {
-    const curr = item.currency || item.country || '';
+    const curr = resolveItemCurrency(item);
     const formattedPrice = formatCurrency(item.price, curr);
 
     if (item.installment_group && Number(item.installment_total) > 1) {
@@ -785,7 +785,7 @@ export class ExpenseList extends HTMLElement {
   }
 
   renderDesktopRow(item) {
-    const curr = item.currency || item.country || '';
+    const curr = resolveItemCurrency(item);
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
     const { isCancel, stateClasses, doubleClickTitle, desktopBadgeHtml } = getCancellationViewInfo(item);
     const linkedBtnsHtml = this.renderLinkedItemButtons(item);
@@ -823,7 +823,7 @@ export class ExpenseList extends HTMLElement {
   }
 
   renderMobileCard(item) {
-    const curr = item.currency || item.country || '';
+    const curr = resolveItemCurrency(item);
     const { badgeHtml, displayMemo } = this.getInstallmentViewInfo(item, curr);
     const { isCancel, stateClasses, doubleClickTitle } = getCancellationViewInfo(item);
     const hasMemo = Boolean(displayMemo && displayMemo.trim());

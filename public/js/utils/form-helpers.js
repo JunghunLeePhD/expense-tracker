@@ -2,9 +2,9 @@
  * Shared DOM & form composition helpers used by Add and Edit expense dialogs and upload dropzones.
  */
 
-import { detectMinusCancellationTrigger, escapeHtml, formatCurrency, formatShortId, getCurrencySymbol, parseLinkedItemIds, parsePrice } from './format.js';
-import { formatDateWithWeekday, getKoreanWeekday, getWeekdayIndex } from './date.js';
-import { computeInstallmentSchedule, formatInstallmentPreviewHtml } from './installment.js';
+import { detectMinusCancellationTrigger, escapeHtml, formatCurrency, formatNumberWithCommas, formatShortId, getCurrencySymbol, parseLinkedItemIds, parsePrice, resolveCurrencyOptions, resolveItemCurrency } from './format.js';
+import { formatDateWithWeekday, getKoreanWeekday, getWeekdayIndex, stepIsoDate } from './date.js';
+import { computeDefaultInstallmentSplit, computeInstallmentSchedule, formatInstallmentPreviewHtml } from './installment.js';
 
 export function selectOptionValue(el, rawVal, fallbackList = null) {
   if (!el || !rawVal) return false;
@@ -250,7 +250,7 @@ export function formatLinkedItemLabel(id, items = []) {
   if (!matched) {
     return shortId;
   }
-  const priceText = formatCurrency(matched.price, matched.currency || matched.country || '');
+  const priceText = formatCurrency(matched.price, resolveItemCurrency(matched));
   const summaryParts = [matched.date, matched.kind, priceText, matched.memo]
     .map((v) => String(v || '').trim())
     .filter(Boolean);
@@ -313,4 +313,75 @@ export function mergeLinkedItemIds(currentIds = [], rawInput = '', excludeId = '
   const newIds = parseLinkedItemIds(rawInput).filter((id) => !cleanExclude || id !== cleanExclude);
   if (newIds.length === 0) return null;
   return parseLinkedItemIds([...currentIds, ...newIds]);
+}
+
+export function populateExpenseDropdowns(root, selectors, options = {}, selectedValues = null, { includeUnlisted = false } = {}) {
+  const currList = resolveCurrencyOptions(options);
+  const currVal = selectedValues ? resolveItemCurrency(selectedValues) : undefined;
+  populateSelectElement(root.querySelector(selectors.currency), currList, currVal, {
+    formatLabel: formatCurrencyOptionLabel,
+    includeUnlisted
+  });
+  populateSelectElement(
+    root.querySelector(selectors.kind),
+    options.kinds,
+    selectedValues ? selectedValues.kind : undefined,
+    { includeUnlisted }
+  );
+  populateSelectElement(
+    root.querySelector(selectors.method),
+    options.methods,
+    selectedValues ? selectedValues.method : undefined,
+    { includeUnlisted }
+  );
+  if (selectors.owner) {
+    const ownerEl = root.querySelector(selectors.owner);
+    if (ownerEl && 'options' in ownerEl) {
+      populateSelectElement(ownerEl, options.owners, selectedValues ? selectedValues.owner : undefined, { includeUnlisted });
+    } else if (ownerEl && selectedValues) {
+      const ownerVal = String(selectedValues.owner || '').trim();
+      if (!ownerVal) {
+        ownerEl.value = '';
+      } else if (!selectOptionValue(ownerEl, ownerVal, options.owners)) {
+        ownerEl.value = ownerVal;
+      }
+    }
+  }
+}
+
+export function stepDateInputValue(dateEl, deltaDays) {
+  if (!dateEl || !Number(deltaDays)) return false;
+  dateEl.value = stepIsoDate(dateEl.value, deltaDays);
+  return true;
+}
+
+export function validateExpenseStep1Form(root, formSelector, requiredFields) {
+  const form = root.querySelector(formSelector);
+  if (form && typeof form.reportValidity === 'function' && !form.reportValidity()) {
+    return false;
+  }
+  const firstEmpty = requiredFields.find(([, val]) => !val);
+  if (firstEmpty) {
+    root.querySelector(firstEmpty[0])?.focus?.();
+    return false;
+  }
+  return true;
+}
+
+export function autofillInstallmentSplitInputs(totalRaw, monthsRaw, firstInput, monthlyInput) {
+  if (!firstInput || !monthlyInput) return;
+  const split = computeDefaultInstallmentSplit(totalRaw, monthsRaw);
+  if (!split.valid) {
+    firstInput.value = '';
+    monthlyInput.value = '';
+  } else {
+    firstInput.value = formatNumberWithCommas(split.firstMonthPrice);
+    monthlyInput.value = formatNumberWithCommas(split.monthlyPrice);
+  }
+}
+
+export function syncRecalculatedInstallmentInput(targetInput, computeFn, totalRaw, monthsRaw, otherRaw) {
+  if (!targetInput) return;
+  const next = computeFn(totalRaw, monthsRaw, otherRaw);
+  if (next !== null) targetInput.value = next;
 }
