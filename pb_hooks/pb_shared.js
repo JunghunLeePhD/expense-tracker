@@ -282,6 +282,20 @@ function buildGeminiErrorResponse(e, geminiRes, model, actionLabel) {
   });
 }
 
+function resolveExistingPath($os, candidates, options) {
+  const isDir = Boolean(options && options.isDir);
+  for (let i = 0; i < candidates.length; i++) {
+    const candidate = candidates[i];
+    try {
+      const info = $os.stat(candidate);
+      if (info && (!isDir || info.isDir())) {
+        return candidate;
+      }
+    } catch (_) {}
+  }
+  return "";
+}
+
 module.exports = {
   localToday,
   parsePrice,
@@ -294,5 +308,6 @@ module.exports = {
   DEFAULT_SEED_OPTIONS,
   extractLegacySqliteData,
   readUploadedFileBytes,
-  buildGeminiErrorResponse
+  buildGeminiErrorResponse,
+  resolveExistingPath
 };

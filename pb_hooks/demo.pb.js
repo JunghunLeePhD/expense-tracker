@@ -5,16 +5,16 @@
  * without redirecting to /demo/ or /demo.html.
  */
 routerAdd("GET", "/demo", (e) => {
-  const candidates = [
+  const pbShared = require(`${__hooks}/pb_shared.js`);
+  const demoPath = pbShared.resolveExistingPath($os, [
     $filepath.join(__hooks, "..", "public", "demo", "index.html"),
     "/pb/pb_public/demo/index.html",
     "./public/demo/index.html"
-  ];
+  ]);
 
-  for (let i = 0; i < candidates.length; i++) {
+  if (demoPath) {
     try {
-      const rawBytes = $os.readFile(candidates[i]);
-      const html = toString(rawBytes);
+      const html = toString($os.readFile(demoPath));
       e.response.header().set("Cache-Control", "no-store");
       return e.html(200, html);
     } catch (_) {}
