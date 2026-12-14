@@ -2,7 +2,7 @@
  * Shared formatting, escaping, numeric parsing, and currency calculation utilities.
  */
 
-import { isUnconfirmedCancellation } from './cancellation.js';
+import { isItemUnconfirmed } from './cancellation.js';
 
 export * from './cancellation.js';
 
@@ -230,7 +230,7 @@ export function computeCurrencyTotals(items = []) {
 
   const map = new Map();
   for (const item of items) {
-    if (isUnconfirmedCancellation(item)) {
+    if (isItemUnconfirmed(item)) {
       continue;
     }
     const { rawCurr, symbol, key } = resolveCurrencyGroupKey(item.currency || item.country || '');
