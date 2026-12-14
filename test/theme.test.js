@@ -1173,6 +1173,18 @@ await demoSandbox.resetFromSource();
 assert.equal(await demoSandbox.getItemCount(), 1, 'resetFromSource restores fresh clone from source');
 demoSandbox.clearMemory();
 assert.equal(demoSandbox.getStateSnapshot().initialized, false, 'clearMemory discards cloned demo data');
+const { computeCurrencyTotals } = await import('../public/js/utils/format.js');
+const { computeStatsBreakdown } = await import('../public/js/utils/stats.js');
+const unconfirmedStatsItems = [
+  { id: 'u1', currency: 'KRW', date: '2026-12-10', kind: 'Food', price: 10000, is_cancellation: false, is_unconfirmed: false },
+  { id: 'u2', currency: 'KRW', date: '2026-12-10', kind: 'Food', price: 25000, is_cancellation: false, is_unconfirmed: true },
+  { id: 'u3', currency: 'KRW', date: '2026-12-10', kind: 'Cafe', price: -5000, is_cancellation: true, is_cancellation_confirmed: false }
+];
+const unconfirmedTotals = computeCurrencyTotals(unconfirmedStatsItems);
+assert.equal(unconfirmedTotals.length, 1, 'computeCurrencyTotals groups confirmed KRW items');
+assert.equal(unconfirmedTotals[0].total, 10000, 'computeCurrencyTotals excludes unconfirmed normal and unconfirmed cancellation items');
+const unconfirmedBreakdown = computeStatsBreakdown(unconfirmedStatsItems, 'kind');
+assert.equal(unconfirmedBreakdown.total, 10000, 'computeStatsBreakdown excludes unconfirmed normal items from total');
 console.log('✓ Cancellation stats chart calculation & styles verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');
