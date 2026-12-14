@@ -1216,6 +1216,17 @@ const { resolveItemCurrency, resolveCurrencyOptions } = await import('../public/
 assert.equal(resolveItemCurrency({ currency: 'KRW', country: 'Korea' }), 'KRW', 'resolveItemCurrency prefers currency over legacy country');
 assert.equal(resolveItemCurrency({ country: 'Japan' }), 'Japan', 'resolveItemCurrency falls back to legacy country');
 assert.deepEqual(resolveCurrencyOptions({ countries: ['USD'] }), ['USD'], 'resolveCurrencyOptions falls back to legacy countries');
+const ciTestWorkflow = fs.readFileSync(
+  path.join(ROOT_DIR, '.github/workflows/test.yml'),
+  'utf-8'
+);
+assert.ok(
+  ciTestWorkflow.includes('npm test') &&
+  ciTestWorkflow.includes('bin/pocketbase_linux_amd64.zip') &&
+  baseCss.includes('--color-surface-deep') &&
+  baseCss.includes('--color-surface-elevated'),
+  'CI test workflow and semantic dark surface tokens exist'
+);
 console.log('✓ Cancellation stats chart calculation & styles verified');
 
 console.log('--- All Theme Feature Automated Tests Passed Successfully! ---');

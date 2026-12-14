@@ -96,6 +96,9 @@ body.mobile-overlay-open {
   --color-text-main: #ffffff;
   --color-text-muted: #ffffff;
   --color-border: #1e293b;
+  --color-border-subtle: #334155;
+  --color-surface-deep: #080d19;
+  --color-surface-elevated: #1e293b;
   --color-search-bg: #080d19;
   --color-add-bg: #080d19;
   --color-search-hover: #be123c;
